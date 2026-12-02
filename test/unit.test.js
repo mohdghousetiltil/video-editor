@@ -475,7 +475,7 @@ test("video limits: daily and weekly, counted in the user's time zone, videos on
 
 test("every page runs inside the shell: studio.js on each page, the shell holds the music, safe areas come from variables", () => {
   const fs = require("fs"), path = require("path"), pub = path.join(__dirname, "..", "public");
-  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html" && f !== "login.html"); // the password screen stands alone, before the shell
+  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html" && f !== "login.html" && f !== "index.html"); // the password screen stands alone; index.html only sends you on to Story
   assert.ok(pages.length >= 10);
   for (const p of pages) assert.match(fs.readFileSync(path.join(pub, p), "utf8"), /<script src="\/studio\.js"/, p + " must load studio.js (it sends the page into the shell)");
   const shell = fs.readFileSync(path.join(pub, "shell.html"), "utf8");
@@ -645,11 +645,15 @@ test("password screen: signed cookie, wrong-password pause, safe return address"
 // ---------- the Orchestrator (lib/orchestrator.js) + the recorded effects (lib/sound.js) ----------
 test("orchestrator: plans are checked against what the stitcher can do; effects land where the plan says", () => {
   const orch = require("../lib/orchestrator");
-  const { EFFECTS, EFFECT_HELP, REC } = require("../lib/sound");
-  assert.ok(EFFECTS.length >= 35 && EFFECTS.includes("footsteps-wood") && EFFECTS.includes("glass-shatter") && EFFECTS.includes("impact"), "recorded + synthesised effects");
+  const { EFFECTS, EFFECT_HELP, ALIAS } = require("../lib/sound");
+  const { CATALOG } = require("../lib/sfx-catalog");
+  assert.ok(EFFECTS.length >= 100 && ["whoosh", "boom", "riser", "pop", "ding", "crowd-gasp", "footsteps", "glass-shatter", "impact", "punch"].every((k) => EFFECTS.includes(k)), "the popular general library");
   assert.match(EFFECT_HELP, /door-knock \(knocking on a door\)/);
-  const fs = require("fs"), path = require("path");
-  for (const k of Object.keys(REC)) for (let t = 0; t < 5; t++) assert.ok(fs.existsSync(path.join(__dirname, "..", "assets", "sfx", "impact", `${REC[k][0]}_00${t}.ogg`)), k + " take " + t);
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "assets", "sfx", "pop");
+  const credits = JSON.parse(fs.readFileSync(path.join(dir, "CREDITS.json"), "utf8"));
+  for (const k of Object.keys(CATALOG)) { assert.ok(fs.existsSync(path.join(dir, k + ".ogg")), k + " file"); assert.equal(credits[k] && credits[k].license, "CC0 1.0", k + " is CC0"); }
+  assert.equal(new Set(Object.values(credits).map((c) => c.id)).size, Object.keys(credits).length, "no sound used twice");
+  for (const [old, now] of Object.entries(ALIAS)) assert.ok(EFFECTS.includes(now), old + " -> " + now);
   const plan = orch.validate({ title: "  The   Night Shift  ", sound: { music: "suspense", ambience: "lava" }, scenes: [
     { transition: "whip", textStyle: "title", text: "the rule", sfx: [{ fx: "riser", at: "end" }, { fx: "nope" }, { fx: "glass-shatter", at: "soon" }, { fx: "impact" }] },
     { transition: "glitch", textStyle: "caption", text: "" , sfx: "impact" },

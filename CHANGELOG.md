@@ -3,6 +3,14 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014610
+- Sound effects: 107 popular, general effects (whooshes, booms, risers, braams, pops, dings, notifications, camera
+  shutter, typing, cash register, crowd gasps and cheers, applause, footsteps, doors, phones, sirens, thunder, rain,
+  comedy stings...), each a hand-picked Creative Commons 0 recording from Freesound, trimmed and levelled
+  (assets/sfx/pop, credits in CREDITS.json, refetch with scripts/fetch-sfx.js). They replace the game-style Kenney set;
+  older plans' effect names map to the new sounds. Build-ups (riser, reverse cymbal, drum roll) end on their moment.
+- The app opens on Story mode; Single clip lives at /single (in the + menu).
+
 ## 0.0.014609
 - Orchestrator: one AI brain (GPT-5.6 Luna Pro by default, changeable in Settings) plans the whole Story: script, scenes,
   title and hook, music and ambience, sound effects per scene, the transition into every shot and on-screen titles and

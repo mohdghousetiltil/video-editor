@@ -113,7 +113,7 @@
 <div id="stage"><iframe id="app" title="VD0"
   allow="clipboard-write; clipboard-read; fullscreen; web-share; autoplay; camera; microphone; picture-in-picture"
   allowfullscreen></iframe></div>
-<noscript>This app needs JavaScript. <a href="/?noshell">Open it without the frame</a>.</noscript>
+<noscript>This app needs JavaScript. <a href="/story?noshell">Open it without the frame</a>.</noscript>
 <script src="/music.js"></script>
 <script>
 (function () {
@@ -145,8 +145,9 @@
   // you typed, uploaded pictures, open panels, jobs that are still being checked) and shows the other one, loading it only
   // the first time. A link that asks for different settings (/ugc?inf=…) or a page's own request reloads that page. ----
   var frames = {}, stageEl = document.getElementById('stage');
-  var keyOf = function (url) { var u = new URL(url, location.href); return (u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/')) || '/'; };
-  frames[keyOf(new URLSearchParams(location.search).get('to') || '/')] = frame;
+  // the app starts on Story mode: "/" (and /index) are Story; Single clip lives at /single
+  var keyOf = function (url) { var u = new URL(url, location.href), p = u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/'); return !p || p === '/' ? '/story' : p; };
+  frames[keyOf(new URLSearchParams(location.search).get('to') || '/story')] = frame;
   function show(f) {
     if (f === frame && f.style.display !== 'none') return;
     Object.keys(frames).forEach(function (k) { frames[k].style.display = frames[k] === f ? 'block' : 'none'; });
@@ -178,8 +179,9 @@
     return true;
   };
   // /shell?to=/story opens that page (inside this site only)
-  var to = new URLSearchParams(location.search).get('to') || '/';
-  frame.src = /^\/(?![\/\\])/.test(to) ? to : '/';
+  var to = new URLSearchParams(location.search).get('to') || '/story';
+  if (/^\/(index(\.html)?)?(\?|#|$)/.test(to)) to = '/story' + to.replace(/^\/(index(\.html)?)?/, '');
+  frame.src = /^\/(?![\/\\])/.test(to) ? to : '/story';
   // the frame is given the box's real height in pixels (the box is pinned to the screen edges, so this is the whole screen)
   var stage = document.getElementById('stage'), vp = document.getElementById('vp'), vhB = document.getElementById('vh'), lvhB = document.getElementById('lvh'), dvhB = document.getElementById('dvh');
   // How tall the app is. Normally that is the viewport the browser reports. On an iPhone home-screen app the viewport can
