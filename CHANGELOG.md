@@ -3,6 +3,11 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014608
+- The password is asked every time the app is opened (the sign-in ends when the browser or app closes, 12 hours at
+  most). Earlier 30-day sign-ins no longer count, so every device sees the password screen again.
+- Camera cards show just Fixed shot / Moving shot (the explanation is in the tooltip).
+
 ## 0.0.014607
 - Password screen: VD0 opens with its own sign-in page in the app's look (instead of the browser's grey prompt), on the
   local server and on Cloudflare. Signed in for 30 days per device, Sign out in Settings, a pause after 8 wrong tries.

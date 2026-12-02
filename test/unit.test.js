@@ -624,7 +624,7 @@ test("password screen: signed cookie, wrong-password pause, safe return address"
   const t = a.issue();
   assert.ok(a.valid(t));
   assert.ok(!a.valid(t.slice(0, -1) + (t.endsWith("0") ? "1" : "0")), "a changed signature is refused");
-  assert.ok(!a.valid(a.issue(Date.now() - 31 * 86400000)), "older than 30 days is refused");
+  assert.ok(!a.valid(a.issue(Date.now() - 13 * 3600000)), "older than 12 hours is refused");
   assert.ok(!createAuth({ password: "pw2" }).valid(t), "a new password signs everyone out");
   assert.equal(a.check("1.1.1.1", "pw1").ok, true);
   let r; for (let i = 0; i < 8; i++) r = a.check("2.2.2.2", "nope");
@@ -635,7 +635,7 @@ test("password screen: signed cookie, wrong-password pause, safe return address"
   assert.ok(!a.authed({ headers: { cookie: "vd0_auth=nope" } }));
   assert.ok(a.authed({ headers: { authorization: "Basic " + Buffer.from("admin:pw1").toString("base64") } }), "the old browser login still works for scripts");
   assert.ok(createAuth({ password: "" }).authed({ headers: {} }), "no password set = open");
-  assert.match(a.signInCookies({ headers: {}, socket: {} })[0], /^vd0_auth=\d+\.[a-f0-9]{64}; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax$/);
+  assert.match(a.signInCookies({ headers: {}, socket: {} })[0], /^vd0_auth=\d+\.[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Lax$/);
   assert.match(a.signInCookies({ headers: {}, socket: {} })[1], /^vd0_intro=1; .*Max-Age=300/);
   assert.match(a.signInCookies({ headers: { "x-forwarded-proto": "https" }, socket: {} })[0], /; Secure$/);
   assert.equal(safeNext("/story?x=1"), "/story?x=1");

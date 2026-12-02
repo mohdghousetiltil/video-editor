@@ -624,7 +624,7 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .look-cam{margin:8px 0 12px}
 .lcam-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
 .lcam-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.lcam-opt{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;gap:11px;min-height:64px;padding:10px 34px 10px 10px;
+.lcam-opt{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;gap:11px;min-height:58px;padding:10px 34px 10px 10px;
   border:1px solid var(--line2);background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));color:var(--mute);
   clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
 .lcam-ic{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line2);color:var(--mute);transition:inherit;

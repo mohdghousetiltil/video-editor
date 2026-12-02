@@ -81,8 +81,8 @@
       const cam = bar.querySelector('.look-cam');
       if (cam) {
         const c = state.camera === 'look' ? 'look' : 'locked';
-        const opt = (id, icon, title, desc) => `<button type="button" class="lcam-opt${c === id ? ' sel' : ''}" role="radio" data-cam="${id}" aria-checked="${c === id}" tabindex="${c === id ? 0 : -1}">
-            <span class="lcam-ic"><svg class=ic aria-hidden=true><use href=#i-${icon}></use></svg></span><span class="lcam-tx"><b>${title}</b><small>${desc}</small></span><span class="lcam-dot" aria-hidden="true"></span></button>`;
+        const opt = (id, icon, title, desc) => `<button type="button" class="lcam-opt${c === id ? ' sel' : ''}" role="radio" data-cam="${id}" title="${desc}" aria-checked="${c === id}" tabindex="${c === id ? 0 : -1}">
+            <span class="lcam-ic"><svg class=ic aria-hidden=true><use href=#i-${icon}></use></svg></span><span class="lcam-tx"><b>${title}</b></span><span class="lcam-dot" aria-hidden="true"></span></button>`;
         cam.innerHTML = `<div class="lcam-k" id="lcamK">Camera</div><div class="lcam-opts" role="radiogroup" aria-labelledby="lcamK">` +
           opt('locked', 'lock', 'Fixed shot', 'One angle. Only the characters move.') +
           opt('look', 'video', 'Moving shot', t ? 'Moves like the ' + esc(t.name) + ' look.' : 'The model picks the moves.') + '</div>';

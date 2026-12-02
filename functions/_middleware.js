@@ -1,16 +1,16 @@
 // Optional password screen for the whole site (pages + /api). Set APP_PASSWORD in Cloudflare to require it (APP_USER only
 // matters for the old browser login, still accepted for scripts); leave it unset and the site is open to anyone with the address.
 // Same as the Node server (lib/auth.js): /login is the password screen, /auth/login checks the password and sets a signed
-// 30-day cookie (vd0_auth) plus vd0_intro (plays the entry screen once), /auth/logout signs out. Changing the password
+// session cookie (asks again every time the app starts) (vd0_auth) plus vd0_intro (plays the entry screen once), /auth/logout signs out. Changing the password
 // (or AUTH_SECRET) signs everyone out.
-const TTL = 30 * 86400; // seconds
+const TTL = 12 * 3600; // seconds: a sign-in lasts 12 hours at most, and the cookie ends when the browser or app closes
 const OPEN = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png)$/;
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function sha(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
 async function same(a, b) { return (await sha(a)) === (await sha(b)); } // compares fixed-length digests, not the raw strings
 async function sign(env, exp) {
-  const key = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode(`vd0-auth|${String(env.APP_PASSWORD).trim()}|${env.AUTH_SECRET || ""}`)),
+  const key = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode(`vd0-auth2|${String(env.APP_PASSWORD).trim()}|${env.AUTH_SECRET || ""}`)),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode("vd0:" + exp)));
 }
@@ -35,7 +35,7 @@ export async function onRequest({ request, env, next }) {
       return json(401, { error: "Wrong password. Try again." });
     }
     const exp = Date.now() + TTL * 1000, h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
-    h.append("Set-Cookie", `vd0_auth=${exp}.${await sign(env, exp)}; Path=/; Max-Age=${TTL}; HttpOnly; Secure; SameSite=Lax`);
+    h.append("Set-Cookie", `vd0_auth=${exp}.${await sign(env, exp)}; Path=/; HttpOnly; Secure; SameSite=Lax`);
     h.append("Set-Cookie", "vd0_intro=1; Path=/; Max-Age=300; Secure; SameSite=Lax");
     return new Response(JSON.stringify({ ok: true, next: safeNext(b.next) }), { status: 200, headers: h });
   }
