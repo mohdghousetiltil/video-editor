@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014608';
+  const VERSION = '0.0.014609';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -56,9 +56,10 @@
     '<div class="sb-foot"><span class="dot" id="sbDot"></span><span id="sbTxt">LINKING…</span><button type="button" class="sb-help" id="sbHelp" aria-label="Help">?</button></div>';
   document.body.prepend(side);
 
-  // Mobile tab bar: 4 main tabs + a centre "more" orb that fans the remaining pages out on an arc.
-  const PRIMARY = ['/', '/story', '/motion', '/shorts'];
-  const prim = items.filter((i) => PRIMARY.includes(i[0]));
+  // Mobile tab bar: 4 main tabs (Story, Shorts | + | Poses, Influencers) + a centre "more" orb that fans the remaining
+  // pages out on an arc (Single clip lives there for now). The order of PRIMARY is the order on the bar.
+  const PRIMARY = ['/story', '/shorts', '/motion', '/influencers'];
+  const prim = PRIMARY.map((p) => items.find((i) => i[0] === p));
   const more = items.filter((i) => !PRIMARY.includes(i[0]));
   const inMore = more.find((i) => i[0] === here);
   const tab = (i) => `<a href="${i[0]}" class="${i[0] === here ? 'on' : ''}"${i[0] === here ? ' aria-current="page"' : ''}><span>${i[2]}</span>${i[1].split(' ')[0]}</a>`;

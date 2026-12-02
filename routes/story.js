@@ -3,10 +3,11 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { mixStory, AMBIENCES, EFFECTS } = require("../lib/sound");
+const { mixStory, AMBIENCES, EFFECTS, EFFECT_HELP } = require("../lib/sound");
+const orch = require("../lib/orchestrator");
 const { MOODS } = require("../lib/music");
 const hing = require("../lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
-const { imageCraft } = require("../lib/themes");
+const { imageCraft, APPEAL } = require("../lib/themes");
 
 // How a scene fits its narration (vd = clip seconds, ad = narration seconds). Nothing is ever cut off: the voice is
 // sped up a touch first, then the clip slowed a little, and only then does the last frame hold. D = scene length.
@@ -78,7 +79,7 @@ module.exports = function storyRoutes(ctx) {
       const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p`;
       const enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2"];
       let list = "", t = 0;
-      const starts = []; // where each scene starts in the final video (for sound effects on the cuts)
+      const starts = [], durs = []; // where each scene starts in the final video and how long it is (for sound effects and the edit)
       for (let i = 0; i < ids.length; i++) {
         const line = nar ? String(nar.lines[i] || "").trim() : "";
         step(`Downloading clip ${i + 1}/${ids.length}`);
@@ -136,21 +137,64 @@ module.exports = function storyRoutes(ctx) {
         }
         await run(args, dir);
         list += `file 'n${i}.mp4'\n`;
-        starts.push(t); t += (await mediaDuration(path.join(dir, `n${i}.mp4`))) || 0;
+        const di = (await mediaDuration(path.join(dir, `n${i}.mp4`))) || 0;
+        starts.push(t); durs.push(di); t += di;
       }
-      step("Joining clips");
-      fs.writeFileSync(path.join(dir, "list.txt"), list);
+      // The Orchestrator's edit: a transition into each scene, titles and captions. A plain plan (all cuts, no text)
+      // is simply joined, as before; otherwise the clips are cross-faded and the text animated in one encode.
+      const ed = b.edit && typeof b.edit === "object" ? b.edit : null;
+      const trans = ids.map((_, i) => (ed && Array.isArray(ed.transitions) && orch.TRANSITIONS[ed.transitions[i]] ? ed.transitions[i] : "cut"));
+      const texts = ids.map((_, i) => {
+        const x = ed && Array.isArray(ed.texts) ? ed.texts[i] : null;
+        const style = x && orch.TEXT_STYLES.includes(x.style) ? x.style : "none", text = x ? String(x.text || "").replace(/\s+/g, " ").trim().slice(0, 40) : "";
+        return style !== "none" && text ? { style, text: style === "title" ? text.toUpperCase() : text } : null;
+      });
+      const edited = trans.some((tr, i) => (i ? tr !== "cut" : tr === "fade")) || texts.some(Boolean);
+      const at = [...starts]; // scene starts after the cross-fades (they overlap a little)
+      if (edited) {
+        step("Editing: transitions and titles");
+        const inputs = [], parts = [];
+        ids.forEach((_, i) => inputs.push("-i", `n${i}.mp4`));
+        let v = "[0:v]", a = "[0:a]", L = durs[0];
+        for (let k = 1; k < ids.length; k++) {
+          const T = orch.TRANSITIONS[trans[k]], D = Math.max(0.04, Math.min(T.d, durs[k - 1] * 0.4, durs[k] * 0.4)), off = Math.max(0, L - D);
+          parts.push(`${v}[${k}:v]xfade=transition=${T.xfade}:duration=${D.toFixed(3)}:offset=${off.toFixed(3)}[v${k}]`);
+          parts.push(`${a}[${k}:a]acrossfade=d=${D.toFixed(3)}:c1=tri:c2=tri[a${k}]`);
+          v = `[v${k}]`; a = `[a${k}]`; at[k] = off; L = off + durs[k];
+        }
+        // fade in from black when the first scene asks for it, and always a short fade out at the very end
+        let vf2 = (trans[0] === "fade" ? "fade=t=in:st=0:d=0.5," : "") + `fade=t=out:st=${Math.max(0, L - 0.45).toFixed(3)}:d=0.45`;
+        // titles and captions: Anton, fading in with a small rise, out before the next cut; text goes through files (no escaping)
+        if (texts.some(Boolean)) fs.copyFileSync(path.join(__dirname, "..", "fonts", "Anton-Regular.ttf"), path.join(dir, "font.ttf"));
+        texts.forEach((x, i) => {
+          if (!x) return;
+          fs.writeFileSync(path.join(dir, `txt${i}.txt`), x.text);
+          const title = x.style === "title", S = at[i] + (title ? 0.15 : 0.35), E = at[i] + Math.max(0.8, Math.min(durs[i] - 0.25, title ? 2.4 : 1.9));
+          const size = Math.round(Math.min(W * (title ? 0.12 : 0.075), (W * (title ? 1.5 : 1.25)) / Math.max(6, x.text.length)));
+          const alpha = `if(lt(t,${S.toFixed(2)}),0,if(lt(t,${(S + 0.25).toFixed(2)}),(t-${S.toFixed(2)})/0.25,if(gt(t,${(E - 0.25).toFixed(2)}),max(0,(${E.toFixed(2)}-t)/0.25),1)))`;
+          const rise = `14*max(0,1-(t-${S.toFixed(2)})/0.35)`;
+          const y = title ? `(h-text_h)/2+${rise}` : `h*0.70+${rise}`;
+          vf2 += `,drawtext=fontfile=font.ttf:textfile=txt${i}.txt:fontsize=${size}:fontcolor=white:x=(w-text_w)/2:y='${y}':alpha='${alpha}':enable='between(t,${S.toFixed(2)},${E.toFixed(2)})'` +
+            (title ? ":borderw=6:bordercolor=black@0.55:shadowcolor=0x00E5FF@0.55:shadowx=0:shadowy=4" : ":box=1:boxcolor=black@0.5:boxborderw=18");
+        });
+        parts.push(`${v}${vf2}[vo]`, `${a}afade=t=out:st=${Math.max(0, L - 0.45).toFixed(3)}:d=0.45[ao]`);
+        await run(["-y", ...inputs, "-filter_complex", parts.join(";"), "-map", "[vo]", "-map", "[ao]", ...enc, "-movflags", "+faststart", "joined.mp4"], dir);
+      } else {
+        step("Joining clips");
+        fs.writeFileSync(path.join(dir, "list.txt"), list);
+        await run(["-y", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "-movflags", "+faststart", "joined.mp4"], dir);
+      }
       if (b.look === "glitch") { // neon-glitch look over the whole video (needs one re-encode)
-        await run(["-y", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "joined.mp4"], dir);
         step("Adding the glitch look");
         const total = await mediaDuration(path.join(dir, "joined.mp4"));
         await run(["-y", "-i", "joined.mp4", "-filter_complex", glitchFilter("[0:v]", "[v]", W, H, total, total), "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", "-movflags", "+faststart", "final.mp4"], dir);
-      } else await run(["-y", "-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "-movflags", "+faststart", "final.mp4"], dir);
+      } else fs.renameSync(path.join(dir, "joined.mp4"), path.join(dir, "final.mp4"));
       // sound design: music + ambience under the whole story (dipping when the narrator speaks), effects on cuts
       const snd = b.sound && typeof b.sound === "object" ? b.sound : null;
       if (snd) {
         step("Adding music and sound");
-        const cues = (Array.isArray(snd.sfx) ? snd.sfx : []).map((fx, i) => ({ fx: String(fx || ""), t: starts[i] })).filter((c) => c.fx && c.fx !== "none" && c.t != null);
+        // every scene's effects at the cut, middle or end of that scene (old plans: one name per scene, on the cut)
+        const cues = orch.cueTimes(Array.isArray(snd.sfx) ? snd.sfx : [], at, durs);
         const total = await mediaDuration(path.join(dir, "final.mp4"));
         try {
           if (await mixStory(run, dir, { input: "final.mp4", output: "mixed.mp4", total, music: snd.music, ambience: snd.ambience, cues, hasVoice: !!nar || b.speech === true }))
@@ -158,7 +202,7 @@ module.exports = function storyRoutes(ctx) {
         } catch (e) { st.warnings.push("Music and sound could not be added (" + e.message.slice(0, 120) + "). The video has the narration only."); }
       }
       // keep only what's needed to replay / re-stitch
-      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
+      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|txt\d+\.txt|font\.ttf)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
       st.status = "completed"; st.step = "Done"; saveStatus(sid, st);
       hist({ status: "completed", duration: Math.round(await mediaDuration(path.join(dir, "final.mp4"))), cost: clipCost || undefined });
     } catch (e) { stitchFailed({ sid }, e); }
@@ -182,44 +226,43 @@ module.exports = function storyRoutes(ctx) {
     if (req.method === "POST" && url.pathname === "/api/plan") {
       const b = await readBody(req);
       if (!b.script || !b.script.trim()) return send(res, 400, { error: "Paste a script first." }), true;
-      const H = hing.isHinglish(req), total = Number(b.total) || 30, model = H ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().textModel;
+      const H = hing.isHinglish(req), total = Number(b.total) || 30, model = H ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().orchestratorModel || settings.get().textModel;
       const sys = [
         "You are a feature-film director and cinematographer planning a short narrated film for an AI text-to-video model. Plan it shot by shot so it looks and feels like a real movie scene, not a slideshow.",
-        `LENGTH: about ${total} seconds in total; each scene 3 to 5 seconds (integers; short shots look better on Reels and Shorts and hide the drift of faces and hands that long AI clips show; use several shots for one narration beat). The seconds must add up to about ${total}.`,
+        "LENGTH: the total length given in the request (in seconds); each scene 3 to 5 seconds (integers; short shots look better on Reels and Shorts and hide the drift of faces and hands that long AI clips show; use several shots for one narration beat). The seconds must add up to about that total.",
         "VISUAL THEME: first decide one look for the whole film that fits the story's mood: colour palette (2-3 named colours), lighting (time of day, light sources, contrast), era and texture. Every scene uses it, so the film feels like one piece.",
         "CAST: every person, animal or creature the script names or mentions must be in the bible and must be SHOWN: whenever the narration talks about a character, that scene's prompt puts that character on screen (never only the narrator's words, never a character who is mentioned but never seen). No extra characters beyond the script; props, furniture and plants have no faces or eyes.",
         "EMOTION: this is a story about feelings, so show them: in every scene say the character's exact emotion and how it shows (eyes wide, jaw dropped, trembling hands, a proud smirk, tears welling, a slow turn of the head). At least half of the shots are close-ups or medium close-ups of faces, with a clear change of emotion from one beat to the next. Never a character just standing still with a blank face.",
         "BRAIN ROT: if the Visual style says brain rot or meme, every character of the script (the narrator's family, the investor and so on) becomes a funny fruit, animal or bird character with a big expressive face, keeping the role and age as personality (a small clever banana kid, a grumpy crocodile dad, a posh peacock investor). Keep the same character for the same person in every scene, and still show each named character.",
         "VISUAL NOTES: when the script gives a 'VISUAL:' line for a beat, that is binding: one scene per beat (or more), and the scene prompt must show exactly that: the same people with their stated ages (a child looks like a child, never a teenager), the same objects and props (a mug, a tablet, a laptop, a phone) and the same action. Never swap a described person for another character.",
-        "BIBLE: write a 'bible' with, for EACH recurring character, one sentence with name, age, build, face, hair and exact clothing with colours; one sentence for the main setting; and one sentence starting 'Look:' with the visual theme. It is added to every scene so they stay consistent.",
+        "BIBLE: write a 'bible' with, for EACH recurring character, one sentence with name, age, build, face, hair and exact clothing with colours (" + APPEAL + "); one sentence for the main setting; and one sentence starting 'Look:' with the visual theme. It is added to every scene so they stay consistent.",
         "SHOTS: plan coverage like a film editor: open with an establishing wide shot, move to medium shots for action, close-ups for emotion and reveals, and insert shots (an object, a hand, a screen) for clues. Vary the shot size from cut to cut; never two identical framings in a row. Compose with intent: rule of thirds, depth (foreground, subject, background), motivated light.",
         "CAMERA AND MOTION: the camera is locked off at one fixed angle in each shot (no zooms, pans, angle changes or shake unless one slow, motivated move is essential to the story's single biggest moment). Movement is smooth, slow and physically natural: breathing, a turn of the head, a hand reaching, a door opening. Only the characters (and the one object they interact with) move; the background stays still. No one talks on screen: the narrator tells the story, characters do not speak or mouth words.",
         "PROMPT CRAFT: write each scene prompt the way top AI-video prompters do: 45 to 70 words, concrete and physical, one single beat of action with a clear start and end pose (for example: 'the boy looks up, his eyes widen, then a slow proud smile spreads'), the emotion shown through face and body, one light source and two or three named colours, a texture or material word for the key objects. Name the characters by their bible look in every prompt, never 'he' or 'the character' alone. No abstract words (epic, amazing), no lists of effects, no on-screen text, nothing that needs a cut inside the clip.",
         "SCENE PROMPT: self-contained, two or three vivid present-tense sentences in this order: shot size and lens feel (e.g. 'Close-up, 50mm'), the subject named by their bible appearance and the one clear action, the setting, the lighting and colours of the look, the mood. No on-screen text, no camera jargon beyond the shot size. Keep each prompt positive: say what the viewer sees, not a list of things to avoid (the look adds its own avoid-list). End EVERY scene prompt with the same short style tag taken from the Look sentence (for example '3D animated film, warm golden light'), so no scene drifts to another style (for instance from cartoon to photoreal).",
-        "CONTINUITY: continues:true only when a scene directly continues the previous one in the same place with the same characters and uninterrupted action (it starts from the previous scene's last frame); continues:false for the first scene and any cut to a new place or time. key:true ONLY for the roughly 30% that matter most visually (hook, reveal, twist, emotional peak); the rest key:false.",
-        "NARRATION: for every scene write \"narration\", what a calm narrator says during it, natural spoken language, at most 2.3 words per second of the scene length, so all the lines read as one continuous story (empty string only for a deliberately silent beat).",
-        `SOUND: pick "music" for the whole film from ${MOODS.join(", ")} or none, and "ambience" (the place sound under everything) from ${AMBIENCES.join(", ")} or none. For each scene pick "sfx", a sound effect on its cut, from ${EFFECTS.join(", ")} or none: use effects sparingly (about one scene in three), on reveals, shocks and transitions; riser builds into the scene, impact lands on it.`,
-        ...(H ? [hing.RULE + " In the JSON, each scene's \"narration\" is the Hinglish part; \"title\", \"bible\" and every scene \"prompt\" (what the video model reads) stay plain English, and nobody speaks on screen."] : []),
+        "CONTINUITY: c:1 only when a scene directly continues the previous one in the same place with the same characters and uninterrupted action (it starts from the previous scene's last frame); leave c out for the first scene and any cut to a new place or time. k:1 ONLY for the roughly 30% that matter most visually (hook, reveal, twist, emotional peak); leave k out for the rest.",
+        "NARRATION: for every scene write \"v\" (the narration), what a calm narrator says during it, natural spoken language, at most 2.3 words per second of the scene length, so all the lines read as one continuous story (empty string only for a deliberately silent beat).",
+        orch.brief({ effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES }),
+        ...(H ? [hing.RULE + " In the JSON, each scene's \"v\" (narration) is the Hinglish part; \"title\", \"bible\", every \"h\" and every scene \"p\" (what the video model reads) stay plain English, and nobody speaks on screen."] : []),
         ...(b.cinematic ? ["CINEMATIC CAMERA (this overrides the locked-off rule above for the shots named here): give about half of the scenes ONE deliberate, smooth, motivated camera move, written into the prompt in plain words, chosen from: slow push-in on a face, slow pull-back reveal, gentle orbit around the subject, low-angle rise (crane up), side tracking move with the character, handheld-feel close-up for panic. Use a push-in for realisations, an orbit or crane for the biggest reveal, a pull-back for a twist. The other scenes stay locked off. Never two moves of the same kind in a row, and the background stays physically stable (no melting or warping) while the camera moves."] : []),
-        `Aspect ratio ${b.aspect || "9:16"}.` + (b.style ? " Visual style: " + b.style : ""),
-        'Reply with ONLY valid JSON, no markdown: {"bible":"...","sound":{"music":"suspense","ambience":"night"},"scenes":[{"title":"...","prompt":"...","seconds":4,"key":true,"continues":false,"narration":"...","sfx":"none"}]}',
+        "Reply with ONLY valid JSON, no markdown: " + orch.SHAPE,
       ].join("\n");
       const r = await orFetch(`${API}/chat/completions`, {
         method: "POST", headers: orHeaders(),
-        body: JSON.stringify({ model, max_tokens: 7000, reasoning: H ? { effort: "low" } : { enabled: false }, messages: [{ role: "system", content: sys }, { role: "user", content: b.script.trim() }] }),
+        body: JSON.stringify({ model, max_tokens: 9000, reasoning: { effort: H ? "low" : "none" }, response_format: { type: "json_object" },
+          // this video's numbers come after the fixed instructions, so those can be cached between plans
+          messages: [{ role: "system", content: sys }, { role: "user", content: `TOTAL LENGTH: ${total} seconds. Aspect ratio ${b.aspect || "9:16"}.` + (b.style ? " Visual style: " + b.style : "") + "\n\nSCRIPT:\n" + b.script.trim() }] }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return send(res, r.status, { error: j.error?.message || "Planning failed" }), true;
-      spend.log("Story", j.usage?.cost, model);
+      spend.log("Orchestrator", j.usage?.cost, model);
       const txt = j.choices?.[0]?.message?.content || "";
       try {
-        const plan = (H ? hing.scrubDeep : (x) => x)(JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)));
+        const plan = orch.expand((H ? hing.scrubDeep : (x) => x)(JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1))));
         if (!Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error("no scenes");
-        // only sounds this server can make
-        const s = plan.sound || {};
-        plan.sound = { music: MOODS.includes(s.music) ? s.music : "none", ambience: AMBIENCES.includes(s.ambience) ? s.ambience : "none" };
-        plan.scenes.forEach((sc) => { sc.sfx = EFFECTS.includes(sc.sfx) ? sc.sfx : "none"; });
-        return send(res, 200, plan), true;
+        // only sounds, transitions and text this server can make
+        orch.validate(plan, { effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES });
+        return send(res, 200, { ...plan, orchestrator: model }), true;
       } catch {
         return send(res, 502, { error: "Planner returned invalid JSON. Try again." }), true;
       }

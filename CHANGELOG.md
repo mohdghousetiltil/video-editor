@@ -3,6 +3,23 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014609
+- Orchestrator: one AI brain (GPT-5.6 Luna Pro by default, changeable in Settings) plans the whole Story: script, scenes,
+  title and hook, music and ambience, sound effects per scene, the transition into every shot and on-screen titles and
+  captions. The Director still picks the video models. About $0.004 a plan (reasoning off, cached instructions, a
+  compact answer).
+- The stitcher carries the edit out: cut, fade, dissolve, whip, zoom, white flash, dip to black and glitch transitions,
+  animated titles and captions, a fade out at the end, effects on the cut, middle or end of a scene. Each scene card
+  shows and lets you change its transition and text.
+- 130 recorded sound effects (Kenney Impact Sounds, CC0) as 27 named effects (footsteps on five floors, running, door
+  knocks, glass, metal, wood, plates, punches, thuds, a bell, digging) on top of the 8 synthesised ones.
+- Every invented character is good-looking and true to their ethnicity and age (a real person's own photo keeps its face).
+- Poses & motion: Copy motion and Face swap are one "Use a video" tool; swipe between Same scene (the default) and
+  New scene. Face swaps keep the original video's sound.
+- Story History: saved stories as status cards with progress, the last 4 finished videos in one row with posters,
+  and More / See all into History.
+- Phone tab bar: Story, Shorts, +, Poses, Influencers (Single clip is in +). "Studio access" is off the password screen.
+
 ## 0.0.014608
 - The password is asked every time the app is opened (the sign-in ends when the browser or app closes, 12 hours at
   most). Earlier 30-day sign-ins no longer count, so every device sees the password screen again.

@@ -25,13 +25,35 @@
   .wrap{max-width:1150px;margin:0 auto;padding:22px 18px 60px}
   .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
   /* page tabs: one connected control, equal tabs, the open one lit */
-  .tabs{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:18px;padding:4px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;margin-bottom:18px;padding:4px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
   .tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 8px;border:0;background:transparent;color:var(--mute);cursor:pointer;font:inherit;font-weight:600;font-size:14px;letter-spacing:.06em;text-transform:uppercase;transition:color .15s,background .15s}
   .tab .ic{width:18px;height:18px;margin:0;opacity:.85}
   .tab:hover{color:var(--text);background:rgba(0,229,255,.07)}
   .tab.on{color:#03101a;background:linear-gradient(135deg,var(--acc),var(--violet));box-shadow:0 0 18px -4px rgba(0,229,255,.8);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
   .tab.on .ic{opacity:1}
-  @media(max-width:520px){.tab{font-size:12px;letter-spacing:.03em;gap:6px;flex-direction:column;min-height:54px;padding:6px 4px}.tab .ic{width:16px;height:16px}}
+  /* Use a video: New scene / Same scene as swipeable cards; the card in the middle is the tool (both side by side on wide screens) */
+  .vm{margin:-4px 0 16px}
+  .vm-k{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+  .vm-k span{font-size:11px;letter-spacing:.14em;color:var(--acc);opacity:.75}
+  .vm-track{display:grid;grid-auto-flow:column;grid-auto-columns:88%;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 6%;margin:0 -2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .vm-track::-webkit-scrollbar{display:none}
+  .vm-card{all:unset;box-sizing:border-box;cursor:pointer;scroll-snap-align:center;display:flex;align-items:center;gap:12px;min-height:84px;padding:14px;border:1px solid var(--line2);
+    background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));opacity:.55;transform:scale(.95);transition:opacity .2s,transform .2s,border-color .2s,box-shadow .2s;
+    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+  .vm-card:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+  .vm-card.sel{opacity:1;transform:none;border-color:var(--acc);background:linear-gradient(180deg,rgba(0,229,255,.12),rgba(139,92,255,.07));box-shadow:inset 0 0 26px -10px rgba(0,229,255,.9)}
+  .vm-ic{flex:none;display:grid;place-items:center;width:42px;height:42px;color:var(--mute);border:1px solid var(--line2);clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%)}
+  .vm-ic .ic{width:22px;height:22px;margin:0}
+  .vm-card.sel .vm-ic{color:#03101a;border-color:transparent;background:linear-gradient(135deg,var(--acc),var(--violet));filter:drop-shadow(0 0 8px rgba(0,229,255,.6))}
+  .vm-tx{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .vm-tx b{font-family:var(--font-ui);font-size:17px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text)}
+  .vm-tx span{font-size:13px;line-height:1.35;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vm-tx small{font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);opacity:.8}
+  .vm-dots{display:flex;justify-content:center;gap:8px;margin-top:10px}
+  .vm-dots i{width:7px;height:7px;border-radius:50%;background:var(--line2);transition:background .2s,width .2s}
+  .vm-dots i.on{width:22px;border-radius:4px;background:var(--acc);box-shadow:0 0 8px rgba(0,229,255,.7)}
+  @media(min-width:720px){.vm-track{grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-auto-columns:auto;overflow:visible;padding:0;margin:0}.vm-card{opacity:.65;transform:none}.vm-k span,.vm-dots{display:none}}
+  @media(max-width:520px){.tab{font-size:13px;letter-spacing:.05em;gap:8px;min-height:48px;padding:0 6px}.tab .ic{width:17px;height:17px}}
   .btn.sel{border-color:var(--acc);color:var(--acc2);background:rgba(0,229,255,.08)}
   .consent{display:flex;flex-direction:row;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line2);background:var(--panel2);border-radius:12px;color:var(--text);font-size:13px;line-height:1.45;cursor:pointer}
   .consent input{width:auto;margin-top:3px}
@@ -98,12 +120,25 @@
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
 </head>
-<body data-title="Poses &amp; motion" data-sub="Poses for TikTok, or copy any motion.">
+<body data-title="Poses &amp; motion" data-sub="Poses for TikTok, or put your character into any video.">
 <div class="wrap">
   <div class="tabs">
     <button class="tab on" id="tabPose" type="button"><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Pose pack</button>
-    <button class="tab" id="tabMotion" type="button"><svg class=ic aria-hidden=true><use href=#i-music></use></svg> Copy motion</button>
-    <button class="tab" id="tabSwap" type="button"><svg class=ic aria-hidden=true><use href=#i-user></use></svg> Face swap</button>
+    <button class="tab" id="tabVideo" type="button"><svg class=ic aria-hidden=true><use href=#i-video></use></svg> Use a video</button>
+  </div>
+  <!-- Use a video: one tool, one choice. New scene = Copy motion (only the moves are kept), Same scene = Face swap
+       (everything but the person is kept, with the original sound). The two flows below stay as they were. -->
+  <div id="vidMode" class="vm hidden">
+    <div class="vm-k" id="vidModeK">Keep the original scene? <span aria-hidden="true">Swipe</span></div>
+    <div class="vm-track" role="radiogroup" aria-labelledby="vidModeK">
+      <button type="button" class="vm-card" role="radio" data-vm="swap">
+        <span class="vm-ic"><svg class=ic aria-hidden=true><use href=#i-user></use></svg></span>
+        <span class="vm-tx"><b>Same scene</b><span>Only the person changes</span><small>Face swap</small></span></button>
+      <button type="button" class="vm-card" role="radio" data-vm="motion">
+        <span class="vm-ic"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg></span>
+        <span class="vm-tx"><b>New scene</b><span>Same moves, new place</span><small>Copy motion</small></span></button>
+    </div>
+    <div class="vm-dots" aria-hidden="true"><i data-vm="swap"></i><i data-vm="motion"></i></div>
   </div>
 
   <!-- ===================== POSE PACK ===================== -->
@@ -182,7 +217,7 @@
           <div class="m sel" data-e="pixverse"><b>PixVerse Swap</b><span>About $0.05 a second (a 5 s clip is about $0.25). Keeps the original sound. Cheapest.</span></div>
           <div class="m" data-e="wan"><b>Wan Animate Replace</b><span>About $0.08 a second. Silent result. Follows hard motion better.</span></div>
         </div>
-        <label>Voice<select id="swVoice"><option value="real">Real voice: a real woman's or man's voice to match the character, always the same one for the same influencer (about 0.3 credits a minute)</option><option value="auto">Free: the same voice with its pitch moved (sounds less natural)</option><option value="female">Always higher (a woman's range)</option><option value="male">Always lower (a man's range)</option><option value="keep">Keep the original voice</option></select></label>
+        <label>Sound<select id="swVoice"><option value="keep" selected>Original sound from your video (default)</option><option value="real">Real voice: a real woman's or man's voice to match the character, always the same one for the same influencer (about 0.3 credits a minute)</option><option value="auto">Free: the same voice with its pitch moved (sounds less natural)</option><option value="female">Always higher (a woman's range)</option><option value="male">Always lower (a man's range)</option></select></label>
         <div class="meta" style="margin:-6px 0 12px">Either way the words, timing and lip sync stay the same: the real voice is converted from your clip's speech, nothing new is written or generated.</div>
         <div class="meta" style="margin-bottom:12px">Both models replace the whole person (face, hair and body) with the person in your picture and keep the movement of the video. When the video has more than one person, only the chosen person's part of the video is sent, and the result is put back into the original, so everyone else stays as they were.</div>
 
@@ -277,12 +312,30 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let infs=[];
 
 /* ---------------- tabs ---------------- */
+// 'pose', or a video tool: 'swap' (Same scene, the default) or 'motion' (New scene); the last video choice is remembered
+let vidMode='swap'; try{ if(localStorage.getItem('vd0.vidMode')==='motion') vidMode='motion'; }catch{} // Same scene is the default
 function tab(which){
+  if(which==='video') which=vidMode;
+  const video=which!=='pose';
   $('poseSec').classList.toggle('hidden',which!=='pose'); $('motionSec').classList.toggle('hidden',which!=='motion'); $('swapSec').classList.toggle('hidden',which!=='swap');
-  $('tabPose').classList.toggle('on',which==='pose'); $('tabMotion').classList.toggle('on',which==='motion'); $('tabSwap').classList.toggle('on',which==='swap');
+  $('tabPose').classList.toggle('on',!video); $('tabVideo').classList.toggle('on',video); $('vidMode').classList.toggle('hidden',!video);
+  if(video){ vidMode=which; try{ localStorage.setItem('vd0.vidMode',which); }catch{}
+    document.querySelectorAll('#vidMode .vm-card').forEach(b=>{ const on=b.dataset.vm===which; b.classList.toggle('sel',on); b.setAttribute('aria-checked',on); b.tabIndex=on?0:-1; });
+    document.querySelectorAll('#vidMode .vm-dots i').forEach(d=>d.classList.toggle('on',d.dataset.vm===which));
+    vmCenter(false); }
   if(which==='motion') tunnelPoll();
 }
-$('tabPose').onclick=()=>tab('pose'); $('tabMotion').onclick=()=>tab('motion'); $('tabSwap').onclick=()=>tab('swap');
+$('tabPose').onclick=()=>tab('pose'); $('tabVideo').onclick=()=>tab('video');
+// swipe: the card that settles in the middle becomes the tool; a tap on a card brings it to the middle
+const vmTrack=document.querySelector('#vidMode .vm-track'); let vmQuiet=0, vmT;
+function vmCenter(smooth){ const c=vmTrack.querySelector(`[data-vm="${vidMode}"]`); if(!c||vmTrack.scrollWidth<=vmTrack.clientWidth+2) return;
+  vmQuiet=Date.now()+(smooth?600:250); vmTrack.scrollTo({left:c.offsetLeft-(vmTrack.clientWidth-c.offsetWidth)/2,behavior:smooth?'smooth':'instant'}); }
+vmTrack.addEventListener('scroll',()=>{ clearTimeout(vmT); vmT=setTimeout(()=>{ if(Date.now()<vmQuiet) return;
+  const mid=vmTrack.scrollLeft+vmTrack.clientWidth/2; let best=null,bd=1e9;
+  vmTrack.querySelectorAll('.vm-card').forEach(c=>{ const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid); if(d<bd){bd=d;best=c;} });
+  if(best&&best.dataset.vm!==vidMode) tab(best.dataset.vm); },130); },{passive:true});
+vmTrack.querySelectorAll('.vm-card').forEach(b=>b.onclick=()=>{ tab(b.dataset.vm); vmCenter(true); });
+vmTrack.onkeydown=e=>{ if(/^Arrow/.test(e.key)){ e.preventDefault(); tab(vidMode==='swap'?'motion':'swap'); vmCenter(true); vmTrack.querySelector(`[data-vm="${vidMode}"]`).focus(); } };
 
 /* ---------------- influencers ---------------- */
 async function loadInfs(){

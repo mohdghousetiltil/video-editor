@@ -13,6 +13,7 @@ COPY lib ./lib
 COPY routes ./routes
 COPY public ./public
 COPY fonts ./fonts
+COPY assets ./assets
 COPY db ./db
 ENV NODE_ENV=production DATA_DIR=/data
 EXPOSE 8080

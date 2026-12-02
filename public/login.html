@@ -40,9 +40,8 @@
   .hud i:nth-child(2){right:8px;bottom:8px;border-left:0;border-top:0;border-color:var(--pink);filter:drop-shadow(0 0 6px var(--pink))}
   @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 
-  .brand{font:800 44px/1 var(--font-hud);letter-spacing:.16em;padding-left:.16em;margin:0}
+  .brand{font:800 44px/1 var(--font-hud);letter-spacing:.16em;padding-left:.16em;margin:0 0 30px}
   .brand em{font-style:normal;color:var(--acc);text-shadow:0 0 14px rgba(0,229,255,.9),0 0 34px rgba(0,229,255,.5)}
-  .tag{margin:10px 0 26px;font-weight:700;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--mute)}
 
   form{width:100%;display:flex;flex-direction:column;gap:12px}
   label.k{font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
@@ -85,7 +84,6 @@
 <main class="card" aria-labelledby="t">
   <div class="hud" aria-hidden="true"><i></i><i></i></div>
   <h1 class="brand" id="t">VD<em>0</em></h1>
-  <p class="tag">Studio access</p>
   <form id="f" autocomplete="on" novalidate>
     <!-- a hidden user name helps password managers save and fill this login -->
     <input class="sr" type="text" name="username" autocomplete="username" value="VD0" tabindex="-1" aria-hidden="true">

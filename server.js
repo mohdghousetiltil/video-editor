@@ -25,7 +25,7 @@ const providers = require("./lib/providers");
 const { fetchLink } = require("./lib/fetchlink");
 const director = require("./lib/director");
 const directorCache = new Map(); // same request within 10 minutes = same plan
-const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, CONTINUITY } = require("./lib/themes");
+const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
 const hing = require("./lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
 
 // Tiny .env loader (first, so every setting below can come from .env)
@@ -460,7 +460,7 @@ const server = http.createServer(async (req, res) => {
       const st = settings.get();
       const theme = b.no_theme ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme ? "" : typeof b.character === "string" ? b.character : st.character;
-      const extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + CONTINUITY;
+      const extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
       // Hinglish mode: a clip with sound needs a model that can speak Hindi (Story clips are silent: narration is a separate voice)
       // Where nothing else speaks (Single clip, UGC, or a Story with its narration off) the clip itself has to speak Hindi
       const mustTalk = hing.isHinglish(req) && b.speech === true;
@@ -752,8 +752,10 @@ const server = http.createServer(async (req, res) => {
         : `Image 1 is a reference photo of a person, used only for their look. Create ${refStyle}. ${redraw}${String(b.desc || "").trim() ? "Extra details: " + desc + ". " : ""}` +
         "Made to be animated by an AI video model: one person only, head and shoulders, front-facing and looking straight into the camera, eyes open, both hands relaxed and out of frame or clearly visible, neutral friendly expression with a slight smile, even soft lighting, plain uncluttered background, sharp focus, no text, logos or watermark. Vertical 9:16 framing.";
       const n = Math.max(1, Math.min(4, Number(b.count) || 4));
+      // an invented person (from a description) is good-looking; a real person's photo keeps its own face
+      const textPrompt = prompt + " " + APPEAL;
       const call = async (k) => {
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt: ref ? refPrompt : prompt, n: k, aspect_ratio: "9:16",
+        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt: ref ? refPrompt : textPrompt, n: k, aspect_ratio: "9:16",
           ...(ref ? { input_references: [{ type: "image_url", image_url: { url: ref } }] } : {}) }) }, { safe: false });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error?.message || "Image generation failed (" + r.status + ")");
@@ -1001,7 +1003,7 @@ const server = http.createServer(async (req, res) => {
           (bible ? "The user gives a story's character and setting notes: rewrite them so EVERY character gets one compact description (under 50 words each), then one sentence for the main setting. Under 220 words in total, plain text, one line per character. For each character: "
             : "Write ONE compact paragraph, under 70 words.") + " Present tense, no names of real people or brands: who they are (kind of being, age range, build), face (shape, eyes, eyebrows, notable features), hair (colour, length, style), skin or fur tone, " +
           "outfit with exact colours and items, and 1-2 distinctive details (accessory, mark, posture). Only visible traits, no personality or backstory, no scene or action. Keep everything the user gave. " +
-          "Pin down permanent physical characteristics (facial geometry, eye shape and spacing, eyebrows, nose, lips, jawline, skin tone, hair texture and density, body proportions) rather than lighting, pose or lens effects. Do not beautify or idealise. " +
+          "Pin down permanent physical characteristics (facial geometry, eye shape and spacing, eyebrows, nose, lips, jawline, skin tone, hair texture and density, body proportions) rather than lighting, pose or lens effects. " + APPEAL + " Say it in the physical description (for example: striking almond eyes, a warm bright smile, glowing skin, glossy well-kept hair). " +
           (look ? `The video look is ${look.name}: ${look.style}. Describe the character so it fits that look. ` : "") + "Output ONLY the description, no preamble or quotes.";
         const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
           body: JSON.stringify({ model: textModel(), max_tokens: bible ? 1200 : 600, reasoning: { enabled: false }, messages: [{ role: "system", content: sys }, { role: "user", content: b.prompt.trim().slice(0, 1500) }] }) });

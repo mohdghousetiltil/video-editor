@@ -166,7 +166,63 @@
     <div class="meta hidden" id="budgetNote" style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>
     <div class="sum" style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px"><span style="font-weight:600">Estimated cost <span class="meta" id="secs"></span></span><b id="total$" style="font-size:22px">—</b></div>
     <div id="breakdown" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px"></div>
-    <style>.hgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:700px){.hgrid{grid-template-columns:1fr}}.hgrid .item{flex-wrap:wrap}</style>
+    <style>
+      /* History: saved stories as status cards, finished videos as poster tiles */
+      .sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+      .sh-head h2{margin:0}
+      .sh-all{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);text-decoration:none;padding:8px 2px}
+      .sh-all:hover{text-shadow:0 0 10px rgba(0,229,255,.7)}
+      .sh-all .ic{width:14px;height:14px;margin:0}
+      .sh-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:16px 0 10px;display:flex;align-items:center;gap:8px}
+      .sh-k i{font-style:normal;color:var(--text);opacity:.6}
+      .sh-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+      .sh-card{position:relative;display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;padding:14px 14px 14px 16px;border:1px solid var(--line2);
+        background:linear-gradient(180deg,rgba(16,20,42,.85),rgba(8,10,22,.92));clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:border-color .15s}
+      .sh-card:hover{border-color:rgba(0,229,255,.45)}
+      .sh-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--st,var(--acc));box-shadow:0 0 10px var(--st,var(--acc))}
+      .sh-t{min-width:0}
+      .sh-t b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15.5px;line-height:1.3;font-weight:700;color:var(--text)}
+      .sh-m{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:13px;color:var(--mute)}
+      .sh-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;font-family:var(--font-ui);font-weight:700;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--st,var(--acc));border:1px solid currentColor;
+        clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}
+      .sh-badge .ic{width:12px;height:12px;margin:0}
+      .sh-bar{grid-column:1/-1;height:4px;background:rgba(43,55,104,.6);overflow:hidden}
+      .sh-bar b{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--violet));box-shadow:0 0 8px rgba(0,229,255,.6)}
+      .sh-acts{display:flex;align-items:center;gap:6px}
+      .sh-go{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px !important;font-size:13px !important}
+      .sh-x{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:40px;height:40px;color:var(--mute);border:1px solid transparent;transition:color .15s,border-color .15s}
+      .sh-x:hover,.sh-x:focus-visible{color:var(--err);border-color:rgba(255,77,109,.5)}
+      .sh-x .ic{width:16px;height:16px;margin:0}
+      .sh-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+      .sh-tiles>*{scroll-snap-align:start}
+      .sh-more{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;aspect-ratio:9/14;align-self:start;color:var(--acc);text-decoration:none;border:1px dashed rgba(0,229,255,.45);
+        background:linear-gradient(180deg,rgba(0,229,255,.06),rgba(8,10,22,.9));font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;transition:background .15s,box-shadow .15s;
+        clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+      .sh-more:hover,.sh-more:focus-visible{background:linear-gradient(180deg,rgba(0,229,255,.14),rgba(8,10,22,.9));box-shadow:inset 0 0 22px -8px rgba(0,229,255,.9)}
+      .sh-more span{display:grid;place-items:center;width:46px;height:46px;border:1px solid currentColor;clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%)}
+      .sh-more svg{width:20px;height:20px}
+      .sh-more small{font-size:11.5px;letter-spacing:.06em;text-transform:none;color:var(--mute);font-weight:600}
+      .sh-tile{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0}
+      .sh-pv{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:block;aspect-ratio:9/14;overflow:hidden;border:1px solid var(--line2);background:#05060d;
+        clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:border-color .15s,box-shadow .15s}
+      .sh-pv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9;transition:transform .35s,opacity .2s}
+      .sh-pv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.85))}
+      .sh-pv:hover,.sh-pv:focus-visible{border-color:var(--acc);box-shadow:0 0 18px -4px rgba(0,229,255,.7)}
+      .sh-pv:hover img{transform:scale(1.05);opacity:1}
+      .sh-play{position:absolute;left:50%;top:50%;z-index:1;width:42px;height:42px;margin:-21px 0 0 -21px;display:grid;place-items:center;color:#03101a;background:linear-gradient(135deg,var(--acc),var(--violet));
+        clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%);filter:drop-shadow(0 0 10px rgba(0,229,255,.8))}
+      .sh-play svg{width:18px;height:18px;margin-left:2px}
+      .sh-cnt{position:absolute;left:8px;right:8px;bottom:8px;z-index:1;font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .sh-dl{position:absolute;right:8px;top:8px;z-index:1;display:grid;place-items:center;width:36px;height:36px;color:#fff;background:rgba(5,6,13,.7);border:1px solid rgba(255,255,255,.18);text-decoration:none}
+      .sh-dl:hover,.sh-dl:focus-visible{color:var(--acc);border-color:var(--acc)}
+      .sh-dl .ic{width:16px;height:16px;margin:0}
+      .sh-tile .sh-t b{font-size:14px}
+      .sh-tile .sh-m{margin-top:3px;font-size:12.5px}
+      @media(max-width:520px){.sh-list{grid-template-columns:1fr}.sh-card{grid-template-columns:1fr}.sh-acts{order:3}.sh-go{flex:1;justify-content:center}.sh-tiles{grid-auto-columns:42%;gap:10px}}
+    </style>
+    <style>.edit-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin:8px 0 4px}.edit-row label{flex:1;min-width:130px;font-size:12px !important}
+      .edit-row input{flex:1 1 160px;min-width:0}.sfx-chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+      .sfx-chips span{padding:3px 9px;font-family:var(--font-ui);font-weight:700;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--pink);border:1px solid rgba(255,46,147,.5);clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}</style>
     <style>#breakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}</style>
     <div class="meta" style="margin-bottom:10px">Clips are silent; narration and music are added when stitching.</div>
     <button class="btn primary" id="gen">Generate all scenes &amp; stitch</button>
@@ -178,10 +234,9 @@
     <div id="final" class="meta"></div>
   </div>
   <div class="panel hidden" id="histPanel">
-    <h2>History</h2>
-    <div id="hist" class="hgrid"></div>
-    <div id="diskWrap" class="hidden" style="margin-top:14px"><div class="meta" style="margin-bottom:8px">Older videos</div>
-    <div id="disk" class="hgrid"></div></div>
+    <div class="sh-head"><h2>History</h2><a class="sh-all" href="/history?kind=story">See all <svg class=ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+    <div id="histWrap"><div class="sh-k">Saved stories <i id="histN"></i></div><div id="hist" class="sh-list"></div></div>
+    <div id="diskWrap" class="hidden"><div class="sh-k">Finished videos <i id="diskN"></i></div><div id="disk" class="sh-tiles"></div></div>
   </div>
 </div>
 
@@ -244,6 +299,7 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 // the cheap / quality lists, plus any model the Director chose for a scene
 function models(){const set=new Set([...$('cheap').options,...$('good').options].map(o=>o.value).concat(scenes.map(s=>s.model)));return [...set]}
 
+const TRANS={cut:'Cut',fade:'Fade',dissolve:'Dissolve',whip:'Whip pan',zoom:'Zoom in',flash:'White flash',dip:'Dip to black',glitch:'Glitch'};
 function render(){
   $('scenes').innerHTML=scenes.map((s,i)=>`
     <div class="scene ${s.key?'key':''}" data-i="${i}">
@@ -255,6 +311,12 @@ function render(){
       <textarea data-f="prompt">${esc(s.prompt)}</textarea>
       <textarea data-f="narration" placeholder="Narration (empty = silent)" style="min-height:48px;margin-top:6px;border-color:#2f3550">${esc(s.narration||'')}</textarea>
       ${s.dir?`<div class="dir" title="${esc(s.dir)}"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> ${esc(NAME(s.model))}${s.res&&s.res!==$('res').value?' · '+s.res:''}</div>`:''}
+      <div class="edit-row">
+        <label>Into this shot<select data-f="transition">${Object.entries(TRANS).map(([k,l])=>`<option value="${k}" ${k===(s.transition||'cut')?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label>On-screen text<select data-f="textStyle">${[['none','None'],['title','Title'],['caption','Caption']].map(([k,l])=>`<option value="${k}" ${k===(s.textStyle||'none')?'selected':''}>${l}</option>`).join('')}</select></label>
+        <input data-f="text" maxlength="40" placeholder="Words on screen" value="${esc(s.text||'')}" ${(s.textStyle||'none')==='none'?'hidden':''}>
+        ${(s.sfx||[]).length?`<span class="sfx-chips" title="Sound effects the Orchestrator placed">${(s.sfx||[]).map(e=>`<span>${esc((e.fx||e).replace(/-/g,' '))} · ${esc(e.at||'cut')}</span>`).join('')}</span>`:''}
+      </div>
       <div class="meta" data-nw>${nwText(s)}</div>
       <div class="bar"><div class="fill" id="f${i}"></div></div><div class="meta" id="m${i}" aria-live="polite"></div><div id="r${i}"></div>
     </div>`).join('');
@@ -262,6 +324,7 @@ function render(){
   $('scenes').querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{
     const i=+el.closest('.scene').dataset.i, f=el.dataset.f;
     scenes[i][f]=f==='seconds'?+el.value:f==='continues'?el.checked:el.value;
+    if(f==='textStyle') el.closest('.scene').querySelector('[data-f=text]').hidden=el.value==='none';
     if(f==='narration'||f==='seconds'||f==='model') el.closest('.scene').querySelector('[data-nw]').textContent=nwText(scenes[i]);
     if(f==='model'||f==='seconds') el.closest('.scene').querySelector('[data-cost]').textContent='$'+price(scenes[i]).toFixed(2);
     totals();
@@ -398,7 +461,9 @@ async function planScenes(){
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Planning failed');
     $('bible').value=j.bible||'';
     projSound=j.sound||null;
-    scenes=j.scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:Math.round(s.seconds)||6,key:!!s.key,continues:!!s.continues,narration:s.narration||'',sfx:s.sfx||'none',model:s.key?$('good').value:$('cheap').value}));
+    scenes=j.scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:Math.round(s.seconds)||6,key:!!s.key,continues:!!s.continues,narration:s.narration||'',
+      sfx:Array.isArray(s.sfx)?s.sfx:(s.sfx&&s.sfx!=='none'?[{fx:s.sfx,at:'cut'}]:[]),transition:s.transition||'cut',text:s.text||'',textStyle:s.textStyle||'none',model:s.key?$('good').value:$('cheap').value}));
+    projTitle=j.title||'';
     applyBudget();
     if($('preset').value==='auto') await directScenes();
     jobs=[]; runP=[]; projFinal=null; projCast=null; showCast(); projId='p'+Date.now().toString(36); $('outPanel').classList.add('hidden');
@@ -607,11 +672,12 @@ function showFinal(url,{warnings=[],costLine='',ids=null}={}){
 // music, ambience and effects for the stitch: the Director's picks from the plan unless you chose your own
 function soundPlan(){
   const pick=(sel,key,dflt)=>{ const v=$(sel).value; return v==='auto'?(projSound&&projSound[key])||dflt:v; };
-  return {music:pick('sndMusic','music','cinematic'),ambience:pick('sndAmb','ambience','none'),sfx:$('sndFx').checked?scenes.map(s=>s.sfx||'none'):[]};
+  return {music:pick('sndMusic','music','cinematic'),ambience:pick('sndAmb','ambience','none'),sfx:$('sndFx').checked?scenes.map(s=>s.sfx||[]):[]};
 }
 async function stitch(ids){
   $('final').textContent='Stitching…';
-  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,title:($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('glitch').checked?'glitch':'clean',sound:soundPlan(),speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined})});
+  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('glitch').checked?'glitch':'clean',sound:soundPlan(),
+    edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined})});
   const j=await r.json(); if(!r.ok){ $('final').textContent=j.error; $('gen').disabled=false; return; }
   const t=setInterval(async()=>{
     let d=null; try{ d=await (await fetch('/api/stitch/'+j.id)).json(); }catch{ return; } // a network blip: just ask again
@@ -700,7 +766,7 @@ $('bibleEnh').onclick=async()=>{
 
 /* ---------------- history (saved on the server, so every device sees it) ---------------- */
 const HKEY='storyHistory', FIELDS=['script','total','aspect','res','style','cheap','good','bible','ttsModel','ttsVoice','ttsTone','budgetAmt','preset','quickLen','quickLook','castInf','sndMusic','sndAmb'];
-let projId=null, projFinal=null, HIST=[], projSound=null;
+let projId=null, projFinal=null, HIST=[], projSound=null, projTitle='';
 const hget=()=>HIST;
 // scene first-frames are big pictures: they stay in memory only (made again if needed)
 const slim=(p)=>({...p,scenes:p.scenes.map(({_frame,...x})=>x)});
@@ -714,6 +780,8 @@ function saveNow(){
     jobs:jobs.map(j=>j?{id:j.id,done:!!j.done,failed:!!j.failed,skipped:!!j.skipped}:null),final:projFinal,cast:projCast};
   HIST=[p,...HIST.filter(x=>x.id!==projId)]; putStory(p); renderHist();
 }
+// "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date
+const ago=ts=>{ const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago'; if(s<86400) return Math.floor(s/3600)+' h ago'; if(s<172800) return 'yesterday'; if(s<604800) return Math.floor(s/86400)+' days ago'; return new Date(ts).toLocaleDateString([],{month:'short',day:'numeric'}); };
 const storyStatus=p=>{ const n=p.scenes.length, d=(p.jobs||[]).filter(j=>j&&j.done&&!j.failed).length; return p.final?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> finished':d?d+'/'+n+' scenes done':n+' scenes planned'; };
 function renderHist(){
   const all=hget();
@@ -728,12 +796,20 @@ function renderHist(){
   }
   // everything else lives in History at the bottom of the page
   const h=all.filter(p=>!showCont||p.id!==cur.id);
-  $('histPanel').classList.toggle('hidden',!h.length&&!diskList.length); $('hist').hidden=!h.length;
-  $('diskWrap').style.marginTop=h.length?'14px':'0';
+  $('histPanel').classList.toggle('hidden',!h.length&&!diskList.length); $('histWrap').hidden=!h.length;
+  $('histN').textContent=h.length?h.length:'';
   if(h.length)
   $('hist').innerHTML=h.map(p=>{
-    const st=storyStatus(p);
-    return `<div class="item" data-id="${p.id}" style="cursor:default"><span class="t" style="flex:1"><b>${esc(p.title)}</b><br><span class="s">${new Date(p.ts).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${st}</span></span><button class="btn" data-a="open" type="button">▶ Continue</button><button class="btn danger" data-a="del" type="button" title="Delete"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>`;
+    const n=p.scenes.length, d=(p.jobs||[]).filter(j=>j&&j.done&&!j.failed).length, bad=(p.jobs||[]).some(j=>j&&j.failed);
+    const [lab,col,icon]=p.final?['Finished','var(--ok)','circle-check']:bad?['Needs a retry','var(--warn)','alert']:d?['In progress','var(--acc)','hourglass']:['Planned','var(--violet)','pen'];
+    const pct=p.final?100:n?Math.round(d/n*100):0;
+    return `<div class="sh-card item" data-id="${p.id}" style="--st:${col}">
+      <div class="sh-t"><b title="${esc(p.title)}">${esc(p.title)}</b>
+        <div class="sh-m"><span class="sh-badge"><svg class=ic aria-hidden=true><use href=#i-${icon}></use></svg>${lab}</span><span>${p.final?n+' scenes':d+' / '+n+' scenes'}</span><span>${ago(p.ts)}</span></div></div>
+      <div class="sh-acts"><button class="btn sh-go" data-a="open" type="button"><svg class=ic aria-hidden=true><use href=#i-play></use></svg> ${p.final?'Open':'Continue'}</button>
+        <button class="sh-x" data-a="del" type="button" aria-label="Delete ${esc(p.title)}" title="Delete"><svg class=ic aria-hidden=true><use href=#i-trash></use></svg></button></div>
+      <div class="sh-bar" aria-hidden="true"><b style="width:${pct}%"></b></div>
+    </div>`;
   }).join('');
   $('hist').querySelectorAll('.item').forEach(el=>{
     el.querySelector('[data-a=open]').onclick=()=>restore(el.dataset.id);
@@ -762,13 +838,24 @@ document.querySelector('.wrap').addEventListener('change',save);
 let diskList=[];
 function renderDisk(){
   $('diskWrap').classList.toggle('hidden',!diskList.length);
-  $('disk').innerHTML=diskList.map(f=>`<div class="item" data-u="${f.url}" style="cursor:default"><span class="t" style="flex:1"><b>${new Date(f.ts).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</b><br><span class="s">${f.clips} scenes${f.narrated?' · narrated':''} · ${(f.size/1048576).toFixed(1)} MB</span></span><button class="btn" data-a="play" type="button">▶ Play</button><a class="btn" href="${f.url}?download=1" style="text-decoration:none"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a></div>`).join('');
-  $('disk').querySelectorAll('.item').forEach(el=>el.querySelector('[data-a=play]').onclick=()=>{
+  $('diskN').textContent=diskList.length?diskList.length:'';
+  // a finished video takes its story's title when the story is still saved
+  const titleOf=(u)=>{ const p=hget().find(x=>x.final&&x.final.url===u); return p?p.title:'Story video'; };
+  $('disk').innerHTML=diskList.map(f=>{ const t=titleOf(f.url);
+    return `<div class="sh-tile item" data-u="${f.url}">
+      <button class="sh-pv" data-a="play" type="button" aria-label="Play ${esc(t)}"><img src="${f.url}/thumb.jpg" alt="" decoding="async" onerror="this.remove()">
+        <span class="sh-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>
+        <span class="sh-cnt">${f.clips} scenes</span></button>
+      <a class="sh-dl" href="${f.url}?download=1" aria-label="Download ${esc(t)}" title="Download"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a>
+      <div class="sh-t"><b title="${esc(t)}">${esc(t)}</b><div class="sh-m"><span>${ago(f.ts)}</span><span>${(f.size/1048576).toFixed(1)} MB</span></div></div>
+    </div>`; }).join('') +
+    `<a class="sh-more" href="/history?kind=story" aria-label="All story videos in History"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>More<small>in History</small></a>`;
+  $('disk').querySelectorAll('.sh-tile').forEach(el=>el.querySelector('[data-a=play]').onclick=()=>{
     showFinal(el.dataset.u);
     $('outPanel').scrollIntoView({behavior:'smooth'});
   });
 }
-fetch('/api/finals').then(r=>r.json()).then(j=>{ diskList=(j.finals||[]).slice(0,2); renderDisk(); renderHist(); }).catch(()=>{});
+fetch('/api/finals').then(r=>r.json()).then(j=>{ diskList=(j.finals||[]).slice(0,4); renderDisk(); renderHist(); }).catch(()=>{});
 // load history from the server; stories saved only in this browser before (old version) are moved up once
 fetch('/api/stories').then(r=>r.json()).then(j=>{
   HIST=j.stories||[];

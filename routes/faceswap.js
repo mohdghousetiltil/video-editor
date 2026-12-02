@@ -234,7 +234,8 @@ module.exports = function swapRoutes(ctx) {
       if (!face) return send(res, 400, { error: "Choose a saved influencer with a picture, or upload a clear face picture." }), true;
       const secs = await mediaDuration(file(b.token));
       // voice: "auto" (match the character, the same voice every time for the same influencer), "female", "male", or "keep" (the original voice)
-      const voiceMode = ["real", "auto", "female", "male", "keep"].includes(b.voice) ? b.voice : "real";
+      // the original video's sound is the default: the finished swap gets the exact original track back, whatever the engine
+      const voiceMode = ["real", "auto", "female", "male", "keep"].includes(b.voice) ? b.voice : "keep";
       const hasSound = await hasAudio(file(b.token)).catch(() => false);
       let voicePlan = null, voiceCost = 0;
       const voiceKey = b.influencer_id && /^[\w-]+$/.test(b.influencer_id) ? "inf:" + b.influencer_id : "pic:" + crypto.createHash("sha1").update(face).digest("hex");
@@ -245,7 +246,7 @@ module.exports = function swapRoutes(ctx) {
       } else if (hasSound && voiceMode !== "keep") {
         const gender = voiceMode === "auto" ? await faceGender(b.influencer_id, face) : voiceMode;
         voicePlan = { mode: "pitch", gender, key: voiceKey, source: file(b.token), seconds: secs };   // the pitch itself is worked out when the clip is ready
-      } else if (hasSound && !E.keepsSound) voicePlan = { mode: "restore", source: file(b.token), seconds: secs }; // Wan returns silence: put the original sound back
+      } else if (hasSound) voicePlan = { mode: "restore", source: file(b.token), seconds: secs }; // the original sound, untouched (Wan returns silence; PixVerse re-encodes it)
       const est = estimate(engine, secs) + voiceCost;
       const lim = spend.videoBlock(est, 0);
       if (lim) return send(res, 429, { error: lim, limit: true }), true;

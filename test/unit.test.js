@@ -435,7 +435,7 @@ test("story sound design: known ambiences and effects, nothing to mix without th
   assert.ok(AMBIENCES.includes("night") && AMBIENCES.includes("rain") && EFFECTS.includes("impact") && EFFECTS.includes("riser"));
   // every source has a fixed length, so ffmpeg 5.1 always finishes (an endless source hung the stitch before)
   for (const k of AMBIENCES) for (const src of AMBIENCE[k](10)) if (/src=/.test(src)) assert.match(src, /d=10/, k);
-  for (const k of EFFECTS) assert.match(SFX[k][0], /d=[\d.]+/, k);
+  for (const k of Object.keys(SFX)) assert.match(SFX[k][0], /d=[\d.]+/, k); // the synthesised ones (the recorded ones are files)
   let called = false;
   assert.strictEqual(await mixStory(async () => { called = true; }, ".", { input: "a.mp4", output: "b.mp4", total: 10, music: "none", ambience: "none", cues: [] }), false);
   assert.strictEqual(called, false);
@@ -601,10 +601,10 @@ test("face swap voice: the same voice, pitch moved for the character; free and a
 test("copy motion keeps the driving clip's own sound, image prompts carry the picture craft", () => {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
   assert.match(src, /keepDriverSound/); assert.match(src, /muxDriverSound\(id, job\)/);
-  const { imageCraft, PHOTO_CRAFT, STYLIZED_CRAFT } = require("../lib/themes");
-  assert.equal(imageCraft("realistic live-action video, natural skin texture"), " " + PHOTO_CRAFT);
-  assert.equal(imageCraft("high-end 3D animated feature film"), " " + STYLIZED_CRAFT);
-  assert.equal(imageCraft(""), " " + PHOTO_CRAFT);
+  const { imageCraft, PHOTO_CRAFT, STYLIZED_CRAFT, APPEAL_SHORT } = require("../lib/themes"); // every picture also asks for good-looking people
+  assert.equal(imageCraft("realistic live-action video, natural skin texture"), " " + PHOTO_CRAFT + APPEAL_SHORT);
+  assert.equal(imageCraft("high-end 3D animated feature film"), " " + STYLIZED_CRAFT + APPEAL_SHORT);
+  assert.equal(imageCraft(""), " " + PHOTO_CRAFT + APPEAL_SHORT);
 });
 
 test("face swap real voice: a woman's pool for a woman, a man's for a man, random each time, priced per minute", () => {
@@ -640,4 +640,41 @@ test("password screen: signed cookie, wrong-password pause, safe return address"
   assert.match(a.signInCookies({ headers: { "x-forwarded-proto": "https" }, socket: {} })[0], /; Secure$/);
   assert.equal(safeNext("/story?x=1"), "/story?x=1");
   for (const bad of ["//evil.com", "https://evil.com", "/\\evil.com", "/login", "/auth/logout", null, 5]) assert.equal(safeNext(bad), "/", String(bad));
+});
+
+// ---------- the Orchestrator (lib/orchestrator.js) + the recorded effects (lib/sound.js) ----------
+test("orchestrator: plans are checked against what the stitcher can do; effects land where the plan says", () => {
+  const orch = require("../lib/orchestrator");
+  const { EFFECTS, EFFECT_HELP, REC } = require("../lib/sound");
+  assert.ok(EFFECTS.length >= 35 && EFFECTS.includes("footsteps-wood") && EFFECTS.includes("glass-shatter") && EFFECTS.includes("impact"), "recorded + synthesised effects");
+  assert.match(EFFECT_HELP, /door-knock \(knocking on a door\)/);
+  const fs = require("fs"), path = require("path");
+  for (const k of Object.keys(REC)) for (let t = 0; t < 5; t++) assert.ok(fs.existsSync(path.join(__dirname, "..", "assets", "sfx", "impact", `${REC[k][0]}_00${t}.ogg`)), k + " take " + t);
+  const plan = orch.validate({ title: "  The   Night Shift  ", sound: { music: "suspense", ambience: "lava" }, scenes: [
+    { transition: "whip", textStyle: "title", text: "the rule", sfx: [{ fx: "riser", at: "end" }, { fx: "nope" }, { fx: "glass-shatter", at: "soon" }, { fx: "impact" }] },
+    { transition: "glitch", textStyle: "caption", text: "" , sfx: "impact" },
+    { transition: "glitch", textStyle: "weird", text: "x", sfx: [] },
+    { transition: "zoom" },
+  ] }, { effects: EFFECTS, moods: ["suspense"], ambiences: ["night"] });
+  assert.equal(plan.title, "The Night Shift");
+  assert.deepEqual(plan.sound, { music: "suspense", ambience: "none" });
+  assert.deepEqual(plan.scenes.map((s) => s.transition), ["cut", "glitch", "cut", "zoom"], "first scene cut/fade only, no special transition twice in a row");
+  assert.deepEqual(plan.scenes[0].sfx, [{ fx: "riser", at: "end" }, { fx: "glass-shatter", at: "cut" }], "unknown effects dropped, at most 2");
+  assert.deepEqual(plan.scenes[1].sfx, [{ fx: "impact", at: "cut" }], "an old single name still works");
+  assert.equal(plan.scenes[1].textStyle, "none", "no words, no text");
+  assert.equal(plan.scenes[2].textStyle, "none");
+  const cues = orch.cueTimes([[{ fx: "riser", at: "end" }, { fx: "punch", at: "mid" }], "impact", "none"], [0, 4, 8], [4, 4, 4]);
+  assert.deepEqual(cues.map((c) => [c.fx, +c.t.toFixed(2)]), [["riser", 3.65], ["punch", 2], ["impact", 4]]);
+});
+
+test("orchestrator: the compact answer (short keys, defaults left out) becomes the full plan", () => {
+  const orch = require("../lib/orchestrator");
+  const p = orch.expand({ title: "T", bible: "B", music: "suspense", amb: "night", sc: [
+    { h: "a", p: "pp", s: 4, v: "vv", k: 1, tr: "fade", ts: "title", tx: "HI", fx: ["riser@end", "impact"] }, { h: "b", p: "q", s: 5, v: "w", c: 1 }] });
+  assert.deepEqual(p.sound, { music: "suspense", ambience: "night" });
+  assert.deepEqual(p.scenes[0], { title: "a", prompt: "pp", seconds: 4, narration: "vv", key: true, continues: false, transition: "fade", textStyle: "title", text: "HI", sfx: [{ fx: "riser", at: "end" }, { fx: "impact", at: "cut" }] });
+  assert.deepEqual(p.scenes[1], { title: "b", prompt: "q", seconds: 5, narration: "w", key: false, continues: true, transition: "cut", textStyle: "none", text: "", sfx: [] });
+  const full = { title: "x", scenes: [{ prompt: "p" }] };
+  assert.strictEqual(orch.expand(full), full, "a full-shape answer passes through");
+  assert.ok(orch.brief({ effects: ["a", "b"], moods: ["m"], ambiences: ["n"] }).length < 2600, "the brief stays short (it is paid on every plan)");
 });

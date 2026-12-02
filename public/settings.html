@@ -84,6 +84,7 @@
   <div class="panel">
     <h2><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Director (Auto)</h2>
     <div class="grid">
+      <label>Orchestrator (plans the whole video: script, scenes, music, effects, transitions, titles)<select id="orchestratorModel"></select></label>
       <label>Director's brain (reads every model and plans each job)<select id="directorModel"></select></label>
     </div>
     <p class="meta">Default budget per job for <svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Auto.</p>
@@ -143,7 +144,7 @@ let S = null;
 $('signOut').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
 function paint() {
   document.querySelectorAll('.prov').forEach((b) => b.classList.toggle('on', b.dataset.p === S.provider));
-  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'monthlyCap', 'dailyVideoCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
+  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
   $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once this month reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
@@ -179,7 +180,7 @@ async function save(patch) {
 }
 fetch('/api/settings').then((r) => r.json()).then((j) => {
   S = j.settings;
-  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel']) $(k).innerHTML = j.choices[k].map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('');
+  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel']) $(k).innerHTML = j.choices[k].map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('');
   paint();
 });
 fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
@@ -194,7 +195,7 @@ fetch('/api/spend').then((r) => r.json()).then((j) => {
 fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent = `Render queue: ${q.active} running, ${q.waiting} waiting (${q.slots} at a time).`; }).catch(() => {});
 document.querySelectorAll('.prov').forEach((b) => b.onclick = () => save({ provider: b.dataset.p }));
 document.querySelectorAll('[data-db]').forEach((el) => el.addEventListener('change', () => save({ directorBudget: { [el.dataset.db]: parseFloat(el.value) || 0 } })));
-for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
+for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
 for (const k of ['monthlyCap', 'dailyVideoCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
