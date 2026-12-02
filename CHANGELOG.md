@@ -3,6 +3,12 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014611
+- Single clip: the Orchestrator writes the whole prompt in the background from your idea, the chosen Look, the
+  character and the camera choice (one cohesive prompt instead of long rule blocks glued on). Your subject and action
+  stay exactly as written. About $0.0015 and a few seconds per clip; the finished prompt is kept in History. Falls back
+  to the old prompt if it fails. Story scenes are already written by the Orchestrator and are left as they are.
+
 ## 0.0.014610
 - Sound effects: 107 popular, general effects (whooshes, booms, risers, braams, pops, dings, notifications, camera
   shutter, typing, cash register, crowd gasps and cheers, applause, footsteps, doors, phones, sirens, thunder, rain,

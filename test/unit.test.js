@@ -682,3 +682,16 @@ test("orchestrator: the compact answer (short keys, defaults left out) becomes t
   assert.strictEqual(orch.expand(full), full, "a full-shape answer passes through");
   assert.ok(orch.brief({ effects: ["a", "b"], moods: ["m"], ambiences: ["n"] }).length < 2600, "the brief stays short (it is paid on every plan)");
 });
+
+test("orchestrator composer: Single clip prompts are written from the idea, the Look, the character and the camera", () => {
+  const orch = require("../lib/orchestrator");
+  const req = orch.composeRequest({ idea: "a girl opens a box", look: "warm 3D animation", character: "Mira, 9, red raincoat", camera: "locked", aspect: "9:16", seconds: 6 });
+  assert.match(req, /^IDEA: a girl opens a box\nLOOK: warm 3D animation\nMAIN CHARACTER: Mira, 9, red raincoat\nCAMERA: FIXED\nFRAME: 9:16, 6 seconds$/);
+  assert.match(orch.composeRequest({ idea: "x", camera: "look" }), /CAMERA: MOVING/);
+  assert.match(orch.composeRequest({ idea: "x" }), /LOOK: none chosen/);
+  assert.match(orch.COMPOSE_SYS, /KEEP: exactly what the idea says happens/);
+  assert.ok(orch.COMPOSE_SYS.length < 2600, "the composer's instructions stay short (paid on every clip)");
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+  assert.ok(src.includes('pageFeature(req) === "Single clips" && b.compose !== false'), "Single clip only; Story scenes are already written by the Orchestrator");
+  assert.ok(src.includes("(directed || b.prompt.trim())"), "the directed prompt replaces the raw idea, with a fallback");
+});

@@ -209,6 +209,24 @@ const auth = createAuth({ password: process.env.APP_PASSWORD, user: process.env.
 const OPEN_FILES = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png)$/;
 if (!UNLOCKED) console.error("PROXY_KEY is not set but PUBLIC_URL is: the API is locked. Set PROXY_KEY (same value as in Cloudflare).");
 // Paid endpoints are refused once the monthly cap (Settings) is reached.
+// Orchestrator prompt composer for Single clip (see lib/orchestrator.js): the same request is composed once (cache)
+const orch = require("./lib/orchestrator");
+const composed = new Map();
+async function composePrompt(input) {
+  const key = crypto.createHash("sha1").update(JSON.stringify(input)).digest("hex");
+  if (composed.has(key)) return composed.get(key);
+  const model = settings.get().orchestratorModel || "openai/gpt-5.6-luna-pro";
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
+    body: JSON.stringify({ model, max_tokens: 700, reasoning: { effort: "none" }, messages: [{ role: "system", content: orch.COMPOSE_SYS }, { role: "user", content: orch.composeRequest(input) }] }),
+    signal: AbortSignal.timeout(25000) }, { retries: 1 });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || "compose failed " + r.status);
+  logSpend("Orchestrator (prompt)", j.usage?.cost, model);
+  const out = String(j.choices?.[0]?.message?.content || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 1600);
+  if (out.length < 60) throw new Error("composer returned too little");
+  composed.set(key, out); if (composed.size > 300) composed.delete(composed.keys().next().value);
+  return out;
+}
 const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
@@ -460,7 +478,17 @@ const server = http.createServer(async (req, res) => {
       const st = settings.get();
       const theme = b.no_theme ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme ? "" : typeof b.character === "string" ? b.character : st.character;
-      const extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
+      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
+      // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
+      // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
+      // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
+      let directed = null;
+      if (!MODELS[model]?.bare && pageFeature(req) === "Single clips" && b.compose !== false && !hing.isHinglish(req)) {
+        try {
+          directed = await composePrompt({ idea: b.prompt.trim(), look: theme ? theme.style : "", character: charDesc || "", camera: cameraMode(b), aspect: b.aspect_ratio, seconds: b.duration || null });
+          extra = qualityText({ booster: false, negative: b.negative }); // only the user's own "never show" list is added
+        } catch (e) { console.error("orchestrator compose:", e.message); }
+      }
       // Hinglish mode: a clip with sound needs a model that can speak Hindi (Story clips are silent: narration is a separate voice)
       // Where nothing else speaks (Single clip, UGC, or a Story with its narration off) the clip itself has to speak Hindi
       const mustTalk = hing.isHinglish(req) && b.speech === true;
@@ -470,7 +498,7 @@ const server = http.createServer(async (req, res) => {
       }
       const hingSpeech = hing.isHinglish(req) && b.generate_audio !== false && !!(live && live.audio);
       if (hingSpeech && !hing.hindiSpeech(model)) return send(res, 400, { error: `${live.name || model} can't speak Hindi / Hinglish. Pick a Google Veo model, or turn the sound off.` });
-      const body = { model, prompt: b.prompt.trim() + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
+      const body = { model, prompt: (directed || b.prompt.trim()) + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
       if (b.duration) body.duration = Number(b.duration);
@@ -591,10 +619,10 @@ const server = http.createServer(async (req, res) => {
       // Copy motion: the provider only sees the silent copy of the driving clip; its own sound is put back when the result is ready
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
-      history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
+      history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(b) } });
       if (theme) history.put(j.id, { theme: theme.name });
-      return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null });
+      return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed });
     }
 
     // ---- Motion page: upload a driving video, prepare it, and manage the public link ----
