@@ -127,6 +127,11 @@
     <p class="meta" id="queue" style="margin-top:10px"></p>
     <div style="margin-top:10px"><button class="btn" id="screenCheck" type="button">Show screen numbers</button> <span class="meta" id="screenMsg">For support: shows where the app ends on your screen.</span></div>
   </div>
+  <div class="panel">
+    <h2>Account</h2>
+    <div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn" id="signOut" type="button"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Sign out</button>
+      <span class="meta">You stay signed in for 30 days on this device. Sign out on a shared device.</span></div>
+  </div>
   <div class="saved"><span id="saved"><svg class=ic aria-hidden=true><use href=#i-check></use></svg> Saved</span></div>
 </div>
 <script src="/app.js"></script>
@@ -134,6 +139,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = null;
+// Sign out is a button, not a link: this page prefetches links, and prefetching /auth/logout would sign you out
+$('signOut').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
 function paint() {
   document.querySelectorAll('.prov').forEach((b) => b.classList.toggle('on', b.dataset.p === S.provider));
   for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'monthlyCap', 'dailyVideoCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];

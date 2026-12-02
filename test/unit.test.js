@@ -262,15 +262,18 @@ const { enhanceFilter } = require("../lib/enhance");
 
 test("looks: the built-in looks, old theme ids map over, look + character text, quality text", () => {
   const t = createThemes();
-  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "disney", "pixar", "anime", "brainrot"]);
+  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "retro35", "luxury", "indie", "pixar"]);
+  assert.equal(PRESETS.length, 20); assert.equal(new Set(PRESETS.map((x) => x.group)).size, 5); // the master Look library: 20 looks in 5 groups
   assert.ok(PRESETS.length >= 19 && new Set(PRESETS.map((x) => x.id)).size === PRESETS.length, "the learned looks are there, ids are unique");
-  for (const x of PRESETS) { assert.ok(x.style && x.lighting && x.camera && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
-  assert.match(themeText(PRESETS.find((x) => x.id === "horror"), ""), /avoids: .*gore/);
+  for (const x of PRESETS) { assert.ok(x.style && x.desc && x.group && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
+  assert.match(themeText(PRESETS.find((x) => x.id === "horror"), ""), /Avoid .*gore/);
+  assert.doesNotMatch(themeText(t.get("real"), ""), /\.\./); // the look's own full stop is not doubled
+  for (const id of ["disney", "toon3d", "securitycam", "estate"]) assert.ok(t.get(id), id + " (an old look) maps to a new one");
   assert.equal(t.get("p-3dstory").id, "pixar"); // saved settings from the old themes keep working
   assert.equal(t.get("nope"), null);
   for (const x of PRESETS) assert.doesNotMatch(x.style, /disney|pixar/i); // brand names stay out of prompts
   const txt = themeText(t.get("pixar"), "A traveller with curly black hair");
-  assert.match(txt, /Style: high-end 3D animated/);
+  assert.match(txt, /Style: Transform the scene into a beautifully rendered, high-quality stylized 3D animated/);
   assert.match(txt, /exactly as described.*curly black hair/);
   assert.match(themeText(null, "Only a character"), /Only a character/); // character works without a look
   assert.equal(themeText(null), "");
@@ -418,9 +421,13 @@ test("story narration always fits its scene: speed-up, then slow-down, then hold
 
 test("looks keep a steady camera and every clip gets the motion rule", () => {
   const { LOOKS, MOTION_RULE } = require("../lib/themes");
-  for (const l of LOOKS) assert.doesNotMatch(l.camera, /zoom|pan|push-in|sweeping|handheld|dynamic/i, l.id);
+  // the master Look prompts describe camera style themselves (tracking, handheld...); the motion rule still holds the camera unless the scene asks
+  for (const l of LOOKS) assert.ok(!l.camera || !/zoom|pan|push-in|sweeping|handheld|dynamic/i.test(l.camera), l.id);
   assert.match(MOTION_RULE, /one fixed angle/); assert.match(MOTION_RULE, /background/);
-  assert.match(require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8"), /letterboxing\." \+\s*\/\/[^\n]*\n\s*MOTION_RULE;/);
+  const srv = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+  // the Camera switch next to the Look: "locked" adds the motion rule to every clip, "look" leaves the camera to the look
+  assert.ok(srv.includes('(cameraMode(b) === "locked" ? MOTION_RULE : "");'), "the motion rule follows the Camera switch");
+  assert.ok(srv.includes('settings.get().camera === "look" ? "look" : "locked"'), "locked is the default");
 });
 
 test("story sound design: known ambiences and effects, nothing to mix without them", async () => {
@@ -468,7 +475,7 @@ test("video limits: daily and weekly, counted in the user's time zone, videos on
 
 test("every page runs inside the shell: studio.js on each page, the shell holds the music, safe areas come from variables", () => {
   const fs = require("fs"), path = require("path"), pub = path.join(__dirname, "..", "public");
-  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html");
+  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html" && f !== "login.html"); // the password screen stands alone, before the shell
   assert.ok(pages.length >= 10);
   for (const p of pages) assert.match(fs.readFileSync(path.join(pub, p), "utf8"), /<script src="\/studio\.js"/, p + " must load studio.js (it sends the page into the shell)");
   const shell = fs.readFileSync(path.join(pub, "shell.html"), "utf8");
@@ -608,4 +615,29 @@ test("face swap real voice: a woman's pool for a woman, a man's for a man, rando
   assert.equal(voiceCostFor(60), 0.3); assert.equal(voiceCostFor(4), 0.02);
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "routes", "faceswap.js"), "utf8");
   assert.match(src, /fal-ai\/elevenlabs\/voice-changer/); assert.match(src, /voiceMode === "real"/);
+});
+
+// ---------- password screen (lib/auth.js; functions/_middleware.js uses the same token format) ----------
+test("password screen: signed cookie, wrong-password pause, safe return address", () => {
+  const { createAuth, safeNext } = require("../lib/auth");
+  const a = createAuth({ password: "pw1" });
+  const t = a.issue();
+  assert.ok(a.valid(t));
+  assert.ok(!a.valid(t.slice(0, -1) + (t.endsWith("0") ? "1" : "0")), "a changed signature is refused");
+  assert.ok(!a.valid(a.issue(Date.now() - 31 * 86400000)), "older than 30 days is refused");
+  assert.ok(!createAuth({ password: "pw2" }).valid(t), "a new password signs everyone out");
+  assert.equal(a.check("1.1.1.1", "pw1").ok, true);
+  let r; for (let i = 0; i < 8; i++) r = a.check("2.2.2.2", "nope");
+  assert.equal(r.status, 401);
+  assert.equal(a.check("2.2.2.2", "pw1").status, 429, "too many wrong tries pauses that address, even with the right password");
+  assert.equal(a.check("3.3.3.3", "pw1").ok, true, "other addresses are not affected");
+  assert.ok(a.authed({ headers: { cookie: "x=1; vd0_auth=" + t } }));
+  assert.ok(!a.authed({ headers: { cookie: "vd0_auth=nope" } }));
+  assert.ok(a.authed({ headers: { authorization: "Basic " + Buffer.from("admin:pw1").toString("base64") } }), "the old browser login still works for scripts");
+  assert.ok(createAuth({ password: "" }).authed({ headers: {} }), "no password set = open");
+  assert.match(a.signInCookies({ headers: {}, socket: {} })[0], /^vd0_auth=\d+\.[a-f0-9]{64}; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax$/);
+  assert.match(a.signInCookies({ headers: {}, socket: {} })[1], /^vd0_intro=1; .*Max-Age=300/);
+  assert.match(a.signInCookies({ headers: { "x-forwarded-proto": "https" }, socket: {} })[0], /; Secure$/);
+  assert.equal(safeNext("/story?x=1"), "/story?x=1");
+  for (const bad of ["//evil.com", "https://evil.com", "/\\evil.com", "/login", "/auth/logout", null, 5]) assert.equal(safeNext(bad), "/", String(bad));
 });

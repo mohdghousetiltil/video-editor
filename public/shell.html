@@ -12,6 +12,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#05060d">
 <meta name="apple-mobile-web-app-title" content="VD0">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@600;700&display=swap">
 <title>VD0</title>
 <style>
   /* The shell: one page that never reloads. It owns the music (so it keeps playing between pages) and shows every
@@ -31,6 +33,39 @@
   /* measures the safe areas (notch, home bar): a frame may not be given them, so the pages ask for these numbers */
   #probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  /* Entry screen: plays once per browser session, right after login, in the app's HUD look. Tap to skip. */
+  #intro{--acc:#00e5ff;--pink:#ff2e93;--violet:#8b5cff;--text:#e8f1ff;--mute:#8793b8;--line2:#2b3768;
+    position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#000;overflow:hidden;cursor:pointer;
+    font-family:Rajdhani,Inter,system-ui,sans-serif;color:var(--text)}
+  #intro::before{content:"";position:absolute;left:-50%;right:-50%;bottom:-10%;height:60%;transform:perspective(420px) rotateX(62deg);transform-origin:bottom;
+    background:linear-gradient(rgba(0,229,255,.45) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(0,229,255,.45) 1px,transparent 1px) 0 0/44px 44px;
+    -webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);opacity:0;animation:inFade .8s ease .1s forwards,gridRun 1.2s linear infinite}
+  #intro::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
+  #intro .sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,var(--acc),var(--pink),transparent);
+    box-shadow:0 0 18px var(--acc);opacity:.8;animation:sweep 1.6s cubic-bezier(.5,0,.5,1) .15s both}
+  #intro .hud{position:relative;padding:34px 40px 28px;display:flex;flex-direction:column;align-items:center;gap:18px;opacity:0;animation:inFade .3s ease .2s forwards}
+  #intro .hud i{position:absolute;width:18px;height:18px;border:2px solid var(--acc);filter:drop-shadow(0 0 6px var(--acc));animation:corner .6s cubic-bezier(.2,1,.3,1) .2s both}
+  #intro .hud i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0;--dx:-14px;--dy:-14px}
+  #intro .hud i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0;--dx:14px;--dy:-14px}
+  #intro .hud i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0;--dx:-14px;--dy:14px}
+  #intro .hud i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0;--dx:14px;--dy:14px;border-color:var(--pink);filter:drop-shadow(0 0 6px var(--pink))}
+  #intro .brand{font:800 54px/1 Orbitron,Rajdhani,system-ui,sans-serif;letter-spacing:.16em;padding-left:.16em;animation:glitch .7s steps(1) .35s both}
+  #intro .brand em{font-style:normal;color:var(--acc);text-shadow:0 0 14px rgba(0,229,255,.9),0 0 34px rgba(0,229,255,.5)}
+  #intro .bar{width:220px;height:8px;padding:2px;border:1px solid var(--line2);clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,6px 100%,0 calc(100% - 6px))}
+  #intro .bar b{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--acc) 0 9px,transparent 9px 11px);box-shadow:0 0 10px var(--acc)}
+  #intro .row{width:220px;display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+  #intro .row .st{color:var(--acc);text-shadow:0 0 8px rgba(0,229,255,.6)}
+  #intro .row .st.ok{color:#39ff9c;text-shadow:0 0 8px rgba(57,255,156,.6)}
+  #intro .row .pc{font:700 12px Orbitron,system-ui,sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--text)}
+  #intro.out{animation:introOut .55s cubic-bezier(.7,0,.2,1) forwards}
+  @keyframes inFade{to{opacity:1}}
+  @keyframes gridRun{to{background-position:0 44px,0 44px}}
+  @keyframes sweep{from{transform:translateY(0)}to{transform:translateY(100vh)}}
+  @keyframes corner{from{opacity:0;transform:translate(var(--dx),var(--dy))}to{opacity:1;transform:none}}
+  @keyframes glitch{0%{opacity:0}10%{opacity:1;transform:translateX(-6px);text-shadow:3px 0 var(--pink),-3px 0 var(--acc)}25%{opacity:.3}
+    35%{opacity:1;transform:translateX(4px);text-shadow:-2px 0 var(--pink),2px 0 var(--acc)}55%{transform:none;text-shadow:1px 0 var(--pink)}70%,100%{opacity:1;transform:none;text-shadow:none}}
+  @keyframes introOut{0%{opacity:1;clip-path:inset(0 0 0 0)}60%{opacity:1;clip-path:inset(49.5% 0 49.5% 0);filter:brightness(2)}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
+  @media (prefers-reduced-motion:reduce){#intro,#intro *,#intro::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 </style>
 <script>
   // published to the pages inside the frame (same origin): the safe-area numbers, and where they report their address
@@ -38,6 +73,40 @@
 </script>
 </head>
 <body data-shell>
+<div id="intro" aria-hidden="true"><div class="sweep"></div>
+  <div class="hud"><i></i><i></i><i></i><i></i>
+    <div class="brand">VD<em>0</em></div>
+    <div class="bar"><b></b></div>
+    <div class="row"><span class="st">Access granted</span><span class="pc">000</span></div>
+  </div>
+</div>
+<script>
+  // The entry screen plays right after the password: the password screen (/login) sets a short-lived vd0_intro cookie on a
+  // right password, and the entry screen plays once for it and clears it (not on reloads, new tabs or later visits). Tap to skip.
+  // It never plays together with the hourly home-screen boot screen (app.js, inside the frame): playing counts as that
+  // hour's boot, so the boot screen skips and its hour starts from now. This runs before the frame exists, so the boot
+  // screen always sees it.
+  (function () {
+    var el = document.getElementById('intro');
+    if (!/(?:^|;\s*)vd0_intro=1/.test(document.cookie)) return el.remove();
+    document.cookie = 'vd0_intro=; path=/; max-age=0; SameSite=Lax';
+    try { localStorage.setItem('egBootAt', String(Date.now())); } catch (e) {}
+    var bar = el.querySelector('.bar b'), pc = el.querySelector('.pc'), st = el.querySelector('.st'), done = false;
+    var fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, T = fast ? 400 : 1700, t0 = 0;
+    function out() { if (done) return; done = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 600); }
+    function tick(now) {
+      if (done) return;
+      if (!t0) t0 = now + (fast ? 0 : 350);
+      var k = Math.max(0, Math.min(1, (now - t0) / T)), e = 1 - Math.pow(1 - k, 3), n = Math.round(e * 100);
+      bar.style.width = n + '%'; pc.textContent = ('00' + n).slice(-3);
+      st.textContent = n >= 100 ? 'Ready' : n >= 35 ? 'Loading studio' : 'Access granted';
+      st.classList.toggle('ok', n >= 100);
+      if (k < 1) requestAnimationFrame(tick); else setTimeout(out, 280);
+    }
+    requestAnimationFrame(tick);
+    el.addEventListener('click', out);
+  })();
+</script>
 <div id="probe"></div>
 <div id="vp" aria-hidden="true"></div>
 <div id="vh" aria-hidden="true"></div><div id="lvh" aria-hidden="true"></div><div id="dvh" aria-hidden="true"></div>

@@ -25,7 +25,7 @@ const providers = require("./lib/providers");
 const { fetchLink } = require("./lib/fetchlink");
 const director = require("./lib/director");
 const directorCache = new Map(); // same request within 10 minutes = same plan
-const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE } = require("./lib/themes");
+const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, CONTINUITY } = require("./lib/themes");
 const hing = require("./lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
 
 // Tiny .env loader (first, so every setting below can come from .env)
@@ -201,7 +201,12 @@ const textModelFor = (req) => (hing.isHinglish(req) ? settings.get().directorMod
 // its address spend your OpenRouter credit, so then every /api call is refused until PROXY_KEY is set.
 const PROXY_KEY = (process.env.PROXY_KEY || "").trim().replace(/^["']|["']$/g, "");
 const UNLOCKED = !!PROXY_KEY || !PUBLIC_URL_RAW() || process.env.ALLOW_OPEN === "1";
+const cameraMode = (b) => (b && (b.camera === "locked" || b.camera === "look") ? b.camera : settings.get().camera === "look" ? "look" : "locked");
 function PUBLIC_URL_RAW() { return (process.env.PUBLIC_URL || "").trim(); }
+// Password screen (APP_PASSWORD): /login page, /auth/login and /auth/logout; see lib/auth.js
+const { createAuth, safeNext } = require("./lib/auth");
+const auth = createAuth({ password: process.env.APP_PASSWORD, user: process.env.APP_USER, secret: process.env.AUTH_SECRET });
+const OPEN_FILES = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png)$/;
 if (!UNLOCKED) console.error("PROXY_KEY is not set but PUBLIC_URL is: the API is locked. Set PROXY_KEY (same value as in Cloudflare).");
 // Paid endpoints are refused once the monthly cap (Settings) is reached.
 const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
@@ -395,6 +400,28 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/healthz") return send(res, 200, { ok: true }); // Railway health check (no key needed)
     // When PROXY_KEY is set, only the Cloudflare proxy (which adds this header) may use the backend.
     if (PROXY_KEY && String(req.headers["x-proxy-key"] || "").trim() !== PROXY_KEY) { res.writeHead(401); return res.end("Unauthorized"); }
+    // Password screen for the server itself. Skipped behind the proxy: there PROXY_KEY already proved the request passed
+    // Cloudflare's own password screen (functions/_middleware.js). The login page, manifest and app icons stay open.
+    // no password set: the password screen and sign-out just lead into the app
+    if (!auth.on && /^\/(login(\.html)?|auth\/(login|logout))$/.test(url.pathname) && req.method === "GET") { res.writeHead(302, { Location: "/" }); return res.end(); }
+    if (auth.on && !PROXY_KEY) {
+      if (url.pathname === "/auth/login" && req.method === "POST") {
+        const ip = req.socket.remoteAddress || "?", body = (await readBody(req, 4096).catch(() => null)) || {};
+        const r = auth.check(ip, body.password);
+        if (!r.ok) { await new Promise((ok) => setTimeout(ok, 400)); return send(res, r.status, { error: r.error }); } // a small pause slows guessing
+        res.setHeader("Set-Cookie", auth.signInCookies(req));
+        return send(res, 200, { ok: true, next: safeNext(body.next) });
+      }
+      if (url.pathname === "/auth/logout") { res.writeHead(302, { "Set-Cookie": auth.signOutCookies(req), Location: "/login", "Cache-Control": "no-store" }); return res.end(); }
+      if (url.pathname === "/login" && auth.authed(req)) { res.writeHead(302, { Location: safeNext(url.searchParams.get("next")) }); return res.end(); }
+      if (!OPEN_FILES.test(url.pathname) && !auth.authed(req)) {
+        // a page (or the shell) goes to the password screen and comes back after; everything else just gets 401
+        if (req.method === "GET" && /text\/html/.test(req.headers.accept || "") && !url.pathname.startsWith("/api/")) {
+          res.writeHead(302, { Location: "/login" + (url.pathname === "/" ? "" : "?next=" + encodeURIComponent(url.pathname + url.search)), "Cache-Control": "no-store" }); return res.end();
+        }
+        return send(res, 401, { error: "Signed out. Open the app again and enter the password.", signedOut: true });
+      }
+    }
     if (!UNLOCKED && url.pathname.startsWith("/api/")) return send(res, 503, { error: "This server is public (PUBLIC_URL is set) but PROXY_KEY isn't, so the API is locked to protect your credit. Set PROXY_KEY on the server and in Cloudflare." });
     if (req.method === "POST" && PAID.test(url.pathname)) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
@@ -425,14 +452,15 @@ const server = http.createServer(async (req, res) => {
       const ar = String(b.aspect_ratio || "");
       const frameRule = " Framing: one single continuous full-frame shot" + (ar ? ` composed for ${ar}${ar === "9:16" ? " vertical" : ""}` : "") +
         ". No split screen, no comic panels, no collage, no grid, no picture-in-picture, no borders or letterboxing." +
-        // stop random camera moves and a busy background: one fixed angle, and only the characters move
-        MOTION_RULE;
-      // The chosen look (Real, Disney, Pixar, Anime, Brain rot) and the character description go into every prompt.
+        // Camera choice (next to the Look): "locked" stops random camera moves and a busy background (one fixed angle, only
+        // the characters move); "look" leaves the camera to the chosen look's own style. A page may pass camera to override once.
+        (cameraMode(b) === "locked" ? MOTION_RULE : "");
+      // The chosen look (one of the 20 in lib/themes.js) and the character description go into every prompt.
       // A page can pass theme_id to use a look once, or no_theme to skip both (e.g. copying a real video's motion).
       const st = settings.get();
       const theme = b.no_theme ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme ? "" : typeof b.character === "string" ? b.character : st.character;
-      const extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative });
+      const extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + CONTINUITY;
       // Hinglish mode: a clip with sound needs a model that can speak Hindi (Story clips are silent: narration is a separate voice)
       // Where nothing else speaks (Single clip, UGC, or a Story with its narration off) the clip itself has to speak Hindi
       const mustTalk = hing.isHinglish(req) && b.speech === true;

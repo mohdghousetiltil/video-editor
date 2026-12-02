@@ -620,6 +620,26 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .look-arrow.prev .ic{transform:scaleX(-1)}
 @media(hover:none){.look-arrow{display:none}}
 .look-lbl{font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+/* Camera choice under the Look carousel: two option cards (Fixed shot / Moving shot) */
+.look-cam{margin:8px 0 12px}
+.lcam-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.lcam-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lcam-opt{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:flex;align-items:center;gap:11px;min-height:64px;padding:10px 34px 10px 10px;
+  border:1px solid var(--line2);background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));color:var(--mute);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
+.lcam-ic{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line2);color:var(--mute);transition:inherit;
+  clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%)}
+.lcam-ic .ic{width:18px;height:18px;margin:0}
+.lcam-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.lcam-tx b{font-family:var(--font-ui);font-size:14.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text)}
+.lcam-tx small{font-size:12.5px;line-height:1.3;color:var(--mute)}
+.lcam-dot{position:absolute;right:12px;top:12px;width:12px;height:12px;border:1.5px solid var(--line2);border-radius:50%;transition:inherit}
+.lcam-opt:hover{border-color:rgba(0,229,255,.45);background:linear-gradient(180deg,rgba(0,229,255,.06),rgba(8,10,22,.95))}
+.lcam-opt:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.lcam-opt.sel{border-color:var(--acc);background:linear-gradient(180deg,rgba(0,229,255,.12),rgba(139,92,255,.06));box-shadow:inset 0 0 22px -10px rgba(0,229,255,.9)}
+.lcam-opt.sel .lcam-ic{color:#03101a;border-color:transparent;background:linear-gradient(135deg,var(--acc),var(--violet));filter:drop-shadow(0 0 8px rgba(0,229,255,.6))}
+.lcam-opt.sel .lcam-dot{border-color:var(--acc);background:radial-gradient(circle,var(--acc) 0 3px,transparent 3.5px);box-shadow:0 0 8px rgba(0,229,255,.7)}
+@media(max-width:420px){.lcam-opts{grid-template-columns:1fr;gap:8px}.lcam-opt{min-height:56px}}
 .look-char-btn{all:unset;cursor:pointer;font-size:14px;color:var(--text);padding:4px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .look-char-btn:hover,.look-char-btn:focus-visible{color:var(--acc)}
 .look-char textarea{min-height:70px;width:100%}

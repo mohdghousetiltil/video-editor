@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014606';
+  const VERSION = '0.0.014607';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -534,7 +534,7 @@
       so && so.addEventListener ? so.addEventListener('change', onTurn) : addEventListener('orientationchange', onTurn);
     }
     if (standalone && eggsOn()) {
-      // at most once an hour
+      // at most once an hour; the login entry screen (shell.html) counts as one, so the two never play together
       const HOUR = 3600000, now = Date.now();
       let last = 0; try { last = Number(localStorage.getItem('egBootAt')) || 0; } catch {}
       if (now - last >= HOUR) {

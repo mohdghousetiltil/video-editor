@@ -3,6 +3,17 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014607
+- Password screen: VD0 opens with its own sign-in page in the app's look (instead of the browser's grey prompt), on the
+  local server and on Cloudflare. Signed in for 30 days per device, Sign out in Settings, a pause after 8 wrong tries.
+- Entry screen: a futuristic HUD intro (VD0, progress bar, "Access granted / Loading studio / Ready") plays once right
+  after signing in, and never together with the hourly home-screen boot screen.
+- Looks: the master Look library, 20 full style prompts in 5 groups (Cinematic, 35mm Film, Luxury, Indie, 3D Animation,
+  Anime, Classic Toon, Painterly, Comic & Ink, Game Cinematic, Horror, Fantasy, Epic, Action, Documentary, Handheld Cam,
+  Travel Film, Brainrot, Surreal, Retro VHS). Old saved looks map to the closest new one.
+- Every clip ends with strict continuity rules (subject, objects, place, motion, no flicker or morphing).
+- Camera choice under the Look: Fixed shot (one angle, only the characters move) or Moving shot (the look's own camera).
+
 ## 0.0.014606
 - The app name reads VD0 everywhere: the sidebar logo said VD-0, and History, Scripts and How it works now give the
   home-screen app the same name.

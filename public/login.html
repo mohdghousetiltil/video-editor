@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap">
+<title>VD0 · Sign in</title>
+<style>
+  /* The password screen: same HUD look as the app and the entry screen (black, cyan/pink/violet neon, cut corners). */
+  :root{--bg:#000;--panel:#0b0e1a;--line2:#2b3768;--text:#e8f1ff;--mute:#8793b8;--acc:#00e5ff;--pink:#ff2e93;--violet:#8b5cff;--err:#ff4d6d;--ok:#39ff9c;--warn:#ffd23f;
+    --font-hud:Orbitron,Rajdhani,system-ui,sans-serif;--font-ui:Rajdhani,Inter,system-ui,sans-serif}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
+  body{display:grid;place-items:center;min-height:100dvh;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:hidden}
+  /* grid floor, scanlines and the top glow */
+  body::before{content:"";position:fixed;left:-50%;right:-50%;bottom:-10%;height:55%;transform:perspective(420px) rotateX(62deg);transform-origin:bottom;pointer-events:none;
+    background:linear-gradient(rgba(0,229,255,.4) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(0,229,255,.4) 1px,transparent 1px) 0 0/44px 44px;
+    -webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);animation:gridRun 1.6s linear infinite}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px),
+    radial-gradient(700px 360px at 50% -8%,rgba(139,92,255,.22),transparent 70%)}
+  @keyframes gridRun{to{background-position:0 44px,0 44px}}
+
+  .card{position:relative;z-index:1;width:100%;max-width:380px;padding:38px 30px 30px;display:flex;flex-direction:column;align-items:center;
+    background:linear-gradient(180deg,rgba(16,20,42,.78),rgba(6,8,17,.9));border:1px solid var(--line2);
+    clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));
+    box-shadow:inset 0 0 40px -18px rgba(0,229,255,.45);animation:cardIn .6s cubic-bezier(.2,1,.3,1) both}
+  .card::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--acc),var(--pink),transparent);opacity:.8}
+  .hud i{position:absolute;width:16px;height:16px;border:2px solid var(--acc);filter:drop-shadow(0 0 6px var(--acc))}
+  .hud i:nth-child(1){left:8px;top:8px;border-right:0;border-bottom:0}
+  .hud i:nth-child(2){right:8px;bottom:8px;border-left:0;border-top:0;border-color:var(--pink);filter:drop-shadow(0 0 6px var(--pink))}
+  @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+
+  .brand{font:800 44px/1 var(--font-hud);letter-spacing:.16em;padding-left:.16em;margin:0}
+  .brand em{font-style:normal;color:var(--acc);text-shadow:0 0 14px rgba(0,229,255,.9),0 0 34px rgba(0,229,255,.5)}
+  .tag{margin:10px 0 26px;font-weight:700;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--mute)}
+
+  form{width:100%;display:flex;flex-direction:column;gap:12px}
+  label.k{font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+  .field{position:relative;display:flex;align-items:center;border:1px solid var(--line2);background:rgba(5,6,13,.85);
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));transition:border-color .15s,box-shadow .15s}
+  .field:focus-within{border-color:var(--acc);box-shadow:inset 0 0 18px -8px rgba(0,229,255,.9)}
+  .field.bad{border-color:var(--err);box-shadow:inset 0 0 18px -8px rgba(255,77,109,.9);animation:shake .38s}
+  .field svg.lk{flex:none;width:18px;height:18px;margin-left:14px;color:var(--mute)}
+  .field:focus-within svg.lk{color:var(--acc)}
+  input[type=password],input[type=text]{flex:1;min-width:0;height:52px;padding:0 12px;background:transparent;border:0;outline:0;color:var(--text);
+    font:600 18px var(--font-ui);letter-spacing:.08em}
+  input::placeholder{color:#4d587c;letter-spacing:.04em}
+  .eye{all:unset;cursor:pointer;display:grid;place-items:center;width:48px;height:52px;color:var(--mute)}
+  .eye:hover,.eye:focus-visible{color:var(--acc)}
+  .eye svg{width:20px;height:20px}
+  @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+
+  .msg{min-height:20px;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--mute)}
+  .msg.err{color:var(--err)}.msg.warn{color:var(--warn)}.msg.ok{color:var(--ok)}
+
+  .go{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;height:52px;width:100%;
+    font:800 14px var(--font-hud);letter-spacing:.2em;text-transform:uppercase;color:#03101a;background:linear-gradient(135deg,var(--acc),var(--violet));
+    clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:0 0 22px -6px rgba(0,229,255,.9);transition:filter .15s,transform .1s}
+  .go:hover{filter:brightness(1.12)}
+  .go:active{transform:translateY(1px)}
+  .go:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .go[disabled]{cursor:default;filter:saturate(.6) brightness(.85)}
+  .go .sp{width:16px;height:16px;border:2px solid rgba(3,16,26,.35);border-top-color:#03101a;border-radius:50%;animation:spin .7s linear infinite;display:none}
+  .go.busy .sp{display:block}
+  .go.done{background:linear-gradient(135deg,var(--ok),var(--acc))}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .foot{margin-top:22px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#4d587c}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
+  @media (max-width:380px){.card{padding:32px 20px 24px}.brand{font-size:38px}}
+</style>
+</head>
+<body>
+<main class="card" aria-labelledby="t">
+  <div class="hud" aria-hidden="true"><i></i><i></i></div>
+  <h1 class="brand" id="t">VD<em>0</em></h1>
+  <p class="tag">Studio access</p>
+  <form id="f" autocomplete="on" novalidate>
+    <!-- a hidden user name helps password managers save and fill this login -->
+    <input class="sr" type="text" name="username" autocomplete="username" value="VD0" tabindex="-1" aria-hidden="true">
+    <label class="k" for="pw">Password</label>
+    <div class="field" id="box">
+      <svg class="lk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <input id="pw" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required autofocus aria-describedby="msg" spellcheck="false" autocapitalize="off">
+      <button class="eye" type="button" id="eye" aria-label="Show password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="eyeP" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <button class="go" id="go" type="submit"><span class="sp" aria-hidden="true"></span><span id="goT">Unlock</span></button>
+  </form>
+  <p class="foot">Signed in for 30 days on this device</p>
+</main>
+<script>
+  (function () {
+    var f = document.getElementById('f'), pw = document.getElementById('pw'), box = document.getElementById('box'), msg = document.getElementById('msg'),
+        go = document.getElementById('go'), goT = document.getElementById('goT'), eye = document.getElementById('eye');
+    var next = new URLSearchParams(location.search).get('next') || '/';
+    var say = function (t, cls) { msg.textContent = t || ''; msg.className = 'msg' + (cls ? ' ' + cls : ''); };
+    eye.onclick = function () {
+      var show = pw.type === 'password'; pw.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show); eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      document.getElementById('eyeP').setAttribute('d', show ? 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.1 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6' : 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z');
+      pw.focus();
+    };
+    // Caps Lock is the usual reason a right password fails
+    pw.addEventListener('keyup', function (e) { if (e.getModifierState && !msg.classList.contains('err')) say(e.getModifierState('CapsLock') ? 'Caps Lock is on.' : '', 'warn'); });
+    pw.addEventListener('input', function () { box.classList.remove('bad'); if (msg.classList.contains('err')) say(''); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!pw.value) { say('Enter your password.', 'err'); box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad'); return pw.focus(); }
+      go.disabled = true; go.classList.add('busy'); goT.textContent = 'Checking'; say('');
+      fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw.value, next: next }), credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
+        .then(function (x) {
+          if (x.r.ok) {
+            go.classList.remove('busy'); go.classList.add('done'); goT.textContent = 'Access granted'; say('');
+            setTimeout(function () { location.replace(x.j.next || '/'); }, 350);
+            return;
+          }
+          go.disabled = false; go.classList.remove('busy'); goT.textContent = 'Unlock';
+          say(x.j.error || 'Could not sign in. Try again.', 'err');
+          box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad');
+          pw.select();
+        })
+        .catch(function () { go.disabled = false; go.classList.remove('busy'); goT.textContent = 'Unlock'; say('No connection. Check your internet and try again.', 'err'); });
+    });
+  })();
+</script>
+</body>
+</html>

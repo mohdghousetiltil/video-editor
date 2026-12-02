@@ -25,7 +25,7 @@ Run: copy `.env.example` to `.env`, add your OpenRouter key, then `node server.j
 |---|---|
 | `BACKEND_URL` | the Railway public URL |
 | `PROXY_KEY` | same as Railway |
-| `APP_PASSWORD` | password to open the site (login prompt) |
+| `APP_PASSWORD` | password for the VD0 password screen (signed in for 30 days per device; changing it signs everyone out) |
 | `APP_USER` | optional, defaults to `admin` |
 
 ## Scaling renders: web service + render workers

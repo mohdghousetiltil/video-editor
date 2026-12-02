@@ -6,15 +6,16 @@
   // description with Enhance. Both are saved on the server and go into every clip on every page.
   // Pages listen for "theme-changed" (detail: { theme, character, picked }).
   const S = window.studio, esc = S.esc;
-  let state = { themes: [], active: null, character: '' };
+  let state = { themes: [], active: null, character: '', camera: 'locked' };
   const active = () => state.themes.find((t) => t.id === state.active) || null;
   S.theme = () => active(); // the look being applied right now, or null
   S.character = () => state.character || '';
+  S.camera = () => state.camera; // 'locked' (one fixed angle) or 'look' (the look's own camera style)
   S.themeState = () => state;
   const emit = (picked = false) => window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: S.theme(), character: S.character(), picked } }));
-  S.loadThemes = () => fetch('/api/themes').then((r) => r.json()).then((j) => { state = { themes: j.themes || [], active: j.active, character: j.character || '' }; paint(); emit(); return state; }).catch(() => state);
+  S.loadThemes = () => fetch('/api/themes').then((r) => r.json()).then((j) => { state = { themes: j.themes || [], active: j.active, character: j.character || '', camera: j.camera || 'locked' }; paint(); emit(); return state; }).catch(() => state);
   const save = (patch) => fetch('/api/themes/active', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
-    .then((r) => r.json()).then((j) => { const picked = 'id' in patch && j.active !== state.active; state.active = j.active; state.character = j.character || ''; paint(); emit(picked); });
+    .then((r) => r.json()).then((j) => { const picked = 'id' in patch && j.active !== state.active; state.active = j.active; state.character = j.character || ''; state.camera = j.camera || 'locked'; paint(); emit(picked); });
 
   let bars = [], openChar = false;
   // host: the element the picker goes into (inline: true) or after (under a page title)
@@ -41,7 +42,7 @@
   };
   const markNear = (track, c) => track.querySelectorAll('.look-card').forEach((x) => x.classList.toggle('near', x === c));
   // each look is a neon icon in its own colour
-  const NEON = { real: '#00e5ff', disney: '#ffd84d', pixar: '#ff8a3d', anime: '#ff7ad9', brainrot: '#c6ff00', gametrailer: '#4da3ff', horror: '#ff3b4a', fantasy: '#7dffb0', retro35: '#ffb86b', painterly: '#ff9ecb', luxury: '#e6d6a3', docu: '#9ad0ff', securitycam: '#7fff7f', estate: '#6fe3d1', toon3d: '#ffe066', indie: '#d9b38c', action: '#ff7a3d', inkpaint: '#b3a8ff', epicfilm: '#f5f5f5', none: '#8a92a6' };
+  const NEON = { real: '#00e5ff', disney: '#ffd84d', pixar: '#ff8a3d', anime: '#ff7ad9', brainrot: '#c6ff00', gametrailer: '#4da3ff', horror: '#ff3b4a', fantasy: '#7dffb0', retro35: '#ffb86b', painterly: '#ff9ecb', luxury: '#e6d6a3', docu: '#9ad0ff', securitycam: '#7fff7f', estate: '#6fe3d1', toon3d: '#ffe066', indie: '#d9b38c', action: '#ff7a3d', inkpaint: '#b3a8ff', epicfilm: '#f5f5f5', toon: '#ffd84d', handheld: '#7fff7f', travel: '#6fe3d1', surreal: '#c08cff', vhs: '#ff6fb5', none: '#8a92a6' };
   function buildTrack(bar) {
     const opts = [...state.themes.map((x) => [x.id, x.name, x.icon]), [null, 'None', 'x']];
     const wrap = bar.querySelector('.look-swipe');
@@ -66,7 +67,7 @@
   function paint() {
     const t = active();
     for (const bar of bars) {
-      if (!bar.querySelector('.look-swipe')) bar.innerHTML = '<div class="look-swipe"></div><div class="look-char-wrap"></div>';
+      if (!bar.querySelector('.look-swipe')) bar.innerHTML = '<div class="look-swipe"></div><div class="look-cam"></div><div class="look-char-wrap"></div>';
       if (state.themes.length && +bar.dataset.n !== state.themes.length + 1) buildTrack(bar);
       const track = bar.querySelector('.look-track');
       if (track) {
@@ -74,6 +75,20 @@
         track.querySelectorAll('.look-card').forEach((c) => { const on = (c.dataset.look || null) === (t ? t.id : null); c.classList.toggle('sel', on); c.setAttribute('aria-checked', on); c.tabIndex = on ? 0 : -1; if (on) sel = c; });
         // bring the chosen look to the middle (instantly, so it doesn't count as a swipe) unless the user is mid-swipe
         if (sel && Date.now() > quietUntil) requestAnimationFrame(() => { centre(track, sel, false); markNear(track, sel); });
+      }
+      // Camera: two cards. Fixed shot = one fixed angle, only the characters move (the motion rule); Moving shot = the look's
+      // own camera style (tracking, handheld, sweeping). The pick shows at once and is saved in the background.
+      const cam = bar.querySelector('.look-cam');
+      if (cam) {
+        const c = state.camera === 'look' ? 'look' : 'locked';
+        const opt = (id, icon, title, desc) => `<button type="button" class="lcam-opt${c === id ? ' sel' : ''}" role="radio" data-cam="${id}" aria-checked="${c === id}" tabindex="${c === id ? 0 : -1}">
+            <span class="lcam-ic"><svg class=ic aria-hidden=true><use href=#i-${icon}></use></svg></span><span class="lcam-tx"><b>${title}</b><small>${desc}</small></span><span class="lcam-dot" aria-hidden="true"></span></button>`;
+        cam.innerHTML = `<div class="lcam-k" id="lcamK">Camera</div><div class="lcam-opts" role="radiogroup" aria-labelledby="lcamK">` +
+          opt('locked', 'lock', 'Fixed shot', 'One angle. Only the characters move.') +
+          opt('look', 'video', 'Moving shot', t ? 'Moves like the ' + esc(t.name) + ' look.' : 'The model picks the moves.') + '</div>';
+        const choose = (id) => { if (id === state.camera) return; state.camera = id; paint(); save({ camera: id }); requestAnimationFrame(() => { const b = bar.querySelector(`[data-cam="${id}"]`); b && b.focus(); }); };
+        cam.querySelectorAll('[data-cam]').forEach((b) => { b.onclick = () => choose(b.dataset.cam); });
+        cam.querySelector('.lcam-opts').onkeydown = (e) => { if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); choose(state.camera === 'look' ? 'locked' : 'look'); } };
       }
       // don't wipe the character box while someone is typing in it
       const cw = bar.querySelector('.look-char-wrap');
