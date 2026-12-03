@@ -476,14 +476,14 @@ async function applyPlan(j,{fresh}){
   if(fresh&&j.look){ const t=S.themeState&&S.themeState().themes.find(x=>x.id===j.look); notes.push('Look <b>'+escH(t?t.name:j.look)+'</b>'); }
   if(fresh&&$('quickLen').value==='auto'&&j.len) notes.push('<b>'+j.len+' s</b>');
   if(projMain) notes.push('<b>'+escH(projMain.name)+'</b> as the main character');
-  if(notes.length) autoNote('<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director chose '+notes.join(', ')+'. Change the look or the length and the scenes are revised to match.');
+  if(notes.length) autoNote('<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director chose '+notes.join(', ')+'. Change the look or the length any time: the scenes are updated once, when you press Generate.');
   applyBudget();
   if($('preset').value==='auto') await directScenes();
   jobs=[]; runP=[]; projFinal=null; if(fresh){ projCast=null; showCast(); projId='p'+Date.now().toString(36); } $('outPanel').classList.add('hidden');
   $('planPanel').classList.remove('hidden'); render(); updateGen(); saveNow();
 }
 async function planScenes(){
-  $('err').textContent=''; const b=$('plan'); b.disabled=true; b.textContent='Planning…';
+  pendingChange={}; $('err').textContent=''; const b=$('plan'); b.disabled=true; b.textContent='Planning…';
   let ok=false;
   try{
     const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody())});
@@ -508,8 +508,13 @@ async function reviseScenes(change){
     autoNote('<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Scenes revised for the '+escH(change)+'.');
   }catch(e){ autoNote('<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)); }
 }
-window.addEventListener('theme-changed',(e)=>{ if(!e.detail||!e.detail.picked||autoLooking||!scenes.length) return; const t=e.detail.theme; reviseScenes('new look: '+(t?t.name:'none')); });
-$('quickLen').addEventListener('change',()=>{ const v=$('quickLen').value; if(v!=='auto'&&scenes.length&&+v!==scenes.reduce((a,s)=>a+dur(s),0)) { $('total').value=v; reviseScenes('new length: '+v+' seconds'); } });
+let pendingChange={}; // what changed since the plan: revised once, right before generating (never a paid call per click)
+function notePending(){
+  const parts=[pendingChange.look&&('the '+escH(pendingChange.look)+' look'),pendingChange.length&&(pendingChange.length+' s')].filter(Boolean);
+  if(parts.length) autoNote('<svg class=ic aria-hidden=true><use href=#i-pen></use></svg> The scenes will be updated for '+parts.join(' and ')+' when you press Generate (one quick update, no charge before then).');
+}
+window.addEventListener('theme-changed',(e)=>{ if(!e.detail||!e.detail.picked||autoLooking||!scenes.length) return; const t=e.detail.theme; pendingChange.look=t?t.name:'no'; notePending(); });
+$('quickLen').addEventListener('change',()=>{ const v=$('quickLen').value; if(v!=='auto'&&scenes.length){ $('total').value=v; if(+v!==scenes.reduce((a,s)=>a+dur(s),0)){ pendingChange.length=+v; notePending(); } else { delete pendingChange.length; } } });
 $('castInf').addEventListener('change',()=>{ if($('castInf').value) $('lock').checked=true; }); // their picture keeps the face the same in every scene
 $('plan').onclick=()=>{ applyPreset(); planScenes(); };
 // the Director: a model, length and resolution for every scene, plus picture first / connect, within the budget
@@ -715,6 +720,12 @@ function ensureVoice(){
   $('err').innerHTML='<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Narration was switched on: '+silent.length+' scene'+(silent.length>1?'s use a model':' uses a model')+' with no sound ('+[...new Set(silent.map(s=>NAME(useModel(s))))].join(', ')+'), so the film would be silent without it.';
 }
 $('gen').onclick=async()=>{
+  if(pendingChange.look||pendingChange.length){
+    const change=[pendingChange.look&&('new look: '+pendingChange.look),pendingChange.length&&('new length: '+pendingChange.length+' seconds')].filter(Boolean).join('; ');
+    pendingChange={}; $('gen').disabled=true;
+    await reviseScenes(change);
+    $('gen').disabled=false;
+  }
   ensureVoice();
   const todo=pending();
   if(!(await confirmScenes(todo))) return;

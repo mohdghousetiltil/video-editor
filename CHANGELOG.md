@@ -3,6 +3,11 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014615
+- Story: changing the Look or the Length after planning is only remembered; the plan is revised once, when Generate is
+  pressed (one call however many settings you try, and nothing is charged before then).
+- The Clipper icon is a square frame with play.
+
 ## 0.0.014614
 - Story: the Director picks the Look and (Length: Auto, the new default) the length from the script. Changing the Look
   or the length afterwards quietly revises the plan (same story and wording, only what the change needs), as long as no
