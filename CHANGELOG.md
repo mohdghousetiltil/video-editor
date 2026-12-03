@@ -3,6 +3,19 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014617
+- Fixed blank films: "cuts" were sub-frame cross-fades that froze ffmpeg (black after the first scene) and the output
+  was 4:4:4 (blank on phones). Joining is now frame-exact and yuv420p; every clip and the finished film are checked,
+  a bad render is redone safely or reported as failed (clips kept, free to stitch again; narration is never bought twice).
+- Character dialogue: the Director writes a screenplay with a cast and each character's lines (shot / reverse shot);
+  distinct voices per character, editable lines; conversations get no narration; single-speaker shots are lip-synced
+  (fal.ai, optional).
+- Director review of the finished film (continuity, motion, transitions, story) with "Remake scene N".
+- Analyse (under the script) shows the plan, its cost and a budget slider; nothing changes until Apply.
+- Change the character: refine the character sheet, compare, accept or discard, remake only chosen scenes.
+- Longer scenes (5-10 s), no black opening or fade to black, no ghosting cross-fades between places, narrator voice
+  only from the script's narrator.
+
 ## 0.0.014616
 - Single clip has its own icon (a clapperboard with play), no longer the same as the logo.
 - Text that arrives URL-encoded (%20 instead of spaces, also doubly encoded) turns back into normal text on copy and

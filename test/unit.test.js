@@ -677,8 +677,8 @@ test("orchestrator: the compact answer (short keys, defaults left out) becomes t
   const p = orch.expand({ title: "T", bible: "B", music: "suspense", amb: "night", sc: [
     { h: "a", p: "pp", s: 4, v: "vv", k: 1, tr: "fade", ts: "title", tx: "HI", fx: ["riser@end", "impact"] }, { h: "b", p: "q", s: 5, v: "w", c: 1 }] });
   assert.deepEqual(p.sound, { music: "suspense", ambience: "night" });
-  assert.deepEqual(p.scenes[0], { title: "a", prompt: "pp", seconds: 4, narration: "vv", key: true, continues: false, transition: "fade", textStyle: "title", text: "HI", sfx: [{ fx: "riser", at: "end" }, { fx: "impact", at: "cut" }] });
-  assert.deepEqual(p.scenes[1], { title: "b", prompt: "q", seconds: 5, narration: "w", key: false, continues: true, transition: "cut", textStyle: "none", text: "", sfx: [] });
+  assert.deepEqual(p.scenes[0], { title: "a", prompt: "pp", seconds: 4, narration: "vv", key: true, continues: false, transition: "fade", textStyle: "title", text: "HI", lines: [], sfx: [{ fx: "riser", at: "end" }, { fx: "impact", at: "cut" }] });
+  assert.deepEqual(p.scenes[1], { title: "b", prompt: "q", seconds: 5, narration: "w", key: false, continues: true, transition: "cut", textStyle: "none", text: "", lines: [], sfx: [] });
   const full = { title: "x", scenes: [{ prompt: "p" }] };
   assert.strictEqual(orch.expand(full), full, "a full-shape answer passes through");
   assert.ok(orch.brief({ effects: ["a", "b"], moods: ["m"], ambiences: ["n"] }).length < 2600, "the brief stays short (it is paid on every plan)");
@@ -756,4 +756,85 @@ test("encoded text: %20 (also doubly encoded) comes back as normal spaces; links
   assert.equal(S.unpercent("a%2520b%2520c"), "a b c");
   assert.equal(S.unpercent("Rain%2C%20again"), "Rain, again");
   for (const keep of ["50% off today", "100% sure, 20% done", "https://x.com/a%20b", "plain words"]) assert.equal(S.unpercent(keep), keep);
+});
+
+test("stitching: cuts and transitions never go blank (the sub-frame cross-fade bug), picture stays to the end, 4:2:0", { timeout: 240000 }, async () => {
+  const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+  const stitch = require("../lib/stitch");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vd0-st-"));
+  const COL = ["gray", "white", "red", "teal", "orange", "yellow", "purple", "pink"];
+  const mk = (i, secs, audioExtra = 0) => { const f = path.join(dir, `n${i}.mp4`);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${COL[i % COL.length]}:s=180x320:r=24:d=${secs}`, "-f", "lavfi", "-i", `sine=f=${300 + i * 60}:d=${secs + audioExtra}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-ac", "2", f]); return f; };
+  const render = async (secsList, trans) => {
+    const files = secsList.map((x, i) => mk(i, x, i % 2 ? 0.4 : 0)); // some clips: sound longer than picture
+    const frames = []; for (const f of files) frames.push(await stitch.videoFrames(f));
+    const plan = stitch.planJoin(frames, trans);
+    const out = path.join(dir, "out.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-y", ...files.flatMap((f) => ["-i", f]), "-filter_complex", stitch.finishJoin(plan).join(";"), "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-c:a", "aac", out]);
+    const chk = await stitch.checkFinal(out, { width: 180, height: 320, duration: plan.total, allow: stitch.allowedBlack(plan) });
+    const luma = execFileSync("ffmpeg", ["-v", "error", "-sseof", "-0.2", "-i", out, "-frames:v", "1", "-vf", "scale=1:1,format=gray", "-f", "rawvideo", "-"]);
+    return { plan, chk, lastLuma: luma[0] };
+  };
+  // the bug: all cuts, clip lengths that don't land on frame boundaries
+  let r = await render([5.04, 5.01, 5.0, 4.99, 5.02], ["cut", "cut", "cut", "cut", "cut"]);
+  assert.deepEqual(r.chk.problems, [], "five cuts"); assert.ok(Math.abs(r.plan.total - 25.06) < 0.3);
+  assert.ok(r.lastLuma > 20, "the last frame is visible");
+  r = await render([4, 4.03, 3.97, 4.5], ["cut", "whip", "zoom", "flash"]); assert.deepEqual(r.chk.problems, [], "real transitions");
+  r = await render([4, 4, 4], ["fade", "dip", "glitch"]); assert.deepEqual(r.chk.problems, [], "fade in and dip to black are allowed black");
+  r = await render([7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5], ["cut", "cut", "whip", "cut", "cut", "dissolve", "cut", "cut"]);
+  assert.deepEqual(r.chk.problems, [], "a 60 s film"); assert.ok(r.plan.total > 58);
+  r = await render([3], ["cut"]); assert.deepEqual(r.chk.problems, [], "a single scene");
+  // the checker rejects a blank film
+  const blank = path.join(dir, "blank.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=180x320:r=24:d=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", blank]);
+  const bad = await stitch.checkFinal(blank, { width: 180, height: 320, duration: 4 });
+  assert.ok(!bad.ok && bad.problems.some((p) => /black picture/.test(p)));
+  const p444 = path.join(dir, "p444.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=180x320:r=24:d=2", "-c:v", "libx264", "-pix_fmt", "yuv444p", p444]);
+  assert.ok((await stitch.checkFinal(p444)).problems.some((p) => /will not play/.test(p)), "4:4:4 is rejected");
+  const story = fs.readFileSync(path.join(__dirname, "..", "routes", "story.js"), "utf8");
+  assert.ok(story.includes("stitch.checkFinal(path.join(dir, \"final.mp4\")"), "the finished file is checked before it is marked done");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("director rules: no opening black, no ghosting cross-fades between places, narrator voice only from the narrator", () => {
+  const orch = require("../lib/orchestrator");
+  const plan = orch.validate({ sound: {}, scenes: [{ transition: "fade" }, { transition: "dissolve" }, { transition: "dissolve", continues: true }, { transition: "whip" }] }, { effects: [], moods: [], ambiences: [] });
+  assert.deepEqual(plan.scenes.map((s) => s.transition), ["cut", "cut", "dissolve", "whip"]);
+  assert.equal(orch.voiceFor("female", "hexgrad/kokoro-82m"), "af_heart");
+  assert.equal(orch.voiceFor("male", "elevenlabs/eleven-v3"), "george");
+  for (const g of ["neutral", "", undefined, "girl"]) assert.equal(orch.voiceFor(g, "hexgrad/kokoro-82m"), null, "ambiguous keeps the user's voice");
+});
+
+test("screenplay: lines belong to their characters, narrator lines stay narration, distinct consistent voices", () => {
+  const sp = require("../lib/screenplay");
+  const plan = sp.normalize({ characters: [{ name: "Mira", gender: "female" }, { name: "Arjun", gender: "male" }, { name: "Narrator" }],
+    scenes: [{ lines: [{ who: "Mira", text: "“You came back.”" }, { who: "arjun", text: "I promised." }] }, { narration: "Later.", lines: [{ who: "Narrator", text: "Years passed." }, { who: "Old Man", text: "Sit." }] }, {}] });
+  assert.deepEqual(plan.characters.map((c) => c.name), ["Mira", "Arjun", "Old Man"]);
+  assert.deepEqual(plan.scenes[0].lines.map((l) => [l.who, l.text]), [["Mira", "You came back."], ["Arjun", "I promised."]]);
+  assert.equal(plan.scenes[1].narration, "Later. Years passed.", "a narrator line is narration");
+  assert.deepEqual(plan.scenes[1].lines.map((l) => l.who), ["Old Man"]);
+  const v = sp.castVoices(plan.characters, "hexgrad/kokoro-82m", { narratorVoice: "af_heart" });
+  assert.match(v.Mira, /^af_/); assert.match(v.Arjun, /^am_/); assert.notEqual(v.Mira, "af_heart", "not the narrator's voice"); assert.equal(new Set(Object.values(v)).size, 3);
+  assert.equal(sp.castVoices(plan.characters, "hexgrad/kokoro-82m", { picked: { Arjun: "am_onyx" } }).Arjun, "am_onyx");
+  const speech = sp.sceneSpeech({ narration: "Dawn.", narratorVoice: "af_heart", lines: plan.scenes[0].lines, voices: v });
+  assert.deepEqual(speech.map((x) => x.who), ["narrator", "Mira", "Arjun"], "narration first, then lines in order");
+  assert.throws(() => sp.sceneSpeech({ lines: [{ who: "Ghost", text: "boo" }], voices: {} }), /No voice/, "a line is never silently dropped");
+  assert.match(sp.speechDirection(plan.scenes[0].lines), /Mira and Arjun speak in turn/);
+  assert.match(sp.speechDirection([]), /No one speaks/);
+  const story = require("fs").readFileSync(require("path").join(__dirname, "..", "routes", "story.js"), "utf8");
+  assert.ok(story.includes("CHARACTERS SPEAK") && story.includes("One speaking character per shot"), "the planner writes dialogue, shot / reverse shot");
+  assert.ok(story.includes('b.lipsync && speakers.length === 1'), "lip-sync only for one-speaker shots");
+});
+
+test("conversation stories get no narrator; a real narrator is kept, but never reads a character's line", () => {
+  const sp = require("../lib/screenplay");
+  const mk = () => ({ scenes: [{ narration: "Sara waited.", lines: [{ who: "Sara", text: "You actually came." }] }, { narration: "He said you actually came.", lines: [{ who: "Imran", text: "I told you I would." }] }] });
+  const talk = sp.enforceDialogue(mk(), 'Sara waits. Sara says "You actually came." Imran replies "I told you I would."');
+  assert.ok(talk.conversation && talk.scenes.every((s) => s.narration === ""), "quoted I does not make a narrator");
+  const told = sp.enforceDialogue(mk(), 'I remember the night Sara waited. She said "You actually came."');
+  assert.equal(told.conversation, false); assert.equal(told.scenes[0].narration, "Sara waited.");
+  assert.equal(told.scenes[1].narration, "", "narration repeating a line is removed");
+  assert.ok(sp.wantsNarrator("A documentary about bees."));
+  assert.ok(!sp.wantsNarrator('A man runs for a train and shouts "wait for me".'));
 });

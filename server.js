@@ -133,13 +133,18 @@ async function lastFrame(id) {
 // Text-to-speech through OpenRouter's /audio/speech (returns mp3 bytes)
 async function tts({ model, voice, text, instructions, lang }) {
   if (lang === "hinglish") { const v = hing.hingVoice({ model, voice, instructions }); model = v.model; voice = v.voice; instructions = v.instructions; text = hing.scrub(String(text)); }
+  // the same line in the same voice is bought once: kept on disk, so a re-stitch after a failed render is never charged again
+  const cached = path.join(STORE, "work", "tts-cache", crypto.createHash("sha1").update(JSON.stringify([model, voice || "", instructions || "", String(text)])).digest("hex") + ".mp3");
+  try { const hit = fs.readFileSync(cached); if (hit.length > 200) return hit; } catch {}
   const body = { model, input: text, response_format: "mp3" };
   if (voice) body.voice = voice;
   if (instructions) body.instructions = instructions;
   const r = await orFetch(`${API}/audio/speech`, { method: "POST", headers: orHeaders(), body: JSON.stringify(body) });
   if (!r.ok) throw new Error("Narration failed: " + (await r.text()).slice(0, 200));
   spend.log("Voiceover", (String(text).length / 15) * (TTS_PER_SEC[model] ?? 0.0005), model);
-  return Buffer.from(await r.arrayBuffer());
+  const audio = Buffer.from(await r.arrayBuffer());
+  try { fs.mkdirSync(path.dirname(cached), { recursive: true }); fs.writeFileSync(cached, audio); } catch {}
+  return audio;
 }
 // Video models take JPEG or PNG start frames: a WebP (or GIF...) picture is converted to JPEG first
 async function frameToJpeg(dataUrl) {

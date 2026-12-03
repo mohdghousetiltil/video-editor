@@ -8,3 +8,6 @@ node_modules/
 
 .dev.vars
 .wrangler/
+
+# private working document: how the app works
+readme-workflow.md
