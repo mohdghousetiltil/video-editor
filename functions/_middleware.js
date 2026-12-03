@@ -5,6 +5,7 @@
 // signs in as a guest ("Continue without passcode"), /auth/logout signs out. Changing the password (or AUTH_SECRET) signs
 // everyone out. Every request passed on to the backend says who it is in x-vd0-role (owner / guest): the backend only
 // believes it together with PROXY_KEY, and a visitor's own x-vd0-role header is always replaced here.
+const GUESTS = false; // guest mode ("Continue without passcode") is switched off, as in lib/auth.js
 const TTL = 12 * 3600; // seconds: a sign-in lasts 12 hours at most, and the cookie ends when the browser or app closes
 const OPEN = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png)$/;
 const enc = new TextEncoder();
@@ -50,7 +51,7 @@ export async function onRequest({ request, env, next }) {
     return signIn(env, "owner", b.next);
   }
   // "Continue without passcode": a guest (own space and a small daily spending cap, both kept by the backend)
-  if (url.pathname === "/auth/guest" && request.method === "POST") {
+  if (GUESTS && url.pathname === "/auth/guest" && request.method === "POST") {
     const b = await request.json().catch(() => ({}));
     return signIn(env, "guest", b.next);
   }
@@ -60,7 +61,7 @@ export async function onRequest({ request, env, next }) {
     h.append("Set-Cookie", "vd0_intro=; Path=/; Max-Age=0; Secure; SameSite=Lax");
     return new Response(null, { status: 302, headers: h });
   }
-  const who = await role();
+  const who0 = await role(), who = who0 === "guest" && !GUESTS ? "" : who0; // a leftover guest sign-in counts as signed out
   if (url.pathname === "/login" && who === "owner") return Response.redirect(new URL(safeNext(url.searchParams.get("next")), url).toString(), 302);
   if (who) {
     // a guest is the owner's guest: Settings needs the password

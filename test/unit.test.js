@@ -419,14 +419,15 @@ test("story narration always fits its scene: speed-up, then slow-down, then hold
   near(fitScene(0, 6, false).D, 6.35);
 });
 
-test("looks keep a steady camera and every clip gets the motion rule", () => {
-  const { LOOKS, MOTION_RULE } = require("../lib/themes");
+test("every clip gets real motion; the Camera choice decides fixed angle or one motivated move", () => {
+  const { LOOKS, MOTION_RULE, MOTION_MOVING } = require("../lib/themes");
   // the master Look prompts describe camera style themselves (tracking, handheld...); the motion rule still holds the camera unless the scene asks
   for (const l of LOOKS) assert.ok(!l.camera || !/zoom|pan|push-in|sweeping|handheld|dynamic/i.test(l.camera), l.id);
-  assert.match(MOTION_RULE, /one fixed angle/); assert.match(MOTION_RULE, /background/);
+  assert.match(MOTION_RULE, /one fixed angle/); assert.match(MOTION_MOVING, /one smooth, motivated move/);
+  for (const r of [MOTION_RULE, MOTION_MOVING]) { assert.match(r, /whole-body movement/); assert.match(r, /surroundings keep moving/); assert.doesNotMatch(r, /stay still|only the main and supporting characters/, "no more 'background stays still'"); }
   const srv = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
   // the Camera switch next to the Look: "locked" adds the motion rule to every clip, "look" leaves the camera to the look
-  assert.ok(srv.includes('(cameraMode(b) === "locked" ? MOTION_RULE : "");'), "the motion rule follows the Camera switch");
+  assert.ok(srv.includes('(cameraMode(b) === "locked" ? MOTION_RULE : MOTION_MOVING);'), "the motion rule follows the Camera switch");
   assert.ok(srv.includes('settings.get().camera === "look" ? "look" : "locked"'), "locked is the default");
 });
 
@@ -437,7 +438,7 @@ test("story sound design: known ambiences and effects, nothing to mix without th
   for (const k of AMBIENCES) for (const src of AMBIENCE[k](10)) if (/src=/.test(src)) assert.match(src, /d=10/, k);
   for (const k of Object.keys(SFX)) assert.match(SFX[k][0], /d=[\d.]+/, k); // the synthesised ones (the recorded ones are files)
   let called = false;
-  assert.strictEqual(await mixStory(async () => { called = true; }, ".", { input: "a.mp4", output: "b.mp4", total: 10, music: "none", ambience: "none", cues: [] }), false);
+  assert.strictEqual(await mixStory(async () => { called = true; }, ".", { input: "a.mp4", output: "b.mp4", total: 10, music: "none", ambience: "none", cues: [], master: false }), false); // (with the loudness master on, every stitch gets a final mix)
   assert.strictEqual(called, false);
 });
 
@@ -703,7 +704,7 @@ test("guest mode: signed roles, separate spaces, owner-only routes and the guest
   assert.equal(a.valid(o), "owner"); assert.equal(a.valid(g), "guest");
   assert.equal(a.valid(g.slice(1)), "", "a guest token can't be turned into the owner's");
   assert.equal(a.valid("g" + o), "", "nor the other way round");
-  assert.equal(a.authed({ headers: { cookie: "vd0_auth=" + g } }), "guest");
+  assert.equal(a.authed({ headers: { cookie: "vd0_auth=" + g } }), require("../lib/auth").GUESTS ? "guest" : "", "guest mode is switched off: a guest sign-in counts as signed out");
   assert.equal(createAuth({ password: "" }).authed({ headers: {} }), "owner", "no password: everyone is the owner");
   assert.match(a.signInCookies({ headers: {}, socket: {} }, Date.now(), "guest")[0], /^vd0_auth=g\d+\./);
   const space = require("../lib/space"), path = require("path");
@@ -719,4 +720,30 @@ test("guest mode: signed roles, separate spaces, owner-only routes and the guest
   assert.ok(src.includes("guestBlock(est) || spend.videoBlock"), "a guest's video estimate is checked against the guest cap");
   const mw = require("fs").readFileSync(path.join(__dirname, "..", "functions", "_middleware.js"), "utf8");
   assert.ok(mw.includes('h.set("x-vd0-role", role)'), "the Cloudflare gate always overwrites the role header");
+});
+
+test("real-motion pipeline: clip validation, narration for silent models, audio only after the merge", async () => {
+  const { checkClip, LIMITS, MOTION_BOOST } = require("../lib/clipcheck");
+  const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vd0-qc-"));
+  const still = path.join(dir, "still.mp4"), moving = path.join(dir, "moving.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=320x240:r=24:d=3", "-pix_fmt", "yuv420p", still]);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "life=s=320x240:r=24:mold=10:ratio=0.5:death_color=#203040:life_color=#e0e0ff", "-t", "3", "-pix_fmt", "yuv420p", moving]); // changes every frame
+  const qs = await checkClip(still), qm = await checkClip(moving);
+  assert.notEqual(qs.verdict, "ok", "a still picture is not accepted as a video"); assert.equal(qs.fps, 24);
+  assert.equal(qm.verdict, "ok", "a moving clip passes"); assert.ok(qm.motion > LIMITS.motion);
+  assert.match(MOTION_BOOST, /full-body movement/);
+  const orch = require("../lib/orchestrator");
+  assert.deepEqual(orch.splitComposed("A woman walks.\nNARRATION: The city never sleeps."), { prompt: "A woman walks.", narration: "The city never sleeps." });
+  assert.match(orch.composeRequest({ idea: "x", narrate: true }), /NARRATION: this video model makes no sound/);
+  assert.doesNotMatch(orch.composeRequest({ idea: "x" }), /NARRATION/);
+  const story = fs.readFileSync(path.join(__dirname, "..", "routes", "story.js"), "utf8");
+  assert.ok(story.includes("anullsrc=r=44100:cl=stereo,atrim=0:${ds}[a]"), "narrated scene clips are joined silent");
+  assert.ok(story.indexOf('"narration.m4a"') > story.indexOf('fs.renameSync(path.join(dir, "joined.mp4"), path.join(dir, "final.mp4"))'), "the narration track is built after the merge");
+  assert.ok(story.includes("background music was added"), "never a silent film");
+  const sound = fs.readFileSync(path.join(__dirname, "..", "lib", "sound.js"), "utf8");
+  assert.ok(sound.includes("loudnorm=I=-14:TP=-1.5:LRA=11"), "the final mix is mastered");
+  const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.ok(srv.includes("job.quality = await checkClip(") && srv.includes("finishSilent(id, job)"), "clips are validated; silent Single clips get voiceover and music");
+  fs.rmSync(dir, { recursive: true, force: true });
 });

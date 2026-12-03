@@ -3,6 +3,20 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014613
+- Real motion: every clip asks for a complete action with whole-body movement, follow-through and a moving background
+  (the old rule kept backgrounds still and only characters moving). Story scene prompts and Single clip prompts follow
+  an 8-part motion structure; Fixed shot = fixed camera, living scene; Moving shot = one motivated camera move.
+- Clip validation (lib/clipcheck.js): every finished clip is measured (motion, stalled second half, freezes, black
+  frames, fps, size, sound); Story redoes a static / frozen / black clip with a stronger motion prompt (Settings: 0-2,
+  once by default), within the spending caps.
+- Audio after the merge: clips are joined silent, the narration is laid on the merged timeline as one track, then
+  effects, music ducked under the voice, fades and a -14 LUFS master. Never a silent film (music is added when there is
+  no narration and the clips are silent).
+- Silent models: Story switches narration on when a scene's model has no sound; a Single clip on a silent model gets an
+  Orchestrator-written voiceover and music before it is marked done.
+- "Continue without passcode" removed again (guest sign-in switched off on the server and Cloudflare).
+
 ## 0.0.014612
 - Guest mode: "Continue without passcode" on the password screen. Guests get their own empty space (History, Stories,
   Influencers, their own Look / character / camera) and never see the owner's saves; Settings, the system reset and the

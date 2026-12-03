@@ -82,6 +82,7 @@ module.exports = function storyRoutes(ctx) {
       const enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2"];
       let list = "", t = 0;
       const starts = [], durs = []; // where each scene starts in the final video and how long it is (for sound effects and the edit)
+      const voiced = []; // scenes with a narration line (voice<i>.m4a), laid on the merged timeline after the merge
       for (let i = 0; i < ids.length; i++) {
         const line = nar ? String(nar.lines[i] || "").trim() : "";
         step(`Downloading clip ${i + 1}/${ids.length}`);
@@ -123,11 +124,13 @@ module.exports = function storyRoutes(ctx) {
           v += "[v]";
           // every pad has a fixed length (an endless apad never stops on the server's older ffmpeg 5.1) and so does
           // the output (-t)
-          const voice = `[1:a]${plan.tempo > 1.001 ? `atempo=${plan.tempo.toFixed(3)},` : ""}apad=whole_dur=${ds},atrim=0:${ds}`;
-          // the clip's own sound is dropped under narration: video models often add talking of their own, which
-          // came through as a second voice. Ambience, music and effects are laid back in by mixStory below.
-          const fc = `${v};${voice}[a]`;
-          args = ["-y", "-i", `raw${i}.mp4`, "-i", `nar${i}.mp3`, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", ds, ...enc, `n${i}.mp4`];
+          // Audio comes AFTER the merge: the scene clip is made silent (video models often add talking of their own, which
+          // came through as a second voice), and its narration line is kept apart (sped up as planned, cut to the scene).
+          // After the clips are merged, the lines are laid on the merged timeline as one narration track (see below).
+          const fc = `${v};anullsrc=r=44100:cl=stereo,atrim=0:${ds}[a]`;
+          args = ["-y", "-i", `raw${i}.mp4`, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", ds, ...enc, `n${i}.mp4`];
+          await run(["-y", "-i", `nar${i}.mp3`, "-af", `${plan.tempo > 1.001 ? `atempo=${plan.tempo.toFixed(3)},` : ""}atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
+          voiced.push(i);
         } else {
           // a scene without narration keeps its own sound (quieter when the story is narrated)
           args = audio
@@ -191,20 +194,37 @@ module.exports = function storyRoutes(ctx) {
         const total = await mediaDuration(path.join(dir, "joined.mp4"));
         await run(["-y", "-i", "joined.mp4", "-filter_complex", glitchFilter("[0:v]", "[v]", W, H, total, total), "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", "-movflags", "+faststart", "final.mp4"], dir);
       } else fs.renameSync(path.join(dir, "joined.mp4"), path.join(dir, "final.mp4"));
-      // sound design: music + ambience under the whole story (dipping when the narrator speaks), effects on cuts
-      const snd = b.sound && typeof b.sound === "object" ? b.sound : null;
-      if (snd) {
-        step("Adding music and sound");
-        // every scene's effects at the cut, middle or end of that scene (old plans: one name per scene, on the cut)
-        const cues = orch.cueTimes(Array.isArray(snd.sfx) ? snd.sfx : [], at, durs);
-        const total = await mediaDuration(path.join(dir, "final.mp4"));
-        try {
-          if (await mixStory(run, dir, { input: "final.mp4", output: "mixed.mp4", total, music: snd.music, ambience: snd.ambience, cues, hasVoice: !!nar || b.speech === true }))
-            fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4"));
-        } catch (e) { st.warnings.push("Music and sound could not be added (" + e.message.slice(0, 120) + "). The video has the narration only."); }
+      // ---- audio post-production, on the merged video only ----
+      const total = await mediaDuration(path.join(dir, "final.mp4"));
+      // 1. one narration track: every line, in the same voice, at the moment its scene starts in the merged video
+      let narration = null;
+      if (voiced.length) {
+        step("Laying the narration on the timeline");
+        const ins = [], parts = [];
+        voiced.forEach((i, k) => { ins.push("-i", `voice${i}.m4a`); parts.push(`[${k}:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=${Math.round(at[i] * 1000)}:all=1[n${k}]`); });
+        parts.push(`${voiced.map((_, k) => `[n${k}]`).join("")}amix=inputs=${voiced.length}:duration=longest:dropout_transition=0:normalize=0,apad=whole_dur=${total.toFixed(3)},atrim=0:${total.toFixed(3)}[nar]`);
+        await run(["-y", ...ins, "-filter_complex", parts.join(";"), "-map", "[nar]", "-c:a", "aac", "-b:a", "160k", "narration.m4a"], dir);
+        narration = "narration.m4a";
+      }
+      // 2. never a silent film: no narration, no sound plan and silent clips get music at least
+      let snd = b.sound && typeof b.sound === "object" ? b.sound : null;
+      if (!narration && b.speech !== true && (!snd || !snd.music || snd.music === "none") && !(await hasAudio(path.join(dir, "final.mp4")).catch(() => false))) {
+        snd = { ...(snd || {}), music: "cinematic" };
+        st.warnings.push("The clips have no sound and there was no narration, so background music was added.");
+      }
+      // 3. effects across the timeline, music + ambience ducked under the narration, fades, and the loudness master
+      step(snd ? "Adding sound effects, music and the final mix" : "Mixing and mastering the sound");
+      const cues = snd ? orch.cueTimes(Array.isArray(snd.sfx) ? snd.sfx : [], at, durs) : [];
+      try {
+        if (await mixStory(run, dir, { input: "final.mp4", output: "mixed.mp4", total, music: snd && snd.music, ambience: snd && snd.ambience, cues, hasVoice: !!narration || b.speech === true, narration }))
+          fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4"));
+      } catch (e) {
+        st.warnings.push("The sound mix failed (" + e.message.slice(0, 120) + ").");
+        // the narration must never be lost: lay it on its own
+        if (narration) try { await run(["-y", "-i", "final.mp4", "-i", narration, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", "mixed.mp4"], dir); fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4")); } catch {}
       }
       // keep only what's needed to replay / re-stitch
-      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|txt\d+\.txt|font\.ttf)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
+      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|txt\d+\.txt|font\.ttf|voice\d+\.m4a|narration\.m4a)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
       st.status = "completed"; st.step = "Done"; saveStatus(sid, st);
       hist({ status: "completed", duration: Math.round(await mediaDuration(path.join(dir, "final.mp4"))), cost: clipCost || undefined });
     } catch (e) { stitchFailed({ sid }, e); }
@@ -239,14 +259,15 @@ module.exports = function storyRoutes(ctx) {
         "VISUAL NOTES: when the script gives a 'VISUAL:' line for a beat, that is binding: one scene per beat (or more), and the scene prompt must show exactly that: the same people with their stated ages (a child looks like a child, never a teenager), the same objects and props (a mug, a tablet, a laptop, a phone) and the same action. Never swap a described person for another character.",
         "BIBLE: write a 'bible' with, for EACH recurring character, one sentence with name, age, build, face, hair and exact clothing with colours (" + APPEAL + "); one sentence for the main setting; and one sentence starting 'Look:' with the visual theme. It is added to every scene so they stay consistent.",
         "SHOTS: plan coverage like a film editor: open with an establishing wide shot, move to medium shots for action, close-ups for emotion and reveals, and insert shots (an object, a hand, a screen) for clues. Vary the shot size from cut to cut; never two identical framings in a row. Compose with intent: rule of thirds, depth (foreground, subject, background), motivated light.",
-        "CAMERA AND MOTION: the camera is locked off at one fixed angle in each shot (no zooms, pans, angle changes or shake unless one slow, motivated move is essential to the story's single biggest moment). Movement is smooth, slow and physically natural: breathing, a turn of the head, a hand reaching, a door opening. Only the characters (and the one object they interact with) move; the background stays still. No one talks on screen: the narrator tells the story, characters do not speak or mouth words.",
-        "PROMPT CRAFT: write each scene prompt the way top AI-video prompters do: 45 to 70 words, concrete and physical, one single beat of action with a clear start and end pose (for example: 'the boy looks up, his eyes widen, then a slow proud smile spreads'), the emotion shown through face and body, one light source and two or three named colours, a texture or material word for the key objects. Name the characters by their bible look in every prompt, never 'he' or 'the character' alone. No abstract words (epic, amazing), no lists of effects, no on-screen text, nothing that needs a cut inside the clip.",
-        "SCENE PROMPT: self-contained, two or three vivid present-tense sentences in this order: shot size and lens feel (e.g. 'Close-up, 50mm'), the subject named by their bible appearance and the one clear action, the setting, the lighting and colours of the look, the mood. No on-screen text, no camera jargon beyond the shot size. Keep each prompt positive: say what the viewer sees, not a list of things to avoid (the look adds its own avoid-list). End EVERY scene prompt with the same short style tag taken from the Look sentence (for example '3D animated film, warm golden light'), so no scene drifts to another style (for instance from cartoon to photoreal).",
+        "MOTION (the most important rule): every scene is a COMPLETE ACTION, never a pose or a reaction. Bad: 'a man stands in a room and looks around'. Good: 'a man walks into the room, crosses to the table, picks up a glass, studies it, turns to the window and sets the glass down, shifting his weight'. Characters move their whole body from the first frame to the last (walking, turning, reaching, sitting down, standing up, gesturing), and the surroundings keep moving as fits the place (people passing, traffic, wind, flickering light, steam, rain). Natural speed and real physics; never only blinking, a small head turn or an idle loop. No one talks on screen: the narrator tells the story, characters do not speak or mouth words.",
+        (b.camera === "look" || b.cinematic) ? "CAMERA: give most scenes one smooth, motivated camera move that follows the action (tracking alongside, slow push-in on a realisation, pull-back reveal, gentle orbit, crane up), written in plain words; never two of the same kind in a row, and the background stays physically stable." : "CAMERA: the camera holds one fixed angle in each shot (the action and the surroundings move, the camera does not), unless one move is essential to the story's biggest moment.",
+        "PROMPT CRAFT: each scene prompt is 60 to 95 words and always contains, in this order: 1) the main subject named by their bible look; 2) where they start and in what position; 3) the primary action, step by step, filling the whole clip; 4) secondary movement (hands, hair, clothes, objects they touch); 5) environmental movement around them; 6) the camera (fixed angle, or the one move); 7) where they end up or how the action finishes; 8) continuity (same face, clothes and objects as the bible and the previous scene, steady lighting). Add the emotion shown in face and body, one light source and two or three named colours. Name the characters by their bible look in every prompt, never 'he' or 'the character' alone. No abstract words (epic, amazing), no on-screen text, nothing that needs a cut inside the clip.",
+        "SCENE PROMPT: self-contained present-tense sentences describing what HAPPENS through the clip, not just how it looks: shot size and lens feel first (e.g. 'Medium shot, 35mm'), then the eight parts above, then the setting's light and colours and the mood. Keep it positive: say what the viewer sees, not a list of things to avoid. End EVERY scene prompt with the same short style tag taken from the Look sentence (for example '3D animated film, warm golden light'), so no scene drifts to another style.",
         "CONTINUITY: c:1 only when a scene directly continues the previous one in the same place with the same characters and uninterrupted action (it starts from the previous scene's last frame); leave c out for the first scene and any cut to a new place or time. k:1 ONLY for the roughly 30% that matter most visually (hook, reveal, twist, emotional peak); leave k out for the rest.",
         "NARRATION: for every scene write \"v\" (the narration), what a calm narrator says during it, natural spoken language, at most 2.3 words per second of the scene length, so all the lines read as one continuous story (empty string only for a deliberately silent beat).",
         orch.brief({ effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES }),
         ...(H ? [hing.RULE + " In the JSON, each scene's \"v\" (narration) is the Hinglish part; \"title\", \"bible\", every \"h\" and every scene \"p\" (what the video model reads) stay plain English, and nobody speaks on screen."] : []),
-        ...(b.cinematic ? ["CINEMATIC CAMERA (this overrides the locked-off rule above for the shots named here): give about half of the scenes ONE deliberate, smooth, motivated camera move, written into the prompt in plain words, chosen from: slow push-in on a face, slow pull-back reveal, gentle orbit around the subject, low-angle rise (crane up), side tracking move with the character, handheld-feel close-up for panic. Use a push-in for realisations, an orbit or crane for the biggest reveal, a pull-back for a twist. The other scenes stay locked off. Never two moves of the same kind in a row, and the background stays physically stable (no melting or warping) while the camera moves."] : []),
+        // (the camera rule above follows the Camera choice and the Cinematic camera box)
         "Reply with ONLY valid JSON, no markdown: " + orch.SHAPE,
       ].join("\n");
       const r = await orFetch(`${API}/chat/completions`, {

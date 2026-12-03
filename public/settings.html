@@ -103,6 +103,7 @@
       <label>Monthly cap in $ ($10 by default, 0 = no cap)<input id="monthlyCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <div><div class="meta" id="spendNow">This month: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
       <label>Daily video limit in $ (1.50 by default, 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Redo still / frozen clips automatically (Story)<select id="clipRetries"><option value="0">Never</option><option value="1">Once (default)</option><option value="2">Up to twice</option></select></label>
       <label>Guests' daily limit in $, all guests together (1 by default, 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Weekly video limit in $ (10 by default, 0 = none)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
@@ -145,7 +146,7 @@ let S = null;
 $('signOut').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
 function paint() {
   document.querySelectorAll('.prov').forEach((b) => b.classList.toggle('on', b.dataset.p === S.provider));
-  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
+  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'clipRetries', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
   $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once this month reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
@@ -197,7 +198,7 @@ fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent =
 document.querySelectorAll('.prov').forEach((b) => b.onclick = () => save({ provider: b.dataset.p }));
 document.querySelectorAll('[data-db]').forEach((el) => el.addEventListener('change', () => save({ directorBudget: { [el.dataset.db]: parseFloat(el.value) || 0 } })));
 for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
-for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
+for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'clipRetries', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
 try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}

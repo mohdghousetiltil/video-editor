@@ -457,7 +457,7 @@ async function planScenes(){
   let ok=false;
   try{
     const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      script:$('script').value,total:+$('total').value,aspect:$('aspect').value,style:lookText(),cinematic:$('camMove').checked})});
+      script:$('script').value,total:+$('total').value,aspect:$('aspect').value,style:lookText(),cinematic:$('camMove').checked,camera:S.camera&&S.camera()})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Planning failed');
     $('bible').value=j.bible||'';
     projSound=j.sound||null;
@@ -538,6 +538,9 @@ let jobs=[], runP=[];
 // one seed per story (from its id), reused by every scene so the look stays the same
 const storySeed=()=>{ let h=7; for(const c of String(projId||'story')) h=(h*31+c.charCodeAt(0))>>>0; return h%2000000000; };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// clip validation: a scene whose clip is measured static / frozen / black is made again (Settings: at most clipRetries times)
+let CLIP_RETRIES=1; fetch('/api/settings').then(r=>r.json()).then(j=>{ if(j.settings&&Number.isFinite(+j.settings.clipRetries)) CLIP_RETRIES=+j.settings.clipRetries; }).catch(()=>{});
+const MOTION_BOOST='MORE MOTION: the previous attempt came out almost still. This time the subject performs the whole action with clear full-body movement from the first frame to the last (walking, turning, reaching, gesturing, shifting weight), the background keeps moving (people, traffic, wind, light, water, smoke as fits the place), and nothing holds still like a photograph.';
 function showRetry(i){
   const box=$('r'+i); if(!box) return; box.innerHTML='';
   const bt=document.createElement('button'); bt.type='button'; bt.className='btn'; bt.style.marginTop='8px'; bt.innerHTML='<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Retry this scene';
@@ -572,7 +575,7 @@ async function run(i){
       const um=useModel(s), sm=um===s.model?s:Object.assign({},s,{model:um}); // Hindi mode, narration off: a model that can speak Hindi
       const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
         // narrated stories: nobody talks on screen, so the clip never brings a second voice
-        model:um,prompt:(bible?bible+' ':'')+s.prompt+($('narOn').checked?' No one speaks: no dialogue, no talking, no voices; only natural ambient sound.':''),duration:dur(sm),
+        model:um,prompt:(bible?bible+' ':'')+s.prompt+(job.boost?' '+MOTION_BOOST:'')+($('narOn').checked?' No one speaks: no dialogue, no talking, no voices; only natural ambient sound.':''),duration:dur(sm),
         resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:HSPEECH()&&GOOGLE_OK(um),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),title:'Scene '+(i+1)+': '+(s.title||''),
         ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})})});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
@@ -586,7 +589,18 @@ async function run(i){
       if(d.status==='failed') return failJob(i,d.error||'failed');
       $('f'+i).parentElement.classList.toggle('indet',d.status!=='completed'); $('f'+i).style.width=d.status==='completed'?'100%':'35%';
       $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (OpenRouter)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
-      if(d.status==='completed'){ job.done=true; job.cost=d.cost!=null?+d.cost:null; progress(); save(); return; }
+      if(d.status==='completed'){
+        const q=d.quality;
+        if(q&&q.verdict&&q.verdict!=='ok'&&(job.boost||0)<CLIP_RETRIES){
+          const why={static:'came out almost still',frozen:'froze',black:'had black frames'}[q.verdict]||'failed the check';
+          $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> clip '+why+' (motion '+q.motion+'), making it again with more movement…';
+          job.boost=(job.boost||0)+1; job.id=null; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); save();
+          return run(i);
+        }
+        job.done=true; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); job.quality=q||null; progress(); save();
+        if(q&&q.verdict&&q.verdict!=='ok') $('m'+i).innerHTML+=' <span class="meta">· still '+q.verdict+' after '+(job.boost||0)+' retr'+((job.boost||0)===1?'y':'ies')+'</span>';
+        return;
+      }
     }catch{}
   }
 }
@@ -633,9 +647,19 @@ async function confirmScenes(todo){
   return S.confirmSpend({title:`Generate ${todo.length} scene${todo.length>1?'s':''} and stitch?`,total:vid+lock+nc,rows:[
     ['Models',names],['Video',`${secs} s in ${todo.length} clips`],['Resolution',$('res').value],['Aspect',$('aspect').value],
     ['Pictures / character sheet',lock?S.money(lock):'already drawn'],['Narration',nc?S.money(nc,3)+' (estimate)':'off'],['Look',S.theme&&S.theme()?S.theme().name:'none']],
-    note:$('budget').checked?$('budgetWarn').textContent:'Finished scenes are reused and never charged twice.'});
+    note:($('budget').checked?$('budgetWarn').textContent:'Finished scenes are reused and never charged twice.')+(CLIP_RETRIES?' A clip that comes out still, frozen or black is made again automatically ('+CLIP_RETRIES+'×at most, at that clip\'s price).':'')});
+}
+// Capability check: with narration off the clips have to carry the sound themselves. A scene on a model that has no
+// sound at all would leave the film silent there, so the narration is switched back on (never a silent final video).
+function ensureVoice(){
+  if($('narOn').checked) return;
+  const silent=scenes.filter(s=>{ const x=CAT[useModel(s)]; return x&&x.audio===false; });
+  if(!silent.length) return;
+  $('narOn').checked=true; $('narGrid').style.opacity=1; save();
+  $('err').innerHTML='<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Narration was switched on: '+silent.length+' scene'+(silent.length>1?'s use a model':' uses a model')+' with no sound ('+[...new Set(silent.map(s=>NAME(useModel(s))))].join(', ')+'), so the film would be silent without it.';
 }
 $('gen').onclick=async()=>{
+  ensureVoice();
   const todo=pending();
   if(!(await confirmScenes(todo))) return;
   if(todo.length===scenes.length){ jobs=[]; runP=[]; }

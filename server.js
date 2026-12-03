@@ -16,6 +16,9 @@ const { createSpend, TTS_PER_SEC } = require("./lib/spend");
 const { createPrices } = require("./lib/prices");
 const { persistentMap } = require("./lib/store");
 const { viewPrompt, realisticPrompt } = require("./lib/identity-prompt");
+const { checkClip, MOTION_BOOST } = require("./lib/clipcheck");
+const { mixStory } = require("./lib/sound");
+const { MOODS } = require("./lib/music");
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
 const { startCleanup } = require("./lib/cleanup");
@@ -25,7 +28,7 @@ const providers = require("./lib/providers");
 const { fetchLink } = require("./lib/fetchlink");
 const director = require("./lib/director");
 const directorCache = new Map(); // same request within 10 minutes = same plan
-const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
+const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, MOTION_MOVING, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
 const hing = require("./lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
 
 // Tiny .env loader (first, so every setting below can come from .env)
@@ -234,8 +237,9 @@ async function composePrompt(input) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error?.message || "compose failed " + r.status);
   logSpend("Orchestrator (prompt)", j.usage?.cost, model);
-  const out = String(j.choices?.[0]?.message?.content || "").replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 1600);
-  if (out.length < 60) throw new Error("composer returned too little");
+  const parts = orch.splitComposed(String(j.choices?.[0]?.message?.content || "").trim());
+  const out = { prompt: parts.prompt.replace(/^["'\s]+|["'\s]+$/g, "").replace(/\s+/g, " ").slice(0, 1600), narration: parts.narration };
+  if (out.prompt.length < 60) throw new Error("composer returned too little");
   composed.set(key, out); if (composed.size > 300) composed.delete(composed.keys().next().value);
   return out;
 }
@@ -251,6 +255,28 @@ async function keepDriverSound(raw, token) {
   try { await run(["-y", "-i", raw, "-t", "15", "-vn", "-c:a", "aac", "-b:a", "128k", path.join(SHARE_DIR, token + ".m4a")], SHARE_DIR); } catch { fs.unlink(path.join(SHARE_DIR, token + ".m4a"), () => {}); }
 }
 // puts the driving clip's sound under a finished Copy motion video (once per job)
+// Single clip on a model with no sound: after the clip is made it gets its voiceover (the Orchestrator's line) and music,
+// mixed and mastered on the finished file (lib/sound.js), so the result is never a silent video.
+async function finishSilent(id, job) {
+  const f = job.finish || {}, vid = await ensureVideo(id), dir = path.dirname(vid), base = path.basename(vid), total = await mediaDuration(vid);
+  if (!(total > 0)) return;
+  const tmp = (x) => path.join(dir, `${id}.${x}`);
+  try {
+    if (!(await hasAudio(vid).catch(() => false))) { // a silent file has no sound track at all: give it an empty one to mix on
+      await run(["-y", "-i", base, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", path.basename(tmp("snd.mp4"))], dir);
+      fs.renameSync(tmp("snd.mp4"), vid);
+    }
+    let narration = null;
+    if (f.narration) {
+      fs.writeFileSync(tmp("nar.mp3"), await tts({ model: "hexgrad/kokoro-82m", voice: settings.get().voice || "am_michael", text: f.narration }));
+      await run(["-y", "-i", path.basename(tmp("nar.mp3")), "-af", `adelay=300:all=1,apad=whole_dur=${total.toFixed(3)},atrim=0:${total.toFixed(3)}`, "-c:a", "aac", "-b:a", "160k", path.basename(tmp("nar.m4a"))], dir);
+      narration = path.basename(tmp("nar.m4a"));
+    }
+    if (await mixStory(run, dir, { input: base, output: path.basename(tmp("mix.mp4")), total, music: f.music || "cinematic", ambience: "none", cues: [], hasVoice: !!narration, narration }))
+      fs.renameSync(tmp("mix.mp4"), vid);
+    job.finishNote = narration ? "voiceover and music added (the model makes no sound)" : "music added (the model makes no sound)";
+  } finally { for (const x of ["snd.mp4", "nar.mp3", "nar.m4a", "mix.mp4"]) fs.unlink(tmp(x), () => {}); }
+}
 async function muxDriverSound(id, job) {
   if (!job.muxAudio || job.muxed) return;
   job.muxed = true;
@@ -461,7 +487,7 @@ async function handleRequest(req, res) {
         return send(res, 200, { ok: true, next: safeNext(body.next) });
       }
       // "Continue without passcode": a guest sign-in (own space, small daily spending cap)
-      if (url.pathname === "/auth/guest" && req.method === "POST") {
+      if (url.pathname === "/auth/guest" && req.method === "POST" && require("./lib/auth").GUESTS) {
         const body = (await readBody(req, 4096).catch(() => null)) || {};
         res.setHeader("Set-Cookie", auth.signInCookies(req, Date.now(), "guest"));
         return send(res, 200, { ok: true, next: safeNext(body.next) });
@@ -518,7 +544,7 @@ async function handleRequest(req, res) {
         ". No split screen, no comic panels, no collage, no grid, no picture-in-picture, no borders or letterboxing." +
         // Camera choice (next to the Look): "locked" stops random camera moves and a busy background (one fixed angle, only
         // the characters move); "look" leaves the camera to the chosen look's own style. A page may pass camera to override once.
-        (cameraMode(b) === "locked" ? MOTION_RULE : "");
+        (cameraMode(b) === "locked" ? MOTION_RULE : MOTION_MOVING);
       // The chosen look (one of the 20 in lib/themes.js) and the character description go into every prompt.
       // A page can pass theme_id to use a look once, or no_theme to skip both (e.g. copying a real video's motion).
       const st = settings.get();
@@ -528,10 +554,13 @@ async function handleRequest(req, res) {
       // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
       // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
       // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
-      let directed = null;
+      let directed = null, voiceLine = "", finishPlan = null;
+      // capability check: a model with no sound at all must not give a silent clip, so it gets a voiceover and music after
+      const silentModel = live ? live.audio === false : MODELS[model]?.audio === false;
       if (!MODELS[model]?.bare && pageFeature(req) === "Single clips" && b.compose !== false && !hing.isHinglish(req)) {
         try {
-          directed = await composePrompt({ idea: b.prompt.trim(), look: theme ? theme.style : "", character: charDesc || "", camera: cameraMode(b), aspect: b.aspect_ratio, seconds: b.duration || null });
+          const c = await composePrompt({ idea: b.prompt.trim(), look: theme ? theme.style : "", character: charDesc || "", camera: cameraMode(b), aspect: b.aspect_ratio, seconds: b.duration || null, narrate: silentModel });
+          directed = c.prompt; voiceLine = c.narration || "";
           extra = qualityText({ booster: false, negative: b.negative }); // only the user's own "never show" list is added
         } catch (e) { console.error("orchestrator compose:", e.message); }
       }
@@ -664,7 +693,8 @@ async function handleRequest(req, res) {
       const rate = route.price != null ? route.price : (live.price[body.resolution || live.res[0]] || [0, 0])[body.generate_audio === false ? 1 : 0] * (route.factor || 1);
       // Copy motion: the provider only sees the silent copy of the driving clip; its own sound is put back when the result is ready
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
-      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
+      if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
+      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(b) } });
       if (theme) history.put(j.id, { theme: theme.name });
@@ -1157,11 +1187,22 @@ async function handleRequest(req, res) {
         if (!job.voiceTask) job.voiceTask = swapRoutes.finish(id, job).catch((e) => { job.voiceError = e.message; console.error("face swap voice:", e.message); }).finally(() => { job.voiceDone = true; });
         j = { ...j, status: "in_progress" };
       }
+      if (j.status === "completed" && job.finish && !job.finishDone) {
+        if (j.videoUrl) job.videoUrl = j.videoUrl;
+        if (!job.finishTask) job.finishTask = finishSilent(id, job).catch((e) => { job.finishError = e.message; console.error("silent clip finish:", e.message); }).finally(() => { job.finishDone = true; delete job.finishTask; });
+        j = { ...j, status: "in_progress" };
+      }
       job.status = j.status;
       if (j.videoUrl) job.videoUrl = j.videoUrl;
       if (j.status === "failed") job.error = typeof j.error === "string" ? j.error : j.error?.message || "Generation failed";
       const cost = j.usage?.cost ?? (j.status === "completed" && job.provider ? (job.swapVideoCost ?? job.estimate) : undefined);
       if (j.status === "completed") { logSpend(job.feature || "Video clips", cost, job.model, id, job.provider, "video"); await muxDriverSound(id, job); }
+      // validation: "completed" is not "good". Each finished clip is measured once (motion, freezes, black frames,
+      // fps, size, sound; lib/clipcheck.js, ~0.5 s, free); Story retries a static one once with a stronger motion prompt.
+      if (j.status === "completed" && !job.quality) {
+        try { job.quality = await checkClip(await ensureVideo(id), { FFMPEG }); } catch (e) { job.quality = { verdict: "ok", error: e.message }; }
+        history.put(id, { quality: job.quality });
+      }
       jobs.set(id, job);
       if (history.get(id) || j.status === "completed") history.put(id, { kind: history.get(id)?.kind || FEATURE_KIND[job.feature] || "clip", model: job.model, status: j.status, error: job.error, cost, url: `/api/video/${id}`, thumb: `/api/video/${id}/thumb.jpg`, ...(history.get(id) ? {} : { title: "Fetched job " + id.slice(-8) }) });
       const ty = MODELS[job.model]?.typical;
@@ -1174,6 +1215,7 @@ async function handleRequest(req, res) {
         estimated: !j.usage?.cost && cost != null,
         error: job.error,
         videoUrl: job.status === "completed" ? `/api/video/${id}` : null,
+        quality: job.quality || null,
       });
     }
 
