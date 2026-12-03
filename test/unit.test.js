@@ -747,3 +747,13 @@ test("real-motion pipeline: clip validation, narration for silent models, audio 
   assert.ok(srv.includes("job.quality = await checkClip(") && srv.includes("finishSilent(id, job)"), "clips are validated; silent Single clips get voiceover and music");
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("encoded text: %20 (also doubly encoded) comes back as normal spaces; links and percentages are left alone", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "studio.js"), "utf8");
+  const a = src.indexOf("const ENCODED ="), b = src.indexOf("if (typeof document.addEventListener", a);
+  const S = {}; new Function("S", src.slice(a, b))(S);
+  assert.equal(S.unpercent("The%20night%20shift%0AShe%20waits."), "The night shift\nShe waits.");
+  assert.equal(S.unpercent("a%2520b%2520c"), "a b c");
+  assert.equal(S.unpercent("Rain%2C%20again"), "Rain, again");
+  for (const keep of ["50% off today", "100% sure, 20% done", "https://x.com/a%20b", "plain words"]) assert.equal(S.unpercent(keep), keep);
+});

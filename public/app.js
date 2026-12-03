@@ -3,10 +3,11 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014615';
+  const VERSION = '0.0.014616';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
+    single: svg('<rect x="3" y="10" width="18" height="11" rx="2"/><path d="M3 10 4 6.2 20 3.5 20.7 7.2 3 10M8.5 5.5 11 8.8M13.8 4.6l2.5 3.3"/><path d="m10.3 13.2 4.4 2.3-4.4 2.3z"/>'), // Single clip: a clapperboard with play
     story: svg('<rect x="2" y="6" width="9" height="12" rx="1.5"/><rect x="13" y="6" width="9" height="12" rx="1.5"/>'),
     ugc: svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>'),
     motion: svg('<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><circle cx="12" cy="12" r="3"/>'),
@@ -33,7 +34,7 @@
   };
 
   const items = [
-    ['/single', 'Single clip', ICON.clip, 'One prompt, one video'],
+    ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
     ['/ugc', 'UGC review', ICON.ugc, 'Influencer reviews a product'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],

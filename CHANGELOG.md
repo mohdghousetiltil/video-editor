@@ -3,6 +3,11 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014616
+- Single clip has its own icon (a clapperboard with play), no longer the same as the logo.
+- Text that arrives URL-encoded (%20 instead of spaces, also doubly encoded) turns back into normal text on copy and
+  paste everywhere; links and ordinary "50% off" are left alone.
+
 ## 0.0.014615
 - Story: changing the Look or the Length after planning is only remembered; the plan is revised once, when Generate is
   pressed (one call however many settings you try, and nothing is charged before then).

@@ -154,6 +154,33 @@
 (function () {
   const S = (window.studio = {});
   const esc = (S.esc = window.escH = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  // Text that arrives URL-encoded ("%20" where the spaces should be, also doubly encoded "%2520") is turned back into
+  // normal text, on copy and on paste everywhere. Links are left alone, and "50% off" is untouched (no two hex digits).
+  const ENCODED = /(\S%(?:25)*20\S)|(%(?:25)*20.*%(?:25)*20)/s;
+  S.unpercent = (t) => {
+    t = String(t ?? '');
+    if (!ENCODED.test(t) || /^\s*(https?|data|blob):/i.test(t) || /:\/\/\S+%20/.test(t)) return t;
+    return t.replace(/(?:%(?:25)*[0-9A-Fa-f]{2})+/g, (run) => {
+      let s = run.replace(/%(?:25)+(?=[0-9A-Fa-f]{2})/g, '%');
+      try { return decodeURIComponent(s); } catch { return s.replace(/%20/g, ' ').replace(/%0A/gi, '\n'); }
+    });
+  };
+  if (typeof document.addEventListener === 'function') {
+    const selected = (el) => (el && typeof el.selectionStart === 'number' ? el.value.slice(el.selectionStart, el.selectionEnd) : String(getSelection() || ''));
+    document.addEventListener('copy', (e) => {
+      const sel = selected(document.activeElement), clean = S.unpercent(sel);
+      if (clean !== sel && e.clipboardData) { e.clipboardData.setData('text/plain', clean); e.preventDefault(); }
+    });
+    document.addEventListener('paste', (e) => {
+      const el = e.target;
+      if (!el || !(el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|)$/.test(el.type)))) return;
+      const raw = e.clipboardData && e.clipboardData.getData('text/plain'), clean = raw && S.unpercent(raw);
+      if (!clean || clean === raw) return;
+      e.preventDefault();
+      el.setRangeText(clean, el.selectionStart, el.selectionEnd, 'end');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
   // money is shown in dollars; the credits dialog can switch the whole app to credits (1 credit = $1)
   const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default (1 credit = $1); dollars when switched in the credits dialog
   const creditNum = (usd) => { const c = usd; return !isFinite(c) ? '—' : c > 0 && c < 0.001 ? '<0.001' : c >= 100 ? Math.round(c).toLocaleString('en-US') : c >= 10 ? String(+c.toFixed(1)) : c >= 1 ? String(+c.toFixed(2)) : String(+c.toFixed(3)); };

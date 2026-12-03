@@ -172,7 +172,7 @@ function setIdeas(open, remember){
 }
 let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem('scriptsChat')||'[]'); }catch{}
 // copied text is plain text with normal spaces (no %20, non-breaking or zero-width spaces, no page styling)
-const plain=t=>String(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
+const plain=t=>window.studio.unpercent(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
 msgs=msgs.map(m=>({...m,content:plain(m.content)}));
 document.addEventListener('copy',e=>{
   const sel=String(getSelection()||''); if(!sel||!e.clipboardData) return;
