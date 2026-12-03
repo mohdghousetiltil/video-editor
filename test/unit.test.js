@@ -265,7 +265,7 @@ test("looks: the built-in looks, old theme ids map over, look + character text, 
   assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "retro35", "luxury", "indie", "pixar"]);
   assert.equal(PRESETS.length, 20); assert.equal(new Set(PRESETS.map((x) => x.group)).size, 5); // the master Look library: 20 looks in 5 groups
   assert.ok(PRESETS.length >= 19 && new Set(PRESETS.map((x) => x.id)).size === PRESETS.length, "the learned looks are there, ids are unique");
-  for (const x of PRESETS) { assert.ok(x.style && x.desc && x.group && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
+  for (const x of PRESETS) { assert.ok(x.style && x.desc && x.group && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "lofi", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
   assert.match(themeText(PRESETS.find((x) => x.id === "horror"), ""), /Avoid .*gore/);
   assert.doesNotMatch(themeText(t.get("real"), ""), /\.\./); // the look's own full stop is not doubled
   for (const id of ["disney", "toon3d", "securitycam", "estate"]) assert.ok(t.get(id), id + " (an old look) maps to a new one");
@@ -806,6 +806,115 @@ test("director rules: no opening black, no ghosting cross-fades between places, 
   for (const g of ["neutral", "", undefined, "girl"]) assert.equal(orch.voiceFor(g, "hexgrad/kokoro-82m"), null, "ambiguous keeps the user's voice");
 });
 
+test("shots: when someone speaks only their face is framed", () => {
+  const sh = require("../lib/shots");
+  const line = (who) => [{ who, text: "You came." }];
+  const plan = sh.direct({ characters: [{ name: "Sara" }, { name: "Imran" }], scenes: [
+    { shot: "two", seconds: 4, prompt: "Two-shot, 50mm lens, a cafe table.", lines: line("Sara"), reaction: "Imran stares" },
+    { shot: "medium", seconds: 4, prompt: "Medium shot. A cafe.", lines: line("Imran"), continues: true },
+    { shot: "wide", seconds: 4, prompt: "Wide shot. Both stand." }] });
+  assert.deepEqual(plan.scenes.map((s) => s.shot), ["closeup", "ots", "wide"], "silent shots keep their view");
+  assert.match(plan.scenes[0].prompt, /^Close-up on the face\. Only one face is visible in this shot: Sara's\. Imran is completely out of frame\./);
+  assert.match(plan.scenes[1].prompt, /Imran's\. Sara is seen only from behind/);
+  assert.equal(plan.scenes[0].reaction, ""); assert.equal(plan.scenes[1].continues, false);
+  assert.match(plan.notes.join(" "), /Shots 1, 2 now show only the speaker's face/);
+  const again = sh.direct(plan).scenes[0].prompt;
+  assert.equal(again.split("Only one face").length, 2, "said once, however often the plan is checked");
+  assert.equal(sh.direct({ characters: [{ name: "Sara" }], scenes: [{ shot: "medium", seconds: 4, prompt: "Medium shot. A desk.", lines: line("Sara") }] }).scenes[0].shot, "medium", "a one-person story needs no change");
+});
+
+test("lip-sync: a clip is only sent when it clearly shows one face", async () => {
+  const lips = require("../lib/lipsync");
+  const say = (t) => async () => t;
+  const f = ["data:a", "data:b"];
+  assert.equal((await lips.oneFace(f, say('{"faces":[1,1]}'))).ok, true);
+  assert.equal((await lips.oneFace(f, say('{"faces":[1,0]}'))).ok, true, "a face that turns away for a moment is fine");
+  assert.match((await lips.oneFace(f, say('{"faces":[1,2]}'))).why, /more than one face/);
+  assert.match((await lips.oneFace(f, say('{"faces":[0,0]}'))).why, /no face/);
+  for (const bad of ['{"faces":[1]}', "sorry", '{"faces":["1","1"]}']) assert.match((await lips.oneFace(f, say(bad))).why, /could not be checked/);
+  assert.equal((await lips.oneFace(f, async () => { throw new Error("offline"); })).ok, false);
+});
+
+test("characters: fair, clear-skinned and without dark circles by default, real photos left as they are", () => {
+  const th = require("../lib/themes");
+  for (const rule of [th.APPEAL, th.APPEAL_SHORT]) assert.ok(/dark circles/.test(rule) && /fair/.test(rule) && /described? otherwise|says otherwise/.test(rule) && /reference photo/.test(rule));
+  assert.doesNotMatch(th.PHOTO_CRAFT, /pores|asymmetr|scuffs/);
+});
+
+test("talking setup: native lines carry the same voice description, and the preset speaks natively at 480p", () => {
+  const sh = require("../lib/shots");
+  const shot = { shot: "closeup", lines: [{ who: "Sara", text: "You came.", sound: "female, age 27, soft low voice." }] };
+  assert.match(sh.direction(shot, { native: true }), /Sara, whose voice is always the same \(female, age 27, soft low voice\), says, clearly and on camera: "You came\."/);
+  assert.doesNotMatch(sh.direction(shot, { native: false }), /voice is always/, "an added voice needs no description");
+  assert.match(sh.direction({ lines: [{ who: "A", text: "Hi." }] }, { native: true }), /^.*A says, clearly/);
+  const html = require("fs").readFileSync(require("path").join(__dirname, "../public/story.html"), "utf8");
+  assert.ok(html.includes('value="talk"') && /talk:\{budget:false,res:'480p',cheap:'x-ai\/grok-imagine-video-1\.5-lite'/.test(html));
+  assert.ok(html.includes("projVoiceMode='native'; talkVoices=true"));
+});
+
+test("voice finish: speech is warmed, pitch moves one speaker without changing timing, the narrator is left alone", async () => {
+  const vf = require("../lib/voicefinish"), fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+  const lines = [{ who: "Sara", text: "Hi." }];
+  assert.equal(vf.shotFilter({ lines, tag: 3 }), vf.WARM + "," + vf.room(3));
+  assert.doesNotMatch(vf.shotFilter({ lines }), /aecho/, "a single echo rang like metal");
+  assert.equal(vf.shotFilter({ lines, roomy: false }), vf.WARM, "an ffmpeg without the room still finishes the voice");
+  assert.equal(vf.shotFilter({ lines, narrated: true }), ""); assert.equal(vf.shotFilter({ lines: [] }), "");
+  assert.match(vf.shotFilter({ lines, pitch: { Sara: -1 } }), /^rubberband=pitch=0\.943874:formant=preserved/);
+  assert.equal(vf.shotFilter({ lines, finish: false }), "");
+  assert.doesNotMatch(vf.shotFilter({ lines: [...lines, { who: "Imran" }], pitch: { Sara: 2 } }), /rubberband/);
+  assert.equal(vf.steps(40), 3);
+  // both ways of shifting really run, and keep the length
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vf-"));
+  for (const rubber of [true, false]) {
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=2", "-af", vf.shotFilter({ lines, pitch: { Sara: -2 }, rubber }), "out.wav"], { cwd: dir });
+    const d = +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "out.wav"], { cwd: dir });
+    assert.ok(Math.abs(d - 2) < 0.12, "length kept: " + d);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("lofi looks play a recorded lofi track, and rain is a recording, both looped to length", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+  const { MOODS, renderMood } = require("../lib/music"), { renderAmbience } = require("../lib/sound");
+  assert.ok(MOODS.includes("lofi"));
+  assert.equal(PRESETS.find((x) => x.id === "indie").music, "lofi"); assert.equal(PRESETS.find((x) => x.id === "horror").music, "suspense");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lofi-"));
+  const run = async (a) => { execFileSync("ffmpeg", ["-nostdin", "-v", "error", ...a], { cwd: dir }); };
+  const len = (f) => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { cwd: dir });
+  assert.ok(len(await renderMood(run, "lofi", dir, 60)) >= 60);
+  assert.ok(len(await renderAmbience(run, "rain", dir, 120)) >= 120);
+  assert.ok(require("fs").readFileSync(path.join(__dirname, "../shorts.js"), "utf8").includes('m === "lofi"'), "Shorts can play it too");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("story page: a shot never animates toward a different camera view's picture", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "../public/story.html"), "utf8");
+  const src = html.match(/const nx=scenes\[i\+1\], sameView=[\s\S]*?nx\.still\.id:undefined;/)[0];
+  const end = (a, b) => new Function("scenes", "i", "s", "pf", "$", src + "return endStill;")([a, b], 0, a, true, () => ({ checked: true }));
+  const still = { id: "x" };
+  assert.equal(end({ shot: "two", scene: 1 }, { shot: "ots", scene: 1, still }), undefined);
+  assert.equal(end({ shot: "two", scene: 1 }, { shot: "two", scene: 2, still }), undefined);
+  assert.equal(end({ shot: "two", scene: 1 }, { shot: "two", scene: 1, still }), "x");
+  assert.equal(end({}, { still }), "x", "plans without shot types behave as before");
+});
+
+test("screenplay: a quoted line the planner lost is put back, in order, to the speaker the script names", () => {
+  const sp = require("../lib/screenplay"), sh = require("../lib/shots");
+  const script = 'A sign reads "OPEN". Sara waits. Sara says "You actually came." Imran replies "I told you I would." Sara pushes a letter across the table and says "Then read it before you promise anything else." "I already said yes," he says.';
+  const people = [{ name: "Sara", gender: "female" }, { name: "Imran", gender: "male" }];
+  assert.deepEqual(sp.quotedLines(script, people).map((q) => q.who), ["Sara", "Imran", "Sara", "Imran"]);
+  const shot = (who, text) => ({ shot: "medium", seconds: 4, prompt: "Medium shot. A cafe.", lines: [{ who, text }] });
+  const plan = sp.keepLines({ characters: people, scenes: [shot("Sara", "You actually came."), shot("Imran", "I told you I would."), shot("Imran", "I already said yes.")] }, script);
+  assert.deepEqual(plan.scenes.map((s) => s.lines[0].text), ["You actually came.", "I told you I would.", "Then read it before you promise anything else.", "I already said yes."]);
+  assert.equal(plan.scenes[2].lines[0].who, "Sara");
+  assert.match(plan.scenes[2].prompt, /Sara pushes a letter across the table/);
+  assert.match(plan.notes[0], /left out Sara's line/);
+  assert.equal(sp.keepLines(plan, script).scenes.length, 4, "nothing is added twice");
+  assert.equal(sh.direct(plan).scenes.length, 4);
+  const lost = sp.keepLines({ characters: people, scenes: [] }, 'Someone says "Run now."');
+  assert.equal(lost.scenes.length, 0); assert.match(lost.notes[0], /does not say who/);
+});
+
 test("screenplay: lines belong to their characters, narrator lines stay narration, distinct consistent voices", () => {
   const sp = require("../lib/screenplay");
   const plan = sp.normalize({ characters: [{ name: "Mira", gender: "female" }, { name: "Arjun", gender: "male" }, { name: "Narrator" }],
@@ -820,11 +929,9 @@ test("screenplay: lines belong to their characters, narrator lines stay narratio
   const speech = sp.sceneSpeech({ narration: "Dawn.", narratorVoice: "af_heart", lines: plan.scenes[0].lines, voices: v });
   assert.deepEqual(speech.map((x) => x.who), ["narrator", "Mira", "Arjun"], "narration first, then lines in order");
   assert.throws(() => sp.sceneSpeech({ lines: [{ who: "Ghost", text: "boo" }], voices: {} }), /No voice/, "a line is never silently dropped");
-  assert.match(sp.speechDirection(plan.scenes[0].lines), /Mira and Arjun speak in turn/);
-  assert.match(sp.speechDirection([]), /No one speaks/);
   const story = require("fs").readFileSync(require("path").join(__dirname, "..", "routes", "story.js"), "utf8");
-  assert.ok(story.includes("CHARACTERS SPEAK") && story.includes("One speaking character per shot"), "the planner writes dialogue, shot / reverse shot");
-  assert.ok(story.includes('b.lipsync && speakers.length === 1'), "lip-sync only for one-speaker shots");
+  assert.ok(story.includes("CHARACTERS SPEAK") && story.includes("Exactly one speaking character per shot"), "the planner writes dialogue, shot / reverse shot");
+  assert.ok(story.includes('b.lipsync && !own && speakers.length === 1'), "lip-sync only for one-speaker shots");
 });
 
 test("conversation stories get no narrator; a real narrator is kept, but never reads a character's line", () => {
@@ -837,4 +944,130 @@ test("conversation stories get no narrator; a real narrator is kept, but never r
   assert.equal(told.scenes[1].narration, "", "narration repeating a line is removed");
   assert.ok(sp.wantsNarrator("A documentary about bees."));
   assert.ok(!sp.wantsNarrator('A man runs for a train and shouts "wait for me".'));
+});
+
+test("shots: a two-speaker shot becomes one shot per speaker, with room for every line and varied framing", () => {
+  const sh = require("../lib/shots"), orch = require("../lib/orchestrator");
+  const p = orch.expand({ sc: [{ sn: 1, st: "establishing", p: "Establishing wide shot, a cafe. Sara walks in.", s: 5, z: "Sara stands by the table" },
+    { sn: 1, st: "two", h: "Talk", p: "Two-person shot, Sara and Imran at the table.", s: 8, c: 1, tr: "whip", rx: "he grips the cup", dl: [{ w: "Sara", t: "You actually came.", e: "surprised", f: "eyes wide" }, { w: "Imran", t: "I told you I would, and I keep my word.", e: "quiet" }] }] });
+  sh.direct(p);
+  assert.equal(p.scenes.length, 3);
+  assert.deepEqual(p.scenes.map((s) => sh.speakersOf(s)), [[], ["Sara"], ["Imran"]], "never two speakers in one shot");
+  assert.deepEqual(p.scenes.slice(1).map((s) => s.shot), ["ots", "closeup"], "shot / reverse shot");
+  assert.equal(p.scenes[2].continues, false, "a reverse angle never starts from the other speaker's last frame");
+  assert.equal(p.scenes[1].from, "Sara stands by the table", "blocking carries over a continuing shot");
+  assert.ok(p.scenes.every((s) => s.scene === 1 && s.seconds >= Math.ceil(sh.speechSeconds(s))), "still one scene; every line fits");
+  assert.equal(p.notes.length, 1);
+  const q = sh.direct({ scenes: [{ prompt: 'Imran answers steadily, "I told you I would." A sign reads "OPEN".', seconds: 5, lines: [{ who: "Imran", text: "I told you I would." }] }] }).scenes[0].prompt;
+  assert.ok(!q.includes("I told you") && q.includes('"OPEN"'), q);
+  const long = sh.direct({ scenes: [{ prompt: "Medium shot, a man.", seconds: 4, lines: [{ who: "A", text: "word ".repeat(20) }] }, { prompt: "Medium shot, a man.", seconds: 4 }] });
+  assert.ok(long.scenes[0].seconds >= 9);
+  assert.notEqual(long.scenes[1].shot, long.scenes[0].shot, "not the same framing twice");
+  assert.ok(long.scenes[1].prompt.startsWith(sh.SHOT_TYPES[long.scenes[1].shot]), "the prompt's framing follows the shot type");
+});
+
+test("shots: the clip prompt carries the performance, and the bible gives way before it does", () => {
+  const sh = require("../lib/shots");
+  const shot = { shot: "closeup", from: "seated", to: "standing at the window", reaction: "Imran looks down", energy: "high", lines: [{ who: "Sara", text: "You came.", feel: "relieved", face: "a small smile", body: "leans in" }] };
+  const out = sh.clipPrompt({ bible: "B".repeat(4000), prompt: "Sara rises and crosses the room.", shot, narrated: true });
+  assert.ok(out.length <= 2500);
+  for (const s of ["Framing: close-up", "Starts: seated", "standing at the window", "relieved", "a small smile", "leans in", "Imran looks down", "mouth closed"]) assert.ok(out.includes(s), s);
+  assert.ok(!out.includes('"You came."'), "the words are not given to a model that only performs them");
+  assert.ok(sh.direction(shot, { native: true }).includes('"You came."'), "a model that speaks gets the exact words");
+  assert.match(sh.direction({ shot: "wide" }, { narrated: true }), /No one speaks/);
+  const t = sh.timing({ narration: "Dawn breaks.", lines: shot.lines });
+  assert.deepEqual(t.map((x) => x.who), ["narrator", "Sara"]); assert.ok(t[1].start > t[0].end);
+});
+
+test("shots: the seconds add up to the length that was asked for, but never cut into the words", () => {
+  const sh = require("../lib/shots");
+  const mk = () => ({ notes: [], scenes: [{ seconds: 8 }, { seconds: 8, lines: [{ who: "A", text: "word ".repeat(14) }] }, { seconds: 8 }, { seconds: 6 }] });
+  const p = sh.fitLength(mk(), 20, false);
+  assert.equal(p.scenes.reduce((a, s) => a + s.seconds, 0), 20); assert.ok(p.scenes[1].seconds >= Math.ceil(sh.speechSeconds(p.scenes[1])));
+  assert.equal(sh.fitLength(mk(), null, true).len, 30, "auto follows the shots");
+  const asked = sh.fitLength({ ...mk(), len: 15 }, null, true);
+  assert.ok(asked.scenes.reduce((a, s) => a + s.seconds, 0) <= 20, "auto trims toward the planner's own length");
+  const tight = sh.fitLength(mk(), 12, false);
+  assert.equal(tight.notes.length, 1, "says so when it can't fit");
+});
+
+test("shots: budget coverage drops extra silent angles, never speech, the opening, the ending or key shots", () => {
+  const sh = require("../lib/shots"), say = [{ who: "A", text: "You came." }];
+  const mk = () => ({ len: 15, notes: [], scenes: [{ shot: "establishing", seconds: 5 }, { shot: "reaction", seconds: 4, to: "A turns" }, { shot: "closeup", seconds: 4, lines: say, continues: true },
+    { shot: "insert", seconds: 4, title: "letter" }, { shot: "medium", seconds: 4, key: true }, { shot: "wide", seconds: 4 }] });
+  const p = sh.fitLength(mk(), 15, false, { budget: true });
+  assert.deepEqual(p.scenes.map((s) => s.shot), ["establishing", "closeup", "medium", "wide"]);
+  assert.equal(p.scenes[1].from, "A turns"); assert.equal(p.scenes[1].continues, false);
+  assert.match(p.notes[0], /left out 2 extra shots/);
+  assert.equal(sh.fitLength(mk(), 15, false).scenes.length, 6, "cinematic coverage keeps every angle");
+});
+
+test("capabilities: nothing is assumed; a model's own voice is used only after it has been measured", () => {
+  const cap = require("../lib/capability");
+  const veo = { id: "v", name: "Veo", nativeAudio: true, tags: ["dialogue+audio"], frames: [], inputs: ["text", "image"] }, mute = { id: "m", name: "Mute", nativeAudio: false, tags: [] };
+  const d = cap.describe(veo);
+  assert.deepEqual(d.dialogue, { value: true, source: "described" });
+  assert.equal(d.multipleSpeakers.value, null); assert.equal(d.audioInput.source, "unverified");
+  assert.equal(cap.describe({ id: "x", name: "X", tags: [] }).nativeAudio.value, null);
+  const shot = { lines: [{ who: "Sara", text: "Hi" }] };
+  assert.equal(cap.route(shot, veo).route, "voice+lipsync", "described is not measured");
+  assert.equal(cap.route(shot, veo, { mode: "native" }).route, "native");
+  assert.equal(cap.route(shot, mute, { mode: "native" }).route, "voice+lipsync");
+  assert.equal(cap.route({ ...shot, narration: "n" }, veo, { mode: "native", narrated: true }).route, "voice+lipsync", "narration stays on its own track");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cap-"));
+  for (let i = 0; i < 3; i++) cap.record(dir, "v", true);
+  assert.equal(cap.route(shot, veo, { observed: cap.read(dir) }).route, "native");
+  cap.record(dir, "v", false, "clip1"); cap.record(dir, "v", false, "clip1");
+  assert.equal(cap.read(dir).v.tried, 4, "stitching again does not count a clip twice");
+  assert.equal(cap.route(shot, veo, { observed: cap.read(dir) }).route, "voice+lipsync", "3 of 4 is not good enough");
+  assert.equal(cap.route({ lines: [{ who: "A", text: "a" }, { who: "B", text: "b" }] }, veo, { observed: { v: { tried: 9, passed: 9 } } }).route, "voice", "two speakers are not trusted to a model automatically");
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(cap.heardShare("You actually came.", "you, actually came"), 1);
+  assert.ok(cap.heardShare("I told you I would.", "something else entirely") < cap.PASS);
+});
+
+test("director: a shot is never shortened below its words, and speaking shots are judged as such", () => {
+  const dir = require("../lib/director"), models = require("../lib/models");
+  const catalog = models.merge(null, null), req = { page: "story", aspect: "9:16", budget: 0.2, scenes: [{ prompt: "A talk.", seconds: 8, shot: "closeup", speaking: true, minSeconds: 8 }] };
+  const cands = dir.candidates(catalog, req), plan = dir.rulesStory(req, cands);
+  dir.fitStory(plan, catalog, cands, req);
+  assert.ok(plan.scenes[0].duration >= 8);
+});
+
+test("temporal review: a shot that stops moving, a repeated picture and a missing line are measured", async (t) => {
+  const { execFileSync } = require("child_process");
+  try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { return t.skip("no ffmpeg"); }
+  const review = require("../lib/review"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "rev-"));
+  const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a], { cwd: dir });
+  const enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "24"];
+  ff("-f", "lavfi", "-i", "life=s=90x160:r=24:mold=10:ratio=0.1:death_color=#404040", "-t", "4", ...enc, "move.mp4");
+  ff("-i", "move.mp4", "-vf", "trim=0:1.3,setpts=PTS-STARTPTS,fps=24,tpad=stop_mode=clone:stop_duration=2.7", "-t", "4", ...enc, "stops.mp4");
+  ff("-i", "move.mp4", "-i", "stops.mp4", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", "-map", "2:a", "-t", "8", ...enc, "-c:a", "aac", "film.mp4");
+  ff("-f", "lavfi", "-i", "sine=f=300:d=2", "-af", "apad=whole_dur=8", "voice.m4a");
+  const r = await review.measure({ file: path.join(dir, "film.mp4"), speech: path.join(dir, "voice.m4a"), shots: [{ start: 0, length: 4 }, { start: 4, length: 4 }],
+    cues: [{ shot: 0, who: "Sara", kind: "dialogue", start: 0.2, end: 1.5 }, { shot: 1, who: "Imran", kind: "dialogue", start: 5, end: 9 }] });
+  const has = (scene, re) => r.issues.some((x) => x.scene === scene && re.test(x.problem));
+  assert.ok(has(2, /stops moving in its .*ending/), JSON.stringify(r));
+  assert.ok(!has(1, /stops moving/), "a moving shot is not flagged");
+  assert.ok(has(2, /Imran's line can't be heard/) && has(2, /runs past the end/));
+  assert.ok(!has(1, /can't be heard/));
+  // a model that cannot take video: the review falls back to frames and says so, without a sync score
+  let calls = 0;
+  const run = async (args, cwd) => { execFileSync("ffmpeg", ["-v", "error", ...args], { cwd }); };
+  const rv = await review.review({ run, dir, file: "film.mp4", scenes: [{ start: 0, length: 4, prompt: "a" }, { start: 4, length: 4, prompt: "b" }], cues: [],
+    call: async () => { if (++calls === 1) throw new Error("no video input"); return '{"verdict":"good","summary":"ok","scores":{"motion":8,"sync":9},"issues":[]}'; } });
+  assert.equal(rv.method, "frames only"); assert.equal(rv.scores.sync, undefined); assert.equal(rv.verdict, "fix", "measured problems still count");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("Director's Mood: a free verdict that fits the plan, the same each time, and only with easter eggs on", () => {
+  const mood = require("../public/mood");
+  const talk = { title: "Rain", scenes: Array.from({ length: 6 }, () => ({ lines: [{ text: "You came." }] })) };
+  assert.equal(mood.verdict(talk), mood.verdict(talk));
+  assert.match(mood.verdict({ scenes: Array.from({ length: 6 }, () => ({ narration: "Then." })) }), /narrator|audiobook/);
+  assert.match(mood.verdict({ scenes: [] }), /no film/);
+  assert.ok(mood.verdict(null));
+  const src = fs.readFileSync(path.join(__dirname, "../public/mood.js"), "utf8"), html = fs.readFileSync(path.join(__dirname, "../public/story.html"), "utf8");
+  assert.ok(src.includes('contains("fx-off")') && !src.includes("fetch("));
+  assert.ok(html.includes('src="/mood.js"') && html.includes("directorMood.arm("));
 });

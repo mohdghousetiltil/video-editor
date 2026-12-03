@@ -3,6 +3,44 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014618
+- Films are planned as scenes made of shots: each shot has a camera view, where bodies start and end, how a line is
+  performed (voice, face, body) and how the listener reacts. All of it is now written into the video prompt (the planner
+  was also still telling it that nobody talks on screen).
+- A shot with two speakers is split into one shot per speaker, so every line can be lip-synced; every shot has room for
+  its words; shot lengths are trimmed to the film length asked for, with a note when they can't fit.
+- Lip-sync now also works on shots that have narration plus one speaker.
+- The video model's own voices can be tried: each clip is listened to, and the cast voice replaces it if the words are
+  wrong (no new video). Automatic mode only trusts a model after 3 measured shots. Capabilities say where they are known
+  from.
+- Review: free measured checks (stops moving, repeated picture, line missing or cut off, clipping) and a watch of the
+  whole film with sound.
+- Budget friendly by default: "Shots: Fewer shots" asks the planner for lean coverage and, if the shots still can't
+  fit the length, drops extra silent angles (never speech, opening, ending or key shots). "More camera angles" keeps all.
+- A line quoted in the script can no longer disappear from the plan: a lost line is put back in order, to the speaker
+  the script names, and the plan says so.
+- Fixed: with "Connect scenes" on, a shot animated toward the next shot's picture even when that was a different camera
+  view, which morphed one angle into the other (and could put a line on the wrong face). Different views are now cuts.
+- Fixed: lip-sync could move the listener's mouth. A speaking shot is now framed on the speaker alone, and at stitch
+  time every shot is checked first: if it shows more than one face (or can't be checked) it is not lip-synced, and the
+  film says so.
+- Invented characters are drawn with clear, even skin and no dark circles; Indian and South Asian characters are
+  fair-skinned unless the script says otherwise. People from your own photos keep their own look.
+- New Quality setting "Low cost talking": Grok Imagine 1.5 Lite at 480p speaks the lines itself (about $1.50 a minute,
+  estimated). Each character's voice is described the same way in every shot.
+- Recorded lofi music (three CC0 tracks) for the Indie, 35mm Film, Anime, Travel Film, Luxury, Comic & Ink,
+  Surreal and Retro VHS looks, and recorded rain for the rain ambience.
+- Spoken lines get a warm voice finish when stitching (less sharp, more even; on by default, free), and each
+  character's pitch can be moved deeper or higher without changing the timing.
+- The voice finish has a little room echo again, made as a real room reverb in place of the single short echo that
+  sounded metallic.
+- Fixed: pages could not be scrolled with a mouse wheel at narrow widths in newer Chrome. Scrollbars stay hidden.
+- Easter egg, Director's Mood: hold the "Director's analysis" heading for a blunt one-line verdict on your script.
+  Written in advance, so free; follows the easter-egg switch in Settings.
+- Premiere Night easter egg: the first finished film opens behind curtains under a marquee, with Save poster.
+- Per shot: change camera view, movement, delivery, start and end; remake one shot and switch back to earlier takes;
+  earlier finished versions stay linked.
+
 ## 0.0.014617
 - Fixed blank films: "cuts" were sub-frame cross-fades that froze ffmpeg (black after the first scene) and the output
   was 4:4:4 (blank on phones). Joining is now frame-exact and yuv420p; every clip and the finished film are checked,

@@ -159,7 +159,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
   // the moods (upbeat, suspense, cinematic, chill, epic, funny) live in lib/music.js, shared with Single clip
   async function musicPath(m, dir, len) {
     if (m === "pad") m = "chill";
-    if (MOOD_EXPR[m]) return renderMood(run, m, dir, len);
+    if (MOOD_EXPR[m] || (m === "lofi" && MOODS.includes(m))) return renderMood(run, m, dir, len); // lofi is recorded
     const f = fs.readdirSync(MUSIC).find((n) => n.startsWith(m + "."));
     return f ? path.join(MUSIC, f) : null;
   }

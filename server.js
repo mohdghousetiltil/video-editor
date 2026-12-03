@@ -17,6 +17,7 @@ const { createPrices } = require("./lib/prices");
 const { persistentMap } = require("./lib/store");
 const { viewPrompt, realisticPrompt } = require("./lib/identity-prompt");
 const { checkClip, MOTION_BOOST } = require("./lib/clipcheck");
+const shots = require("./lib/shots"), capability = require("./lib/capability");
 const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
 const house = require("./lib/prompt-library"); // the owner's prompt standard
@@ -554,9 +555,19 @@ async function handleRequest(req, res) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const b = await readBody(req);
       if (!b.prompt || !b.prompt.trim()) return send(res, 400, { error: "Script/prompt is empty." });
-      b.prompt = String(b.prompt).slice(0, 2500);
       const model = MODELS[b.model] ? b.model : MODEL;
       const live = (await liveModels())[model];
+      // a Story shot: its blocking and performance are written into the prompt here, and a long bible gives way to
+      // them. The body is kept as sent in History (retry builds the same prompt again).
+      const sent = { ...b };
+      let ownVoice = false; // the model speaks the lines itself, with its own sound on
+      if (b.shot && typeof b.shot === "object") {
+        const shot = { ...b.shot, lines: Array.isArray(b.shot.lines) ? b.shot.lines.slice(0, 4) : [] };
+        ownVoice = capability.route(shot, live, { observed: capability.read(DATA), mode: ["native", "external"].includes(b.voice_mode) ? b.voice_mode : "auto", narrated: !!b.narrated }).route === "native";
+        b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost });
+        if (ownVoice) b.generate_audio = true;
+      }
+      b.prompt = String(b.prompt).slice(0, 2500);
       if (b.duration && !MODELS[model]?.bare) {
         const d = modelsLib.allowedDuration(live, b.duration);
         if (!d) return send(res, 400, { error: `${live.name} can't make a ${b.duration} s clip. Allowed: ${live.durs.length < 8 ? live.durs.join(", ") : live.durs[0] + "–" + live.durs[live.durs.length - 1]} s.` });
@@ -605,7 +616,7 @@ async function handleRequest(req, res) {
       if (b.duration) body.duration = Number(b.duration);
       if (b.resolution) body.resolution = b.resolution;
       if (b.aspect_ratio) body.aspect_ratio = b.aspect_ratio;
-      if (MODELS[model]?.audio && typeof b.generate_audio === "boolean") body.generate_audio = b.generate_audio;
+      if ((MODELS[model]?.audio || ownVoice) && typeof b.generate_audio === "boolean") body.generate_audio = b.generate_audio;
       if (Number.isInteger(b.seed) && live.seed !== false) body.seed = b.seed;
       if (Array.isArray(b.input_references) && b.input_references.length) body.input_references = b.input_references.slice(0, 4);
       // Story mode chaining: start this clip from the last frame of a previous clip
@@ -722,9 +733,9 @@ async function handleRequest(req, res) {
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
       jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
-        url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(b) } });
+        url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
-      return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed });
+      return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed, ownVoice });
     }
 
     // ---- Motion page: upload a driving video, prepare it, and manage the public link ----
@@ -1267,7 +1278,8 @@ async function handleRequest(req, res) {
         duration: Number(b.duration) || null, resolution: ["480p", "720p", "1080p"].includes(b.resolution) ? b.resolution : "720p",
         audio: b.audio === false ? false : b.audio === true ? true : undefined, startPicture: !!b.startPicture, budget, hinglish: hing.isHinglish(req), speech: talkH,
         theme: [theme ? `${theme.name} look: ${theme.style}` : typeof b.style === "string" ? b.style.slice(0, 200) : "", ["clip", "story"].includes(page) && st.character ? "main character: " + st.character.slice(0, 200) : ""].filter(Boolean).join("; ") || null,
-        scenes: Array.isArray(b.scenes) ? b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 600), seconds: Number(s.seconds) || 4, key: !!s.key })) : undefined,
+        scenes: Array.isArray(b.scenes) ? b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 600), seconds: Number(s.seconds) || 4, key: !!s.key,
+          ...(shots.SHOT_TYPES[s.shot] ? { shot: s.shot } : {}), ...(s.speaking ? { speaking: true } : {}), ...(s.energy === "high" ? { energy: "high" } : {}), ...(Number(s.minSeconds) > 0 ? { minSeconds: Math.min(15, Math.ceil(Number(s.minSeconds))) } : {}) })) : undefined,
       };
       const catalog = await liveModels();
       const available = (m) => m.live !== false || providers.pickRoute(m.id, { orAvailable: false }).provider !== "openrouter";
