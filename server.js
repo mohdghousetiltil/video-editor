@@ -22,6 +22,7 @@ const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
+const scriptKit = require("./public/script-kit");
 const { startCleanup } = require("./lib/cleanup");
 const modelsLib = require("./lib/models");
 const { createHistory } = require("./lib/history");
@@ -203,6 +204,17 @@ spend.log = renderSlot.capture("spend.log", spend.log);
 const pendingVideoCost = () => { let s = 0; for (const j of jobs.values()) if (j && j.estimate > 0 && !["completed", "failed", "cancelled", "expired"].includes(j.status) && Date.now() - j.startedAt < 3 * 3600000) s += j.estimate; return s; };
 let videoReserved = 0; // being submitted right now (a few seconds), so two quick requests cannot both slip under the limit
 const logSpend = spend.log;
+// one writer call for the Scripts page: the reply as plain text, and what it cost
+async function scriptCall(model, messages, ms, extra = {}) {
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(Math.max(1000, ms)),
+    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.9, reasoning: { effort: "low" }, messages, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || "The writer failed, try again."), { status: r.status });
+  logSpend("Scripts", j.usage?.cost, model);
+  // plain spaces only: models sometimes send %20, non-breaking or zero-width spaces, which paste as %20 or junk
+  const text = hing.scrub(j.choices?.[0]?.message?.content || "").replace(/%20/g, " ").replace(/[  -   　]/g, " ").replace(/[​-‍⁠﻿]/g, "").trim();
+  return { text, cost: j.usage?.cost || 0 };
+}
 const prices = createPrices({ API, getKey: () => KEY });
 const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
 history.put = renderSlot.capture("history.put", history.put); // same for History records
@@ -270,7 +282,7 @@ async function influencerProfile(id) {
   }
   return { id: p.id, name: p.name || "the main character", desc: String(p.desc || "").trim() };
 }
-const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
+const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -940,20 +952,31 @@ async function handleRequest(req, res) {
       const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
         .slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return send(res, 400, { error: "Write a message first." });
-      const secs = [15, 30, 45, 60, 90].includes(Number(b.length)) ? Number(b.length) : 60;
+      // a length asked for in the message ("15 sec") wins over the page's Length choice
+      const asked = scriptKit.askedSecs(msgs[msgs.length - 1].content);
+      const secs = asked || (Number(b.length) ? scriptKit.clampSecs(Number(b.length)) : 60);
       const model = settings.get().directorModel || "google/gemini-3.5-flash";
       const sys = scriptWriter.systemPrompt({ genre: b.genre, format: b.format, secs }) +
-        (hing.isHinglish(req) ? "\n" + hing.RULE + " The layout labels (TITLE, GENRE, HOOK, STORY, VISUALS, ENDING, TITLE IDEAS) and the [0-3 s] times stay exactly as shown." : "");
+        (hing.isHinglish(req) ? "\n" + hing.RULE + " The layout labels (TITLE, GENRE, HOOK, STORY, VISUALS, ENDING, TITLE IDEAS) and the [0-5 s] times stay exactly as shown." : "");
       try {
-        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(90000),
-          body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.9, reasoning: { effort: "low" }, messages: [{ role: "system", content: sys }, ...msgs] }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) return send(res, r.status, { error: j.error?.message || "The writer failed, try again." });
-        logSpend("Scripts", j.usage?.cost, model);
-        // plain spaces only: models sometimes send %20, non-breaking or zero-width spaces, which paste as %20 or junk
-        const out = hing.scrub(j.choices?.[0]?.message?.content || "").replace(/%20/g, " ").replace(/[  -   　]/g, " ").replace(/[​-‍⁠﻿]/g, "").trim();
-        return out ? send(res, 200, { reply: out, cost: j.usage?.cost || 0, model }) : send(res, 502, { error: "The writer returned nothing, try again." });
-      } catch (e) { return send(res, 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
+        const out = await scriptWriter.write({ call: (messages, ms) => scriptCall(model, messages, ms), system: sys, messages: msgs, secs });
+        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model }) : send(res, 502, { error: "The writer returned nothing, try again." });
+      } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
+    }
+    // new story ideas from the writer, each with a character, a want, an obstacle and a turn
+    if (req.method === "POST" && url.pathname === "/api/scripts/ideas") {
+      if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+      const b = await readBody(req);
+      const avoid = (Array.isArray(b.avoid) ? b.avoid : []).filter((t) => typeof t === "string").slice(-30);
+      const secs = Number(b.length) ? scriptKit.clampSecs(Number(b.length)) : 30;
+      const model = settings.get().directorModel || "google/gemini-3.5-flash";
+      const q = scriptWriter.ideasRequest({ genre: b.genre, secs, avoid });
+      const sys = q.system + (hing.isHinglish(req) ? "\n" + hing.RULE + " The JSON keys and genre keys stay English." : "");
+      try {
+        const r = await scriptCall(model, [{ role: "system", content: sys }, { role: "user", content: q.user }], 60000, { max_tokens: 2500, response_format: { type: "json_object" } });
+        const ideas = scriptWriter.cleanIdeas(r.text, { genre: b.genre, avoid });
+        return ideas.length ? send(res, 200, { ideas, cost: r.cost, model }) : send(res, 502, { error: "No good ideas came back, try again." });
+      } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
 
     // ---- Influencer library (saved on disk in ./data so every page can use it) ----

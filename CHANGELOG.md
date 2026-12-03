@@ -3,6 +3,14 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014619
+- Scripts fit the length asked for: a length typed in the message ("15 sec") wins over the Length box, spoken words and
+  shots are sized to the seconds (about 2.3 words a second, shots of 4 s or more), and a script that comes back too long
+  is rewritten once, then cut. The length carries over to Story.
+- Length now offers 15 and 45 s too.
+- New story ideas, each with a person, a goal, a catch and a twist; "New" asks the writer for fresh ones (about 1 cent).
+- Scripts: the Genre, Length and Format card sits in even rows, also on a phone.
+
 ## 0.0.014618
 - Films are planned as scenes made of shots: each shot has a camera view, where bodies start and end, how a line is
   performed (voice, face, body) and how the listener reacts. All of it is now written into the video prompt (the planner
