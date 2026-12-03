@@ -243,6 +243,27 @@ async function composePrompt(input) {
   composed.set(key, out); if (composed.size > 300) composed.delete(composed.keys().next().value);
   return out;
 }
+// what the describe step asks a vision model about a person's picture (Influencers, and the Story main character)
+const DESCRIBE_PROMPT = "Describe the person in this picture so an AI image or video generator can recreate the same look. Write 2 to 3 plain sentences covering: apparent age range, gender presentation, skin tone, face shape, hair color, length and style, facial hair if any, eye color, notable features, and clothing and accessories. No names, no opinions, no background description.";
+// A saved influencer as a story's main character: their name and exact look. An influencer saved without a written
+// description gets one from their picture once (the vision model), saved on the influencer so it is never paid twice.
+async function influencerProfile(id) {
+  if (!/^[\w-]+$/.test(id || "")) return null;
+  const all = readInf(), p = all.find((x) => x.id === id);
+  if (!p) return null;
+  if (!String(p.desc || "").trim()) {
+    const f = imgFile(id);
+    if (f) try {
+      const img = `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
+      const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
+        body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 600, reasoning: { enabled: false },
+          messages: [{ role: "user", content: [{ type: "text", text: DESCRIBE_PROMPT }, { type: "image_url", image_url: { url: img } }] }] }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { logSpend("Influencers", j.usage?.cost, "describe"); const text = String(j.choices?.[0]?.message?.content || "").trim(); if (text) { p.desc = text.slice(0, 1500); writeInf(all); } }
+    } catch (e) { console.error("influencer describe:", e.message); }
+  }
+  return { id: p.id, name: p.name || "the main character", desc: String(p.desc || "").trim() };
+}
 const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
@@ -432,7 +453,7 @@ async function lipSync({ video, audio }) {
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
   readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel, lipSync: providers.configured().fal ? lipSync : null });
 const shortsRoutes = shorts.handle;
-const ctx = { STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
+const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
 const story = require("./routes/story")(ctx);
 const systemRoutes = require("./routes/system")(ctx);
 const themeRoutes = require("./routes/themes")(ctx);
@@ -798,7 +819,7 @@ async function handleRequest(req, res) {
         if (f) img = `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
       }
       if (!img) return send(res, 400, { error: "That influencer has no picture to describe." });
-      const prompt = "Describe the person in this picture so an AI image or video generator can recreate the same look. Write 2 to 3 plain sentences covering: apparent age range, gender presentation, skin tone, face shape, hair color, length and style, facial hair if any, eye color, notable features, and clothing and accessories. No names, no opinions, no background description.";
+      const prompt = DESCRIBE_PROMPT;
       const r = await orFetch(`${API}/chat/completions`, {
         method: "POST", headers: orHeaders(),
         body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 600, reasoning: { enabled: false },
@@ -1219,6 +1240,15 @@ async function handleRequest(req, res) {
       });
     }
 
+    // ---- stop a clip that is still being made (Story's Stop button) ----
+    if (req.method === "POST" && (m = url.pathname.match(/^\/api\/jobs\/([\w-]+)\/cancel$/))) {
+      const id = m[1], job = jobs.get(id);
+      if (!job) return send(res, 404, { error: "No job with that ID." });
+      if (["completed", "failed", "cancelled"].includes(job.status)) return send(res, 200, { cancelled: false, status: job.status, note: "It had already finished." });
+      const out = await providers.cancel(id, job).catch((e) => ({ cancelled: false, note: e.message }));
+      if (out.cancelled) { job.status = "cancelled"; job.error = "Stopped"; jobs.set(id, job); if (history.get(id)) history.put(id, { status: "cancelled", error: "Stopped before it finished" }); }
+      return send(res, 200, out);
+    }
     // ---- the Director: picks the model and the process for the best quality within the budget ----
     if (req.method === "POST" && url.pathname === "/api/director") {
       const b = await readBody(req);

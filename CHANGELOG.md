@@ -3,6 +3,16 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014614
+- Story: the Director picks the Look and (Length: Auto, the new default) the length from the script. Changing the Look
+  or the length afterwards quietly revises the plan (same story and wording, only what the change needs), as long as no
+  clip has been made yet.
+- A saved influencer picked as main character is the story's real hero (their name and exact look in the bible and in
+  every clip; the character sheet keeps their face). An influencer without a description gets one from their picture once.
+- Stop button while scenes are generating: scenes not sent yet are never paid; fal.ai clips are cancelled; OpenRouter
+  clips (no documented cancel) finish and are kept.
+- Finished videos on Story show only real stories (test stitches removed). Shorts is renamed Clipper.
+
 ## 0.0.014613
 - Real motion: every clip asks for a complete action with whole-body movement, follow-through and a moving background
   (the old rule kept backgrounds still and only characters moving). Story scene prompts and Single clip prompts follow

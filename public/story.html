@@ -88,7 +88,7 @@
         <option value="best">Best: sharpest models, 720p</option>
         <option value="custom">Custom (use Advanced settings)</option>
       </select></label>
-      <label>Length<select id="quickLen"><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
+      <label>Length<select id="quickLen"><option value="auto" selected>Auto (Director)</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
       <label>Effect<select id="quickLook"><option value="clean">None</option><option value="glitch">Neon glitch</option></select></label>
       <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
     </div>
@@ -101,6 +101,7 @@
     <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn primary" id="auto" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video</button>
       <button class="btn" id="plan" type="button">Plan scenes first (review before paying)</button>
+      <div class="meta" id="autoNote" hidden style="margin-top:8px"></div>
     </div>
     <div class="err" id="err"></div>
     <details id="adv" style="margin-top:14px"><summary>Advanced settings</summary>
@@ -226,6 +227,7 @@
     <style>#breakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}</style>
     <div class="meta" style="margin-bottom:10px">Clips are silent; narration and music are added when stitching.</div>
     <button class="btn primary" id="gen">Generate all scenes &amp; stitch</button>
+    <button class="btn danger hidden" id="stopGen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Stop generating (scenes not started yet are never paid)</button>
     <button class="btn hidden" id="regen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-repeat></use></svg> Regenerate everything from scratch</button>
   </div>
 
@@ -407,7 +409,7 @@ const PRESETS={
 };
 function applyPreset(){
   const p=PRESETS[$('preset').value];
-  $('total').value=$('quickLen').value; $('glitch').checked=$('quickLook').value==='glitch';
+  if($('quickLen').value!=='auto') $('total').value=$('quickLen').value; $('glitch').checked=$('quickLook').value==='glitch';
   if(p){ $('budget').checked=p.budget; $('res').value=p.res; $('cheap').value=p.cheap; $('good').value=p.good; }
   presetNote();
 }
@@ -452,26 +454,63 @@ async function ensureCast(force){
 $('castRedo').onclick=async()=>{ const b=$('castRedo'); b.disabled=true; try{ await ensureCast(true); toast('New character sheet drawn','ok'); }catch(e){ toast(e.message,'err'); } b.disabled=false; };
 $('lock').addEventListener('change',showCast);
 
+// The Director picks the look and (Length: Auto) the length from the script; a saved influencer picked as main character
+// is the story's hero. Changing the length or the look afterwards quietly revises the plan (same story and wording,
+// only what the change needs), as long as no clip has been made yet.
+let autoLooking=false, projMain=null;
+const autoNote=(html)=>{ $('autoNote').hidden=!html; $('autoNote').innerHTML=html||''; };
+function planBody(extra){
+  return Object.assign({script:$('script').value,total:$('quickLen').value==='auto'&&!(extra&&extra.revise)?'auto':+$('total').value,aspect:$('aspect').value,
+    style:lookStyle(),look:'auto',character:S.character&&S.character(),influencer_id:$('castInf').value||undefined,cinematic:$('camMove').checked,camera:S.camera&&S.camera()},extra||{});
+}
+async function applyPlan(j,{fresh}){
+  $('bible').value=j.bible||'';
+  projSound=j.sound||null;
+  scenes=j.scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:Math.round(s.seconds)||6,key:!!s.key,continues:!!s.continues,narration:s.narration||'',
+    sfx:Array.isArray(s.sfx)?s.sfx:(s.sfx&&s.sfx!=='none'?[{fx:s.sfx,at:'cut'}]:[]),transition:s.transition||'cut',text:s.text||'',textStyle:s.textStyle||'none',model:s.key?$('good').value:$('cheap').value}));
+  projTitle=j.title||projTitle||'';
+  if(j.len) $('total').value=j.len;
+  projMain=j.mainCharacter||null;
+  const notes=[];
+  if(j.look&&S.theme&&(!S.theme()||S.theme().id!==j.look)&&fresh){ autoLooking=true; try{ await S.setLook(j.look); }finally{ setTimeout(()=>{ autoLooking=false; },400); } }
+  if(fresh&&j.look){ const t=S.themeState&&S.themeState().themes.find(x=>x.id===j.look); notes.push('Look <b>'+escH(t?t.name:j.look)+'</b>'); }
+  if(fresh&&$('quickLen').value==='auto'&&j.len) notes.push('<b>'+j.len+' s</b>');
+  if(projMain) notes.push('<b>'+escH(projMain.name)+'</b> as the main character');
+  if(notes.length) autoNote('<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director chose '+notes.join(', ')+'. Change the look or the length and the scenes are revised to match.');
+  applyBudget();
+  if($('preset').value==='auto') await directScenes();
+  jobs=[]; runP=[]; projFinal=null; if(fresh){ projCast=null; showCast(); projId='p'+Date.now().toString(36); } $('outPanel').classList.add('hidden');
+  $('planPanel').classList.remove('hidden'); render(); updateGen(); saveNow();
+}
 async function planScenes(){
   $('err').textContent=''; const b=$('plan'); b.disabled=true; b.textContent='Planning…';
   let ok=false;
   try{
-    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      script:$('script').value,total:+$('total').value,aspect:$('aspect').value,style:lookText(),cinematic:$('camMove').checked,camera:S.camera&&S.camera()})});
+    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody())});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Planning failed');
-    $('bible').value=j.bible||'';
-    projSound=j.sound||null;
-    scenes=j.scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:Math.round(s.seconds)||6,key:!!s.key,continues:!!s.continues,narration:s.narration||'',
-      sfx:Array.isArray(s.sfx)?s.sfx:(s.sfx&&s.sfx!=='none'?[{fx:s.sfx,at:'cut'}]:[]),transition:s.transition||'cut',text:s.text||'',textStyle:s.textStyle||'none',model:s.key?$('good').value:$('cheap').value}));
-    projTitle=j.title||'';
-    applyBudget();
-    if($('preset').value==='auto') await directScenes();
-    jobs=[]; runP=[]; projFinal=null; projCast=null; showCast(); projId='p'+Date.now().toString(36); $('outPanel').classList.add('hidden');
-    $('planPanel').classList.remove('hidden'); render(); updateGen(); saveNow(); ok=true;
+    await applyPlan(j,{fresh:true}); ok=true;
   }catch(e){$('err').textContent=e.message}
   b.disabled=false; b.textContent='Plan scenes first (review before paying)';
   return ok;
 }
+// quiet revise after a change of length or look (only before any clip is made: made clips would no longer match)
+let revising=null;
+async function reviseScenes(change){
+  if(!scenes.length) return;
+  if(jobs.some(j=>j&&j.id)){ autoNote('<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> Clips are already made for this plan, so it was not changed. Plan again to use the new '+escH(change.split(':')[0].replace('new ',''))+'.'); return; }
+  const mine=revising=Symbol();
+  autoNote('<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Revising the scenes for the '+escH(change)+'…');
+  try{
+    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody({look:'given',revise:{title:projTitle,bible:$('bible').value,scenes,change}}))});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||'Revise failed');
+    if(revising!==mine) return; // a newer change won
+    await applyPlan(j,{fresh:false});
+    autoNote('<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Scenes revised for the '+escH(change)+'.');
+  }catch(e){ autoNote('<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)); }
+}
+window.addEventListener('theme-changed',(e)=>{ if(!e.detail||!e.detail.picked||autoLooking||!scenes.length) return; const t=e.detail.theme; reviseScenes('new look: '+(t?t.name:'none')); });
+$('quickLen').addEventListener('change',()=>{ const v=$('quickLen').value; if(v!=='auto'&&scenes.length&&+v!==scenes.reduce((a,s)=>a+dur(s),0)) { $('total').value=v; reviseScenes('new length: '+v+' seconds'); } });
+$('castInf').addEventListener('change',()=>{ if($('castInf').value) $('lock').checked=true; }); // their picture keeps the face the same in every scene
 $('plan').onclick=()=>{ applyPreset(); planScenes(); };
 // the Director: a model, length and resolution for every scene, plus picture first / connect, within the budget
 async function directScenes(){
@@ -551,8 +590,10 @@ function failJob(i,msg,skipped){
   if($('m'+i)) $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(msg); showRetry(i); save();
 }
 function progress(){const n=jobs.filter(j=>j.done&&!j.failed).length; $('final').textContent='Generating scenes… '+n+'/'+jobs.length+' done'}
+let STOP=false; // Stop button: no new scene is sent; running ones are cancelled where the provider allows it
 async function run(i){
   const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
+  if(STOP&&!job.id){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped, not started (not paid)'; return; }
   let prev=null, note='';
   if(i>0&&s.continues&&$('chain').checked){
     $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-hourglass></use></svg> waiting for scene '+i+' to finish, to start from its last frame…';
@@ -562,6 +603,7 @@ async function run(i){
   }
   const pf=$('pictureFirst').checked&&s.still&&!prev;
   const nx=scenes[i+1], endStill=pf&&$('connect').checked&&nx&&nx.still&&!(nx.continues&&$('chain').checked)?nx.still.id:undefined;
+  if(STOP&&!job.id){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped, not started (not paid)'; return; }
   if(!job.id){
     try{
       if(!pf&&$('lock').checked&&!prev&&projCast&&!s._frame){
@@ -576,7 +618,7 @@ async function run(i){
       const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
         // narrated stories: nobody talks on screen, so the clip never brings a second voice
         model:um,prompt:(bible?bible+' ':'')+s.prompt+(job.boost?' '+MOTION_BOOST:'')+($('narOn').checked?' No one speaks: no dialogue, no talking, no voices; only natural ambient sound.':''),duration:dur(sm),
-        resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:HSPEECH()&&GOOGLE_OK(um),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),title:'Scene '+(i+1)+': '+(s.title||''),
+        resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:HSPEECH()&&GOOGLE_OK(um),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
         ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})})});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
       job.id=j.id; note=j.note?'<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> '+j.note+' · ':(prev?'<svg class=ic aria-hidden=true><use href=#i-corner-right></use></svg> from previous last frame · ':pf?'<svg class=ic aria-hidden=true><use href=#i-image></use></svg> from its picture'+(endStill?' → next picture':'')+' · ':''); save();
@@ -584,8 +626,10 @@ async function run(i){
   }
   for(;;){
     await sleep(3000);
+    if(STOP&&job.stopped) return;
     try{
       const d=await (await fetch('/api/jobs/'+job.id)).json();
+      if(d.status==='cancelled'){ job.id=null; job.stopped=true; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped'; save(); return; }
       if(d.status==='failed') return failJob(i,d.error||'failed');
       $('f'+i).parentElement.classList.toggle('indet',d.status!=='completed'); $('f'+i).style.width=d.status==='completed'?'100%':'35%';
       $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (OpenRouter)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
@@ -614,9 +658,11 @@ async function execute(idxs,keep){
     try{ await drawBoard(idxs.filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
   }
   if(!keep) idxs.forEach(i=>{ jobs[i]={i,id:null,done:false,failed:false}; if($('r'+i)) $('r'+i).innerHTML=''; if($('f'+i)) $('f'+i).style.width='0'; if($('m'+i)) $('m'+i).textContent=''; });
+  STOP=false; $('stopGen').classList.remove('hidden'); $('stopGen').disabled=false;
   idxs.forEach(i=>{ runP[i]=run(i); });
   await Promise.all(idxs.map(i=>runP[i]));
-  $('gen').disabled=false; updateGen();
+  $('stopGen').classList.add('hidden'); $('gen').disabled=false; updateGen();
+  if(STOP){ const left=pending().length; $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> Stopped. '+(left?left+' scene'+(left>1?'s were':' was')+' not made. ':'')+'Finished scenes are kept; press Generate to continue from here.'; return; }
   const bad=jobs.map((j,i)=>j.failed?i:-1).filter(i=>i>=0);
   if(bad.length){
     $('final').innerHTML='A scene failed, so nothing was stitched. Your scenes and settings are kept, so you can edit them and retry. Successful scenes are kept and not charged again. ';
@@ -627,6 +673,16 @@ async function execute(idxs,keep){
   if(miss.length){ $('final').textContent=miss.length+' scene(s) not generated yet. Click the Generate button to continue.'; return; }
   stitch(jobs.map(j=>j.id));
 }
+$('stopGen').onclick=async()=>{
+  STOP=true; $('stopGen').disabled=true; $('final').textContent='Stopping…';
+  // running clips: cancel where the provider allows it (fal.ai); others finish and are kept, so they're never paid twice
+  await Promise.all(jobs.map(async(j,i)=>{ if(!j||!j.id||j.done) return;
+    try{ const r=await (await fetch('/api/jobs/'+j.id+'/cancel',{method:'POST'})).json();
+      if(r.cancelled){ j.stopped=true; j.id=null; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped (cancelled, not paid)'; }
+      else { j.stopped=true; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-hourglass></use></svg> '+escH(r.note||'finishing at the provider; it will be kept'); }
+    }catch{} }));
+  save();
+};
 async function retry(i,all){
   let start=i; while(start>0&&jobs[start].skipped) start--;
   const idxs=[start]; for(let k=start+1;k<jobs.length;k++){ if(all?jobs[k].failed:jobs[k].skipped) idxs.push(k); }

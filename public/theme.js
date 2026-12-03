@@ -14,8 +14,9 @@
   S.themeState = () => state;
   const emit = (picked = false) => window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: S.theme(), character: S.character(), picked } }));
   S.loadThemes = () => fetch('/api/themes').then((r) => r.json()).then((j) => { state = { themes: j.themes || [], active: j.active, character: j.character || '', camera: j.camera || 'locked' }; paint(); emit(); return state; }).catch(() => state);
-  const save = (patch) => fetch('/api/themes/active', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
-    .then((r) => r.json()).then((j) => { const picked = 'id' in patch && j.active !== state.active; state.active = j.active; state.character = j.character || ''; state.camera = j.camera || 'locked'; paint(); emit(picked); });
+  S.setLook = (id) => save({ id }, true); // the Director's pick: the theme-changed event says auto, not picked by hand
+  const save = (patch, auto) => fetch('/api/themes/active', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+    .then((r) => r.json()).then((j) => { const picked = !auto && 'id' in patch && j.active !== state.active; state.active = j.active; state.character = j.character || ''; state.camera = j.camera || 'locked'; paint(); emit(picked); });
 
   let bars = [], openChar = false;
   // host: the element the picker goes into (inline: true) or after (under a page title)

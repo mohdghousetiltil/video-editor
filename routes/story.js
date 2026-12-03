@@ -248,7 +248,11 @@ module.exports = function storyRoutes(ctx) {
     if (req.method === "POST" && url.pathname === "/api/plan") {
       const b = await readBody(req);
       if (!b.script || !b.script.trim()) return send(res, 400, { error: "Paste a script first." }), true;
-      const H = hing.isHinglish(req), total = Number(b.total) || 30, model = H ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().orchestratorModel || settings.get().textModel;
+      const H = hing.isHinglish(req), autoLen = b.total === "auto", total = autoLen ? null : Number(b.total) || 30, model = H ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().orchestratorModel || settings.get().textModel;
+      // the Director's choices: the look (when the request says auto) and the length (auto); a saved influencer as the hero
+      const LOOK_LIST = ctx.themes.all().map((l) => `${l.id} (${l.name}: ${String(l.desc || "").replace(/\.$/, "")})`).join("; ");
+      const hero = typeof b.influencer_id === "string" && b.influencer_id ? await ctx.influencerProfile(b.influencer_id) : null;
+      const revise = b.revise && typeof b.revise === "object" && Array.isArray(b.revise.scenes) ? b.revise : null;
       const sys = [
         "You are a feature-film director and cinematographer planning a short narrated film for an AI text-to-video model. Plan it shot by shot so it looks and feels like a real movie scene, not a slideshow.",
         "LENGTH: the total length given in the request (in seconds); each scene 3 to 5 seconds (integers; short shots look better on Reels and Shorts and hide the drift of faces and hands that long AI clips show; use several shots for one narration beat). The seconds must add up to about that total.",
@@ -268,13 +272,21 @@ module.exports = function storyRoutes(ctx) {
         orch.brief({ effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES }),
         ...(H ? [hing.RULE + " In the JSON, each scene's \"v\" (narration) is the Hinglish part; \"title\", \"bible\", every \"h\" and every scene \"p\" (what the video model reads) stay plain English, and nobody speaks on screen."] : []),
         // (the camera rule above follows the Camera choice and the Cinematic camera box)
+        "LOOK: when the request says LOOK: auto, choose the one look id from this list that best fits the story's genre, mood and audience, output it as \"look\", and write every prompt and the bible's 'Look:' sentence in that look's visual language. When the request gives a visual style instead, use it and output the matching id from the list (or null). Looks: " + LOOK_LIST + ".",
+        "LENGTH: when the request says TOTAL LENGTH: auto, choose 15, 30, 45 or 60 seconds, whichever tells this script best (about 2.3 narration words per second; a short idea 15-30), output it as \"len\", and make the scenes add up to it. Otherwise \"len\" is the given total.",
+        "MAIN CHARACTER: when the request names a MAIN CHARACTER, that person IS the story's protagonist: cast them as the script's hero and use their name for the hero, describe them in the bible with exactly the words given (never change their look, age or gender), and show them in most scenes.",
+        "REVISE: when the request gives a CURRENT PLAN and a CHANGE, return the whole plan again in the same format, keeping the story, characters, bible, titles, narration and wording wherever they still fit, and changing only what the change needs: for a new length add, merge or drop scenes and adjust seconds and narration to the new total; for a new look rewrite the visual words (medium, light, colours, texture, style tag) and the bible's Look sentence, keeping every action and character.",
         "Reply with ONLY valid JSON, no markdown: " + orch.SHAPE,
       ].join("\n");
       const r = await orFetch(`${API}/chat/completions`, {
         method: "POST", headers: orHeaders(),
         body: JSON.stringify({ model, max_tokens: 9000, reasoning: { effort: H ? "low" : "none" }, response_format: { type: "json_object" },
           // this video's numbers come after the fixed instructions, so those can be cached between plans
-          messages: [{ role: "system", content: sys }, { role: "user", content: `TOTAL LENGTH: ${total} seconds. Aspect ratio ${b.aspect || "9:16"}.` + (b.style ? " Visual style: " + b.style : "") + "\n\nSCRIPT:\n" + b.script.trim() }] }),
+          messages: [{ role: "system", content: sys }, { role: "user", content: `TOTAL LENGTH: ${autoLen ? "auto" : total + " seconds"}. Aspect ratio ${b.aspect || "9:16"}.` +
+            (b.look === "auto" || !b.style ? " LOOK: auto." : " Visual style: " + b.style) +
+            (hero ? `\nMAIN CHARACTER: ${hero.name}, exactly: ${hero.desc || "the person in their saved picture"}` : typeof b.character === "string" && b.character.trim() ? `\nMain character from the Look bar: ${b.character.trim().slice(0, 1200)}` : "") +
+            (revise ? `\nCURRENT PLAN: ${JSON.stringify({ title: revise.title || "", bible: revise.bible || "", sc: revise.scenes.slice(0, 40).map((x) => ({ h: x.title, p: x.prompt, s: x.seconds, v: x.narration, ...(x.key ? { k: 1 } : {}), ...(x.continues ? { c: 1 } : {}), ...(x.transition && x.transition !== "cut" ? { tr: x.transition } : {}), ...(x.text ? { ts: x.textStyle, tx: x.text } : {}), ...(x.sfx && x.sfx.length ? { fx: x.sfx.map((e) => e.fx + (e.at && e.at !== "cut" ? "@" + e.at : "")) } : {}) })) }).slice(0, 16000)}\nCHANGE: ${String(revise.change || "").slice(0, 300)}` : "") +
+            "\n\nSCRIPT:\n" + b.script.trim() }] }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return send(res, r.status, { error: j.error?.message || "Planning failed" }), true;
@@ -285,7 +297,10 @@ module.exports = function storyRoutes(ctx) {
         if (!Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error("no scenes");
         // only sounds, transitions and text this server can make
         orch.validate(plan, { effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES });
-        return send(res, 200, { ...plan, orchestrator: model }), true;
+        plan.look = typeof plan.look === "string" && ctx.themes.get(plan.look) ? ctx.themes.get(plan.look).id : null;
+        const sum = plan.scenes.reduce((a, x) => a + (Number(x.seconds) || 0), 0);
+        plan.len = autoLen ? [15, 30, 45, 60].reduce((best, n) => (Math.abs(n - (Number(plan.len) || sum)) < Math.abs(best - (Number(plan.len) || sum)) ? n : best), 30) : total;
+        return send(res, 200, { ...plan, orchestrator: model, mainCharacter: hero }), true;
       } catch {
         return send(res, 502, { error: "Planner returned invalid JSON. Try again." }), true;
       }
