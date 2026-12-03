@@ -620,6 +620,13 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .look-arrow.prev .ic{transform:scaleX(-1)}
 @media(hover:none){.look-arrow{display:none}}
 .look-lbl{font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+/* Guest mode: no Settings, no owner money; a slim bar with the allowance and Sign in */
+.is-guest a[href="/settings"]{display:none !important}
+.guest-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:8px 10px 8px 14px;border:1px solid rgba(0,229,255,.35);
+  background:linear-gradient(90deg,rgba(0,229,255,.08),rgba(139,92,255,.06));font-size:13.5px;color:var(--mute);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.guest-bar b{font-family:var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.guest-bar .btn{min-height:36px;padding:0 14px !important;font-size:12.5px !important}
 /* Camera choice under the Look carousel: two option cards (Fixed shot / Moving shot) */
 .look-cam{margin:8px 0 12px}
 .lcam-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}

@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014611';
+  const VERSION = '0.0.014612';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -274,6 +274,26 @@
   document.body.append(dlg);
   // (the credits pill is no longer placed in the page head; the sidebar card and the details dialog stay)
   let spend = null;
+  // Guest ("Continue without passcode"): their own daily allowance instead of the owner's money, no Settings, and a
+  // clear way to sign in. The server keeps guests to their own space and limit whatever the page shows.
+  const signIn = () => { (window.top || window).location.href = '/auth/logout'; };
+  fetch('/auth/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+    if (!me || me.role !== 'guest') return;
+    document.documentElement.classList.add('is-guest');
+    const left = Math.max(0, (Number(me.cap) || 0) - (Number(me.used) || 0));
+    sbSpend.querySelector('.spend-k').textContent = 'Guest';
+    sbSpend.querySelector('.spend-v').textContent = money(left, 2) + ' left';
+    sbSpend.querySelector('.spend-bar').hidden = true;
+    sbSpend.querySelector('.spend-s').textContent = 'today, for all guests · tap to sign in';
+    sbSpend.title = 'You are a guest: your own space and a small daily limit. Tap to sign in with the password.';
+    sbSpend.onclick = signIn;
+    const bar = document.createElement('div');
+    bar.className = 'guest-bar';
+    bar.innerHTML = `<span><b>Guest</b> · ${esc(money(left, 2))} left today</span><button type="button" class="btn">Sign in</button>`;
+    bar.querySelector('button').onclick = signIn;
+    const host = document.querySelector('.pagehead');
+    if (host) host.after(bar); else document.body.prepend(bar);
+  }).catch(() => {});
   const paintSpend = (j) => {
     spend = j;
     // this month across every provider (OpenRouter's own figure + fal.ai), the same number the cap checks

@@ -38,10 +38,11 @@ async function servePage(request, env) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    // the gate hands on the request tagged with who it is (owner / guest); /auth/me is answered by the backend
     return gate({
       request,
       env,
-      next: () => (path.startsWith("/api/") ? proxy({ request, env }) : servePage(request, env)),
+      next: (req = request) => (path.startsWith("/api/") || path === "/auth/me" ? proxy({ request: req, env }) : servePage(req, env)),
     });
   },
 };

@@ -39,16 +39,18 @@ try {
 // DATA_DIR: where influencers + generated files live. On Railway point it at a mounted volume (e.g. /data).
 const STORE = process.env.DATA_DIR || __dirname;
 const DATA = path.join(STORE, "data");
-const IMG = path.join(DATA, "img");
-const DB = path.join(DATA, "influencers.json");
-const readInf = () => { try { return JSON.parse(fs.readFileSync(DB, "utf8")); } catch { return []; } };
-const writeInf = (a) => { fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(DB, JSON.stringify(a, null, 2)); };
-const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(IMG, `${id}.${e}`)).find((f) => fs.existsSync(f));
+// owner and guest spaces (lib/space.js): influencers, History, Stories and the Look live per space
+const space = require("./lib/space");
+const imgDir = () => path.join(space.dirFor(DATA), "img");
+const dbFile = () => path.join(space.dirFor(DATA), "influencers.json");
+const readInf = () => { try { return JSON.parse(fs.readFileSync(dbFile(), "utf8")); } catch { return []; } };
+const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); fs.writeFileSync(dbFile(), JSON.stringify(a, null, 2)); };
+const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(imgDir(), `${id}.${e}`)).find((f) => fs.existsSync(f));
 // Body profiles of an influencer (front, left, right, back, half body, full body), generated from the main picture: data/img/<id>.views/<view>.<ext>
 const INF_VIEWS = ["front", "left", "right", "back", "half", "full"];
 const profileTasks = new Map(); // influencer id -> body-profile task running in the background (see POST …/profiles)
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
-const viewDir = (id) => path.join(IMG, `${id}.views`);
+const viewDir = (id) => path.join(imgDir(), `${id}.views`);
 const viewFile = (id, v) => INF_VIEWS.includes(v) ? ["jpg", "png", "webp"].map((e) => path.join(viewDir(id), `${v}.${e}`)).find((f) => fs.existsSync(f)) : undefined;
 
 // which page asked (from the Referer), so video costs can be split by feature
@@ -172,7 +174,17 @@ const MODEL = process.env.VIDEO_MODEL || "bytedance/seedance-2.0-fast";
 const PORT = process.env.PORT || 3000;
 const ENHANCE_MODEL = process.env.ENHANCE_MODEL || "nvidia/nemotron-3-super-120b-a12b";
 const API = "https://openrouter.ai/api/v1";
-const settings = require("./lib/settings")(DATA);
+const ownerSettings = require("./lib/settings")(DATA), guestSettings = require("./lib/settings")(path.join(DATA, "guest"));
+const GUEST_KEYS = ["themeId", "themeLock", "character", "camera"];
+const settings = {
+  get: () => (space.isGuest() ? { ...ownerSettings.get(), ...Object.fromEntries(GUEST_KEYS.map((k) => [k, guestSettings.get()[k]])) } : ownerSettings.get()),
+  set: (patch) => {
+    if (!space.isGuest()) return ownerSettings.set(patch);
+    guestSettings.set(Object.fromEntries(Object.entries(patch || {}).filter(([k]) => GUEST_KEYS.includes(k))));
+    return settings.get();
+  },
+};
+for (const k of Object.keys(ownerSettings)) if (!(k in settings)) settings[k] = ownerSettings[k];
 const spend = createSpend({ DATA, API, getKey: () => KEY, getCap: () => settings.get().monthlyCap,
   getLimits: () => ({ dailyCap: settings.get().dailyVideoCap, weeklyCap: settings.get().weeklyVideoCap, tz: settings.get().tz }),
   getPending: () => pendingVideoCost() });
@@ -183,7 +195,7 @@ const pendingVideoCost = () => { let s = 0; for (const j of jobs.values()) if (j
 let videoReserved = 0; // being submitted right now (a few seconds), so two quick requests cannot both slip under the limit
 const logSpend = spend.log;
 const prices = createPrices({ API, getKey: () => KEY });
-const history = createHistory(DATA);
+const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
 history.put = renderSlot.capture("history.put", history.put); // same for History records
 const themes = createThemes();
 // storyboard stills: one picture per scene, approved before any video is paid for (work/stills/<id>.<ext>)
@@ -409,7 +421,25 @@ function stage(job) {
   return job.status === "pending" || job.status === "queued" ? "queued" : "generating";
 }
 
-const server = http.createServer(async (req, res) => {
+const whoOf = (req) => {
+  if (PROXY_KEY) return String(req.headers["x-proxy-key"] || "").trim() === PROXY_KEY && req.headers["x-vd0-role"] === "guest" ? "guest" : "owner";
+  return auth.on && auth.authed(req) === "guest" ? "guest" : "owner";
+};
+// Guests share one small daily spending cap (Settings, default $1): what guests spent today (the owner's time zone)
+function guestUsedToday() {
+  const tz = settings.get().tz || "Australia/Sydney", day = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: tz }), today = day(Date.now());
+  return spend.read(spend.monthKey()).filter((r) => r.who === "guest" && day(r.t) === today).reduce((a, r) => a + (Number(r.cost) || 0), 0);
+}
+const guestCap = () => Math.max(0, Number(settings.get().guestDailyCap ?? 1));
+// null when a guest may spend `estimate` more, else the message to show
+function guestBlock(estimate = 0) {
+  if (!space.isGuest()) return null;
+  const used = guestUsedToday(), cap = guestCap();
+  if (used + Math.max(0, Number(estimate) || 0) <= cap + 0.0001 && used < cap) return null;
+  return `Guest limit reached for today ($${used.toFixed(2)} of $${cap.toFixed(2)}). Sign in with the password to keep creating.`;
+}
+const server = http.createServer((req, res) => space.run(whoOf(req), () => handleRequest(req, res)));
+async function handleRequest(req, res) {
   const url = new URL(req.url, "http://x");
   try {
     // Clips shared with the video provider: public, but only by their random 24-hex name.
@@ -430,8 +460,14 @@ const server = http.createServer(async (req, res) => {
         res.setHeader("Set-Cookie", auth.signInCookies(req));
         return send(res, 200, { ok: true, next: safeNext(body.next) });
       }
+      // "Continue without passcode": a guest sign-in (own space, small daily spending cap)
+      if (url.pathname === "/auth/guest" && req.method === "POST") {
+        const body = (await readBody(req, 4096).catch(() => null)) || {};
+        res.setHeader("Set-Cookie", auth.signInCookies(req, Date.now(), "guest"));
+        return send(res, 200, { ok: true, next: safeNext(body.next) });
+      }
       if (url.pathname === "/auth/logout") { res.writeHead(302, { "Set-Cookie": auth.signOutCookies(req), Location: "/login", "Cache-Control": "no-store" }); return res.end(); }
-      if (url.pathname === "/login" && auth.authed(req)) { res.writeHead(302, { Location: safeNext(url.searchParams.get("next")) }); return res.end(); }
+      if (url.pathname === "/login" && auth.authed(req) === "owner") { res.writeHead(302, { Location: safeNext(url.searchParams.get("next")) }); return res.end(); }
       if (!OPEN_FILES.test(url.pathname) && !auth.authed(req)) {
         // a page (or the shell) goes to the password screen and comes back after; everything else just gets 401
         if (req.method === "GET" && /text\/html/.test(req.headers.accept || "") && !url.pathname.startsWith("/api/")) {
@@ -440,11 +476,21 @@ const server = http.createServer(async (req, res) => {
         return send(res, 401, { error: "Signed out. Open the app again and enter the password.", signedOut: true });
       }
     }
+    // who is signed in (the pages use it to show "Guest · Sign in" and hide Settings)
+    if (url.pathname === "/auth/me") return send(res, 200, space.isGuest() ? { role: "guest", cap: guestCap(), used: +guestUsedToday().toFixed(4) } : { role: "owner" });
+    // owner-only: Settings, the system reset and the spend dashboard (a guest is shown the sign-in instead)
+    if (space.isGuest()) {
+      if (req.method === "GET" && /^\/settings(\.html)?$/.test(url.pathname)) { res.writeHead(302, { Location: "/login?next=%2Fsettings", "Cache-Control": "no-store" }); return res.end(); }
+      if ((url.pathname === "/api/settings" && req.method !== "GET") || /^\/api\/(settings\/test|system\/reboot|spend)$/.test(url.pathname))
+        return send(res, 403, { error: "Only the owner can do this. Sign in with the password.", guest: true });
+    }
     if (!UNLOCKED && url.pathname.startsWith("/api/")) return send(res, 503, { error: "This server is public (PUBLIC_URL is set) but PROXY_KEY isn't, so the API is locked to protect your credit. Set PROXY_KEY on the server and in Cloudflare." });
     if (req.method === "POST" && PAID.test(url.pathname)) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return send(res, 402, { error: blocked, cap: true });
+      const gb = guestBlock(0);
+      if (gb) return send(res, 402, { error: gb, cap: true, guestLimit: true });
     }
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
@@ -573,7 +619,7 @@ const server = http.createServer(async (req, res) => {
       {
         const perSec = (live.price && live.price[body.resolution || (live.res || [])[0]] || [0, 0])[body.generate_audio === false ? 1 : 0] || 0;
         const est = perSec * (body.duration || modelsLib.defaultDur(live) || 0);
-        const lim = spend.videoBlock(est, videoReserved);
+        const lim = guestBlock(est) || spend.videoBlock(est, videoReserved);
         if (lim) return send(res, 429, { error: lim, limit: true });
         videoReserved += est; res.once("close", () => { videoReserved = Math.max(0, videoReserved - est); });
       }
@@ -879,7 +925,7 @@ const server = http.createServer(async (req, res) => {
         const old = imgFile(p.id); if (old) fs.unlinkSync(old);
         p.seedance = null; delete p.video; writeInf(all); // new picture: earlier Seedance test and Meet clip no longer apply
         fs.rmSync(viewDir(p.id), { recursive: true, force: true }); // and the old body profiles would show someone else now
-        fs.writeFileSync(path.join(IMG, `${p.id}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
+        fs.writeFileSync(path.join(imgDir(), `${p.id}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
       }
       return send(res, 200, pub(p));
     }
@@ -1219,7 +1265,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });
   }
-});
+}
 
 // The render_jobs table is created on first start (IF NOT EXISTS). Until the database answers (it may start after this
 // service, or be briefly unreachable), keep trying with back-off instead of giving up.

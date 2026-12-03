@@ -695,3 +695,28 @@ test("orchestrator composer: Single clip prompts are written from the idea, the 
   assert.ok(src.includes('pageFeature(req) === "Single clips" && b.compose !== false'), "Single clip only; Story scenes are already written by the Orchestrator");
   assert.ok(src.includes("(directed || b.prompt.trim())"), "the directed prompt replaces the raw idea, with a fallback");
 });
+
+test("guest mode: signed roles, separate spaces, owner-only routes and the guest cap", async () => {
+  const { createAuth } = require("../lib/auth");
+  const a = createAuth({ password: "pw" });
+  const o = a.issue(Date.now()), g = a.issue(Date.now(), "guest");
+  assert.equal(a.valid(o), "owner"); assert.equal(a.valid(g), "guest");
+  assert.equal(a.valid(g.slice(1)), "", "a guest token can't be turned into the owner's");
+  assert.equal(a.valid("g" + o), "", "nor the other way round");
+  assert.equal(a.authed({ headers: { cookie: "vd0_auth=" + g } }), "guest");
+  assert.equal(createAuth({ password: "" }).authed({ headers: {} }), "owner", "no password: everyone is the owner");
+  assert.match(a.signInCookies({ headers: {}, socket: {} }, Date.now(), "guest")[0], /^vd0_auth=g\d+\./);
+  const space = require("../lib/space"), path = require("path");
+  assert.equal(space.current(), "owner");
+  await space.run("guest", async () => { await new Promise((r) => setTimeout(r, 5)); assert.equal(space.current(), "guest", "the tag follows async work"); });
+  assert.equal(space.dirFor("/d", "guest"), path.join("/d", "guest")); assert.equal(space.dirFor("/d", "owner"), "/d");
+  const made = []; const store = space.perSpace((who) => { made.push(who); return { who: () => who }; });
+  assert.equal(store.who(), "owner"); await space.run("guest", () => assert.equal(store.who(), "guest"));
+  assert.deepEqual(made, ["owner", "guest"]);
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.ok(src.includes('req.headers["x-vd0-role"] === "guest"') && src.includes('String(req.headers["x-proxy-key"] || "").trim() === PROXY_KEY && req.headers["x-vd0-role"]'), "behind Cloudflare the role is only believed with the proxy key");
+  assert.ok(src.includes("(settings\\/test|system\\/reboot|spend)"), "Settings changes, the reset and the spend dashboard are owner-only");
+  assert.ok(src.includes("guestBlock(est) || spend.videoBlock"), "a guest's video estimate is checked against the guest cap");
+  const mw = require("fs").readFileSync(path.join(__dirname, "..", "functions", "_middleware.js"), "utf8");
+  assert.ok(mw.includes('h.set("x-vd0-role", role)'), "the Cloudflare gate always overwrites the role header");
+});

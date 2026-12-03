@@ -3,6 +3,12 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014612
+- Guest mode: "Continue without passcode" on the password screen. Guests get their own empty space (History, Stories,
+  Influencers, their own Look / character / camera) and never see the owner's saves; Settings, the system reset and the
+  spend dashboard stay the owner's. All guests together share a daily spending cap (Settings, $1 by default, 0 = no guest
+  spending). The role is part of the signed sign-in, and behind Cloudflare the backend only trusts it with PROXY_KEY.
+
 ## 0.0.014611
 - Single clip: the Orchestrator writes the whole prompt in the background from your idea, the chosen Look, the
   character and the camera choice (one cohesive prompt instead of long rule blocks glued on). Your subject and action

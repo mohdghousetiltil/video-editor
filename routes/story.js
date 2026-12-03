@@ -44,9 +44,11 @@ module.exports = function storyRoutes(ctx) {
   const busy = (sid) => stitches.get(sid)?.status === "running";
 
   // ---------- story history, shared by every device (data/stories.json, newest first) ----------
-  const STORIES = path.join(DATA, "stories.json");
-  const readStories = () => { try { return JSON.parse(fs.readFileSync(STORIES, "utf8")); } catch { return []; } };
-  const writeStories = (a) => { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(STORIES, JSON.stringify(a.slice(0, 40))); };
+  // per space (lib/space.js): guests have their own saved stories
+  const space = require("../lib/space");
+  const STORIES = () => path.join(space.dirFor(DATA), "stories.json");
+  const readStories = () => { try { return JSON.parse(fs.readFileSync(STORIES(), "utf8")); } catch { return []; } };
+  const writeStories = (a) => { fs.mkdirSync(space.dirFor(DATA), { recursive: true }); fs.writeFileSync(STORIES(), JSON.stringify(a.slice(0, 40))); };
 
   const imageCall = async (body) => {
     const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(body) }, { safe: false });
@@ -209,7 +211,7 @@ module.exports = function storyRoutes(ctx) {
   }
   ctx.renderSlot.define("stitch", {
     ref: ({ sid }) => "story-" + sid,
-    run: runStitch,
+    run: (job, o) => space.run(job.who, () => runStitch(job, o)),
     onError: stitchFailed,
     state: ({ sid }) => stitches.get(sid),
     setState: ({ sid }, st) => stitches.set(sid, st),
@@ -384,7 +386,7 @@ module.exports = function storyRoutes(ctx) {
       const step = (s) => { st.step = s; saveStatus(sid, st); };
       step(st.step);
       const clipCost = ids.reduce((a, i) => a + (ctx.history?.get(i)?.cost || 0), 0); // the clips' own cost, for History
-      renderSlot.submit("stitch", { sid, b, lang, clipCost }).finally(() => setTimeout(() => stitches.delete(sid), 3600000));
+      renderSlot.submit("stitch", { sid, b, lang, clipCost, who: space.current() }).finally(() => setTimeout(() => stitches.delete(sid), 3600000));
       return send(res, 202, { id: sid }), true;
     }
     if (req.method === "GET" && (m = url.pathname.match(/^\/api\/stitch\/([a-f0-9]{12})$/))) {
