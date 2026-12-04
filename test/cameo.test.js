@@ -59,8 +59,8 @@ const run = (args, cwd) => new Promise((resolve, reject) => {
 });
 
 // a Shorts maker in a temp folder, with every paid call faked and recorded
-function studio(root, { imageFails = false, videoFails = false, voice: infVoice, lip = "ok" } = {}) {
-  const calls = { images: [], videos: [], tts: [], spend: [], lips: [] }, done = [];
+function studio(root, { imageFails = false, videoFails = false, voice: infVoice } = {}) {
+  const calls = { images: [], videos: [], tts: [], spend: [] }, done = [];
   const media = (name, args) => { spawnSync(FF, ["-y", ...args, name], { cwd: root }); return fs.readFileSync(path.join(root, name)); };
   const picture = media("p.jpg", ["-f", "lavfi", "-i", "testsrc=s=320x240", "-frames:v", "1"]);
   const drawn = media("c.png", ["-f", "lavfi", "-i", "color=c=red:s=180x320", "-frames:v", "1"]);
@@ -90,7 +90,6 @@ function studio(root, { imageFails = false, videoFails = false, voice: infVoice,
     send: (res, code, obj) => Object.assign(res, { code, obj }), serveMp4: () => {}, tts: async (a) => { calls.tts.push(a); return voice; },
     logSpend: (...a) => calls.spend.push(a), readInf: () => [{ id: "abc123", name: "Sam", desc: "curly hair", ...(infVoice ? { voice: infVoice } : {}) }],
     imgFile: (id) => (id === "abc123" ? face : undefined), viewFile: () => undefined, getImageModel: () => "meta/muse-image",
-    lipSync: lip === "none" ? null : async (x) => { calls.lips.push(x); if (lip === "fail") throw new Error("no face found"); return clip; },
   });
   const post = async (extra) => {
     const data = "data:image/jpeg;base64," + picture.toString("base64");
@@ -123,12 +122,8 @@ test("pictures with an influencer: drawn from their picture, filmed explaining, 
   assert.equal(s.calls.images.length, 1);
   assert.equal(s.calls.images[0].input_references.length, 2, "the influencer, then the picture being explained");
   assert.match(s.calls.images[0].prompt, /curly hair[\s\S]*First point here/);
-  assert.deepEqual(r.meta.cameo, { name: "Sam", pictures: [1], talking: [1], synced: [1], voice: null });
-  // lip-sync gets the clip and the very line the viewer hears, both cut to the shot
-  assert.equal(s.calls.lips.length, 1);
-  assert.ok(s.calls.lips[0].video.length > 0 && s.calls.lips[0].audio.length > 0);
-  const lipCost = s.calls.spend.find((a) => a[2] === "fal-ai/sync-lipsync/v2")[1];
-  assert.ok(lipCost > 0 && lipCost <= 10 * 0.05);
+  assert.deepEqual(r.meta.cameo, { name: "Sam", pictures: [1], talking: [1], voice: null });
+  assert.ok(!s.calls.spend.some((a) => /lipsync/.test(a[2])), "no lip-sync is ever bought");
   assert.equal(r.meta.warning, null);
   assert.equal(r.meta.length, plain.meta.length);
   // the talking clip starts from the drawn picture, is silent, and acts out the line
@@ -142,10 +137,10 @@ test("pictures with an influencer: drawn from their picture, filmed explaining, 
   assert.match(s.calls.images[0].prompt, /HOOK[\s\S]*counts one on a finger/, "the picture follows the director's note too");
   assert.match(s.calls.plans[0], /"act"/, "with a cameo the AI directs every line");
   assert.ok(Number.isInteger(v.duration) && v.duration >= 1 && v.duration <= 10);
-  assert.ok(Math.abs(r.meta.cost - plain.meta.cost - 0.01 - 0.09 - lipCost) < 1e-4, "cost is kept to 4 decimals");
+  assert.ok(Math.abs(r.meta.cost - plain.meta.cost - 0.01 - 0.09) < 1e-4, "cost is kept to 4 decimals");
   assert.deepEqual(s.calls.spend.map((a) => [a[0], a[1], a[2]]).filter((a) => a[2] === "meta/muse-image" || /grok/.test(a[2])),
     [["Shorts", 0.01, "meta/muse-image"], ["Shorts", 0.09, "x-ai/grok-imagine-video-1.5-lite"]]);
-  assert.equal(s.calls.spend.reduce((a, x) => a + x[1], 0).toFixed(4), (0.102 + lipCost).toFixed(4));
+  assert.equal(s.calls.spend.reduce((a, x) => a + x[1], 0).toFixed(4), (0.102).toFixed(4));
   await new Promise((res) => setTimeout(res, 500)); // working files are removed without waiting
   assert.deepEqual(fs.readdirSync(r.dir).filter((f) => /^cameo/.test(f)), [], "working pictures and clips are cleaned up");
 }));
@@ -167,16 +162,6 @@ test("a talking clip that fails: the still cameo picture stays, with a warning",
   assert.deepEqual(r.meta.cameo.talking, []);
   assert.match(r.meta.warning, /Sam stays a still picture in picture 1: moderated/);
   assert.ok(!s.calls.spend.some((a) => /grok/.test(a[2])), "a failed clip is not logged as spend");
-}));
-
-test("lip-sync that fails, or no fal.ai key: the talking clip is still used, unsynced", { skip }, () => temp(async (root) => {
-  const f = await studio(root, { lip: "fail" }).post({ influencer_id: "abc123", cameos: 1 });
-  assert.equal(f.meta.status, "done", f.meta.error);
-  assert.deepEqual([f.meta.cameo.talking, f.meta.cameo.synced], [[1], []]);
-  assert.match(f.meta.warning, /Sam's lips are not synced in picture 1: no face found/);
-  const s = studio(root, { lip: "none" }), n = await s.post({ influencer_id: "abc123", cameos: 1 });
-  assert.deepEqual([n.meta.cameo.talking, n.meta.cameo.synced, n.meta.warning], [[1], [], null]);
-  assert.ok(!s.calls.spend.some((a) => /lipsync/.test(a[2])));
 }));
 
 test("beats: first line is the hook, last the payoff", () => {

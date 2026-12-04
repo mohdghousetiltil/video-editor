@@ -16,7 +16,7 @@ const { createSpend, TTS_PER_SEC } = require("./lib/spend");
 const { createPrices } = require("./lib/prices");
 const { persistentMap } = require("./lib/store");
 const { viewPrompt, realisticPrompt } = require("./lib/identity-prompt");
-const { checkClip, MOTION_BOOST } = require("./lib/clipcheck");
+const { checkClip, STILL_SHOTS } = require("./lib/clipcheck");
 const shots = require("./lib/shots"), capability = require("./lib/capability");
 const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
@@ -29,8 +29,9 @@ const { createHistory } = require("./lib/history");
 const providers = require("./lib/providers");
 const { fetchLink } = require("./lib/fetchlink");
 const director = require("./lib/director");
+const { createIntelligence } = require("./lib/intelligence"), promptEngine = require("./lib/intelligence/prompt-engine");
 const directorCache = new Map(); // same request within 10 minutes = same plan
-const { createThemes, themeText, qualityText, NEGATIVE, MOTION_RULE, MOTION_MOVING, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
+const { createThemes, themeText, qualityText, NEGATIVE, cameraRule, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
 const hing = require("./lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
 
 // Tiny .env loader (first, so every setting below can come from .env)
@@ -218,6 +219,12 @@ async function scriptCall(model, messages, ms, extra = {}) {
 const prices = createPrices({ API, getKey: () => KEY });
 const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
 history.put = renderSlot.capture("history.put", history.put); // same for History records
+// The Intelligence Core (lib/intelligence): remembers every generated shot per space, in data/intelligence/ (and in
+// PostgreSQL as well when DATABASE_URL is set). It makes no AI calls.
+const intelDb = process.env.DATABASE_URL && ROLE === "web" ? connectDb(process.env.DATABASE_URL, { name: "video-studio-intelligence", max: 2 }) : null;
+const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb, space: who, settings: () => settings.get() }));
+// a stitched film's findings go to its shots' records (from a render worker: replayed by the web service)
+const intelFilm = renderSlot.capture("intel.film", (a) => intel.film(a));
 const themes = createThemes();
 // storyboard stills: one picture per scene, approved before any video is paid for (work/stills/<id>.<ext>)
 const STILLS = path.join(STORE, "work", "stills");
@@ -454,25 +461,13 @@ const readBody = (req, max = 25e6) =>
   });
 const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
 // Shorts maker (long video -> analysed, cut, captioned 9:16 Short + thumbnail + title); see shorts.js
-// Lip-sync (Shorts cameo): fal.ai's Sync Lipsync 2.0 moves the mouth in a clip to match a voice line. -> mp4 Buffer
-async function lipSync({ video, audio }) {
-  if (!providers.configured().fal) throw new Error("lip-sync needs FAL_KEY");
-  const [video_url, audio_url] = await Promise.all([providers.falUpload(video, "video/mp4", "clip.mp4"), providers.falUpload(audio, "audio/wav", "line.wav")]);
-  const out = await providers.submitFalApp("fal-ai/sync-lipsync/v2", { video_url, audio_url, model: "lipsync-2", sync_mode: "cut_off" });
-  const until = Date.now() + 6 * 60000;
-  for (;;) {
-    const j = await providers.poll(out.id, out.job);
-    if (j.status === "completed") { const r = await fetch(j.videoUrl, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(`lip-sync download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); }
-    if (j.status === "failed") throw new Error(j.error || "lip-sync failed");
-    if (Date.now() > until) throw new Error("lip-sync took longer than 6 minutes");
-    await new Promise((ok) => setTimeout(ok, 4000));
-  }
-}
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
-  readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel, lipSync: providers.configured().fal ? lipSync : null });
+  readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel });
 const shortsRoutes = shorts.handle;
 const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
+ctx.intelFilm = intelFilm;
 const story = require("./routes/story")(ctx);
+const intelRoutes = require("./routes/intelligence")({ intel, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
 const themeRoutes = require("./routes/themes")(ctx);
 const swapRoutes = require("./routes/faceswap")(ctx);
@@ -557,6 +552,7 @@ async function handleRequest(req, res) {
       const gb = guestBlock(0);
       if (gb) return send(res, 402, { error: gb, cap: true, guestLimit: true });
     }
+    if (await intelRoutes(req, res, url)) return;
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
@@ -573,10 +569,23 @@ async function handleRequest(req, res) {
       // them. The body is kept as sent in History (retry builds the same prompt again).
       const sent = { ...b };
       let ownVoice = false; // the model speaks the lines itself, with its own sound on
-      if (b.shot && typeof b.shot === "object") {
-        const shot = { ...b.shot, lines: Array.isArray(b.shot.lines) ? b.shot.lines.slice(0, 4) : [] };
+      const idea = String(b.prompt).trim(); // the user's own words, before anything is added
+      const storyShot = !!(b.shot && typeof b.shot === "object");
+      let shot = storyShot ? { ...b.shot, lines: Array.isArray(b.shot.lines) ? b.shot.lines.slice(0, 4) : [] } : null;
+      if (shot && cameraMode(b) === "locked") ({ shot, prompt: b.prompt } = shots.still(shot, b.prompt));
+      // what the app has learnt that fits this shot: approved lessons, continuity with the shot before, the motion plan.
+      // No AI call; if anything goes wrong the shot is made exactly as without it.
+      let smart = null;
+      if (!MODELS[model]?.bare) {
+        try {
+          smart = intel.prepare({ prompt: b.prompt, shot, model, feature: pageFeature(req), cameraMode: cameraMode(b), seconds: Number(b.duration) || 5,
+            previous: Array.isArray(b.prev_shots) ? b.prev_shots.slice(-6).filter((p) => p && typeof p === "object") : [], cast: Array.isArray(b.cast_names) ? b.cast_names.slice(0, 20).map((n) => String(n).slice(0, 40)) : [],
+            refVideos: b.driver_token || b.video_url ? 1 : 0 });
+        } catch (e) { console.error("intelligence prepare:", e.message); }
+      }
+      if (storyShot) {
         ownVoice = capability.route(shot, live, { observed: capability.read(DATA), mode: ["native", "external"].includes(b.voice_mode) ? b.voice_mode : "auto", narrated: !!b.narrated }).route === "native";
-        b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost });
+        b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost, notes: smart?.notes });
         if (ownVoice) b.generate_audio = true;
       }
       b.prompt = String(b.prompt).slice(0, 2500);
@@ -589,17 +598,18 @@ async function handleRequest(req, res) {
       // Models sometimes turn a prompt with several beats (or a cartoon style) into a comic page or split screen,
       // e.g. three small panels next to one big one inside a 9:16 frame. Ask for one full-frame shot every time.
       const ar = String(b.aspect_ratio || "");
+      const strictCamera = !b.no_theme && ["Story", "Single clips"].includes(pageFeature(req));
       const frameRule = " Framing: one single continuous full-frame shot" + (ar ? ` composed for ${ar}${ar === "9:16" ? " vertical" : ""}` : "") +
         ". No split screen, no comic panels, no collage, no grid, no picture-in-picture, no borders or letterboxing." +
-        // Camera choice (next to the Look): "locked" stops random camera moves and a busy background (one fixed angle, only
-        // the characters move); "look" leaves the camera to the chosen look's own style. A page may pass camera to override once.
-        (cameraMode(b) === "locked" ? MOTION_RULE : MOTION_MOVING);
+        // the Camera choice next to the Look. On the pages that show it, Fixed shot overrides every camera word above;
+        // elsewhere (UGC, motion…) a prompt may still ask for its own move
+        cameraRule(cameraMode(b), strictCamera);
       // The chosen look (one of the 20 in lib/themes.js) and the character description go into every prompt.
       // A page can pass theme_id to use a look once, or no_theme to skip both (e.g. copying a real video's motion).
       const st = settings.get();
       const theme = b.no_theme ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme ? "" : typeof b.character === "string" ? b.character : st.character;
-      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
+      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" }) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
       // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
       // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
       // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
@@ -622,7 +632,8 @@ async function handleRequest(req, res) {
       }
       const hingSpeech = hing.isHinglish(req) && b.generate_audio !== false && !!(live && live.audio);
       if (hingSpeech && !hing.hindiSpeech(model)) return send(res, 400, { error: `${live.name || model} can't speak Hindi / Hinglish. Pick a Google Veo model, or turn the sound off.` });
-      const body = { model, prompt: (directed || b.prompt.trim()) + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
+      const learnt = !storyShot && smart?.notes ? " " + smart.notes : ""; // a story shot already carries them
+      const body = { model, prompt: (directed || b.prompt.trim()) + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
       if (b.duration) body.duration = Number(b.duration);
@@ -736,17 +747,38 @@ async function handleRequest(req, res) {
         note = "A reference picture was rejected by the provider (it looks like a real person), so this was made without it.";
         ({ r, j } = await submit());
       }
-      if (!r.ok) return send(res, r.status, { error: j.error?.message || JSON.stringify(j) });
+      const prod = b.production && typeof b.production === "object" ? b.production : {};
+      const experienceOf = (extra) => {
+        try {
+          intel.record({ feature: pageFeature(req), provider: route.provider, model, prompt: body.prompt, idea, negativePrompt: b.negative, shot, task: smart?.task,
+            productionId: prod.id, shotId: prod.shot, index: prod.index, remakeOf: prod.remake_of, duration: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, seed: body.seed, audio: body.generate_audio,
+            look: b.no_theme ? null : (themes.get(typeof b.theme_id === "string" ? b.theme_id : settings.get().themeId) || {}).name,
+            camera: { mode: cameraMode(b), type: smart?.motion?.camera?.type || null, instruction: cameraRule(cameraMode(b), strictCamera).trim() },
+            motion: smart?.motion && { mode: smart.motion.mode, subject: smart.motion.subject, mechanics: smart.motion.mechanics, timeline: smart.motion.timeline },
+            characterRefs: [b.influencer_id, b.ref_influencer_id].filter(Boolean), sceneRefs: [b.still_id, b.last_still_id, b.frame_from_job].filter(Boolean),
+            refImages: (body.input_references || []).filter((x) => x.type === "image_url").length, refVideos: (body.input_references || []).filter((x) => x.type === "video_url").length,
+            startFrame: (body.frame_images || []).some((x) => x.frame_type === "first_frame"), endFrame: (body.frame_images || []).some((x) => x.frame_type === "last_frame"),
+            prompting: { ...promptEngine.version(body.prompt, smart?.template), lessons: smart?.lessonIds || [], added: smart?.parts?.map((p) => p.kind) || [] }, ...extra });
+        } catch (e) { console.error("intelligence record:", e.message); }
+      };
+      if (!r.ok) {
+        const message = j.error?.message || JSON.stringify(j);
+        const refused = "x" + crypto.randomBytes(9).toString("hex");
+        experienceOf({ id: refused, jobId: refused });
+        try { intel.finish(refused, { status: "failed", error: message, cost: 0 }); } catch (e) { console.error("intelligence record:", e.message); }
+        return send(res, r.status, { error: message });
+      }
       const feature = pageFeature(req);
       // estimated price for routes that don't report cost (OpenRouter's own figure replaces it when it does)
       const rate = route.price != null ? route.price : (live.price[body.resolution || live.res[0]] || [0, 0])[body.generate_audio === false ? 1 : 0] * (route.factor || 1);
       // Copy motion: the provider only sees the silent copy of the driving clip; its own sound is put back when the result is ready
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
-      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
+      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
+      experienceOf({ id: j.id, jobId: j.id, estimate: rate * (body.duration || 0) });
       return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed, ownVoice });
     }
 
@@ -1257,11 +1289,17 @@ async function handleRequest(req, res) {
       if (j.status === "failed") job.error = typeof j.error === "string" ? j.error : j.error?.message || "Generation failed";
       const cost = j.usage?.cost ?? (j.status === "completed" && job.provider ? (job.swapVideoCost ?? job.estimate) : undefined);
       if (j.status === "completed") { logSpend(job.feature || "Video clips", cost, job.model, id, job.provider, "video"); await muxDriverSound(id, job); }
-      // validation: "completed" is not "good". Each finished clip is measured once (motion, freezes, black frames,
-      // fps, size, sound; lib/clipcheck.js, ~0.5 s, free); Story retries a static one once with a stronger motion prompt.
-      if (j.status === "completed" && !job.quality) {
-        try { job.quality = await checkClip(await ensureVideo(id), { FFMPEG }); } catch (e) { job.quality = { verdict: "ok", error: e.message }; }
+      // quality control: "completed" is not "good". Each finished clip is measured once with ffmpeg (free, cached by the
+      // clip's content; lib/clipcheck.js). It only reports: nothing is ever remade because of the result.
+      if (j.status === "completed" && !job.quality && settings.get().qcTechnical !== false) {
+        try { job.quality = await checkClip(await ensureVideo(id), { FFMPEG, cacheDir: path.join(STORE, "work", "qc"), expect: job.expect }); }
+        catch (e) { job.quality = { status: "unchecked", verdict: "ok", issues: [], error: e.message }; }
         history.put(id, { quality: job.quality });
+      }
+      // remember how it went (once; face swaps and other jobs not recorded at submit are recorded here)
+      if (j.status === "completed" || j.status === "failed") {
+        try { intel.finish(id, { status: j.status, error: job.error, cost, quality: job.quality }, { feature: job.feature, model: job.model, provider: job.provider, prompt: history.get(id)?.title, duration: history.get(id)?.duration, resolution: history.get(id)?.res, t: job.startedAt }); }
+        catch (e) { console.error("intelligence finish:", e.message); }
       }
       jobs.set(id, job);
       if (history.get(id) || j.status === "completed") history.put(id, { kind: history.get(id)?.kind || FEATURE_KIND[job.feature] || "clip", model: job.model, status: j.status, error: job.error, cost, url: `/api/video/${id}`, thumb: `/api/video/${id}/thumb.jpg`, ...(history.get(id) ? {} : { title: "Fetched job " + id.slice(-8) }) });
@@ -1285,7 +1323,7 @@ async function handleRequest(req, res) {
       if (!job) return send(res, 404, { error: "No job with that ID." });
       if (["completed", "failed", "cancelled"].includes(job.status)) return send(res, 200, { cancelled: false, status: job.status, note: "It had already finished." });
       const out = await providers.cancel(id, job).catch((e) => ({ cancelled: false, note: e.message }));
-      if (out.cancelled) { job.status = "cancelled"; job.error = "Stopped"; jobs.set(id, job); if (history.get(id)) history.put(id, { status: "cancelled", error: "Stopped before it finished" }); }
+      if (out.cancelled) { job.status = "cancelled"; job.error = "Stopped"; jobs.set(id, job); if (history.get(id)) history.put(id, { status: "cancelled", error: "Stopped before it finished" }); try { intel.finish(id, { status: "cancelled", cost: 0 }); } catch {} }
       return send(res, 200, out);
     }
     // ---- the Director: picks the model and the process for the best quality within the budget ----
@@ -1304,7 +1342,9 @@ async function handleRequest(req, res) {
         scenes: Array.isArray(b.scenes) ? b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 600), seconds: Number(s.seconds) || 4, key: !!s.key,
           ...(shots.SHOT_TYPES[s.shot] ? { shot: s.shot } : {}), ...(s.speaking ? { speaking: true } : {}), ...(s.energy === "high" ? { energy: "high" } : {}), ...(Number(s.minSeconds) > 0 ? { minSeconds: Math.min(15, Math.ceil(Number(s.minSeconds))) } : {}) })) : undefined,
       };
-      const catalog = await liveModels();
+      // models that have enough judged shots here carry their measured record, so the choice can use it
+      const measured = intel.adjustments();
+      const catalog = Object.fromEntries(Object.entries(await liveModels()).map(([id, m]) => [id, measured[id] ? { ...m, history: measured[id] } : m]));
       const available = (m) => m.live !== false || providers.pickRoute(m.id, { orAvailable: false }).provider !== "openrouter";
       const brainModel = st.directorModel || "google/gemini-3.5-flash";
       const callBrain = async (messages) => {
@@ -1338,7 +1378,9 @@ async function handleRequest(req, res) {
       }
       if (req.method === "PATCH") { // rename, or a 1-5 rating for later model suggestions
         const b = await readBody(req);
-        return send(res, 200, history.put(m[1], { title: typeof b.title === "string" ? b.title : undefined, rating: Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : undefined, kept: typeof b.kept === "boolean" ? b.kept : undefined }));
+        const rating = Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : undefined, kept = typeof b.kept === "boolean" ? b.kept : undefined;
+        if (rating || kept !== undefined) { try { intel.rate(rec.kind === "story" ? rec.retry?.body?.ids || [] : [rec.id], { rating, kept }); } catch (e) { console.error("intelligence rate:", e.message); } }
+        return send(res, 200, history.put(m[1], { title: typeof b.title === "string" ? b.title : undefined, rating, kept }));
       }
     }
     if (req.method === "GET" && url.pathname === "/api/models") {

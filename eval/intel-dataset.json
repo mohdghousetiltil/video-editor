@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "about": "Fixed offline set for the Intelligence Core. Labels were written by hand; never change a label to make a score better: add a new version.",
+  "plans": [
+    { "name": "umbrella", "cast": ["Mira"], "expect": [], "shots": [
+      { "scene": 1, "shot": "establishing", "seconds": 5, "prompt": "Establishing wide shot of a small kitchen at night, heavy rain on the window.", "kind": "still" },
+      { "scene": 1, "shot": "medium", "seconds": 6, "prompt": "Medium shot. In the kitchen at night, Mira walks to the table, then picks up a red umbrella.", "to": "Mira holding the umbrella by the table", "kind": "action" },
+      { "scene": 1, "shot": "wide", "seconds": 5, "prompt": "Wide shot. Mira crosses to the door and opens it.", "to": "the door open, Mira on the step", "kind": "action", "carry": ["night", "rain", "umbrella"] },
+      { "scene": 2, "shot": "medium", "seconds": 5, "prompt": "Medium shot in the garden in the morning. Mira sits down on a bench.", "to": "Mira seated", "kind": "action", "carry": [] } ] },
+    { "name": "letter", "cast": ["Dev", "Anu"], "expect": ["order", "prop"], "shots": [
+      { "scene": 1, "shot": "reaction", "seconds": 4, "prompt": "Reaction close-up. Anu reacts in shock.", "kind": "still" },
+      { "scene": 1, "shot": "medium", "seconds": 6, "prompt": "Medium shot. Dev puts down the letter and stands up.", "to": "Dev standing", "kind": "action" },
+      { "scene": 1, "shot": "closeup", "seconds": 5, "prompt": "Close-up on Anu in the office.", "lines": [{ "who": "Anu", "text": "You never told me.", "feel": "hurt" }], "kind": "dialogue" } ] },
+    { "name": "chase", "cast": ["Ravi"], "expect": ["ending"], "shots": [
+      { "scene": 1, "shot": "tracking", "seconds": 8, "prompt": "Tracking shot. Ravi runs down the crowded market street at sunset, then jumps over a fallen basket.", "energy": "high", "kind": "action" },
+      { "scene": 1, "shot": "medium", "seconds": 6, "prompt": "Medium shot. Ravi climbs the stairs to a rooftop.", "to": "Ravi at the top, breathing hard", "kind": "action", "carry": ["sunset"] },
+      { "scene": 1, "shot": "wide", "seconds": 5, "prompt": "Wide shot. Ravi looks over the city.", "kind": "still", "carry": ["sunset"] } ] },
+    { "name": "time-jump", "cast": ["Sara"], "expect": ["time"], "shots": [
+      { "scene": 1, "shot": "medium", "seconds": 5, "prompt": "Medium shot in the morning. Sara opens the window.", "to": "the window open", "kind": "action" },
+      { "scene": 1, "shot": "medium", "seconds": 5, "prompt": "Medium shot at night. Sara closes the book.", "to": "the book closed", "kind": "action" } ] },
+    { "name": "quiet-talk", "cast": ["Meera", "Karan"], "expect": [], "shots": [
+      { "scene": 1, "shot": "ots", "seconds": 6, "prompt": "Over-the-shoulder shot in a cafe in the evening.", "lines": [{ "who": "Meera", "text": "I kept every one of your messages." }], "kind": "dialogue" },
+      { "scene": 1, "shot": "closeup", "seconds": 5, "prompt": "Close-up on Karan.", "lines": [{ "who": "Karan", "text": "Then read me the last one." }], "kind": "dialogue", "carry": ["evening", "cafe"] },
+      { "scene": 1, "shot": "insert", "seconds": 4, "prompt": "Insert shot of a phone on the table.", "kind": "still", "carry": ["evening"] } ] }
+  ]
+}

@@ -60,17 +60,45 @@
   .lockrow{flex-direction:row !important;align-items:flex-start;gap:10px;color:var(--text) !important;font-size:14px !important;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;cursor:pointer}
   .lockrow input{width:auto;margin-top:3px}
   #adv summary{cursor:pointer;color:var(--acc);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
-  .castbox{display:flex;gap:14px;align-items:center;margin-top:12px;padding:12px;border:1px solid var(--line);background:var(--panel2)}
-  .castbox img{width:220px;max-width:45%;aspect-ratio:16/9;object-fit:cover;background:#000}
-  .castbox p{margin:4px 0 8px}
+  /* one main button, one quiet one, the same height; stacked full width on a phone */
+  .make{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:4px}
+  .make .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;margin:0;text-align:center}
+  .make .btn[hidden]{display:none}
+  .make #auto{font-size:16px}
+  .make #newStory,.make #autoNote{grid-column:1/-1}
+  .make #plan{background:transparent}
+  .make:has(#auto[hidden]) #newStory{min-height:44px}
+  @media(max-width:560px){.make{grid-template-columns:1fr}.make #plan{min-height:44px}}
+  .castbox{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:16px;align-items:center;margin-top:14px;padding:12px;border:1px solid var(--line2);background:var(--panel2)}
+  .castbox.hidden{display:none}
+  .cast-pic{display:grid;place-items:center;aspect-ratio:16/9;background:#05060d;border:1px solid var(--line2);overflow:hidden;text-align:center}
+  .cast-pic img{width:100%;height:100%;object-fit:contain;border-radius:0}
+  .cast-pic [hidden],.cast-pic img[hidden]{display:none}
+  .cast-pic span{padding:12px;font-size:13px;color:var(--mute)}
+  .cast-info{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .cast-acts{display:flex;flex-wrap:wrap;gap:8px}
+  @media(max-width:560px){.castbox{grid-template-columns:1fr}}
+  .scr-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .scr-head h2{flex:1;margin:0}
+  .scr-head .btn{flex:none;margin:0;padding:7px 12px}
+  .quick label[hidden]{display:none}
+  .advrows{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  #presetNote:empty{display:none}
+  .opts{margin-top:14px;border:1px solid var(--line2);background:var(--panel2)}
+  .opts>summary{cursor:pointer;padding:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--acc)}
+  .opts>div{padding:0 12px 12px}
+  .sbox{margin-top:14px;padding:12px;border:1px solid var(--line2);background:var(--panel2)}
+  .sb-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.sb-top h2{margin:0}
+  .sb-opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px}
   .kf{width:72px;aspect-ratio:9/16;object-fit:cover;margin-top:8px;display:block;border:1px solid var(--line)}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
+<script src="/qc.js"></script>
+<script src="/feedback.js"></script>
 <script src="/mood.js"></script>
-<script src="/premiere.js"></script>
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
 <div class="wrap">
@@ -80,9 +108,8 @@
     <button class="cb-x" id="contX" type="button" aria-label="Hide"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button>
   </div>
   <div class="panel">
-    <h2>1 · Script</h2>
+    <div class="scr-head"><h2>1 · Script</h2><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
     <textarea id="script" aria-label="Story script" placeholder="Paste your full script / story here…"></textarea>
-    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
     <div id="analysis" class="dreview" style="margin-bottom:12px" hidden></div>
     <div class="quick">
       <label>Quality<select id="preset">
@@ -91,8 +118,9 @@
         <option value="talk">Low cost talking (Grok voices, 480p)</option>
         <option value="balanced">Balanced: cheap drafts + better key scenes, 720p</option>
         <option value="best">Best: sharpest models, 720p</option>
-        <option value="custom">Custom (use Advanced settings)</option>
+        <option value="custom" hidden>The look’s own models</option>
       </select></label>
+      <label id="budgetAmtRow" hidden>Budget (credits)<input id="budgetAmt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]{0,2}" value="0.15" aria-describedby="budgetWarn"></label>
       <label>Length<select id="quickLen"><option value="auto" selected>Auto (Director)</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
       <label>Shots<select id="coverage"><option value="budget" selected>Fewer shots (budget)</option><option value="cinematic">More camera angles (costs more)</option></select></label>
       <label>Effect<select id="quickLook"><option value="clean">None</option><option value="glitch">Neon glitch</option></select></label>
@@ -100,28 +128,27 @@
     </div>
     <div class="story-look"><span class="sl-lbl"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Look</span><div id="lookHost"></div></div>
     <div class="warnbox" id="budgetWarn" hidden></div>
-    <label id="autoBudgetRow" hidden style="max-width:260px"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Director budget for the whole story ($)<input id="autoBudget" inputmode="decimal" value="2.00"></label>
     <div class="dir-note" id="dirNote" hidden aria-live="polite"></div>
-    <label class="lockrow"><input type="checkbox" id="lock" checked> <span><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> <b>Keep characters consistent</b> <span class="meta">(+$0.02 a scene)</span></span></label>
     <div class="meta" id="presetNote" style="margin:8px 0 12px"></div>
-    <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="actions make">
       <button class="btn primary" id="auto" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video</button>
-      <button class="btn" id="plan" type="button">Plan scenes first (review before paying)</button>
-      <div class="meta" id="autoNote" hidden style="margin-top:8px"></div>
+      <button class="btn" id="plan" type="button">Review scenes first</button>
+      <button class="btn" id="newStory" type="button" hidden>Start a new story</button>
+      <div class="meta" id="autoNote" hidden></div>
     </div>
     <div class="err" id="err"></div>
     <details id="adv" style="margin-top:14px"><summary>Advanced settings</summary>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin:12px 0 0">
-      <label style="flex-direction:row;align-items:center;gap:10px;color:var(--text);font-size:14px;cursor:pointer;flex:1;min-width:240px">
-        <input type="checkbox" id="budget" style="width:auto"> <span><svg class=ic aria-hidden=true><use href=#i-wallet></use></svg> <b>Budget mode</b>: cheapest model, scenes trimmed to fit</span>
-      </label>
-      <label style="width:130px">Budget ($)<input id="budgetAmt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]{0,2}" value="0.15" aria-describedby="budgetWarn"></label>
+    <div class="advrows">
+    <label class="lockrow"><input type="checkbox" id="lock" checked> <span><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> <b>Keep characters consistent</b> <span class="meta">(+$0.02 a scene)</span></span></label>
+    <label class="lockrow"><input type="checkbox" id="chain" checked> <span><b>Chain flagged scenes</b> <span class="meta">(more consistent, slower)</span></span></label>
+    <label style="max-width:260px">Aspect<select id="aspect"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
     </div>
-    <div class="grid">
-      <label>Total length (s)<input id="total" type="number" value="30" min="8" max="90"></label>
-      <label>Aspect<select id="aspect"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
-      <label>Resolution<select id="res"><option>480p</option><option>720p</option></select></label>
-      <select id="style" hidden aria-hidden="true"><option value=""></option></select>
+    </details>
+    <!-- set by the Quality choice and the Director, never by hand -->
+    <div hidden id="engine">
+      <input id="autoBudget" value="2.00"><input type="checkbox" id="budget"><input id="total" type="number" value="30">
+      <select id="res"><option>480p</option><option>720p</option></select>
+      <select id="style"><option value=""></option></select>
       <label>Cheap model (filler scenes)<select id="cheap">
         <option value="heygen/heygen-video-1">HeyGen Video (~$0.02/s)</option>
         <option value="x-ai/grok-imagine-video-1.5-lite" selected>Grok Imagine 1.5 Lite (~$0.02/s)</option>
@@ -129,13 +156,13 @@
         <option value="bytedance/seedance-2.0-fast">Seedance 2.0 Fast (~$0.04/s)</option>
       </select></label>
       <label>Quality model (key scenes)<select id="good">
+        <option value="bytedance/seedance-2.0-mini">Seedance 2.0 Mini (~$0.035/s)</option>
         <option value="x-ai/grok-imagine-video-1.5-lite">Grok Imagine 1.5 Lite (~$0.02/s)</option>
         <option value="bytedance/seedance-2.0-fast">Seedance 2.0 Fast (~$0.04/s)</option>
         <option value="bytedance/seedance-2.0">Seedance 2.0 (~$0.07/s)</option>
         <option value="bytedance/seedance-2.5">Seedance 2.5 (~$0.11/s)</option>
       </select></label>
     </div>
-    </details>
   </div>
 
   <div class="panel hidden" id="planPanel">
@@ -143,16 +170,23 @@
     <label>Character &amp; setting bible (added to every scene so the look stays consistent)<textarea id="bible" style="min-height:70px"></textarea></label>
     <div class="tools" style="margin:6px 0 0"><button class="btn" id="bibleEnh" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Enhance characters</button><span class="meta" id="bibleMsg" aria-live="polite"></span></div>
     <dialog id="refineDlg" class="spend-dlg" aria-label="Redraw character"></dialog>
-    <div id="castBox" class="castbox hidden"><img id="castImg" alt="Character sheet"><div><b><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Character sheet</b> <span class="meta" id="castCost"></span><p class="meta">Every scene starts from a picture drawn from this sheet. Edited the bible? Redraw it.</p><button class="btn" id="castRedo" type="button"><svg class=ic aria-hidden=true><use href=#i-rotate></use></svg> Redraw sheet</button></div></div>
-    <div style="margin-top:14px;padding:12px;border:1px solid var(--line2);background:var(--panel2)">
-      <h2 style="margin-bottom:8px"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Storyboard</h2>
-      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:14px"><input type="checkbox" id="pictureFirst" checked style="width:auto"> <span><b>Picture first</b>: check each scene as a picture before animating <span class="meta">(+$0.02 each)</span></span></label>
-      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:14px;margin-top:6px"><input type="checkbox" id="connect" checked style="width:auto"> <span><b>Connect scenes</b>: smooth cuts between scenes</span></label>
-      <div class="row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn" id="drawBoard" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Draw storyboard</button><span class="meta" id="boardMsg" aria-live="polite"></span></div>
+    <div id="castBox" class="castbox hidden">
+      <a class="cast-pic" id="castOpen" target="_blank" rel="noopener" title="Open full size"><img id="castImg" alt="Character sheet"><span id="castMissing" hidden>This picture is no longer on the server. Press Redraw sheet.</span></a>
+      <div class="cast-info"><b><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Character sheet</b><span class="meta">Keeps faces and clothes the same in every scene.</span><span class="meta" id="castCost"></span>
+        <div class="cast-acts"><button class="btn" id="castRedo" type="button"><svg class=ic aria-hidden=true><use href=#i-rotate></use></svg> Redraw sheet</button></div></div>
+    </div>
+    <div class="sbox">
+      <div class="sb-top"><h2><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Storyboard</h2><button class="btn" id="drawBoard" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Draw storyboard</button></div>
+      <div class="sb-opts">
+        <label class="lockrow" title="Check each scene as a picture before it is animated"><input type="checkbox" id="pictureFirst" checked> <span><b>Picture first</b> <span class="meta">(+$0.02 each)</span></span></label>
+        <label class="lockrow" title="Smooth cuts between scenes"><input type="checkbox" id="connect" checked> <span><b>Smooth cuts</b></span></label>
+      </div>
+      <div class="meta" id="boardMsg" aria-live="polite" style="margin-top:8px"></div>
       <div class="sboard" id="board"></div>
     </div>
-    <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)">
-      <label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:10px;color:var(--text);font-size:14px"><input type="checkbox" id="narOn" checked style="width:auto"> <svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Add voiceover narration (each scene's narration is voiced and mixed into that scene)</label>
+    <details class="opts" id="soundBox"><summary><svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Voice, music and sound</summary>
+    <div>
+      <label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:10px;color:var(--text);font-size:14px"><input type="checkbox" id="narOn" checked style="width:auto"> Add voiceover narration</label>
       <div class="grid" id="narGrid" style="margin:0">
         <label>Voice model<select id="ttsModel"></select></label>
         <label>Voice<select id="ttsVoice"></select></label>
@@ -167,9 +201,8 @@
         <label style="flex-direction:row;align-items:center;gap:8px;align-self:end;color:var(--text);font-size:14px"><input type="checkbox" id="sndFx" checked style="width:auto"> Sound effects</label>
       </div>
     </div>
-    <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="glitch" style="width:auto"> <svg class=ic aria-hidden=true><use href=#i-zap></use></svg> Neon glitch effect (free)</label>
-    <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="camMove" checked style="width:auto"> Cinematic camera moves (push-ins, orbits, cranes on the big moments)</label>
-    <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="chain" checked style="width:auto"> Chain flagged scenes (more consistent, slower)</label>
+    </details>
+    <details class="fb checks" id="sceneChecks"><summary>Scene breakdown and story checks <b id="checkN"></b></summary><div class="fb-body" id="checkBody"></div></details>
     <div id="scenes" style="margin-top:12px"></div>
     <div class="meta hidden" id="budgetNote" style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>
     <div class="sum" style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px"><span style="font-weight:600">Estimated cost <span class="meta" id="secs"></span></span><b id="total$" style="font-size:22px">—</b></div>
@@ -178,12 +211,15 @@
       /* History: saved stories as status cards, finished videos as poster tiles */
       .sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
       .sh-head h2{margin:0}
+      summary.sh-head{cursor:pointer;list-style:none;margin:0}summary.sh-head::-webkit-details-marker{display:none}
+      summary.sh-head h2{flex:1}summary.sh-head::after{content:"▸";color:var(--acc);font-size:16px}#histBox[open]>summary.sh-head{margin-bottom:6px}#histBox[open]>summary.sh-head::after{content:"▾"}
       .sh-all{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);text-decoration:none;padding:8px 2px}
       .sh-all:hover{text-shadow:0 0 10px rgba(0,229,255,.7)}
       .sh-all .ic{width:14px;height:14px;margin:0}
       .sh-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:16px 0 10px;display:flex;align-items:center;gap:8px}
       .sh-k i{font-style:normal;color:var(--text);opacity:.6}
       .sh-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+      .sh-older{all:unset;cursor:pointer;display:block;margin-top:8px;font-size:13px;color:var(--acc)}.sh-older[hidden]{display:none}.sh-older:focus-visible{outline:1px solid var(--acc)}
       .sh-card{position:relative;display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;padding:14px 14px 14px 16px;border:1px solid var(--line2);
         background:linear-gradient(180deg,rgba(16,20,42,.85),rgba(8,10,22,.92));clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:border-color .15s}
       .sh-card:hover{border-color:rgba(0,229,255,.45)}
@@ -201,15 +237,8 @@
       .sh-x{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:40px;height:40px;color:var(--mute);border:1px solid transparent;transition:color .15s,border-color .15s}
       .sh-x:hover,.sh-x:focus-visible{color:var(--err);border-color:rgba(255,77,109,.5)}
       .sh-x .ic{width:16px;height:16px;margin:0}
-      .sh-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,1fr);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+      .sh-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,180px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
       .sh-tiles>*{scroll-snap-align:start}
-      .sh-more{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;aspect-ratio:9/14;align-self:start;color:var(--acc);text-decoration:none;border:1px dashed rgba(0,229,255,.45);
-        background:linear-gradient(180deg,rgba(0,229,255,.06),rgba(8,10,22,.9));font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;transition:background .15s,box-shadow .15s;
-        clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
-      .sh-more:hover,.sh-more:focus-visible{background:linear-gradient(180deg,rgba(0,229,255,.14),rgba(8,10,22,.9));box-shadow:inset 0 0 22px -8px rgba(0,229,255,.9)}
-      .sh-more span{display:grid;place-items:center;width:46px;height:46px;border:1px solid currentColor;clip-path:polygon(25% 0,100% 0,100% 75%,75% 100%,0 100%,0 25%)}
-      .sh-more svg{width:20px;height:20px}
-      .sh-more small{font-size:11.5px;letter-spacing:.06em;text-transform:none;color:var(--mute);font-weight:600}
       .sh-tile{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0}
       .sh-pv{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:block;aspect-ratio:9/14;overflow:hidden;border:1px solid var(--line2);background:#05060d;
         clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:border-color .15s,box-shadow .15s}
@@ -246,8 +275,7 @@
       .dr-i{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:13.5px}.dr-i small{color:var(--mute)}
       @media(max-width:520px){.dr-i{flex-direction:column;align-items:stretch}}</style>
     <style>#breakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}</style>
-    <div class="meta" style="margin-bottom:10px">Clips are silent; narration and music are added when stitching.</div>
-    <button class="btn primary" id="gen">Generate all scenes &amp; stitch</button>
+        <button class="btn primary" id="gen">Make my video</button>
     <button class="btn danger hidden" id="stopGen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Stop generating (scenes not started yet are never paid)</button>
     <button class="btn hidden" id="regen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-repeat></use></svg> Regenerate everything from scratch</button>
   </div>
@@ -257,9 +285,10 @@
     <div id="final" class="meta"></div>
   </div>
   <div class="panel hidden" id="histPanel">
-    <div class="sh-head"><h2>History</h2><a class="sh-all" href="/history?kind=story">See all <svg class=ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
-    <div id="histWrap"><div class="sh-k">Saved stories <i id="histN"></i></div><div id="hist" class="sh-list"></div></div>
+    <details id="histBox"><summary class="sh-head"><h2>History</h2><a class="sh-all" href="/history?kind=story">See all <svg class=ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></summary>
+    <div id="histWrap"><div class="sh-k">Saved stories <i id="histN"></i></div><div id="hist" class="sh-list"></div><button class="sh-older" id="histMore" type="button" hidden></button></div>
     <div id="diskWrap" class="hidden"><div class="sh-k">Finished videos <i id="diskN"></i></div><div id="disk" class="sh-tiles"></div></div>
+    </details>
   </div>
 </div>
 
@@ -328,19 +357,16 @@ function renderCast(){
   if(!hasDialogue()){ box.hidden=true; return; }
   box.hidden=false; const voices=(TTS[$('ttsModel').value]||{}).voices||[];
   box.innerHTML='<b><svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Characters and voices</b>'+projChars.filter(c=>scenes.some(s=>(s.lines||[]).some(l=>l.who===c.name))).map(c=>`<label>${esc(c.name)} <span class="meta">${esc(c.gender||'')}${c.voiceStyle?' · '+esc(c.voiceStyle):''}</span><select data-cv="${esc(c.name)}">${voices.map(v=>`<option ${v===projVoices[c.name]?'selected':''}>${v}</option>`).join('')}</select><select data-pitch="${esc(c.name)}" aria-label="${esc(c.name)}'s pitch">${[[-2,'Much deeper'],[-1,'Deeper'],[0,'Natural pitch'],[1,'Higher'],[2,'Much higher']].map(([v,l])=>`<option value="${v}" ${v===(projPitch[c.name]||0)?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')+
-    `<label class="cv-ls"><input type="checkbox" id="lipsync" ${projLips?'checked':''}> Lip-sync shots where only the speaker's face shows (fal.ai, about $0.70 a minute of those shots)</label>`+
     `<label class="cv-ls"><input type="checkbox" id="voiceFinish" ${projFinish?'checked':''}> Warm voice finish with a little room echo (less sharp and more even; free, applied when stitching)</label>`+
     `<label>Who speaks the lines<select id="voiceMode">${[['auto','Automatic (the cast voices, unless a model has proved itself)'],['external','Always the cast voices'],['native','Try the video model’s own voices (test)']].map(([k,l])=>`<option value="${k}" ${k===projVoiceMode?'selected':''}>${l}</option>`).join('')}</select></label>`+
-    `<p class="meta">A model’s own voice may sound different from shot to shot. It is listened to after generation; if the words are wrong, the cast voice is used, with no new video. ${CAPS.needed} measured shots are needed before Automatic trusts a model.<br>${capNote()}</p>`;
+    `<p class="meta">A line that comes out wrong is re-voiced with the cast voice; the video is not made again.</p>`;
   box.querySelectorAll('[data-cv]').forEach(el=>el.onchange=()=>{ projVoices[el.dataset.cv]=el.value; save(); });
-  box.querySelector('#lipsync').onchange=e=>{ projLips=e.target.checked; save(); totals(); };
   box.querySelectorAll('[data-pitch]').forEach(el=>el.onchange=()=>{ projPitch[el.dataset.pitch]=+el.value; save(); });
   box.querySelector('#voiceFinish').onchange=e=>{ projFinish=e.target.checked; save(); };
   box.querySelector('#voiceMode').onchange=e=>{ projVoiceMode=e.target.value; save(); render(); };
 }
 let projFinish=true, projPitch={}; // how spoken lines are finished at stitch time
-let projLips=true, projVersions=[]; // versions: earlier finished films of this story
-const lipCost=()=>projLips&&hasDialogue()?scenes.reduce((a,s)=>a+(speakers(s).length===1&&!wantsNative(s)?dur(s)*0.7/60:0),0):0;
+let projVersions=[]; // versions: earlier finished films of this story
 function render(){
   $('scenes').innerHTML=scenes.map((s,i)=>`
     <div class="scene ${s.key?'key':''}" data-i="${i}">
@@ -372,6 +398,7 @@ function render(){
     </div>`).join('');
   showCast(); renderCast();
   scenes.forEach((_,i)=>renderTakes(i));
+  refreshChecks();
   $('scenes').querySelectorAll('[data-feel]').forEach(el=>el.addEventListener('input',()=>{ const i=+el.closest('.scene').dataset.i, k=+el.dataset.feel; if(!scenes[i].lines[k]) return; scenes[i].lines[k].feel=el.value; save(); }));
   $('scenes').querySelectorAll('[data-dl]').forEach(el=>el.addEventListener('input',()=>{ const i=+el.closest('.scene').dataset.i, k=+el.dataset.dl; if(!scenes[i].lines[k]) return; scenes[i].lines[k].text=el.value; save(); }));
   $('scenes').querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input',()=>{
@@ -447,15 +474,16 @@ function budgetNote(){
     (v<p?` The story was planned for ${p} s, so clips are shorter than planned: where the narration runs longer than a clip, the clip is slowed down (up to 1.5×) and then holds its last frame. Raise the budget for more motion.`:'');
 }
 ['budget','budgetAmt'].forEach(id=>$(id).addEventListener('change',()=>{
+  presetNote();
   if(!scenes.length) return;
   if(!$('budget').checked) scenes.forEach(s=>{ if(s.planned) s.seconds=s.planned; s.model=s.key?$('good').value:$('cheap').value; });
   applyBudget(); render();
 }));
-// Quality presets fill in the Advanced settings, so most people never need to open them.
+// The Quality choice sets the hidden engine fields (resolution, models, budget mode); the Director refines them.
 const PRESETS={
   budget:{budget:true,res:'480p',cheap:BUDGET_VIDEO,good:BUDGET_VIDEO},
   balanced:{budget:false,res:'720p',cheap:'x-ai/grok-imagine-video-1.5-lite',good:'bytedance/seedance-2.0-mini'},
-  // the video model makes voice and mouth together, so there is no separate lip-sync to pay for
+  // the video model makes voice and mouth together
   talk:{budget:false,res:'480p',cheap:'x-ai/grok-imagine-video-1.5-lite',good:'x-ai/grok-imagine-video-1.5-lite',talk:true},
   best:{budget:false,res:'720p',cheap:'bytedance/seedance-2.0-mini',good:'bytedance/seedance-2.0-fast'},
   // Auto starts from Balanced; the Director then replaces every scene's model after planning
@@ -463,7 +491,7 @@ const PRESETS={
 };
 function applyPreset(){
   const p=PRESETS[$('preset').value];
-  if($('quickLen').value!=='auto') $('total').value=$('quickLen').value; $('glitch').checked=$('quickLook').value==='glitch';
+  if($('quickLen').value!=='auto') $('total').value=$('quickLen').value;
   if(p){ $('budget').checked=p.budget; $('res').value=p.res; $('cheap').value=p.cheap; $('good').value=p.good; }
   if(p&&p.talk){ projVoiceMode='native'; talkVoices=true; if(scenes.length) scenes.forEach(s=>{ s.model=p.cheap; s.res=p.res; delete s.dir; }); }
   else if(talkVoices){ projVoiceMode='auto'; talkVoices=false; }
@@ -471,8 +499,8 @@ function applyPreset(){
 }
 function presetNote(){
   const p=PRESETS[$('preset').value], secs=+$('quickLen').value||30;
-  $('autoBudgetRow').hidden=$('preset').value!=='auto';
-  if($('preset').value==='auto'){ $('budgetWarn').hidden=true; $('presetNote').innerHTML=`<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Up to ${S.money(parseFloat($('autoBudget').value)||2)} in total.`; return; }
+  $('budgetAmtRow').hidden=$('preset').value!=='budget';
+  if($('preset').value==='auto'){ $('budgetWarn').hidden=true; $('presetNote').textContent=''; return; } // the exact price is confirmed before anything is made
   if(!p){ $('presetNote').textContent=''; return; }
   const n=Math.max(2,Math.round(secs/6)), keys=Math.max(1,Math.round(n*.3));
   const est=p.budget?+$('budgetAmt').value||0.15:
@@ -496,9 +524,11 @@ fetch('/api/influencers').then(r=>r.json()).then(j=>{
 let projCast=null;
 function showCast(){
   const on=!!projCast&&$('lock').checked; $('castBox').classList.toggle('hidden',!on); if(!on) return;
-  $('castImg').src=projCast.url;
+  const img=$('castImg'); img.hidden=false; $('castMissing').hidden=true; img.onerror=()=>{ img.hidden=true; $('castMissing').hidden=false; };
+  if(img.getAttribute('src')!==projCast.url) img.src=projCast.url; else if(img.complete&&!img.naturalWidth) img.onerror();
+  $('castOpen').href=projCast.url;
   const n=scenes.filter((s,i)=>!(i>0&&s.continues&&$('chain').checked)).length;
-  $('castCost').textContent=`· ${S.money(LOCK_SHEET)} sheet + ${S.money(LOCK_SCENE)} per scene (${S.money(lockCost(),2)} for ${n} scenes)`;
+  $('castCost').textContent=`${S.money(lockCost(),2)} for ${n} scene${n>1?'s':''}`;
 }
 async function ensureCast(force){
   if(projCast&&!force) return projCast;
@@ -559,12 +589,6 @@ let talkVoices=false; // the voice choice was made by the low-cost talking setti
 let projVoiceMode='auto', projNotes=[], CAPS={models:{},needed:3,shotTypes:{}};
 fetch('/api/capabilities').then(r=>r.json()).then(j=>{ if(j.models){ CAPS=j; if(scenes.length) render(); } }).catch(()=>{});
 const wantsNative=s=>projVoiceMode==='native'&&s.lines&&s.lines.length&&!($('narOn').checked&&(s.narration||'').trim())&&CAPS.models[s.model]&&CAPS.models[s.model].nativeAudio.value===true;
-function capNote(){
-  const ids=[...new Set(scenes.filter(s=>s.lines&&s.lines.length).map(s=>s.model))];
-  return ids.map(id=>{ const c=CAPS.models[id]; if(!c) return ''; const r=c.record;
-    return '<b>'+escH(c.name)+'</b>: '+(c.nativeAudio.value===true?'makes sound (provider list)':c.nativeAudio.value===false?'silent (provider list)':'sound unverified')+', '+
-      (r&&r.tried?'said the lines right in '+r.passed+' of '+r.tried+' measured shots':c.dialogue.value?'dialogue described by the provider, not measured yet':'dialogue unverified'); }).filter(Boolean).join('<br>');
-}
 // changing the shot type rewrites the framing at the start of the prompt, so the two never disagree
 const FRAMING=/^\s*(an?\s+)?((extreme|medium|tight|slow|wide|full)[ -])*(establishing|wide|medium|close-?up|two[- ]shot|two[- ]person|two-person|over[- ]the[- ]shoulder|tracking|point[- ]of[- ]view|pov|insert|reaction|dolly)[^,.:]*[,.:]\s*/i;
 function reframe(s,type){ const p=CAPS.shotTypes[type]; if(!p) return; const rest=String(s.prompt||'').replace(FRAMING,''); s.prompt=p+'. '+rest.charAt(0).toUpperCase()+rest.slice(1); }
@@ -573,8 +597,11 @@ $('ttsVoice').addEventListener('change',()=>{ voiceTouched=true; });
 const autoNote=(html)=>{ $('autoNote').hidden=!html; $('autoNote').innerHTML=html||''; };
 function planBody(extra){
   return Object.assign({script:$('script').value,total:$('quickLen').value==='auto'&&!(extra&&extra.revise)?'auto':+$('total').value,aspect:$('aspect').value,
-    style:lookStyle(),look:'auto',tts_model:$('ttsModel').value,tts_voice:$('ttsVoice').value,character:S.character&&S.character(),influencer_id:$('castInf').value||undefined,cinematic:$('camMove').checked,coverage:$('coverage').value,camera:S.camera&&S.camera()},extra||{});
+    style:lookStyle(),look:'auto',tts_model:$('ttsModel').value,tts_voice:$('ttsVoice').value,character:S.character&&S.character(),influencer_id:$('castInf').value||undefined,coverage:$('coverage').value,camera:S.camera&&S.camera()},extra||{});
 }
+// with a story open, the one Make button is under its scenes; the two at the top give way to "Start a new story"
+function openPlan(){ $('planPanel').classList.remove('hidden'); $('auto').hidden=$('plan').hidden=true; $('newStory').hidden=false; }
+$('newStory').onclick=()=>{ saveNow(); $('script').value=''; $('script').dispatchEvent(new Event('input')); $('script').dispatchEvent(new Event('change')); setTimeout(()=>location.reload(),150); };
 async function applyPlan(j,{fresh}){
   $('bible').value=j.bible||'';
   projSound=j.sound||null;
@@ -601,7 +628,7 @@ async function applyPlan(j,{fresh}){
   applyBudget();
   if($('preset').value==='auto') await directScenes();
   jobs=[]; runP=[]; projFinal=null; if(fresh){ projVersions=[]; projCast=null; showCast(); projId='p'+Date.now().toString(36); } $('outPanel').classList.add('hidden');
-  $('planPanel').classList.remove('hidden'); render(); updateGen(); saveNow();
+  openPlan(); render(); updateGen(); saveNow();
 }
 // Analyse's cost: what the film would cost, and a budget slider. Every model and resolution the app offers, ranked by
 // quality tier; the slider shows what each budget buys (and Apply gives that budget to the Director). No extra calls.
@@ -610,9 +637,8 @@ function costPlan(j){
   const one=x=>new Set((x.lines||[]).map(l=>l.who)).size===1;
   const parts={
     voices:j.scenes.reduce((a,x)=>a+(((x.narration||'').trim()||(x.lines||[]).length)?(+x.seconds||0)*perSec:0),0),
-    lipsync:projLips?j.scenes.reduce((a,x)=>a+(one(x)?(+x.seconds||0)*0.7/60:0),0):0,
     sheet:$('lock').checked?LOCK_SHEET+j.scenes.length*LOCK_SCENE:0,
-    review:0.006 };
+    review:QC.qcAiVisual||QC.qcAiStory?0.006:0 };
   const extra=Object.values(parts).reduce((a,b)=>a+b,0), TIER={draft:1,regular:2,hero:3}, RES={'480p':0,'720p':0.4,'1080p':0.6};
   const opts=[];
   // only the models this page offers (the provider's live list also has odd or experimental ones)
@@ -626,7 +652,7 @@ function costPlan(j){
 }
 function budgetHTML(c){
   const want=Math.min(c.max,Math.max(c.min,(parseFloat($('autoBudget').value)||1)+c.extra));
-  const line=Object.entries({voices:'voices',lipsync:'lip-sync',sheet:'character pictures',review:'review'}).filter(([k])=>c.parts[k]>0).map(([k,l])=>l+' '+S.money(c.parts[k],3)).join(' · ');
+  const line=Object.entries({voices:'voices',sheet:'character pictures',review:'review'}).filter(([k])=>c.parts[k]>0).map(([k,l])=>l+' '+S.money(c.parts[k],3)).join(' · ');
   return `<div class="bud"><label for="anBudget">Your budget for this film <b id="anBudgetV"></b></label>
     <input type="range" id="anBudget" min="${c.min}" max="${c.max}" step="0.01" value="${want.toFixed(2)}">
     <div class="bud-r"><span>${S.money(c.min,2)} cheapest</span><span>${S.money(c.max,2)} best quality</span></div>
@@ -657,7 +683,7 @@ $('analyse').onclick=async()=>{
     wireBudget(cp);
     window.directorMood&&directorMood.arm(box.querySelector('.dr-h'),j); // easter egg: hold the heading
     box.querySelector('#anNo').onclick=()=>{ box.hidden=true; };
-    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; $('autoBudget').dispatchEvent(new Event('change')); } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value=[...$('quickLen').options].some(o=>+o.value===+j.len)?String(j.len):'auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
+    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value=[...$('quickLen').options].some(o=>+o.value===+j.len)?String(j.len):'auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
     window.dispatchEvent(new Event('spend-changed'));
   }catch(e){ box.innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
   b.disabled=false;
@@ -670,7 +696,7 @@ async function planScenes(){
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Planning failed');
     await applyPlan(j,{fresh:true}); ok=true;
   }catch(e){$('err').textContent=e.message}
-  b.disabled=false; b.textContent='Plan scenes first (review before paying)';
+  b.disabled=false; b.textContent='Review scenes first';
   return ok;
 }
 // quiet revise after a change of length or look (only before any clip is made: made clips would no longer match)
@@ -718,8 +744,8 @@ async function directScenes(){
     window.dispatchEvent(new Event('spend-changed'));
   }catch(e){ $('dirNote').innerHTML='<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director could not plan ('+escH(e.message)+'), so the Balanced models are used.'; }
 }
-$('autoBudget').addEventListener('change',()=>{ const v=Math.max(0.1,Math.min(50,parseFloat($('autoBudget').value)||2)); $('autoBudget').value=v.toFixed(2); presetNote(); });
-S.directorBudget('story').then(b=>{ if(!S.formValue('story','autoBudget')) $('autoBudget').value=(+b).toFixed(2); presetNote(); });
+// the Director's spending cap comes from Settings; Analyse's budget slider changes it for this visit
+S.directorBudget('story').then(b=>{ $('autoBudget').value=(+b).toFixed(2); });
 // one button: plan, lock the cast, generate every scene, stitch
 $('auto').onclick=async()=>{
   if(!$('script').value.trim()) return $('err').textContent='Paste a story first.';
@@ -730,7 +756,7 @@ $('auto').onclick=async()=>{
       const n=boardScenes().length, sheet=$('lock').checked?LOCK_SHEET:0;
       if(await S.confirmSpend({title:`Draw the storyboard (${n} pictures)?`,total:n*STILL_COST+sheet,rows:[['Pictures',`${n} × about ${S.money(STILL_COST)}`],['Character sheet',sheet?S.money(sheet):'off'],['Video','not yet: you approve the pictures first']]})){
         try{ await drawBoard(boardScenes(),true); }catch(e){ $('err').textContent=e.message; }
-        $('planPanel').scrollIntoView({behavior:'smooth'}); toast('Check the storyboard, swap any scene that looks off, then press Animate.');
+        $('planPanel').scrollIntoView({behavior:'smooth'}); toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
       }
       b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video'; return;
     }
@@ -767,16 +793,19 @@ let jobs=[], runP=[];
 // one seed per story (from its id), reused by every scene so the look stays the same
 const storySeed=()=>{ let h=7; for(const c of String(projId||'story')) h=(h*31+c.charCodeAt(0))>>>0; return h%2000000000; };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-// clip validation: a scene whose clip is measured static / frozen / black is made again (Settings: at most clipRetries times)
-let CLIP_RETRIES=1; fetch('/api/settings').then(r=>r.json()).then(j=>{ if(j.settings&&Number.isFinite(+j.settings.clipRetries)) CLIP_RETRIES=+j.settings.clipRetries; }).catch(()=>{});
+// quality control settings. A clip that fails a check is reported and kept: nothing is ever remade by itself
+let QC={qcDetails:true}; fetch('/api/settings').then(r=>r.json()).then(j=>{ if(j.settings) QC=j.settings; }).catch(()=>{});
+// added to the prompt only when you press Remake on a clip that came out still
 const MOTION_BOOST='MORE MOTION: the previous attempt came out almost still. This time the subject performs the whole action with clear full-body movement from the first frame to the last (walking, turning, reaching, gesturing, shifting weight), the background keeps moving (people, traffic, wind, light, water, smoke as fits the place), and nothing holds still like a photograph.';
+const qcNote=q=>{ const seen=((q&&q.issues)||[]).filter(x=>x.severity!=='info'); return seen.length?' <span class="meta"><svg class=ic aria-hidden=true><use href=#i-alert></use></svg> quality '+(q.status==='fail'?'check failed':'warning')+': '+escH(seen.map(x=>x.problem).join('; '))+'. Kept as it is; use Remake this shot if you want another.</span>':''; };
 function keepTake(i){
   const j=jobs[i], s=scenes[i]; if(!(j&&j.id&&j.done&&!j.failed)) return;
   s.takes=[{id:j.id,ownVoice:!!j.ownVoice},...(s.takes||[]).filter(t=>t.id!==j.id)].slice(0,5);
 }
 async function remakeShot(i){
   if(!(await confirmScenes([i]))) return;
-  keepTake(i); jobs[i]={i,id:null,done:false,failed:false}; delete scenes[i]._frame; render(); save(); execute([i],true);
+  const still=jobs[i]&&jobs[i].quality&&/static|frozen/.test(jobs[i].quality.verdict);
+  keepTake(i); jobs[i]={i,id:null,done:false,failed:false,boost:still?1:0}; delete scenes[i]._frame; render(); save(); execute([i],true);
 }
 function useTake(i,id){
   const t=(scenes[i].takes||[]).find(x=>x.id===id); if(!t) return;
@@ -790,6 +819,7 @@ function renderTakes(i){
   box.innerHTML=(done?`<a href="/api/video/${j.id}" target="_blank" rel="noopener">Current take</a><button type="button" class="btn" data-remake>Remake this shot</button>`:'')+
     takes.map((t,k)=>`<a href="/api/video/${t.id}" target="_blank" rel="noopener">Earlier take ${takes.length-k}</a><button type="button" class="btn" data-take="${t.id}">Use it</button>`).join('');
   const r=box.querySelector('[data-remake]'); if(r) r.onclick=()=>remakeShot(i);
+  if(done&&window.shotFeedback) box.append(shotFeedback(j.id));
   box.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>useTake(i,b.dataset.take));
 }
 function showRetry(i){
@@ -829,7 +859,9 @@ async function run(i){
       if(pf) $('r'+i).innerHTML=`<img class="kf" src="${s.still.url}" alt="Scene ${i+1} picture">`;
       else if(s._frame&&!prev) $('r'+i).innerHTML=`<img class="kf" src="${s._frame}" alt="First frame">`;
       const um=useModel(s), sm=um===s.model?s:Object.assign({},s,{model:um}); // Hindi mode, narration off: a model that can speak Hindi
+      if(!s.sid) s.sid='s'+Math.random().toString(36).slice(2,10); // this shot's own id, kept through remakes
       const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        production:{id:projId,shot:s.sid,index:i},cast_names:projChars.map(c=>c.name),prev_shots:scenes.slice(Math.max(0,i-6),i).map(p=>({scene:p.scene,prompt:p.prompt,from:p.from,to:p.to})),
         // narrated stories: nobody talks on screen, so the clip never brings a second voice
         model:um,prompt:s.prompt,bible,shot:shotSpec(s),narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
         resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:HSPEECH()&&GOOGLE_OK(um),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
@@ -848,15 +880,8 @@ async function run(i){
       $('f'+i).parentElement.classList.toggle('indet',d.status!=='completed'); $('f'+i).style.width=d.status==='completed'?'100%':'35%';
       $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (OpenRouter)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
       if(d.status==='completed'){
-        const q=d.quality;
-        if(q&&q.verdict&&q.verdict!=='ok'&&(job.boost||0)<CLIP_RETRIES){
-          const why={static:'came out almost still',frozen:'froze',black:'had black frames'}[q.verdict]||'failed the check';
-          $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> clip '+why+' (motion '+q.motion+'), making it again with more movement…';
-          job.boost=(job.boost||0)+1; job.id=null; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); save();
-          return run(i);
-        }
-        job.done=true; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); job.quality=q||null; progress(); save(); renderTakes(i);
-        if(q&&q.verdict&&q.verdict!=='ok') $('m'+i).innerHTML+=' <span class="meta">· still '+q.verdict+' after '+(job.boost||0)+' retr'+((job.boost||0)===1?'y':'ies')+'</span>';
+        job.done=true; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); job.quality=d.quality||null; progress(); save(); renderTakes(i);
+        $('m'+i).innerHTML+=qcNote(d.quality);
         return;
       }
     }catch{}
@@ -906,7 +931,7 @@ async function retry(i,all){
 function pending(){ return scenes.map((_,i)=>jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed?-1:i).filter(i=>i>=0); }
 function updateGen(){
   const left=pending().length, done=scenes.length-left, board=$('pictureFirst').checked&&scenes.some(s=>s.still);
-  $('gen').innerHTML=board&&done===0?'<svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Animate all scenes from their pictures &amp; stitch':left===0&&done>0?'<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Re-stitch existing clips with the current narration &amp; voice (no new video cost)':done>0?'Continue: generate remaining '+left+' scene(s) &amp; stitch':'Generate all scenes &amp; stitch';
+  $('gen').innerHTML=board&&done===0?'<svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Make my video from these pictures':left===0&&done>0?'<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Re-stitch with the current sound (no new video cost)':done>0?'Make the '+left+' remaining scene'+(left>1?'s':''):'<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
   $('regen').classList.toggle('hidden',done===0);
 }
 async function confirmScenes(todo){
@@ -916,8 +941,8 @@ async function confirmScenes(todo){
   const names=[...new Set(todo.map(i=>NAME(scenes[i].model)))].join(', ');
   return S.confirmSpend({title:`Generate ${todo.length} scene${todo.length>1?'s':''} and stitch?`,total:vid+lock+nc,rows:[
     ['Models',names],['Video',`${secs} s in ${todo.length} clips`],['Resolution',$('res').value],['Aspect',$('aspect').value],
-    ['Pictures / character sheet',lock?S.money(lock):'already drawn'],['Voices (narration + dialogue)',nc?S.money(nc,3)+' (estimate)':'off'],['Lip-sync',lipCost()?S.money(lipCost(),3)+' (estimate)':'off'],['Look',S.theme&&S.theme()?S.theme().name:'none']],
-    note:($('budget').checked?$('budgetWarn').textContent:'Finished scenes are reused and never charged twice.')+(CLIP_RETRIES?' A clip that comes out still, frozen or black is made again automatically ('+CLIP_RETRIES+'×at most, at that clip\'s price).':'')});
+    ['Pictures / character sheet',lock?S.money(lock):'already drawn'],['Voices (narration + dialogue)',nc?S.money(nc,3)+' (estimate)':'off'],['Look',S.theme&&S.theme()?S.theme().name:'none']],
+    note:($('budget').checked?$('budgetWarn').textContent:'Finished scenes are reused and never charged twice.')+' Clips are checked for free; one with a problem is reported, never remade by itself.'});
 }
 // Capability check: with narration off the clips have to carry the sound themselves. A scene on a model that has no
 // sound at all would leave the film silent there, so the narration is switched back on (never a silent final video).
@@ -969,6 +994,7 @@ function showFinal(url,{warnings=[],costLine='',ids=null}={}){
   };
   if(projVersions.length) $('final').insertAdjacentHTML('beforeend','<p class="meta">Earlier versions: '+projVersions.map((u,k)=>`<a href="${u}" target="_blank" rel="noopener">version ${projVersions.length-k}</a>`).join(' · ')+'</p>');
   S.mountEnhance&&S.mountEnhance($('final'),{src:url});
+  if(id&&window.filmRating) $('final').append(filmRating('story-'+id));
   mountShare($('final'),{url,name:'story.mp4',prompt:$('script').value});
 }
 // music, ambience and effects for the stitch: the Director's picks from the plan unless you chose your own
@@ -978,6 +1004,11 @@ function soundPlan(){
   const t=S.theme&&S.theme(), lofi=$('sndMusic').value==='auto'&&t&&t.music==='lofi'&&(!projSound||projSound.music!=='none');
   return {music:lofi?'lofi':pick('sndMusic','music','cinematic'),ambience:pick('sndAmb','ambience','none'),sfx:$('sndFx').checked?scenes.map(s=>s.sfx||[]):[]};
 }
+// the quality report under the finished video; remaking a shot from it is your own click, with the price shown first
+function showQc(r){
+  const box=window.qcReport&&qcReport(r,{details:QC.qcDetails!==false,onRemake:i=>{ if(scenes[i]) remakeShot(i); }});
+  if(box) $('final').append(box);
+}
 // the Director's review under the finished video: scores, the scenes with problems, and one button per scene to remake
 // only that one (the rest are kept and never charged again)
 function showReview(rv){
@@ -985,7 +1016,7 @@ function showReview(rv){
   const box=document.createElement('div'); box.className='dreview';
   const sc=Object.entries(rv.scores||{}).map(([k,v])=>`<span class="${v<6?'low':''}">${escH(k)} <b>${v}</b></span>`).join('');
   const free=x=>x.measured&&x.area==='sync';
-  box.innerHTML=`<div class="dr-h"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> <b>Director's review: ${rv.verdict==='fix'?'some shots could be better':rv.method==='measured only'?'measured checks passed':'approved'}</b></div>${rv.method?`<p class="meta">${escH(rv.method==='measured only'?'Measured checks only: the film was not watched.':rv.method==='frames only'?'Judged from still frames: sound and lip-sync were not watched.':'Watched with sound, plus measured checks.')}</p>`:''}
+  box.innerHTML=`<div class="dr-h"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> <b>Director's review: ${rv.verdict==='fix'?'some shots could be better':rv.method==='measured only'?'measured checks passed':'approved'}</b></div>${rv.method?`<p class="meta">${escH(rv.method==='measured only'?'Measured checks only: the film was not watched.':rv.method==='frames only'?'Judged from still frames: the sound was not heard.':'Watched with sound, plus measured checks.')}</p>`:''}
     ${rv.summary?`<p>${escH(rv.summary)}</p>`:''}<div class="dr-s">${sc}</div>
     ${(rv.issues||[]).map(x=>`<div class="dr-i"><div><b>Shot ${x.scene}</b> · ${escH(x.area)}${x.measured?' · measured':''}<br>${escH(x.problem)}${x.fix?`<br><small>Fix: ${escH(x.fix)}</small>`:''}</div>${free(x)?'<button type="button" class="btn" data-restitch>Stitch again (free)</button>':`<button type="button" class="btn" data-redo="${x.scene-1}">Remake shot ${x.scene}</button>`}</div>`).join('')}`;
   $('final').append(box);
@@ -997,9 +1028,9 @@ function showReview(rv){
 }
 async function stitch(ids){
   $('final').textContent='Stitching…';
-  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('glitch').checked?'glitch':'clean',sound:soundPlan(),
-    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
-    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, lipsync:hasDialogue()&&projLips,voiceFinish:projFinish,pitch:projPitch,
+  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('quickLook').value,sound:soundPlan(),
+    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), meta:scenes.map(s=>({title:s.title,scene:s.scene,shot:s.shot,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
+    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,pitch:projPitch,
     edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined})});
   const j=await r.json(); if(!r.ok){ $('final').textContent=j.error; $('gen').disabled=false; return; }
   const t=setInterval(async()=>{
@@ -1008,7 +1039,7 @@ async function stitch(ids){
     clearInterval(t); $('gen').disabled=false;
     if(d.status==='failed'){ // the clips are kept: joining them again costs nothing new (narration already bought is reused)
       $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> Stitch failed: '+escH(d.error||'')+' ';
-      const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again (no new video, free)'; b.onclick=()=>stitch(ids); $('final').append(b); return;
+      const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again (no new video, free)'; b.onclick=()=>stitch(ids); $('final').append(b); showQc(d.qc); return;
     }
     // the server restarted while stitching: the job is gone, the clips are not
     if(d.status!=='completed'||!d.url){
@@ -1016,15 +1047,34 @@ async function stitch(ids){
       const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again'; b.onclick=()=>stitch(ids); $('final').append(b); return;
     }
     if(projFinal&&projFinal.url&&projFinal.url!==d.url) projVersions=[projFinal.url,...projVersions.filter(u=>u!==projFinal.url)].slice(0,5);
-    projFinal={url:d.url,warnings:d.warnings||[],review:d.review||null}; save(); render();
+    projFinal={url:d.url,warnings:d.warnings||[],review:d.review||null,qc:d.qc||null}; save(); render();
     const actual=jobs.reduce((a,x)=>a+(x&&x.cost||0),0), est=scenes.reduce((a,s)=>a+price(s),0);
     const costLine=actual?`<p class="meta">Video cost reported by OpenRouter for these scenes: <b>${S.money(actual,3)}</b> (estimate was ${S.money(est,3)}). Character pictures and narration are on top; the month total in the sidebar is OpenRouter's own figure.</p>`:'';
     showFinal(d.url,{warnings:d.warnings||[],costLine,ids});
+    showQc(d.qc);
     showReview(d.review);
-    window.premiereNight&&premiereNight.show(d.url,projTitle||$('script').value.trim().replace(/\s+/g,' ').slice(0,48)); // easter egg, first finished film only
     window.dispatchEvent(new Event('spend-changed'));
   },1500);
 }
+
+/* ---------------- scene breakdown and story checks: worked out from the shots as they are now (free) ---------------- */
+let checkT=null;
+function refreshChecks(){
+  clearTimeout(checkT);
+  checkT=setTimeout(async()=>{
+    $('sceneChecks').hidden=!scenes.length; if(!scenes.length) return;
+    try{
+      const r=await fetch('/api/scene-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bible:$('bible').value,characters:projChars,scenes:scenes.map(({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines})=>({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines}))})});
+      if(!r.ok) return;
+      const {graph,checks}=await r.json();
+      $('checkN').textContent=checks.length?'· '+checks.length+' to look at':'· nothing to flag';
+      $('checkBody').innerHTML=(checks.length?checks.map(c=>`<p><svg class=ic aria-hidden=true><use href=#i-alert></use></svg> <b>Shot ${c.shot}</b>: ${escH(c.message)}</p>`).join(''):'')+
+        graph.scenes.map(x=>`<p><b>Scene ${x.number}</b> · shot${x.shots.length>1?'s':''} ${x.shots.map(n=>n+1).join(', ')}${x.location?' · '+escH(x.location):''}${x.timeOfDay?' · '+escH(x.timeOfDay):''}${x.weather?' · '+escH(x.weather):''}${x.characters.length?'<br>With '+x.characters.map(escH).join(', '):''}${x.props.length?' · props: '+x.props.map(escH).join(', '):''}${x.startState||x.endState?'<br><small>'+escH(x.startState||'…')+' → '+escH(x.endState||'…')+'</small>':''}</p>`).join('')+
+        '<p class="meta">These are questions raised from the words of the plan, not certainties. Nothing is changed for you.</p>';
+    }catch{}
+  },700);
+}
+$('scenes').addEventListener('change',refreshChecks);
 
 /* ---------------- storyboard: one picture per scene, approved before paying for video ---------------- */
 function renderBoard(){
@@ -1033,10 +1083,10 @@ function renderBoard(){
   $('drawBoard').disabled=!scenes.length; if(!on){ b.innerHTML=''; $('boardMsg').textContent='Off: scenes are made from text'+($('lock').checked?' and the character sheet.':'.'); return; }
   const need=boardScenes().filter(i=>!scenes[i].still).length;
   $('drawBoard').innerHTML=need===boardScenes().length?'<svg class=ic aria-hidden=true><use href=#i-image></use></svg> Draw storyboard':need?`<svg class=ic aria-hidden=true><use href=#i-image></use></svg> Draw the ${need} missing picture${need>1?'s':''}`:'<svg class=ic aria-hidden=true><use href=#i-rotate></use></svg> Redraw all pictures';
-  $('boardMsg').textContent=scenes.length?(need?`≈ ${S.money(need*STILL_COST)} for ${need} picture${need>1?'s':''}`:'All pictures ready. Scene 3 looks off? Redraw or swap it before animating.'):'';
+  $('boardMsg').textContent=scenes.length?(need?`≈ ${S.money(need*STILL_COST)} for ${need} picture${need>1?'s':''}`:'All pictures ready. Redraw or swap any that look off.'):'';
   b.innerHTML=scenes.map((s,i)=>{ const cont=i>0&&s.continues&&$('chain').checked;
-    return `<div class="sb-cell" data-i="${i}"><div class="sb-img" style="${s.still?`background-image:url('${s.still.url}')`:''}">${s.still?'':cont?'<svg class=ic aria-hidden=true><use href=#i-corner-right></use></svg> continues':'no picture'}</div>
-      <b>${i+1}. ${esc((s.title||'Scene').slice(0,22))}</b>${cont?'<span class="meta">starts from scene '+i+'\'s end</span>':`<div class="row2"><button class="btn" type="button" data-redo title="Draw this picture again (about ${S.money(STILL_COST)})"><svg class=ic aria-hidden=true><use href=#i-rotate></use></svg></button><label class="btn" title="Use your own picture (AI-made)"><svg class=ic aria-hidden=true><use href=#i-upload></use></svg><input type="file" accept="image/jpeg,image/png,image/webp" hidden data-up></label></div>`}</div>`; }).join('');
+    return `<div class="sb-cell" data-i="${i}"><div class="sb-img" style="${s.still?`background-image:url('${s.still.url}')`:''}"><span class="sb-n">${i+1}</span>${s.still?'':cont?'<svg class=ic aria-hidden=true><use href=#i-corner-right></use></svg>':'<svg class=ic aria-hidden=true><use href=#i-image></use></svg>'}</div>
+      <b title="${esc(s.title||'Scene')}">${esc(s.title||'Scene')}</b>${cont?'<span class="meta">continues scene '+i+'</span>':`<div class="row2"><button class="btn" type="button" data-redo title="Draw this picture again (about ${S.money(STILL_COST)})" aria-label="Draw picture ${i+1} again"><svg class=ic aria-hidden=true><use href=#i-rotate></use></svg></button><label class="btn" title="Use your own picture (AI-made)"><svg class=ic aria-hidden=true><use href=#i-upload></use></svg><input type="file" accept="image/jpeg,image/png,image/webp" hidden data-up></label></div>`}</div>`; }).join('');
   b.querySelectorAll('.sb-cell').forEach(c=>{ const i=+c.dataset.i;
     const r=c.querySelector('[data-redo]'); if(r) r.onclick=async()=>{ if(!(await S.confirmSpend({title:`Redraw scene ${i+1}'s picture?`,total:STILL_COST,rows:[['Scene',scenes[i].title||'']]}))) return; r.disabled=true; try{ await drawBoard([i],false,true); }catch(e){ toast(e.message,'err'); } };
     const u=c.querySelector('[data-up]'); if(u) u.onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
@@ -1074,7 +1124,7 @@ $('drawBoard').onclick=()=>{ const need=boardScenes().filter(i=>!scenes[i].still
 // the Look (inside the Script panel) styles every scene; picking one switches to its suggested models
 addEventListener('theme-changed',e=>{
   const t=e.detail.theme;
-  if(t&&e.detail.picked&&t.models){ $('preset').value='custom'; if([...$('cheap').options].some(o=>o.value===t.models.cheap)) $('cheap').value=t.models.cheap; if([...$('good').options].some(o=>o.value===t.models.good)) $('good').value=t.models.good; else if(!$('good').querySelector(`option[value="${t.models.good}"]`)){ $('good').insertAdjacentHTML('beforeend',`<option value="${t.models.good}">${t.models.good}</option>`); $('good').value=t.models.good; } $('res').value=['480p','720p'].includes(t.models.res)?t.models.res:'720p'; $('glitch').checked=t.look==='glitch'; $('budget').checked=false; ['res','cheap','good'].forEach(id=>$(id).dispatchEvent(new Event('change'))); presetNote(); toast(`${t.name}: ${NAME(t.models.cheap)} for B-roll, ${NAME(t.models.good)} for key scenes`); }
+  if(t&&e.detail.picked&&t.models){ $('preset').value='custom'; if([...$('cheap').options].some(o=>o.value===t.models.cheap)) $('cheap').value=t.models.cheap; if([...$('good').options].some(o=>o.value===t.models.good)) $('good').value=t.models.good; else if(!$('good').querySelector(`option[value="${t.models.good}"]`)){ $('good').insertAdjacentHTML('beforeend',`<option value="${t.models.good}">${t.models.good}</option>`); $('good').value=t.models.good; } $('res').value=['480p','720p'].includes(t.models.res)?t.models.res:'720p'; $('quickLook').value=t.look==='glitch'?'glitch':'clean'; $('budget').checked=false; ['res','cheap','good'].forEach(id=>$(id).dispatchEvent(new Event('change'))); presetNote(); toast(`${t.name}: ${NAME(t.models.cheap)} for B-roll, ${NAME(t.models.good)} for key scenes`); }
 });
 
 // the Look and the character from the Look box in the Script panel (the server adds both to every clip and picture)
@@ -1104,14 +1154,15 @@ let saveT=null;
 function save(){ clearTimeout(saveT); saveT=setTimeout(saveNow,300); }
 function saveNow(){
   if(!projId||!scenes.length) return;
-  const f={}; FIELDS.forEach(k=>f[k]=$(k).value); f.narOn=$('narOn').checked; f.chain=$('chain').checked; f.budget=$('budget').checked; f.glitch=$('glitch').checked; f.lock=$('lock').checked; f.sndFx=$('sndFx').checked;
-  const p={id:projId,ts:Date.now(),title:($('script').value.trim().replace(/\s+/g,' ').slice(0,48))||'Untitled story',fields:f,scenes,sound:projSound,chars:projChars,voices:projVoices,lips:projLips,finish:projFinish,pitch:projPitch,voiceMode:projVoiceMode,versions:projVersions,
+  const f={}; FIELDS.forEach(k=>f[k]=$(k).value); f.narOn=$('narOn').checked; f.chain=$('chain').checked; f.budget=$('budget').checked; f.lock=$('lock').checked; f.sndFx=$('sndFx').checked;
+  const p={id:projId,ts:Date.now(),title:($('script').value.trim().replace(/\s+/g,' ').slice(0,48))||'Untitled story',fields:f,scenes,sound:projSound,chars:projChars,voices:projVoices,finish:projFinish,pitch:projPitch,voiceMode:projVoiceMode,versions:projVersions,
     jobs:jobs.map(j=>j?{id:j.id,done:!!j.done,failed:!!j.failed,skipped:!!j.skipped,ownVoice:!!j.ownVoice}:null),final:projFinal,cast:projCast};
   HIST=[p,...HIST.filter(x=>x.id!==projId)]; putStory(p); renderHist();
 }
 // "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date
 const ago=ts=>{ const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago'; if(s<86400) return Math.floor(s/3600)+' h ago'; if(s<172800) return 'yesterday'; if(s<604800) return Math.floor(s/86400)+' days ago'; return new Date(ts).toLocaleDateString([],{month:'short',day:'numeric'}); };
 const storyStatus=p=>{ const n=p.scenes.length, d=(p.jobs||[]).filter(j=>j&&j.done&&!j.failed).length; return p.final?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> finished':d?d+'/'+n+' scenes done':n+' scenes planned'; };
+let histAll=false;
 function renderHist(){
   const all=hget();
   // the newest unfinished story gets a Continue bar at the top (unless it's already open or you closed the bar)
@@ -1125,10 +1176,14 @@ function renderHist(){
   }
   // everything else lives in History at the bottom of the page
   const h=all.filter(p=>!showCont||p.id!==cur.id);
+  // only the last 2 are shown; a story saved twice from the same script counts once. Nothing is deleted.
+  const key=p=>String((p.fields&&p.fields.script)||p.title).trim(), seen=new Set(showCont?[key(cur)]:[]);
+  const recent=h.filter(p=>{ const k=key(p), again=!p.final&&seen.has(k); seen.add(k); return !again; }).slice(0,2), list=histAll?h:recent;
+  $('histMore').hidden=h.length<=recent.length; $('histMore').textContent=histAll?'Show only the last 2':'Show older ('+(h.length-recent.length)+')';
+  $('histMore').onclick=()=>{ histAll=!histAll; renderHist(); };
   $('histPanel').classList.toggle('hidden',!h.length&&!diskList.length); $('histWrap').hidden=!h.length;
   $('histN').textContent=h.length?h.length:'';
-  if(h.length)
-  $('hist').innerHTML=h.map(p=>{
+  $('hist').innerHTML=list.map(p=>{
     const n=p.scenes.length, d=(p.jobs||[]).filter(j=>j&&j.done&&!j.failed).length, bad=(p.jobs||[]).some(j=>j&&j.failed);
     const [lab,col,icon]=p.final?['Finished','var(--ok)','circle-check']:bad?['Needs a retry','var(--warn)','alert']:d?['In progress','var(--acc)','hourglass']:['Planned','var(--violet)','pen'];
     const pct=p.final?100:n?Math.round(d/n*100):0;
@@ -1149,17 +1204,20 @@ function restore(id){
   const p=hget().find(x=>x.id===id); if(!p) return;
   lenOption(p.fields.quickLen);
   ['script','total','aspect','res','style','cheap','good','bible','ttsModel','preset','quickLen','quickLook','castInf','sndMusic','sndAmb','coverage'].forEach(k=>{ if(p.fields[k]!==undefined) $(k).value=p.fields[k]; });
-  projSound=p.sound||null; projChars=p.chars||[]; projVoices=p.voices||{}; projLips=p.lips!==false; projFinish=p.finish!==false; projPitch=p.pitch||{}; projVoiceMode=p.voiceMode||'auto'; projVersions=p.versions||[]; projNotes=[]; $('sndFx').checked=p.fields.sndFx!==false;
-  $('lock').checked=p.fields.lock!==undefined?!!p.fields.lock:false; projCast=p.cast||null; showCast(); presetNote();
+  projSound=p.sound||null; projChars=p.chars||[]; projVoices=p.voices||{}; projFinish=p.finish!==false; projPitch=p.pitch||{}; projVoiceMode=p.voiceMode||'auto'; projVersions=p.versions||[]; projNotes=[]; $('sndFx').checked=p.fields.sndFx!==false;
+  $('lock').checked=p.fields.lock!==undefined?!!p.fields.lock:false; projCast=p.cast||null; showCast();
   fillVoices(); $('ttsVoice').value=p.fields.ttsVoice; $('ttsTone').value=p.fields.ttsTone||'';
-  $('narOn').checked=p.fields.narOn!==false; $('narGrid').style.opacity=$('narOn').checked?1:.4; $('chain').checked=p.fields.chain!==false; $('budget').checked=!!p.fields.budget; $('glitch').checked=!!p.fields.glitch; if(p.fields.budgetAmt) $('budgetAmt').value=p.fields.budgetAmt;
+  $('narOn').checked=p.fields.narOn!==false; $('narGrid').style.opacity=$('narOn').checked?1:.4; $('chain').checked=p.fields.chain!==false; $('budget').checked=!!p.fields.budget; if(p.fields.glitch) $('quickLook').value='glitch'; if(p.fields.budgetAmt) $('budgetAmt').value=p.fields.budgetAmt;
+  // older saved stories: budget mode shows as the Budget quality, since its own switch is gone
+  if($('budget').checked) $('preset').value='budget'; else if(!$('preset').value) $('preset').value='auto';
+  presetNote();
   projId=p.id; projFinal=p.final||null; scenes=p.scenes; jobs=(p.jobs||[]).map((j,i)=>j?{i,...j}:undefined); runP=[];
-  $('planPanel').classList.remove('hidden'); render(); totals(); $('planPanel').scrollIntoView({behavior:'smooth'});
+  openPlan(); render(); totals(); $('planPanel').scrollIntoView({behavior:'smooth'});
   scenes.forEach((_,i)=>{ const j=jobs[i]; if(!j) return;
     if(j.done&&!j.failed){ $('f'+i).style.width='100%'; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done (from history)'; }
     else if(j.failed){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> failed last time'; showRetry(i); } });
   updateGen();
-  if(projFinal){ setTimeout(()=>showReview(projFinal.review),0); showFinal(projFinal.url,{warnings:projFinal.warnings||[],ids:jobs.filter(j=>j&&j.done&&!j.failed&&j.id).length===scenes.length?jobs.map(j=>j.id):null}); return; }
+  if(projFinal){ setTimeout(()=>{ showQc(projFinal.qc); showReview(projFinal.review); },0); showFinal(projFinal.url,{warnings:projFinal.warnings||[],ids:jobs.filter(j=>j&&j.done&&!j.failed&&j.id).length===scenes.length?jobs.map(j=>j.id):null}); return; }
   const inflight=scenes.map((_,i)=>i).filter(i=>jobs[i]&&jobs[i].id&&!jobs[i].done&&!jobs[i].failed);
   if(inflight.length) execute(inflight,true);
 }
@@ -1178,8 +1236,7 @@ function renderDisk(){
         <span class="sh-cnt">${f.clips} scenes</span></button>
       <a class="sh-dl" href="${f.url}?download=1" aria-label="Download ${esc(t)}" title="Download"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a>
       <div class="sh-t"><b title="${esc(t)}">${esc(t)}</b><div class="sh-m"><span>${ago(f.ts)}</span><span>${(f.size/1048576).toFixed(1)} MB</span></div></div>
-    </div>`; }).join('') +
-    `<a class="sh-more" href="/history?kind=story" aria-label="All story videos in History"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>More<small>in History</small></a>`;
+    </div>`; }).join('');
   $('disk').querySelectorAll('.sh-tile').forEach(el=>el.querySelector('[data-a=play]').onclick=()=>{
     showFinal(el.dataset.u);
     $('outPanel').scrollIntoView({behavior:'smooth'});
@@ -1198,7 +1255,9 @@ try{ if(!localStorage.getItem('storyAutoV1')){ localStorage.setItem('storyAutoV1
 // a script written for another length (20 s, 90 s) adds that length to the list
 function lenOption(v){ const s=$('quickLen'); if(+v&&![...s.options].some(o=>o.value===String(v))) s.add(new Option(v+' s',String(v))); }
 lenOption(S.formValue('story','quickLen'));
-S.persistForm('story',['script','preset','quickLen','quickLook','castInf','lock','budgetAmt','autoBudget']);
+S.persistForm('story',['script','preset','quickLen','quickLook','castInf','lock','budgetAmt']);
+// a look's own models are not saved with the form, so a fresh visit starts on Auto
+if($('preset').value==='custom') $('preset').value='auto';
 // a script sent from the Scripts page (Use in Story mode), with the length it was written for
 try{ const inc=sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. Pick a look and press Make my video.'); } }catch{}
 S.presetChips($('fmtPresets'),p=>{

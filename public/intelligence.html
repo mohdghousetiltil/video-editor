@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05060d">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<meta name="apple-mobile-web-app-title" content="VD0">
+<title>Intelligence</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh}
+  .wrap{max-width:1180px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--line);padding:18px;margin-bottom:18px}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;font-weight:600}
+  select,input[type=search]{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px;font:inherit}
+  input[type=search]{width:100%}
+  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+  .btn:hover{border-color:var(--acc)}.btn.danger:hover{border-color:var(--err);color:var(--err)}
+  .meta{color:var(--mute);font-size:13px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .tile{border:1px solid var(--line);background:var(--panel2);padding:12px}
+  .tile b{display:block;font-size:24px;font-family:var(--font-hud,inherit)}
+  .tile span{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mute);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .card{border:1px solid var(--line);background:var(--panel2);padding:12px;margin-bottom:8px}
+  .card p{margin:6px 0;font-size:14px;line-height:1.45}.card p.meta{font-size:13px}
+  .tag{display:inline-block;border:1px solid var(--line2);padding:0 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+  .tag.verified,.tag.success{color:var(--ok);border-color:rgba(57,255,156,.45)}.tag.failed,.tag.rejected{color:var(--err);border-color:rgba(255,77,109,.5)}.tag.flagged,.tag.supported{color:var(--warn)}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .toggle{display:flex;flex-direction:row;gap:8px;align-items:center;margin-bottom:8px}
+  details summary{cursor:pointer}
+  .bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:8px}
+  .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
+  .bars i{display:block;width:100%;background:var(--acc);opacity:.7;min-height:1px}
+</style>
+<link rel="stylesheet" href="/app.css">
+<script src="/studio.js"></script>
+<script src="/icons.js"></script>
+<script src="/theme.js"></script>
+</head>
+<body data-title="Intelligence" data-sub="What the app has learnt from your productions.">
+<div class="wrap">
+  <div class="panel">
+    <h2>Overview</h2>
+    <div class="tiles" id="tiles"></div>
+    <p class="meta" id="note"></p>
+  </div>
+  <div class="panel">
+    <h2>Lessons to review</h2>
+    <p class="meta">A lesson is added to prompts only after you approve it, and only for the model and kind of shot it came from. One example is only tentative.</p>
+    <div id="lessons"></div>
+  </div>
+  <div class="panel">
+    <h2>Models, as measured here</h2>
+    <div class="scroll" id="models"></div>
+  </div>
+  <div class="panel">
+    <h2>What goes wrong, and trend</h2>
+    <div id="problems"></div>
+    <div class="bars" id="trend" aria-label="Shots made in each of the last eight weeks"></div>
+  </div>
+  <div class="panel">
+    <h2>Shots that worked</h2>
+    <input id="q" type="search" placeholder="Search your successful shots (words, model, kind)" aria-label="Search successful shots">
+    <div id="library" style="margin-top:10px"></div>
+  </div>
+  <div class="panel">
+    <h2>Recent shots</h2>
+    <div class="scroll" id="recent"></div>
+  </div>
+  <div class="panel" id="controls">
+    <h2>Controls</h2>
+    <label class="toggle"><input type="checkbox" data-sw="intelLearn"> Remember every generated shot and how it went</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelUse"> Use approved lessons and measured model results</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelMotion"> Add continuity and motion timing to Story action shots</label>
+    <details style="margin-top:10px"><summary class="meta">Rule versions</summary><div id="versions"></div></details>
+    <div class="acts">
+      <button class="btn" type="button" data-clear="archive">Archive the memory</button>
+      <button class="btn danger" type="button" data-clear="delete">Delete the memory</button>
+    </div>
+    <p class="meta">Archived shots stop counting but are kept. Approved rules stay until you remove them. Everything stays on your server: nothing is sent anywhere to train a model.</p>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => (n == null ? '–' : window.studio.money(n, 3));
+const pct = (n) => (n == null ? '–' : Math.round(n * 100) + '%');
+const get = async (u) => { const r = await fetch(u); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not load'); return j; };
+const post = async (u, body, method = 'POST') => {
+  const r = await fetch(u, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'That did not work', 'err'); return null; }
+  return j;
+};
+let NAMES = {};
+const name = (id) => (NAMES[id] || {}).name || id;
+const table = (head, rows) => `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+const none = (t) => `<p class="meta">${t}</p>`;
+
+function paintSummary(s) {
+  const t = s.totals;
+  $('tiles').innerHTML = [['Shots remembered', t.shots], ['Successful', t.success], ['Failed', t.failed], ['Flagged', t.flagged], ['Not judged', t.unrated], ['Lessons waiting', s.lessons.pending], ['Verified rules', s.lessons.verified]]
+    .map(([l, v]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
+  const judged = t.success + t.failed;
+  $('note').textContent = (judged < s.minJudged ? `Not enough judged shots yet for conclusions (${judged} of ${s.minJudged} needed per model and kind of shot). Rate shots in Story or History to help. ` : '') +
+    'A clean technical check is not counted as success: only your rating, a kept film, or a clear failure decides. Learning makes no paid AI calls.' +
+    (s.storage.databaseError ? ' Database problem, using the local file: ' + s.storage.databaseError : '');
+  const best = s.bestByTask;
+  $('models').innerHTML = !s.models.length ? none('Nothing recorded yet. New generations appear here.') :
+    (Object.keys(best).length ? `<p class="meta">Best by kind of shot: ${Object.entries(best).map(([k, v]) => `<b>${esc(k)}</b> ${esc(name(v.model))} (${pct(v.successRate)} of ${v.judged})`).join(' · ')}</p>` : '') +
+    table(['Model', 'Shots', 'Judged', 'Success', 'Motion problems', 'Consistency problems', 'Average cost'], s.models.map((m) =>
+      `<tr><td>${esc(name(m.model))}</td><td>${m.shots}</td><td>${m.judged}</td><td>${m.enough ? pct(m.successRate) : '<span class="meta">too few</span>'}</td><td>${m.motion.measured ? `${m.motion.problems} of ${m.motion.measured}` : '–'}</td><td>${m.consistency.judged ? `${m.consistency.problems} of ${m.consistency.judged}` : '–'}</td><td>${money(m.avgCost)}</td></tr>`));
+  $('problems').innerHTML = s.categories.length ? s.categories.map((c) => `<span class="tag">${esc(c.label)} · ${c.count}</span>`).join(' ') : none('No problems recorded.');
+  const top = Math.max(1, ...s.trends.map((w) => w.shots));
+  $('trend').innerHTML = s.trends.map((w) => `<div title="${w.shots} shots, ${w.judged} judged"><span>${w.shots}${w.judged >= s.minJudged ? ' · ' + pct(w.successRate) : ''}</span><i style="height:${(w.shots / top) * 60}px"></i><span>${new Date(w.from).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span></div>`).join('');
+}
+function paintLessons(l) {
+  const order = { pending: 0, verified: 1, rejected: 2 };
+  const list = l.lessons.slice().sort((a, b) => order[a.status] - order[b.status] || b.count - a.count);
+  $('lessons').innerHTML = list.length ? list.slice(0, 40).map((x) => `<div class="card" data-l="${esc(x.id)}">
+      <p><span class="tag ${x.status}">${x.status}</span><span class="tag ${x.evidence}">${x.evidence}</span>${esc(x.observation.replace(x.model, name(x.model)))}</p>
+      <p class="meta">Likely cause: ${esc(x.cause)}</p>${x.advice ? `<p class="meta">Line added to prompts if approved: “${esc(x.advice)}”</p>` : ''}
+      <p class="meta">Model ${esc(x.model)} (version ${esc(x.modelVersion)}) · ${x.count} example${x.count > 1 ? 's' : ''} · ${x.against} against · confidence ${pct(x.confidence)} · latest ${new Date(x.t).toLocaleDateString()}</p>
+      <div class="acts">${x.status === 'verified' ? '<button class="btn danger" type="button" data-a="reset">Remove this rule</button>'
+        : x.status === 'rejected' ? '<button class="btn" type="button" data-a="reset">Look at it again</button>'
+        : `${x.canApprove ? '<button class="btn primary" type="button" data-a="approve">Approve</button>' : ''}<button class="btn" type="button" data-a="reject">Reject</button>`}</div></div>`).join('')
+    : none('No lessons yet. They appear once shots fail, are rated, or succeed repeatedly.');
+  $('versions').innerHTML = l.history.length ? table(['Version', 'When', 'Change', 'Rules', ''], l.history.map((h) =>
+    `<tr><td>${h.version}</td><td>${new Date(h.t).toLocaleString()}</td><td>${esc(h.action)}</td><td>${h.rules}</td><td>${h.version === l.version ? '<span class="meta">current</span>' : `<button class="btn" type="button" data-v="${h.version}">Roll back to this</button>`}</td></tr>`)) +
+    '<div class="acts"><button class="btn" type="button" data-v="0">Roll back to no rules</button></div>' : none('No changes yet.');
+}
+const shotRows = (items) => items.map((x) => `<tr><td><span class="tag ${x.outcome}">${esc(x.outcome)}</span></td><td>${esc(name(x.model))}<br><span class="meta">${esc(x.task)}</span></td><td>${esc((x.idea || x.prompt).slice(0, 160))}${(x.failures || []).length ? `<br><span class="meta">${x.failures.map((f) => esc(f.category.replace(/-/g, ' '))).join(', ')}</span>` : ''}</td><td>${money(x.cost)}</td><td>${new Date(x.t).toLocaleDateString()}</td></tr>`);
+async function library() {
+  const { items } = await get('/api/intel/successes?q=' + encodeURIComponent($('q').value));
+  $('library').innerHTML = items.length ? `<div class="scroll">${table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(items.slice(0, 15)))}</div>` : none($('q').value ? 'Nothing matches.' : 'No shot has been judged successful yet.');
+}
+async function load() {
+  try {
+    const [s, l, e, set] = await Promise.all([get('/api/intel/summary'), get('/api/intel/lessons'), get('/api/intel/experiences?limit=25'), get('/api/settings')]);
+    paintSummary(s); paintLessons(l);
+    $('recent').innerHTML = e.items.length ? table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(e.items)) : none('Nothing yet.');
+    document.querySelectorAll('[data-sw]').forEach((el) => { el.checked = set.settings[el.dataset.sw] !== false; });
+    await library();
+  } catch (err) { $('note').textContent = err.message; }
+}
+$('lessons').onclick = async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  if (await post('/api/intel/lessons', { id: b.closest('[data-l]').dataset.l, action: b.dataset.a })) load();
+};
+$('versions').onclick = async (e) => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  if (await post('/api/intel/rollback', { version: +b.dataset.v })) load();
+};
+document.querySelectorAll('[data-sw]').forEach((el) => el.addEventListener('change', async () => { await post('/api/settings', { [el.dataset.sw]: el.checked }, 'PUT'); load(); }));
+document.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = async () => {
+  const del = b.dataset.clear === 'delete';
+  if (!confirm(del ? 'Delete every remembered shot? This cannot be undone. Your videos, History and approved rules are not touched.' : 'Archive every remembered shot? They stop counting but are kept.')) return;
+  if (await post('/api/intel/clear', { mode: b.dataset.clear })) load();
+}));
+let t;
+$('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(library, 250); });
+window.studio.models().then(({ map }) => { NAMES = map; }).catch(() => {}).finally(load);
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

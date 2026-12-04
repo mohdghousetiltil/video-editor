@@ -103,7 +103,6 @@
       <label>Monthly cap in $ ($10 by default, 0 = no cap)<input id="monthlyCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <div><div class="meta" id="spendNow">This month: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
       <label>Daily video limit in $ (1.50 by default, 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Redo still / frozen clips automatically (Story)<select id="clipRetries"><option value="0">Never</option><option value="1">Once (default)</option><option value="2">Up to twice</option></select></label>
       <label>Guests' daily limit in $, all guests together (1 by default, 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Weekly video limit in $ (10 by default, 0 = none)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
@@ -114,9 +113,17 @@
   </div>
 
   <div class="panel">
+    <h2>Quality control</h2>
+    <label class="toggle"><input type="checkbox" data-qc="qcTechnical"> Technical checks of every clip and film (free)</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiVisual"> AI visual review of the finished film (paid, about half a cent)</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiStory"> AI story review of the finished film (paid; with the visual review it is still one request)</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcDetails"> Show the detailed report (shot by shot)</label>
+    <p class="meta">Checks only report. A clip is never remade unless you press Remake this shot.</p>
+  </div>
+
+  <div class="panel">
     <h2>Video providers</h2>
     <div id="provList" class="meta">Checking…</div>
-    <p class="meta">OpenRouter is always used. For cheaper routes add keys on the server: <code>FAL_KEY</code> (fal.ai, used for Kling, about half the price) and <code>BYTEPLUS_KEY</code> (BytePlus ModelArk, used for Seedance, about half again). The cheapest route with a key is picked automatically for each model; their prices are estimates in the app log.</p>
   </div>
 
   <div class="panel">
@@ -146,12 +153,14 @@ let S = null;
 $('signOut').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
 function paint() {
   document.querySelectorAll('.prov').forEach((b) => b.classList.toggle('on', b.dataset.p === S.provider));
-  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'clipRetries', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
+  for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
   $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once this month reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
   $('confirmUnder').value = String(S.confirmUnder || 0);
+  document.querySelectorAll('[data-qc]').forEach((el) => { el.checked = !!S[el.dataset.qc]; });
 }
+document.querySelectorAll('[data-qc]').forEach((el) => el.addEventListener('change', () => save({ [el.dataset.qc]: el.checked })));
 let savedT;
 // Hidden: five quick taps in a row on the Monthly cap box title = "system reboot": the monthly cap counts again from zero.
 (function () {
@@ -198,7 +207,7 @@ fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent =
 document.querySelectorAll('.prov').forEach((b) => b.onclick = () => save({ provider: b.dataset.p }));
 document.querySelectorAll('[data-db]').forEach((el) => el.addEventListener('change', () => save({ directorBudget: { [el.dataset.db]: parseFloat(el.value) || 0 } })));
 for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
-for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'clipRetries', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
+for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
 try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}

@@ -91,6 +91,7 @@
   <dialog class="spend-dlg det" id="detDlg" aria-labelledby="detTitle">
     <div class="sd-head"><h2 id="detTitle">Details</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
     <div id="detBody"></div>
+    <div id="detQc"></div>
     <div id="detScenes"></div>
     <div class="da" id="detRedo"></div>
     <div id="detEnh"></div>
@@ -165,6 +166,9 @@ function details(x){
     return `<figure><div class="th" style="background-image:url('${S.esc(th)}')"><button class="playc" type="button" data-play="${S.esc(url)}" data-name="Scene ${i+1}" aria-label="Play scene ${i+1}"><svg class=ic aria-hidden=true><use href=#i-play></use></svg></button></div>
       <figcaption>Scene ${i+1}</figcaption><a class="btn" href="${S.esc(url)}?download=1" aria-label="Download scene ${i+1}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a></figure>`;}).join('')}</div>`:'';
   const run=/^(pending|in_progress|running|queued)$/.test(x.status);
+  $('detQc').innerHTML=''; const rep=x.qc?window.qcReport(x.qc):window.qcClip(x.quality); if(rep) $('detQc').append(rep);
+  if(done&&x.kind==='story') $('detQc').append(filmRating(x.id,x.rating));
+  else if(!['short','influencer'].includes(x.kind)&&!run) $('detQc').append(shotFeedback(x.id));
   $('detRedo').innerHTML=x.retry&&!run?'<button class="btn" type="button" data-r><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Redo</button>':'';
   // kept apart from the part above, which is painted again when a Short's caption arrives
   $('detEnh').innerHTML=''; if(done&&x.url&&S.mountEnhance){ const h=document.createElement('div'); h.className='enh-host'; $('detEnh').append(h); S.mountEnhance(h,{src:x.url}); }
@@ -206,5 +210,7 @@ $('q').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(load,250);});
 load(); setInterval(()=>{ if(!document.hidden&&items.some(x=>/^(pending|in_progress|running)$/.test(x.status))) load(); },8000);
 </script>
 <script src="/app.js"></script>
+<script src="/qc.js"></script>
+<script src="/feedback.js"></script>
 </body>
 </html>

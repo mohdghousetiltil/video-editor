@@ -30,8 +30,6 @@ const CAMEO_VIDEO = { model: "x-ai/grok-imagine-video-1.5-lite", res: "720p", pe
 // how long the person is on screen in a line of D seconds: most of it, but the original picture keeps at least ~1.5 s
 // the line's place in the Short: the first is the hook, the last the payoff (a one-line Short is a hook)
 const beatOf = (i, n) => (i === 0 ? "hook" : i === n - 1 ? "payoff" : "point");
-// lip-sync of each talking clip to the influencer's own voice line (fal.ai Sync Lipsync 2.0, $3 a minute)
-const LIPSYNC = { model: "fal-ai/sync-lipsync/v2", perSec: 0.05 };
 const cameoLen = (D) => Math.min(CAMEO_VIDEO.max, Math.max(D * 0.55, D - 1.5));
 // which of the n narrated pictures the person appears in: the hook first, then the payoff, then the middle
 function cameoSlides(n, count) {
@@ -49,7 +47,7 @@ function pictureShots(slides, X) {
 }
 
 module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, serveMp4, tts, logSpend = () => {}, orFetch = fetch, renderSlot = null, getModel = () => null, serveThumb, history = null,
-  readInf = () => [], imgFile = () => undefined, viewFile = () => undefined, getImageModel = () => "meta/muse-image", lipSync = null }) {
+  readInf = () => [], imgFile = () => undefined, viewFile = () => undefined, getImageModel = () => "meta/muse-image" }) {
   if (!renderSlot || !renderSlot.submit) renderSlot = require("./lib/render").createRenderer({ slots: 99 }); // stand-alone use: no limit
   const hist = (id, rec) => { try { history && history.put("short-" + id, { kind: "short", url: `/api/shorts/${id}/short.mp4`, thumb: `/api/shorts/${id}/thumb.jpg`, ...rec }); } catch {} };
   const DIR = path.join(STORE, "work", "shorts");
@@ -852,21 +850,6 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
           const had = opts.reusePlan && fs.existsSync(path.join(dir, `${out}.mp4`)) && `${out}.mp4`;
           try { s.clip = had || await animateCameo(job, dir, s.cameo, s.narration, opts.cameo.desc, Math.ceil(cameoLen(s.D)), out, s.act, beatOf(slides.indexOf(s), slides.length)); }
           catch (e) { job.warning = `${opts.cameo.name} stays a still picture in picture ${s.image + 1}: ${String(e.message).slice(0, 160)}`; }
-          if (s.clip && lipSync) {
-            // the mouth follows the real voice line: the same audio the viewer hears during this shot
-            // (the line starts 0.25 s into the shot), cut to the shot's length
-            const a = cameoLen(s.D), ls = `${out}-ls`;
-            try {
-              await run(["-y", "-i", s.clip, "-t", a.toFixed(3), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", `${ls}-in.mp4`], dir);
-              await run(["-y", "-i", s.voice, "-af", `adelay=250:all=1,apad`, "-t", a.toFixed(3), "-ar", "48000", "-ac", "1", `${ls}-in.wav`], dir);
-              const buf = await lipSync({ video: fs.readFileSync(path.join(dir, `${ls}-in.mp4`)), audio: fs.readFileSync(path.join(dir, `${ls}-in.wav`)) });
-              fs.writeFileSync(path.join(dir, `${ls}.mp4`), buf);
-              const cost = a * LIPSYNC.perSec;
-              job.cameoCost = (job.cameoCost || 0) + cost;
-              logSpend("Shorts", cost, LIPSYNC.model);
-              s.clip = `${ls}.mp4`; s.synced = true;
-            } catch (e) { job.warning = `${opts.cameo.name}'s lips are not synced in picture ${s.image + 1}: ${String(e.message).slice(0, 160)}`; }
-          }
           job.pct = 46 + Math.round((++done / live.length) * 4);
         });
       }
@@ -946,7 +929,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
         length: +total.toFixed(1), hook, captions: events.length, voiceover: slides.map((s) => s.narration),
         title: String(plan.title || "").slice(0, 100), description: String(plan.description || ""), hashtags: tags.slice(0, 8),
         thumbnailText: tt, cost: +((job.cost || 0) + (job.cameoCost || 0)).toFixed(4), sound: { music: musicFile ? mood : null, effects: opts.sfx !== false ? slides.length - 1 : 0 },
-        ...(opts.cameo ? { cameo: { name: opts.cameo.name, pictures: slides.filter((s) => s.cameo).map((s) => s.image + 1), talking: slides.filter((s) => s.clip).map((s) => s.image + 1), synced: slides.filter((s) => s.synced).map((s) => s.image + 1), voice: opts.cameo.voice || null }, warning: job.warning || null } : {}),
+        ...(opts.cameo ? { cameo: { name: opts.cameo.name, pictures: slides.filter((s) => s.cameo).map((s) => s.image + 1), talking: slides.filter((s) => s.clip).map((s) => s.image + 1), voice: opts.cameo.voice || null }, warning: job.warning || null } : {}),
         opts: { captions: opts.captions, capStyle: opts.capStyle, music: opts.music, voice: opts.voice, len: opts.len },
       };
       saveMeta(id, meta);
@@ -1146,7 +1129,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       start(id, { ...o, link: null, file: src, reusePlan: true });
       return send(res, 200, { id }), true;
     }
-    if (req.method === "GET" && url.pathname === "/api/shorts/voices") return send(res, 200, { voices: VOICES.filter((v) => !hing.isHinglish(req) || /eleven/.test(v.model)).map((v) => (hing.isHinglish(req) ? { ...v, model: hing.HINGLISH_TTS, label: v.label.replace("ElevenLabs", "ElevenLabs v3") } : v)).map(({ voice, label, model }) => ({ voice, label, model, perSec: TTS_RATE[model] ?? 0.0005 })), vision: modelNow(), cameo: { model: getImageModel(), perPicture: cameoPrice(getImageModel()), video: CAMEO_VIDEO.model, videoPerSec: CAMEO_VIDEO.perSec, lipSyncPerSec: lipSync ? LIPSYNC.perSec : 0 } }), true;
+    if (req.method === "GET" && url.pathname === "/api/shorts/voices") return send(res, 200, { voices: VOICES.filter((v) => !hing.isHinglish(req) || /eleven/.test(v.model)).map((v) => (hing.isHinglish(req) ? { ...v, model: hing.HINGLISH_TTS, label: v.label.replace("ElevenLabs", "ElevenLabs v3") } : v)).map(({ voice, label, model }) => ({ voice, label, model, perSec: TTS_RATE[model] ?? 0.0005 })), vision: modelNow(), cameo: { model: getImageModel(), perPicture: cameoPrice(getImageModel()), video: CAMEO_VIDEO.model, videoPerSec: CAMEO_VIDEO.perSec } }), true;
     if (req.method === "GET" && url.pathname === "/api/shorts") {
       const ids = fs.readdirSync(DIR).filter((d) => /^\w+$/.test(d)).sort().reverse().slice(0, 30);
       return send(res, 200, { shorts: ids.map(publicView).filter(Boolean) }), true;

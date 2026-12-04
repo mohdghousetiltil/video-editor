@@ -3,6 +3,36 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014620
+- VD0 now learns from its own productions (new Intelligence page): every generated shot is remembered, you can rate
+  shots and films, lessons need your approval and can be rolled back, and the Director uses measured model results.
+  No AI calls, nothing regenerated automatically.
+- Story action shots get a timed motion plan and keep state within a scene; a scene breakdown with story checks sits
+  above the shots.
+- Fixed: a failed video render could crash the server, and Fixed shot was not applied to tracking and push-in shots
+  when they were sent.
+- The Quality Control report shows as a score card; a click opens the full report in a pop-up. The Make my video
+  buttons are tidier.
+- Quality Control scores each finished film 0-100 from measurements, sorts findings into Critical, Warning and Note,
+  tells camera movement apart from movement in the picture, finds short stops, leaves quiet shots alone, rechecks only
+  a remade shot and the cuts beside it, and shows what checking cost.
+- Quality Control: every clip and finished film is checked for free with ffmpeg (readable, length, size, frame rate,
+  black, frozen or still, repeated frames, damage, sound), neighbouring clips are compared, and a report with Passed /
+  Warning / Failed shows under the film and in History. Results are kept by the clip's content.
+- Nothing is remade automatically any more: the "Redo still / frozen clips" setting is gone; a clip with a problem is
+  stitched as it is and named in the report. A black clip no longer stops the stitch; only an unreadable file does.
+- The AI review of the finished film is now optional and off by default (Settings, Quality control): at most one request
+  per film, and reused when only the sound mix changes.
+- Lip-sync (fal.ai) is removed from Story and Clipper cameos. Clips keep the mouth movements they were made with.
+- Story: Fixed shot now really holds the camera (a hidden "Cinematic camera moves" box and the look's own camera words
+  were overriding it), and Moving shot always moves. The Fixed / Moving cards are the only camera control.
+- Story page tidied: one Make my video button at a time, the consistency boxes are under Advanced settings,
+  the duplicate Neon glitch box is gone, History shows the last 2 saved stories (older ones stay saved), a clearer
+  character sheet and storyboard, voice and sound fold away, and Premiere Night is removed.
+- Story: Analyse moved to the top of the Script box. The repeated Director spending cap, Budget mode box, total length,
+  resolution and model boxes are gone; Advanced settings keeps consistency, chaining and aspect. Quality "Budget" shows
+  its own amount, and the "Custom" choice is gone.
+
 ## 0.0.014619
 - Scripts fit the length asked for: a length typed in the message ("15 sec") wins over the Length box, spoken words and
   shots are sized to the seconds (about 2.3 words a second, shots of 4 s or more), and a script that comes back too long

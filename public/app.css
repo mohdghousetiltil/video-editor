@@ -558,12 +558,17 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .enh-opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .enh-opts label.ck{flex-direction:row;align-items:center;gap:6px;color:var(--text)}
 .enh-opts label.ck input{width:auto}
-.sboard{display:flex;gap:10px;overflow-x:auto;padding:6px 0 10px}
-.sboard .sb-cell{flex:none;width:120px;display:flex;flex-direction:column;gap:4px;font-size:12px}
-.sboard .sb-img{width:120px;aspect-ratio:9/16;border:1px solid var(--line2);background:#000 center/cover no-repeat;display:grid;place-items:center;color:var(--mute)}
-.sboard.r169 .sb-cell{width:200px}.sboard.r169 .sb-img{width:200px;aspect-ratio:16/9}
+.sboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;padding-top:12px}
+.sboard:empty{display:none}
+.sboard .sb-cell{display:flex;flex-direction:column;gap:6px;font-size:12.5px;min-width:0}
+.sboard .sb-cell>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sboard .sb-img{position:relative;width:100%;aspect-ratio:9/16;border:1px solid var(--line2);background:#05060d center/cover no-repeat;display:grid;place-items:center;color:var(--mute)}
+.sboard .sb-img .ic{opacity:.5}
+.sboard .sb-n{position:absolute;left:0;top:0;padding:2px 8px;font-family:var(--font-ui);font-weight:700;font-size:12px;color:var(--text);background:rgba(5,6,13,.8)}
+.sboard.r169{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.sboard.r169 .sb-img{aspect-ratio:16/9}
 .sboard.r11 .sb-img{aspect-ratio:1/1}
 .sboard .sb-cell .row2{display:flex;gap:4px}
+.sboard .sb-cell .row2>*{flex:1;justify-content:center}
 .sboard .sb-cell button,.sboard .sb-cell label.btn{padding:3px 6px !important;min-height:0 !important;font-size:12px !important}
 /* ---------- 🧠 Director ---------- */
 .director-dlg{width:min(640px,calc(100vw - 32px))}
@@ -830,3 +835,15 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
   .radial-geo .gl{display:block;max-width:100%;white-space:nowrap;overflow:hidden}
   .radial-geo .gl::before,.radial-geo .gl::after{white-space:nowrap}
 }
+
+/* optional feedback on shots and films, and the scene breakdown (feedback.js) */
+.fb{margin:8px 0;font-size:13px;flex-basis:100%}
+.fb summary{cursor:pointer;color:var(--mute);min-height:28px}
+.fb summary:hover{color:var(--acc)}
+.fb-body{margin-top:6px}
+.fb-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.fb-row .btn{min-height:40px;min-width:40px;font-size:13px}
+.fb-body input{width:100%}
+.fb.checks{border:1px solid var(--line);padding:8px 12px}
+.fb.checks[hidden]{display:none}
+.fb.checks p{margin:6px 0;overflow-wrap:anywhere}

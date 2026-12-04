@@ -427,7 +427,7 @@ test("every clip gets real motion; the Camera choice decides fixed angle or one 
   for (const r of [MOTION_RULE, MOTION_MOVING]) { assert.match(r, /whole-body movement/); assert.match(r, /surroundings keep moving/); assert.doesNotMatch(r, /stay still|only the main and supporting characters/, "no more 'background stays still'"); }
   const srv = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
   // the Camera switch next to the Look: "locked" adds the motion rule to every clip, "look" leaves the camera to the look
-  assert.ok(srv.includes('(cameraMode(b) === "locked" ? MOTION_RULE : MOTION_MOVING);'), "the motion rule follows the Camera switch");
+  assert.ok(srv.includes('cameraRule(cameraMode(b), strictCamera);'), "the motion rule follows the Camera switch");
   assert.ok(srv.includes('settings.get().camera === "look" ? "look" : "locked"'), "locked is the default");
 });
 
@@ -723,7 +723,7 @@ test("guest mode: signed roles, separate spaces, owner-only routes and the guest
 });
 
 test("real-motion pipeline: clip validation, narration for silent models, audio only after the merge", async () => {
-  const { checkClip, LIMITS, MOTION_BOOST } = require("../lib/clipcheck");
+  const { checkClip, LIMITS } = require("../lib/clipcheck");
   const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vd0-qc-"));
   const still = path.join(dir, "still.mp4"), moving = path.join(dir, "moving.mp4");
@@ -732,7 +732,6 @@ test("real-motion pipeline: clip validation, narration for silent models, audio 
   const qs = await checkClip(still), qm = await checkClip(moving);
   assert.notEqual(qs.verdict, "ok", "a still picture is not accepted as a video"); assert.equal(qs.fps, 24);
   assert.equal(qm.verdict, "ok", "a moving clip passes"); assert.ok(qm.motion > LIMITS.motion);
-  assert.match(MOTION_BOOST, /full-body movement/);
   const orch = require("../lib/orchestrator");
   assert.deepEqual(orch.splitComposed("A woman walks.\nNARRATION: The city never sleeps."), { prompt: "A woman walks.", narration: "The city never sleeps." });
   assert.match(orch.composeRequest({ idea: "x", narrate: true }), /NARRATION: this video model makes no sound/);
@@ -821,18 +820,6 @@ test("shots: when someone speaks only their face is framed", () => {
   const again = sh.direct(plan).scenes[0].prompt;
   assert.equal(again.split("Only one face").length, 2, "said once, however often the plan is checked");
   assert.equal(sh.direct({ characters: [{ name: "Sara" }], scenes: [{ shot: "medium", seconds: 4, prompt: "Medium shot. A desk.", lines: line("Sara") }] }).scenes[0].shot, "medium", "a one-person story needs no change");
-});
-
-test("lip-sync: a clip is only sent when it clearly shows one face", async () => {
-  const lips = require("../lib/lipsync");
-  const say = (t) => async () => t;
-  const f = ["data:a", "data:b"];
-  assert.equal((await lips.oneFace(f, say('{"faces":[1,1]}'))).ok, true);
-  assert.equal((await lips.oneFace(f, say('{"faces":[1,0]}'))).ok, true, "a face that turns away for a moment is fine");
-  assert.match((await lips.oneFace(f, say('{"faces":[1,2]}'))).why, /more than one face/);
-  assert.match((await lips.oneFace(f, say('{"faces":[0,0]}'))).why, /no face/);
-  for (const bad of ['{"faces":[1]}', "sorry", '{"faces":["1","1"]}']) assert.match((await lips.oneFace(f, say(bad))).why, /could not be checked/);
-  assert.equal((await lips.oneFace(f, async () => { throw new Error("offline"); })).ok, false);
 });
 
 test("characters: fair, clear-skinned and without dark circles by default, real photos left as they are", () => {
@@ -931,7 +918,8 @@ test("screenplay: lines belong to their characters, narrator lines stay narratio
   assert.throws(() => sp.sceneSpeech({ lines: [{ who: "Ghost", text: "boo" }], voices: {} }), /No voice/, "a line is never silently dropped");
   const story = require("fs").readFileSync(require("path").join(__dirname, "..", "routes", "story.js"), "utf8");
   assert.ok(story.includes("CHARACTERS SPEAK") && story.includes("Exactly one speaking character per shot"), "the planner writes dialogue, shot / reverse shot");
-  assert.ok(story.includes('b.lipsync && !own && speakers.length === 1'), "lip-sync only for one-speaker shots");
+  assert.ok(!/lip-?sync/i.test(story), "no lip-sync pass in the stitch");
+  assert.ok(!require("fs").existsSync(require("path").join(__dirname, "..", "lib", "lipsync.js")));
 });
 
 test("conversation stories get no narrator; a real narrator is kept, but never reads a character's line", () => {
@@ -1010,16 +998,16 @@ test("capabilities: nothing is assumed; a model's own voice is used only after i
   assert.equal(d.multipleSpeakers.value, null); assert.equal(d.audioInput.source, "unverified");
   assert.equal(cap.describe({ id: "x", name: "X", tags: [] }).nativeAudio.value, null);
   const shot = { lines: [{ who: "Sara", text: "Hi" }] };
-  assert.equal(cap.route(shot, veo).route, "voice+lipsync", "described is not measured");
+  assert.equal(cap.route(shot, veo).route, "voice", "described is not measured");
   assert.equal(cap.route(shot, veo, { mode: "native" }).route, "native");
-  assert.equal(cap.route(shot, mute, { mode: "native" }).route, "voice+lipsync");
-  assert.equal(cap.route({ ...shot, narration: "n" }, veo, { mode: "native", narrated: true }).route, "voice+lipsync", "narration stays on its own track");
+  assert.equal(cap.route(shot, mute, { mode: "native" }).route, "voice");
+  assert.equal(cap.route({ ...shot, narration: "n" }, veo, { mode: "native", narrated: true }).route, "voice", "narration stays on its own track");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cap-"));
   for (let i = 0; i < 3; i++) cap.record(dir, "v", true);
   assert.equal(cap.route(shot, veo, { observed: cap.read(dir) }).route, "native");
   cap.record(dir, "v", false, "clip1"); cap.record(dir, "v", false, "clip1");
   assert.equal(cap.read(dir).v.tried, 4, "stitching again does not count a clip twice");
-  assert.equal(cap.route(shot, veo, { observed: cap.read(dir) }).route, "voice+lipsync", "3 of 4 is not good enough");
+  assert.equal(cap.route(shot, veo, { observed: cap.read(dir) }).route, "voice", "3 of 4 is not good enough");
   assert.equal(cap.route({ lines: [{ who: "A", text: "a" }, { who: "B", text: "b" }] }, veo, { observed: { v: { tried: 9, passed: 9 } } }).route, "voice", "two speakers are not trusted to a model automatically");
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(cap.heardShare("You actually came.", "you, actually came"), 1);
@@ -1051,12 +1039,17 @@ test("temporal review: a shot that stops moving, a repeated picture and a missin
   assert.ok(!has(1, /stops moving/), "a moving shot is not flagged");
   assert.ok(has(2, /Imran's line can't be heard/) && has(2, /runs past the end/));
   assert.ok(!has(1, /can't be heard/));
-  // a model that cannot take video: the review falls back to frames and says so, without a sync score
+  // a model that cannot take video gets frames and says so, without a sync score; it is asked exactly once
   let calls = 0;
   const run = async (args, cwd) => { execFileSync("ffmpeg", ["-v", "error", ...args], { cwd }); };
-  const rv = await review.review({ run, dir, file: "film.mp4", scenes: [{ start: 0, length: 4, prompt: "a" }, { start: 4, length: 4, prompt: "b" }], cues: [],
-    call: async () => { if (++calls === 1) throw new Error("no video input"); return '{"verdict":"good","summary":"ok","scores":{"motion":8,"sync":9},"issues":[]}'; } });
-  assert.equal(rv.method, "frames only"); assert.equal(rv.scores.sync, undefined); assert.equal(rv.verdict, "fix", "measured problems still count");
+  const opts = { cacheDir: path.join(dir, "qc"), key: "k1", run, dir, file: "film.mp4", video: false, scope: "visual+story", scenes: [{ start: 0, length: 4, prompt: "a" }, { start: 4, length: 4, prompt: "b" }],
+    call: async () => { calls++; return '{"verdict":"good","summary":"ok","scores":{"motion":8,"sync":9},"issues":[]}'; } };
+  const rv = await review.reviewOnce(opts);
+  assert.equal(rv.state, "done"); assert.equal(rv.method, "frames only"); assert.equal(rv.scores.sync, undefined);
+  assert.equal((await review.reviewOnce(opts)).state, "reused"); assert.equal(calls, 1, "the same film is never paid for twice");
+  const failed = await review.reviewOnce({ ...opts, key: "k2", video: true, call: async () => { calls++; throw new Error("refused"); } });
+  assert.equal(failed.state, "failed"); assert.equal(calls, 2, "a failed review is not tried a second time");
+  assert.equal(review.reviewKey({ a: 1 }), review.reviewKey({ a: 1 })); assert.notEqual(review.reviewKey({ a: 1 }), review.reviewKey({ a: 2 }));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -1070,4 +1063,29 @@ test("Director's Mood: a free verdict that fits the plan, the same each time, an
   const src = fs.readFileSync(path.join(__dirname, "../public/mood.js"), "utf8"), html = fs.readFileSync(path.join(__dirname, "../public/story.html"), "utf8");
   assert.ok(src.includes('contains("fx-off")') && !src.includes("fetch("));
   assert.ok(html.includes('src="/mood.js"') && html.includes("directorMood.arm("));
+});
+
+test("camera: Fixed shot is final on Story and Single clip, Moving shot always moves", () => {
+  const { LOOKS, themeText, cameraRule, MOTION_RULE, MOTION_FIXED, MOTION_MOVING } = require("../lib/themes");
+  assert.equal(cameraRule("locked", true), MOTION_FIXED); assert.equal(cameraRule("locked", false), MOTION_RULE); assert.equal(cameraRule("look", true), MOTION_MOVING);
+  assert.doesNotMatch(MOTION_FIXED, /unless/);
+  for (const l of LOOKS) {
+    const fixed = themeText(l, "", { fixed: true });
+    assert.doesNotMatch(fixed, /Camera:|camera movements?|tracking shots?/i, l.id + ": " + fixed);
+    if (l.camera) assert.match(themeText(l, ""), /Camera:/, l.id);
+  }
+  const sh = require("../lib/shots");
+  for (const type of ["tracking", "pushin"]) {
+    const x = sh.still({ shot: type }, sh.SHOT_TYPES[type] + ". Ravi walks to the door.");
+    assert.ok(x.prompt.startsWith(sh.SHOT_TYPES[x.shot.shot]), x.prompt); assert.doesNotMatch(x.prompt, /track|push-in/i); assert.match(x.prompt, /Ravi walks/);
+  }
+  assert.equal(sh.still({ shot: "wide" }, "Wide shot. A").prompt, "Wide shot. A");
+  assert.doesNotMatch(require("fs").readFileSync(require("path").join(__dirname, "..", "public", "story.html"), "utf8"), /camMove/, "one camera control: the Fixed / Moving cards");
+});
+
+test("pages: every inline script parses", () => {
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "public");
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".html"))) {
+    for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]), f);
+  }
 });
