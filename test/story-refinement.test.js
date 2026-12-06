@@ -86,3 +86,11 @@ test("the story check keeps the design question unknown until verified, and the 
   const swapped = scenes.map((s) => ({ ...s })); swapped[5].beat = 7; swapped[6].beat = 6;
   assert.equal(ids(sr.evaluate({ beats, shots: swapped, motion: [], design, verify: { ai } })).experiment, "no");
 });
+
+test("a film asked to have sound has every shot speak: the check names the silent shots", () => {
+  const sc = [{ beat: 1, seconds: 4, lines: [{ who: "A", text: "hi" }] }, { beat: 2, seconds: 4, lines: [] }];
+  const bs = narrative.beats([{ pu: "incident", ev: "a" }, { pu: "payoff", ev: "b", dp: [1] }]);
+  assert.ok(!kinds(narrative.review({ beats: bs, scenes: sc })).includes("silent"));
+  const k = narrative.review({ beats: bs, scenes: sc }, { speakAll: true }).filter((x) => x.kind === "silent");
+  assert.equal(k.length, 1); assert.equal(k[0].shot, 2);
+});

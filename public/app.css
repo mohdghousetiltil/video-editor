@@ -848,3 +848,34 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
 .fb.checks{border:1px solid var(--line);padding:8px 12px}
 .fb.checks[hidden]{display:none}
 .fb.checks p{margin:6px 0;overflow-wrap:anywhere}
+
+/* price confirmation: two equal buttons side by side, the confirm one first and clearly the main action */
+.inline-confirm .cf-act{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin-top:14px;flex-wrap:nowrap}
+.inline-confirm .cf-act .btn{width:100% !important;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font:700 13px/1 var(--font-hud);letter-spacing:.12em;text-transform:uppercase;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:transform .15s,filter .15s,background .15s,border-color .15s}
+.inline-confirm .cf-act .btn.primary{box-shadow:0 0 18px rgba(0,229,255,.28)}
+.inline-confirm .cf-act .btn.primary:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.inline-confirm .cf-act .btn:not(.primary){background:transparent;border:1px solid var(--line2);color:var(--mute)}
+.inline-confirm .cf-act .btn:not(.primary):hover{border-color:var(--acc);color:var(--text)}
+.inline-confirm .cf-act .btn:active{transform:translateY(1px)}
+.inline-confirm .cf-act .btn:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+@media (max-width:420px){.inline-confirm .cf-act{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.inline-confirm .cf-act .btn{transition:none}}
+
+/* price confirmation card: the total is the hero, an optional slider trades credits for length, the rows are a tidy list */
+.inline-confirm .cf-act .btn{min-width:0;padding:0 10px;letter-spacing:.05em;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.inline-confirm .cf-hero{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 14px;border:1px solid rgba(255,210,63,.28);background:linear-gradient(90deg,rgba(255,210,63,.08),rgba(255,210,63,0));clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px)}
+.inline-confirm .cf-hero .cf-hl{font:600 11px/1.4 var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.inline-confirm .cf-hero .cf-total{font:700 26px/1 var(--font-hud);letter-spacing:.04em}
+.inline-confirm .cf-slide{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line2);background:rgba(0,229,255,.04)}
+.inline-confirm .cf-slide label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font:600 11.5px/1.4 var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.inline-confirm .cf-slide output{font:700 15px/1 var(--font-hud);letter-spacing:.05em;color:var(--acc2)}
+.inline-confirm .cf-slide input[type=range]{--p:100%;-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:0;background:transparent;cursor:pointer}
+.inline-confirm .cf-slide input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p),rgba(255,255,255,.12) var(--p))}
+.inline-confirm .cf-slide input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.inline-confirm .cf-slide input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
+.inline-confirm .cf-slide input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;border:2px solid #04101c;background:var(--acc2);box-shadow:0 0 12px var(--acc)}
+.inline-confirm .cf-slide input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;border:2px solid #04101c;background:var(--acc2);box-shadow:0 0 12px var(--acc)}
+.inline-confirm .cf-slide input[type=range]:focus-visible{outline:2px solid var(--acc2);outline-offset:4px;border-radius:4px}
+.inline-confirm .cf-ends{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font:500 11.5px/1.4 var(--font-ui);color:var(--mute)}
+.inline-confirm .cf-slide .sd-note{margin:8px 0 0}
+.inline-confirm .cf-rows{padding:10px 0 2px;border-top:1px solid var(--line2)}

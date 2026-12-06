@@ -279,23 +279,41 @@
     return el;
   }
   // rows: [[label, value], ...]; total: dollars. Resolves true (go) or false.
-  S.confirmSpend = async ({ title = 'Start this generation?', rows = [], total = 0, note = '' } = {}) => {
+  // slider (optional): { label, min, max, step, value, hint, update(v) -> { total, rows, note } , cancel() }: lets the person trade credits for
+  // length and quality inside the confirmation itself; update() re-plans and the card repaints, cancel() puts everything back.
+  S.confirmSpend = async ({ title = 'Start this generation?', rows = [], total = 0, note = '', slider = null } = {}) => {
     const st = await settings();
     const first = !ls.get('paidOk', false);
-    if (!first && total > 0 && total < (+st.confirmUnder || 0)) return true;
+    if (!first && total > 0 && total < (+st.confirmUnder || 0) && !slider) return true;
     return new Promise((resolve) => {
       const d = inlinePanel('', title);
-      d.innerHTML = `<h3>${esc(title)}</h3>` +
-        `<dl class="cf-rows">${rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}` +
-        `<dt>Estimated total</dt><dd class="cf-total">${money(total)}</dd></dl>` +
-        (note ? `<p class="sd-note">${esc(note)}</p>` : '') +
-        (first ? '<p class="cf-warn" role="alert"><b>Heads up:</b> this will eat part of your credits. Your monthly cap in Settings stops spending once it is reached.</p>' : '') +
-        `<div class="cf-act"><button class="btn primary" data-yes type="button">Confirm · ${money(total)}</button><button class="btn" data-no type="button">Cancel</button></div>`;
-      const done = (v) => { d.remove(); if (v) ls.set('paidOk', true); resolve(v); };
+      let cur = { total, rows, note };
+      const paint = () => {
+        const sv = slider && d.querySelector('.cf-slide input');
+        const keep = sv ? { v: sv.value, focus: document.activeElement === sv } : null;
+        d.innerHTML = `<h3>${esc(title)}</h3>` +
+          `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${money(cur.total)}</b></div>` +
+          (slider ? `<div class="cf-slide"><label><span>${esc(slider.label || 'Credits to spend')}</span><output>${money(+(keep ? keep.v : slider.value))}</output></label>` +
+            `<input type="range" min="${slider.min}" max="${slider.max}" step="${slider.step || 0.05}" value="${keep ? keep.v : slider.value}" aria-label="${esc(slider.label || 'Credits to spend')}">` +
+            `<div class="cf-ends"><span>${money(slider.min)} · fewer, shorter clips</span><span>${money(slider.max)} · as planned</span></div>` +
+            `</div>` : '') +
+          `<dl class="cf-rows">${cur.rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
+          (first ? '<p class="cf-warn" role="alert"><b>Uses credits.</b> Your monthly cap in Settings still applies.</p>' : '') +
+          `<div class="cf-act"><button class="btn primary" data-yes type="button">Confirm · ${money(cur.total)}</button><button class="btn" data-no type="button">Cancel</button></div>`;
+        d.querySelector('[data-yes]').onclick = () => done(true);
+        d.querySelector('[data-no]').onclick = () => done(false);
+        const r = d.querySelector('.cf-slide input');
+        if (r) {
+          const fill = () => r.style.setProperty('--p', `${((r.value - r.min) / Math.max(1e-9, r.max - r.min)) * 100}%`);
+          fill();
+          r.oninput = () => { fill(); d.querySelector('.cf-slide output').textContent = money(+r.value); d.querySelector('.cf-total').textContent = '…'; };
+          r.onchange = () => { cur = { ...cur, ...(slider.update(+r.value) || {}) }; slider.value = +r.value; paint(); const n = d.querySelector('.cf-slide input'); if (n) n.focus({ preventScroll: true }); };
+        }
+      };
+      const done = (v) => { d.remove(); if (v) ls.set('paidOk', true); else if (slider && slider.cancel) slider.cancel(); resolve(v); };
       d._cancel = () => done(false);
-      d.querySelector('[data-yes]').onclick = () => done(true);
-      d.querySelector('[data-no]').onclick = () => done(false);
       d.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(false); });
+      paint();
       d.querySelector('[data-yes]').focus({ preventScroll: true });
     });
   };
@@ -331,7 +349,7 @@
           ${(res.warnings || []).length ? `<p class="meta">${res.warnings.map(esc).join('<br>')}</p>` : ''}
           ${(plan.alternatives || []).length ? `<div class="dir-alts"><span class="meta">Or switch to:</span>${plan.alternatives.map((a, i) => `<button type="button" class="btn" data-alt="${i}">${esc(a.name || a.model)} · ${money(totalOf({ ...plan, model: a.model, resolution: (map[a.model] || {}).res && map[a.model].res.includes(plan.resolution) ? plan.resolution : ((map[a.model] || {}).res || [])[0] }))}<small>${esc(a.why || '')}</small></button>`).join('')}</div>` : ''}
           <p class="meta">Decided by ${res.source === 'rules' ? 'the built-in rules (the AI brain did not answer)' : esc(res.brain || 'the AI') + (res.cached ? ' (same plan as a moment ago, free)' : ` (${money(res.brainCost, 4)})`)} from ${res.candidates} models.</p>
-          ${first ? '<p class="cf-warn" role="alert"><b>Heads up:</b> this will eat part of your credits. Your monthly cap in Settings stops spending once it is reached.</p>' : ''}
+          ${first ? '<p class="cf-warn" role="alert"><b>Uses credits.</b> Your monthly cap in Settings still applies.</p>' : ''}
           <div class="cf-act"><button class="btn primary" data-yes type="button">Confirm · ${money(total)}</button><button class="btn" data-no type="button">Cancel</button></div>`;
         d.querySelectorAll('[data-alt]').forEach((b) => (b.onclick = () => {
           const a = plan.alternatives[+b.dataset.alt], am = map[a.model];
