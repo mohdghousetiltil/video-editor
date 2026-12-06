@@ -26,16 +26,38 @@ module.exports = function explainerRoutes(ctx) {
   const writeChars = (a) => { fs.mkdirSync(space.dirFor(DATA), { recursive: true }); fs.writeFileSync(CHARS(), JSON.stringify(a.slice(0, 60), null, 1)); };
 
   async function think(req, { system, user }, label, extra = {}) {
-    const model = hing.isHinglish(req) ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().orchestratorModel || settings.get().textModel;
-    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
-      body: JSON.stringify({ model, max_tokens: 12000, reasoning: { effort: "low" }, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: user }], ...extra }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error?.message || label + " failed"), { status: r.status });
+    const st = settings.get(), first = hing.isHinglish(req) ? st.directorModel || "google/gemini-3.5-flash" : st.orchestratorModel || st.textModel;
+    // a provider that answers with an error (it happens: "Provider returned error") is tried once more, then the everyday text model takes over
+    const tries = [first, first, st.textModel].filter(Boolean);
+    let r, j, model;
+    for (let i = 0; i < tries.length; i++) {
+      model = i === 2 && tries[2] !== first ? tries[2] : extra.model || tries[i]; // only the last try swaps the model
+      r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
+        body: JSON.stringify({ model, max_tokens: 12000, reasoning: { effort: "low" }, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: user }], ...extra, model }) });
+      j = await r.json().catch(() => ({}));
+      if (r.ok && !j.error) break;
+      if ([401, 402, 429].includes(r.status)) break; // key, money or rate: another model will not help
+    }
+    if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || label + " failed"), { status: r.ok ? 502 : r.status });
     spend.log(label, j.usage?.cost, model);
     const msg = j.choices?.[0]?.message || {}, txt = msg.content || "";
     let data;
     try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error("The planner returned an unreadable answer. Try again."), { status: 502 }); }
     return { data: hing.isHinglish(req) ? hing.scrubDeep(data) : data, model, cost: j.usage?.cost ?? null, citations: (msg.annotations || []).filter((a) => a && a.type === "url_citation").map((a) => a.url_citation) };
+  }
+
+  // dollars per token of one model from the provider's public list (free to read, kept 6 hours); null when unknown
+  let priceList = null;
+  async function tokenPrice(model) {
+    if (!priceList || Date.now() - priceList.t > 6 * 3600000) {
+      try {
+        const r = await orFetch(`${API}/models`, { headers: orHeaders() });
+        const j = r.ok ? await r.json() : null;
+        if (j && Array.isArray(j.data)) priceList = { t: Date.now(), v: new Map(j.data.map((m) => [m.id, m.pricing || {}])) };
+      } catch {}
+    }
+    const p = priceList && priceList.v.get(model), input = Number(p?.prompt), output = Number(p?.completion);
+    return p && input >= 0 && output >= 0 ? { input, output } : null;
   }
 
   async function picture(req, { prompt, aspect, refs = [] }, feature) {
@@ -106,6 +128,20 @@ module.exports = function explainerRoutes(ctx) {
           payoff: String(a.data.payoff || "").slice(0, 300), words: count, target, sources, summary: ex.sourceSummary(sources), researched: opts.research && a.citations.length > 0, notes, cost: a.cost, model: a.model });
       }
 
+      // fresh story ideas, made by the text model on the dice (one small paid request gives five; the page keeps them for the next taps)
+      if (p === "idea") {
+        need(); if (await overCap(res)) return true;
+        const AREAS = ["ancient engineering", "the history of mathematics", "space and astronomy", "the human body", "the deep ocean", "lost or forgotten technology", "materials and inventions", "geology and the Earth", "navigation and maps", "medicine's history", "sound and music", "energy and machines", "animals and nature", "famous mistakes and accidents"];
+        const areas = AREAS.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).slice(0, 3).map((x) => x[1]);
+        const avoid = (Array.isArray(b.avoid) ? b.avoid : []).map((x) => String(x).slice(0, 120)).slice(-12);
+        const a = await think(req, {
+          system: "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.",
+          user: `Subject areas to draw from this time: ${areas.join(", ")}.${avoid.length ? ` Do not repeat or closely resemble: ${avoid.join(" | ")}.` : ""}` }, "Explainer ideas", { temperature: 1 });
+        const ideas = [...new Set((Array.isArray(a.data.ideas) ? a.data.ideas : []).map((x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))].slice(0, 5);
+        if (!ideas.length) return done(502, { error: "No ideas came back. Tap the dice again." });
+        return done(200, { ideas, cost: a.cost, model: a.model });
+      }
+
       if (p === "plan") {
         const script = String(b.script || "").replace(/\s+/g, " ").trim().slice(0, 4000);
         if (script.split(" ").length < 10) return done(400, { error: "Approve a script first." });
@@ -122,6 +158,34 @@ module.exports = function explainerRoutes(ctx) {
         const plan = ex.sanitizePlan(b.plan, b.sound);
         if (!plan) return done(400, { error: "That plan can't be read." });
         return done(200, { plan, scenes: ex.toScenes(plan), data: plan.takes.map((t) => ex.formatData(plan, t.id, b.category)) });
+      }
+
+      // graphics proposed by a text model for shots that have none: "cheap" uses the everyday text model, "best" the planner's model.
+      // Every proposal goes through the same rules as the planner's (a spoken word, a named target, no invented numbers); places are never guessed.
+      if (p === "graphics") {
+        const plan = ex.sanitizePlan(b.plan, b.sound);
+        if (!plan) return done(400, { error: "That plan can't be read." });
+        const tier = b.tier === "best" ? "best" : "cheap", st = settings.get();
+        const model = tier === "best" ? st.orchestratorModel || st.textModel : st.textModel || st.orchestratorModel;
+        const shots = plan.takes.flatMap((t) => t.shots).filter((s) => !s.marks.length && s.narration);
+        if (!shots.length) return done(200, { plan, added: 0, cost: 0 });
+        need(); if (await overCap(res)) return true;
+        const types = Object.keys(gfx.TYPES).join("|");
+        // one tap never costs more than CAP: the question is cut to 8 short shots and the answer is limited to what the model's price allows
+        const CAP = 0.01, mine = shots.slice(0, 8).map((s) => `${s.id}: ${s.narration.slice(0, 220)}`).join("\n");
+        const sys = `You add explaining graphics to narrated 2.5D explainer shots. Reply only as JSON {"shots":{"<shot id>":[marks]}}. A mark is {"type":"${types}","on":"a word or two copied exactly from that shot's narration at which it appears","target":"the visible thing it points at (required for circle, arrow, label, number, magnify, box, measure, connect, path, compare)","label":"1-4 words"}. "gears" and "orbit" have "items" (2-3 part names said in the narration), "timeline" has "items" (2-4 dates or stages said), "steps" has "items" (2-4 short steps), "count" has "value" (a number said in the narration). At most one mark per shot, none when nothing needs explaining; never invent facts or numbers.`;
+        const price = await tokenPrice(model);
+        let room = 450; // price unknown: a short answer only
+        if (price) {
+          room = Math.min(900, Math.floor((CAP * 0.85 - Math.ceil((sys.length + mine.length) / 3) * price.input) / Math.max(price.output, 1e-12)));
+          if (room < 200) return done(402, { error: `This model costs too much for a tap worth at most ${CAP}. Use the cheap model.` });
+        }
+        const a = await think(req, { system: sys, user: mine }, "Explainer graphics", { model, temperature: 0.4, max_tokens: room, reasoning: { effort: "low" } });
+        const raw = shots.map((s) => (Array.isArray(a.data.shots?.[s.id]) ? a.data.shots[s.id] : []).slice(0, 1));
+        const notes = gfx.planMarks(raw, shots, b.direction || "educational");
+        const added = shots.reduce((n, s) => n + s.marks.length, 0);
+        plan.shots = plan.takes.flatMap((t) => t.shots);
+        return done(200, { plan, added, notes, cost: a.cost, model: a.model });
       }
 
       // free: graphics suggested from the narration's own words, for shots that have none (every other shot at most)

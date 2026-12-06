@@ -664,7 +664,7 @@ test("orchestrator: plans are checked against what the stitcher can do; effects 
   assert.equal(plan.title, "The Night Shift");
   assert.deepEqual(plan.sound, { music: "suspense", ambience: "none" });
   assert.deepEqual(plan.scenes.map((s) => s.transition), ["cut", "glitch", "cut", "zoom"], "first scene cut/fade only, no special transition twice in a row");
-  assert.deepEqual(plan.scenes[0].sfx, [{ fx: "riser", at: "end" }, { fx: "glass-shatter", at: "cut" }], "unknown effects dropped, at most 2");
+  assert.deepEqual(plan.scenes[0].sfx, [{ fx: "riser", at: "end" }], "unknown effects dropped, at most 1 per scene");
   assert.deepEqual(plan.scenes[1].sfx, [{ fx: "impact", at: "cut" }], "an old single name still works");
   assert.equal(plan.scenes[1].textStyle, "none", "no words, no text");
   assert.equal(plan.scenes[2].textStyle, "none");

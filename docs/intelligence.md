@@ -35,6 +35,9 @@ Director           models with 5+ judged shots of a kind get a bounded score nud
 | `lib/intelligence/model-ranking.js` | Measured results per model and kind of shot, Director nudges, prompt versions |
 | `lib/intelligence/motion-director.js` | Motion specification and timeline; camera kept apart from subject |
 | `lib/intelligence/continuity.js` | Scene graph, state carried within a scene, continuity and story-logic checks |
+| `lib/narrative.js` | Story beats (cleaning) and the free pre-generation narrative review; never changes the plan |
+| `lib/story-state.js` | Persistent scene state written into each shot's prompt (where the last shot ended, object before/after, what is done, what comes next) |
+| `lib/story-review.js` | Post-render story check (eight questions) from the plan plus measured motion; separate from technical QC, the AI review and ratings |
 | `lib/intelligence/actions.js` | Local English / Hindi / Hinglish action normaliser (Hindi patterns: `lib/hinglish.js`) |
 | `lib/intelligence/taxonomy.js` | Kind of work; shot category, motion complexity, camera, character count |
 | `lib/intelligence/evidence.js` | Evidence levels and where examples come from |

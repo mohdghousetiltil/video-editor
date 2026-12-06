@@ -581,6 +581,29 @@
 
   // ---------- Help (sidebar ? and footer), footer, render queue ----------
   const S = window.studio;
+  // ---------- "tell me when my video is ready": on by default, no button. The first time a video is started, the browser's own
+  // permission question appears; once allowed, the server sends a notification whenever a film, Short or clip is ready (even with the app in the background) ----------
+  if (['/story', '/shorts', '/influencers', '/single', '/ugc', '/motion'].includes(here) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    let tried = false;
+    const enable = async () => {
+      if (tried || Notification.permission === 'denied') return; tried = true;
+      try {
+        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+        if (ios && !standalone) return;
+        const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+        if (Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') return;
+        const have = await reg.pushManager.getSubscription();
+        const k = await (await fetch('/api/push/key')).json(), pad = '='.repeat((4 - k.key.length % 4) % 4), raw = atob((k.key + pad).replace(/-/g, '+').replace(/_/g, '/'));
+        const sub = have || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+        await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+      } catch {}
+    };
+    // a permission question needs a tap: the first tap on a button that starts making something
+    document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button.primary, #gen, #regen, [data-make]'); if (b) enable(); }, true);
+    // already allowed earlier: make sure this device is still subscribed
+    if (Notification.permission === 'granted') enable();
+  }
   if (S) {
     document.getElementById('sbHelp').onclick = () => S.openInfo('help');
     // theme bar under the title on the pages that make videos

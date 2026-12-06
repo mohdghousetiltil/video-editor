@@ -89,6 +89,12 @@ Gears turning together, orbits and timelines are drawn in the edit as small sche
 picture; "Move panel" places it elsewhere). They illustrate an idea from the names given. They are not a model of the
 real object: its true tooth counts, ratios and orbits are not drawn.
 
+Each part of a diagram appears on its own spoken word and the part being said is highlighted gold. Labels are cut at a
+word (about 11 characters). Any shot that would sit still for 2.2 s or more gets a slow push in or pull out made in the
+edit (a crop, free); shots the video model moves are left alone. The report warns about shots with no camera move,
+graphic or action, and about shots that repeat the one before. The video model still returns one flat picture: character
+motion inside a clip is only as good as the model makes it.
+
 ## Picture rules
 
 - Neighbouring shots that would look the same get another framing at planning time; the same camera move is never made

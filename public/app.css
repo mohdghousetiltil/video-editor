@@ -558,17 +558,18 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .enh-opts label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .enh-opts label.ck{flex-direction:row;align-items:center;gap:6px;color:var(--text)}
 .enh-opts label.ck input{width:auto}
-.sboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;padding-top:12px}
+.sboard{display:flex;gap:12px;padding-top:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.sboard::-webkit-scrollbar{display:none}.sboard .sb-cell{flex:0 0 calc(50% - 6px);scroll-snap-align:start}
 .sboard:empty{display:none}
 .sboard .sb-cell{display:flex;flex-direction:column;gap:6px;font-size:12.5px;min-width:0}
 .sboard .sb-cell>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sboard .sb-img{position:relative;width:100%;aspect-ratio:9/16;border:1px solid var(--line2);background:#05060d center/cover no-repeat;display:grid;place-items:center;color:var(--mute)}
 .sboard .sb-img .ic{opacity:.5}
 .sboard .sb-n{position:absolute;left:0;top:0;padding:2px 8px;font-family:var(--font-ui);font-weight:700;font-size:12px;color:var(--text);background:rgba(5,6,13,.8)}
-.sboard.r169{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.sboard.r169 .sb-img{aspect-ratio:16/9}
+.sboard.r169 .sb-cell{flex-basis:calc(100% - 4px)}.sboard.r169 .sb-img{aspect-ratio:16/9}
 .sboard.r11 .sb-img{aspect-ratio:1/1}
 .sboard .sb-cell .row2{display:flex;gap:4px}
 .sboard .sb-cell .row2>*{flex:1;justify-content:center}
+.sboard .sb-cell .row2{flex-wrap:wrap}.sboard .sb-cell .row2>.inline-confirm{order:5;flex:1 1 100%;min-width:0;margin-top:6px;padding:10px;justify-content:flex-start}.sboard .sb-cell .inline-confirm .cf-rows{grid-template-columns:1fr;gap:2px}.sboard .sb-cell .inline-confirm h3{font-size:11px;letter-spacing:.08em}.sboard .sb-cell .inline-confirm .cf-act{display:flex;flex-direction:column;gap:6px}.sboard .sb-cell .inline-confirm .cf-act .btn{width:100%}
 .sboard .sb-cell button,.sboard .sb-cell label.btn{padding:3px 6px !important;min-height:0 !important;font-size:12px !important}
 /* ---------- 🧠 Director ---------- */
 .director-dlg{width:min(640px,calc(100vw - 32px))}

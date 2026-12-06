@@ -3,6 +3,46 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## Unreleased (not yet versioned)
+- Final story and motion refinement: a flash-forward is only allowed when marked (`fb`) with a motivated way back (checks
+  `preview` and `return`); the accident carries 3-6 physical steps (`cs`) that its shot must show in order with the contact
+  point and the result (`steps`, `contact`); discovery, decision, test (`experiment`) and production are separate beats; one
+  design spec (`ds`: shape, colour, orientation, size, position, details) is repeated in every shot that shows the print
+  (`design`, plus a note in each shot's state); the payoff needs 6 s and a long accident up to 10 s (capacity and a `short`
+  check, and the budget split now keeps those floors when the budget affords them).
+- Story check adds claims: accident causes the print, discovery follows it, experiment precedes production, final product
+  keeps the design (needs the AI review or your "Same design" / "Different"), and the presentation occurs with >= 5 s on screen.
+  All stay "not known" until verified; no new paid calls, nothing regenerated or rewritten.
+- Story events are now a causal chain: every beat lists what it depends on (`dp`), the visual evidence the camera must show
+  (`vi`), whether it is optional (`op`), whether it may share a shot (`cm`) and a shot can tell extra beats (`bs`).
+  Free checks flag an event shown before its cause, a result shown before the event that makes it, a gap in an object's
+  change, two beats squeezed into one shot, and a last shot that is not the payoff.
+- The length asked is checked against the story: if the essential events cannot fit (4 s each), the plan says which would be
+  lost and suggests a longer film, with a "Plan it again at N s" button. Nothing is removed silently; prices are shown as before.
+- The Story check no longer counts a beat tag as proof. Each event keeps planned / assigned / made / seen-on-screen. "Seen"
+  comes only from the optional AI story review (same single call, now also asked to confirm each event from the footage) or
+  from you (Seen / Not shown buttons, free). Otherwise it says "not checked". New questions: order, essential events, object changes.
+  The AI answers are shown with the seconds and the reviewer's own words, labelled a model's reading, and a listed difference
+  from the plan counts as "partly". A cheap vision model can still say yes to a film a person would fault; you can always overrule it.
+- Story planning: the planner now writes the story's beats first (hook, situation, goal, incident, escalation, turn,
+  consequence, payoff, resolution; each with its event, motivation, action, prop, what the audience learns, the feeling
+  and the objects that change from one state to another), then one shot per beat. Nothing is invented that the script
+  does not establish, and the ending has to resolve the premise.
+- New free story checks before any video is paid for (`lib/narrative.js`, no AI call): missing incident, unclear
+  motivation, no consequence, repeated beats, a beat no shot shows, an unexplained scene change, a close-up that shows
+  nothing, a cut whose start does not match the last end, vague or static motion, a title promise never shown. It only
+  reports; it never rewrites the plan.
+- Shots remember the story (`lib/story-state.js`): each shot's prompt now says where the last one ended, what each
+  tracked object looks like now (before and after), what already happened and what the next shot must set up.
+  Shots that carry the incident, discovery, turn or payoff are never cut by the budget.
+- Motion: every shot prompt must give a start pose, the main action with its path, the reaction and an end pose.
+  Vague phrases like "reacts" or "moves around" are flagged.
+- Sound: one sound effect at most per scene, never the same twice in a row; video clips are asked for no music
+  or effects, those are added at the final merge.
+- New Story check under the finished film (`lib/story-review.js`): eight yes/partly/no/unknown answers measured from the
+  render (motion in the beginning, middle and end of each shot) and the plan. Free, kept apart from the technical score,
+  the AI review and your ratings. It never remakes anything by itself.
+
 ## 0.0.014625
 - New: full background run. Tick "Keep going if I leave" on the Story page and the server makes the whole film (every
   scene, then the stitch), so you can lock your phone or close the page; reopen the story and it shows where the run is.
@@ -11,6 +51,11 @@ v1.0 is kept for the first public release.
   permission from that tap; on iPhone, add VD0 to the Home Screen first, iOS 16.4 or later).
 
 ## 0.0.014624
+- 2.5D page: the plain script box is gone; the idea is an editable box and the dice asks the text model for fresh ideas
+  (five per small request, never repeating the ones shown). Quality moved under the other settings.
+- 2.5D Explainer: diagram parts appear on their spoken word with the current part highlighted, labels are cut at a word and
+  larger, frozen shots get a slow free drift, the report flags still and repeated shots, and the plan asks for varied
+  shots and a discovery-showing ending.
 - New: 2.5D Story Explainer, its own page under the Story tab (the sparkles beside the title): a sourced script, a
   shot plan with its own reference pictures, and cuts, captions and sound made in the edit. It sounds like a quiet
   documentary: narration first, one soft music bed, a sound effect only for a physical event seen on screen. Captions

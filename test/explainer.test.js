@@ -550,3 +550,48 @@ test("server and page: the format has its own page under the Story tab, paid rou
   assert.doesNotMatch(editor + read("lib/formats/explainer-graphics.js") + read("lib/formats/explainer-sound.js"), /api\/generate|orFetch|\/videos|chat\/completions/, "the edit, the sound plan and the review never ask a provider for anything");
   assert.match(panel, /id="xpSound"/); assert.match(panel, /generate_audio: X\.opts\.sound === 'clips'/);
 });
+
+test("motion: frozen shots drift, diagram parts appear on their words, labels are cut at a word, still and repeated shots are reported", () => {
+  const sh = (id, move) => ({ id, move, why: move === "static" ? "" : "reason" });
+  const shots = [sh("a", "static"), sh("b", "static"), sh("c", "pan-left"), sh("d", "static")];
+  const times = [{ start: 0, end: 3 }, { start: 3, end: 6 }, { start: 6, end: 9 }, { start: 9, end: 10 }];
+  edit.drift(shots, times);
+  assert.deepEqual(shots.map((s) => s.move), ["push-in", "pull-out", "pan-left", "static"], "neighbours alternate; a planned move and a short shot are left alone");
+  assert.ok(shots[0].drifted && !shots[2].drifted);
+  assert.equal(gfx.mark({ type: "gears", items: ["Sun", "Moon", "The date of the eclipse"] }).items[2], "The date of", "cut at a word, not mid-word");
+  const s = { id: "s1", narration: "Inside were gears that tracked the Sun then the Moon", marks: [gfx.mark({ type: "gears", on: "gears", items: ["Sun", "Moon"] })] };
+  const g = gfx.schedule([s], [{ start: 0, end: 6 }], [], [0, 6])[0];
+  assert.ok(g.reveal[0] !== null && g.reveal[1] > g.reveal[0], "Moon appears after Sun, on its own word");
+  const tl = { shots: [{ id: "a", start: 0, end: 3, world: "w", framing: "medium", focus: "left", cast: ["x"] }, { id: "b", start: 3, end: 6, world: "w", framing: "medium", focus: "left", cast: ["x"] }],
+    camera: [{ move: "static", shot: "a" }, { move: "push-in", shot: "b", drifted: true }], graphics: [], actions: [], boxes: [], captions: [], motion: [] };
+  const audit = gfx.motionAudit(tl);
+  assert.ok(audit[0].still && !audit[1].still && audit[1].sameAsPrevious);
+  const w = gfx.check(tl);
+  assert.ok(w.some((x) => x.area === "motion") && w.some((x) => x.area === "composition"));
+});
+
+test("ideas: the dice asks the model for five fresh ideas, never repeats the ones shown, and records the cost", () => temp(async (root) => {
+  let next = chat({ ideas: ["How did a bronze box predict eclipses?", "How did a bronze box predict eclipses?", "Why did Roman concrete outlast every modern road?", "x"] });
+  const a = api(root, () => next);
+  const r = await a.call("POST", "/idea", { avoid: ["Old idea one"] });
+  assert.equal(r.code, 200, JSON.stringify(r.obj));
+  assert.deepEqual(r.obj.ideas, ["How did a bronze box predict eclipses?", "Why did Roman concrete outlast every modern road?"], "duplicates and fragments dropped");
+  assert.match(a.calls[0].body.messages[1].content, /Old idea one/); assert.equal(a.spent.length, 1);
+  next = chat({ ideas: [] });
+  assert.equal((await a.call("POST", "/idea", {})).code, 502);
+}));
+
+test("graphics by model: the cheap and the best model each propose, the same rules keep only what the narration says", () => temp(async (root) => {
+  let next = chat(raw());
+  const a = api(root, () => next);
+  const planned = await a.call("POST", "/plan", { script: SCRIPT, title: "The lump", category: "ancient invention", seconds: 22 });
+  const plan = planned.obj.plan, shot = plan.takes.flatMap((t) => t.shots).find((s) => s.narration && !s.marks.length);
+  const word = shot.narration.split(" ").find((w) => w.length > 4).replace(/[^\p{L}\p{N}]+/gu, "");
+  next = chat({ shots: { [shot.id]: [{ type: "label", on: word, label: word, target: "the object" }], nope: [{ type: "circle", on: "x", target: "y" }] } });
+  const r = await a.call("POST", "/graphics", { plan, tier: "best" });
+  assert.equal(r.code, 200, JSON.stringify(r.obj));
+  assert.equal(a.calls.at(-1).body.model, "o", "best = the planner's model");
+  assert.equal(r.obj.plan.shots.find((s) => s.id === shot.id).marks[0].x, null, "never placed by the model");
+  await a.call("POST", "/graphics", { plan, tier: "cheap" });
+  assert.equal(a.calls.at(-1).body.model, "t", "cheap = the everyday text model");
+}));

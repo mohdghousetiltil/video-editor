@@ -492,8 +492,49 @@ const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
 const bgRunner = require("./lib/bgrun").createBgRun({ file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, proxyKey: () => PROXY_KEY,
-  notify: (run) => webPush.notify(run.who) });
+  notify: (run) => webPush.notify(run.who, { ...(run.note || {}), url: "/story" }) });
 if (ROLE === "web") bgRunner.resume();
+// phone notification when any finished video is ready, whatever made it: the Story film (also 2.5D), a Short, an enhanced
+// video. Every final render goes through renderSlot.submit, so this one place covers them all (the push itself carries
+// no words; the service worker asks /api/push/note for them).
+const RENDER_NOTE = { stitch: (j) => ["story-" + j.sid, "film", "/story"], short: (j) => ["short-" + j.id, "Short", "/shorts"], enhance: (j) => ["enh-" + j.id, "enhanced video", "/history"] };
+const notifyOnce = new Set();
+const tellDone = (who, key, rec, what, url) => {
+  if (notifyOnce.has(key)) return; notifyOnce.add(key); if (notifyOnce.size > 500) notifyOnce.delete(notifyOnce.values().next().value);
+  const failed = rec && rec.status === "failed", title = String((rec && rec.title) || "").slice(0, 80);
+  webPush.notify(who, failed ? { title: "Your " + what + " could not be finished", body: String(rec.error || "Open VD0 to see why.").slice(0, 120), url } : { title: "Your " + what + " is ready", body: title || "Open VD0 to watch it.", url }).catch((e) => console.error("done notification:", e.message));
+};
+{
+  const submit = renderSlot.submit.bind(renderSlot);
+  renderSlot.submit = (kind, payload, opts) => {
+    const out = submit(kind, payload, opts), mk = RENDER_NOTE[kind], who = space.current();
+    if (mk) Promise.resolve(out).then(() => {
+      const [id, what, url] = mk(payload), rec = history.get(id);
+      if (rec && rec.status !== "running" && rec.status !== "pending") tellDone(who, id, rec, what, url);
+    }).catch(() => {});
+    return out;
+  };
+}
+// a clip made on its own (influencer animation, single clip, UGC, face swap, poses) tells the phone when the provider is done,
+// even if the page was closed; story scenes don't (the finished film does)
+function watchClip(id, who, label) {
+  let n = 0;
+  const t = setInterval(async () => {
+    const job = jobs.get(id); if (!job || ++n > 240) return clearInterval(t);
+    try {
+      let st = job.status;
+      if (!["completed", "failed", "cancelled"].includes(st)) {
+        const j = providers.isExternal(id) ? await providers.poll(id, job) : await (await orFetch(`${API}/videos/${id}`, { headers: orHeaders() })).json().catch(() => ({}));
+        st = j.status;
+      }
+      if (st !== "completed" && st !== "failed") return;
+      clearInterval(t);
+      const rec = history.get(id) || {};
+      tellDone(who, "clip-" + id, { status: st === "failed" ? "failed" : "completed", title: rec.title || label, error: job.error }, "video", "/history");
+    } catch {}
+  }, 20000);
+  t.unref && t.unref();
+}
 const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
 const swapRoutes = require("./routes/faceswap")(ctx);
@@ -618,7 +659,7 @@ async function handleRequest(req, res) {
         ownVoice = capability.route(shot, live, { observed: capability.read(DATA), mode: ["clip", "native", "external"].includes(b.voice_mode) ? b.voice_mode : "auto", narrated: !!b.narrated }).route === "native";
         // keeping the shot's own sound never asks for speech a model can't do in Hindi: the cast voice speaks there
         if (b.voice_mode === "clip" && hing.isHinglish(req) && !hing.hindiSpeech(model)) ownVoice = false;
-        b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost, notes: smart?.notes });
+        b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost, notes: [smart?.notes, typeof b.story_state === "string" ? b.story_state.slice(0, 900) : ""].filter(Boolean).join(" ") });
         if (ownVoice) b.generate_audio = true;
       }
       b.prompt = String(b.prompt).slice(0, 2500);
@@ -812,6 +853,7 @@ async function handleRequest(req, res) {
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
       jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length || (sent.format === "explainer" && sent.format_data?.motion === "still")) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
+      if (feature !== "Story") watchClip(j.id, space.current(), String(b.title || b.prompt || "").slice(0, 80));
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });

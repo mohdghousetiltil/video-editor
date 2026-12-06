@@ -18,6 +18,7 @@ module.exports = function bgrunRoutes({ runner, push, send, readBody }) {
     }
     // the words for the notification the phone just received (the push itself carries none)
     if (p === "/api/push/note" && req.method === "GET") {
+      const n = push.note(who); if (n) return send(res, 200, { title: n.title, body: n.body, url: n.url || "/story", at: n.at }), true;
       const r = runner.latest(who);
       return send(res, 200, r && r.note ? { ...r.note, url: "/story", at: r.endedAt } : { title: "VD0", body: "Your video run has an update.", url: "/story" }), true;
     }

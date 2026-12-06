@@ -174,7 +174,7 @@
     if (f === frame && f.style.display !== 'none') return;
     clearTimeout(waiting); clearTimeout(tidying);
     only(seen, f);
-    f.style.transition = 'none'; f.style.display = 'block';
+    f.style.transition = 'none'; f.style.display = 'block'; f.style.visibility = '';
     if (f !== seen) { f.style.opacity = '0'; f.style.zIndex = ++layer; f.style.pointerEvents = 'none'; } // taps reach the page still on screen
     frame = f; fit(); push();
     if (f === seen) { f.style.opacity = '1'; f.style.pointerEvents = ''; only(f); }
@@ -187,17 +187,21 @@
     } catch (e) {}
   }
   window.__shell.active = function () { return frame.contentWindow; }; // the page on screen
+  // one frame for a page: loaded now, shown when asked (a page opened by a tap and one loaded in the background are the same)
+  function make(k, u) {
+    var f = document.createElement('iframe');
+    f.title = 'VD0'; f.setAttribute('allow', frame.getAttribute('allow')); f.setAttribute('allowfullscreen', '');
+    f.style.cssText = frame.style.cssText; f.className = frame.className; f.id = '';
+    f.addEventListener('load', function () { f.__ready = true; if (f === frame) { remeasure(); push(); reveal(f); } });
+    frames[k] = f; stageEl.appendChild(f); f.src = u.pathname + u.search + u.hash;
+    return f;
+  }
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
     if (u.origin !== location.origin) return false;
     var k = keyOf(u.href), f = frames[k];
-    if (!f) {
-      f = document.createElement('iframe');
-      f.title = 'VD0'; f.setAttribute('allow', frame.getAttribute('allow')); f.setAttribute('allowfullscreen', '');
-      f.style.cssText = frame.style.cssText; f.className = frame.className; f.id = '';
-      f.addEventListener('load', function () { f.__ready = true; if (f === frame) { remeasure(); push(); reveal(f); } });
-      frames[k] = f; stageEl.appendChild(f); f.src = u.pathname + u.search + u.hash;
-    } else {
+    if (!f) f = make(k, u);
+    else {
       var cur = null; try { cur = f.contentWindow.location; } catch (e) {}
       var wantsNew = (opts && opts.reload) || (u.search && cur && u.search !== cur.search);
       if (wantsNew) { f.__ready = false; f.src = u.pathname + u.search + u.hash; }
@@ -206,6 +210,23 @@
     show(f);
     return true;
   };
+  // Every other page is loaded in the background, one at a time, once the first page is up: a tab change is then a swap of
+  // two pages that are already there, not a wait. Hidden (not display:none) so each page measures itself at the real size,
+  // and never on a data-saving connection. A page you open before its turn is simply opened as before.
+  var EARLY = ['/shorts', '/motion', '/influencers', '/single', '/ugc', '/scripts', '/history', '/intelligence', '/settings', '/story?format=2.5d'];
+  function warm() {
+    var c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
+    var i = 0;
+    (function next() {
+      while (i < EARLY.length && frames[keyOf(EARLY[i], 1)]) i++;
+      if (i >= EARLY.length) return;
+      var u = new URL(EARLY[i++], location.href), f = make(keyOf(u.href), u), done = false;
+      f.style.visibility = 'hidden'; f.style.opacity = '0'; f.style.pointerEvents = 'none';
+      function go() { if (done) return; done = true; setTimeout(next, 250); }
+      f.addEventListener('load', go); setTimeout(go, 6000);
+    })();
+  }
+  frame.addEventListener('load', function once() { frame.removeEventListener('load', once); setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 4000 }); else warm(); }, 1500); });
   // /shell?to=/story opens that page (inside this site only)
   var to = new URLSearchParams(location.search).get('to') || '/story';
   if (/^\/(index(\.html)?)?(\?|#|$)/.test(to)) to = '/story' + to.replace(/^\/(index(\.html)?)?/, '');
