@@ -19,6 +19,11 @@
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}}]},"eagerness":"eager"}],"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
 <title>Clipper</title>
 <style>
+  .makego{width:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px 0 18px;font-size:15px}
+  .makego .mk-l{display:inline-flex;align-items:center;gap:10px}
+  .makego .mk-p{display:inline-flex;align-items:center;padding:7px 12px;background:rgba(4,16,28,.82);color:var(--warn);font:700 13px/1 var(--font-hud);letter-spacing:.05em;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px);text-shadow:0 0 10px rgba(255,210,63,.35)}
+  .makego .mk-p b{color:inherit;font:inherit}
+  .makego:disabled .mk-p{opacity:.6}
   :root{--bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff;--acc2:#b39bff;--ok:#34d399;--err:#ff6b6b;--warn:#fbbf24}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
@@ -179,8 +184,7 @@
       </div>
     </div>
 
-    <div class="cost" style="display:flex;justify-content:space-between;padding:10px 12px;border:1px solid var(--line2);margin:0 0 12px"><span class="meta">Cost</span><b id="estCost" style="color:var(--warn)">—</b></div>
-    <button class="btn primary" id="go"><svg class=ic aria-hidden=true><use href=#i-scissors></use></svg> Make Short</button>
+    <button class="btn primary makego" id="go"><span class="mk-l"><svg class=ic aria-hidden=true><use href=#i-scissors></use></svg> Make Short</span><span class="mk-p" title="Estimated cost"><b id="estCost">—</b></span></button>
     <div class="err" id="err"></div>
   </div>
 

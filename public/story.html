@@ -201,7 +201,7 @@
       <div class="cast-info"><b><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Character sheet</b><span class="meta">Keeps faces and clothes the same in every scene.</span><span class="meta" id="castCost"></span>
         <div class="cast-acts"><button class="btn" id="castRedo" type="button"><svg class=ic aria-hidden=true><use href=#i-rotate></use></svg> Redraw sheet</button></div></div>
     </div>
-    <details class="sbox proc" id="boardBox" hidden><summary><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Storyboard <b id="boardN"></b></summary>
+    <details class="sbox proc" id="boardBox" open hidden><summary><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Storyboard <b id="boardN"></b></summary>
       <div class="sb-top"><button class="btn" id="drawBoard" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Draw storyboard</button></div>
       <div class="sb-opts">
         <label class="lockrow" title="Check each scene as a picture before it is animated"><input type="checkbox" id="pictureFirst" checked> <span><b>Picture first</b> <span class="meta">(+$0.02 each)</span></span></label>
@@ -544,8 +544,8 @@ function budgetNote(){
   const on=$('budget').checked; $('budgetNote').classList.toggle('hidden',!on); if(!on) return;
   const v=scenes.reduce((a,s)=>a+dur(s),0), p=scenes.reduce((a,s)=>a+(s.planned||s.seconds),0);
   const t=scenes.reduce((a,s)=>a+price(s),0)+narCost()+lockCost();
-  $('budgetNote').innerHTML=`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg> Budget mode: ${scenes.length} real video clips, ${v} s of generated video (≈ $${t.toFixed(2)} of your $${budgetAmt().toFixed(2)}).`+
-    (v<p?` The story was planned for ${p} s, so clips are shorter than planned: where the narration runs longer than a clip, the clip is slowed down (up to 1.5×) and then holds its last frame. Raise the budget for more motion.`:'');
+  $('budgetNote').innerHTML=`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg> Budget mode: ${v} s of video in ${scenes.length} clips (≈ $${t.toFixed(2)} of $${budgetAmt().toFixed(2)}).`+
+    (v<p?` Planned for ${p} s, so clips are shorter.`:'');
 }
 ['budget','budgetAmt'].forEach(id=>$(id).addEventListener('change',()=>{
   presetNote();
@@ -586,8 +586,8 @@ function presetNote(){
   $('budgetWarn').hidden=!p.budget;
   const bw=$('budgetWarn'); bw.classList.toggle('short',real<secs);
   if(p.budget) bw.innerHTML=real<secs
-    ?`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg><div><b>Only about ${real} s of real video for this ${secs} s story.</b> <span>${S.money(budgetAmt())} buys ${real} s at ${S.money(rate,3)}/s, 480p. Each clip is slowed down (up to 1.5×) and holds its last frame while the narration plays. Raise the budget to about <b>${S.money(secs*rate+lockB+BUDGET_RESERVE)}</b> for full motion.</span></div>`
-    :`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg><div><b>Budget mode:</b> <span>${S.money(budgetAmt())} covers the full ${secs} s at 480p.</span></div>`;
+    ?`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg><div><b>${real} s of real video for a ${secs} s story.</b> <span>Raise the budget to <b>${S.money(secs*rate+lockB+BUDGET_RESERVE)}</b> for full motion.</span></div>`
+    :`<svg class=ic aria-hidden=true><use href=#i-wallet></use></svg><div><b>Budget mode:</b> <span>full ${secs} s covered.</span></div>`;
 }
 ['preset','quickLen','quickLook','lock'].forEach(id=>$(id).addEventListener('change',()=>{ applyPreset(); if(scenes.length){ if($('budget').checked) applyBudget(); render(); } }));
 // saved influencers as the optional main character
