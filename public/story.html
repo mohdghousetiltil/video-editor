@@ -407,7 +407,7 @@ const TRANS={cut:'Cut',fade:'Fade',dissolve:'Dissolve',whip:'Whip pan',zoom:'Zoo
 let processOn=false; // the character sheet and the scenes' process show once something has been confirmed (or already exists)
 function syncProcess(){
   processOn=processOn||scenes.some(s=>s.still)||(typeof jobs!=='undefined'&&jobs.some(j=>j&&(j.id||j.done)));
-  const bb=$('boardBox'); if(bb){ bb.hidden=!processOn; const n=scenes.filter(s=>s.still).length; $('boardN').textContent=n?`· ${n} picture${n>1?'s':''}`:''; }
+  const bb=$('boardBox'); if(bb){ bb.hidden=!processOn||xpOn(); const n=scenes.filter(s=>s.still).length; $('boardN').textContent=n?`· ${n} picture${n>1?'s':''}`:''; }
   const cv=$('castVoices'); if(cv) cv.hidden=!processOn||!hasDialogue();
 }
 function showProcess(){ processOn=true; syncProcess(); }

@@ -15,7 +15,7 @@
   const PAGE = new URLSearchParams(location.search).get('format') === '2.5d';
   let X = blank(), page = null, info = null, busy = false;
   // ideas made by the text model when the dice is tapped (five at a time, kept for the next taps); the ones already shown are not asked for again
-  let ideas = [], shown = [], qLabel = null, planOpen = false, gfxOpen = false;
+  let ideas = [], shown = [], qLabel = null, planOpen = false, gfxOpen = false, planSeen = false;
 
   const api = async (path, body, method = 'POST') => {
     const r = await fetch('/api/explainer' + path, body === undefined && method === 'POST' ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -134,14 +134,14 @@
         <div class="xp-row">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open source</a>` : `<input data-url="${i}" placeholder="paste the page you checked (https://…)" aria-label="Source URL">`}
         <label class="lockrow"><input type="checkbox" data-ok="${i}" ${s.status === 'verified' ? 'checked' : ''}> I checked this</label></div></div>`).join('')}
       </details>
-      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : 'Approve script and plan it'}</button></div></div>`;
+      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : 'Approve'}</button></div></div>`;
     const count = () => { const n = wordsOf($('xpText').value), s = X.opts.seconds; $('xpCount').textContent = `${n} words · aim ${Math.round(s * 2.3)}–${Math.round(s * 2.62)}`; };
     count();
     $('xpText').oninput = () => { d.script = $('xpText').value; if (X.scriptOk) { X.scriptOk = false; X.plan = null; X.approved = false; drawPlan(); } count(); };
     $('xpText').onchange = () => keep();
     box.querySelectorAll('[data-url]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.url]; if (/^https?:\/\//.test(el.value.trim())) { s.url = el.value.trim(); keep(); drawScript(); } else if (el.value) note('A source URL starts with http:// or https://', true); });
     box.querySelectorAll('[data-ok]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.ok]; s.status = el.checked ? 'verified' : (s.url && d.researched ? 'found' : 'needs-checking'); keep(); drawScript(); });
-    $('xpApprove').onclick = (e) => during(e.currentTarget, 'Planning the production…', async () => {
+    $('xpApprove').onclick = (e) => during(e.currentTarget, 'Planning…', async () => {
       const j = await api('/plan', { title: d.title, category: d.category, script: $('xpText').value, tts_model: $('ttsModel').value, ...X.opts });
       X.scriptOk = true; X.plan = j.plan; X.scenes = j.scenes; X.data = j.data; X.approved = false; X.frames = {};
       try { const g = await api('/suggest', { plan: X.plan, sound: X.opts.sound }); if (g.added) X.plan = g.plan; } catch {} // graphics are filled in automatically (free)
@@ -201,18 +201,18 @@
     } catch { return null; }
   }
   function budgetHTML(b) {
-    const v = Math.min(b.max, Math.max(b.min, X.opts.credit || b.rec)), pos = (x) => ((x - b.min) / (b.max - b.min)) * 100;
-    return `<div class="bud xp-bud"><label for="xpBud"><span></span><b id="xpBudV"></b></label>
-      <div class="xp-bud-track"><input type="range" id="xpBud" min="${b.min}" max="${b.max}" step="0.01" value="${v.toFixed(2)}"><i class="xp-dot" style="left:calc(${pos(b.rec).toFixed(2)}% + ${(8 - pos(b.rec) * 0.16).toFixed(1)}px)" title="The Director's best-price pick: ${S.money(b.rec, 2)}"></i></div>
-      <div class="bud-r"><span>${S.money(b.min, 2)} cheapest</span><span>${S.money(b.max, 2)} best quality</span></div>
-      <div id="xpBuy" class="meta"></div></div>`;
+    const v = Math.min(b.max, Math.max(b.min, X.opts.credit || b.rec));
+    return `<div class="cf-slide"><label for="xpBud"><span>Credits to spend</span><output id="xpBudV"></output></label>
+      <input type="range" id="xpBud" min="${b.min}" max="${b.max}" step="0.01" value="${v.toFixed(2)}" aria-label="Credits to spend" title="The Director's best-price pick: ${S.money(b.rec, 2)}">
+      <div class="cf-ends"><span>${S.money(b.min, 2)} · cheapest</span><span>${S.money(b.max, 2)} · best quality</span></div></div>`;
   }
   function wireBudget(b) {
     const r = $('xpBud'); if (!r) return;
     const show = () => {
       const v = +r.value, o = b.c.buy(v - b.pics), cap = Math.max(0.1, v - b.pics - b.c.extra);
-      $('xpBudV').textContent = S.money(v, 2);
-      $('xpBuy').innerHTML = o ? `${b.c.secs} s of video ≈ <b>${S.money(o.video, 2)}</b> · up to <b>${esc(o.name)}</b>, ${o.res}. The Director stays within this.` : 'Too low for this film as it is: the cheapest model does not fit.';
+      $('xpBudV').textContent = S.money(v, 2); if ($('xpTot')) $('xpTot').textContent = S.money(v, 2); if ($('xpUseP')) $('xpUseP').textContent = S.money(v, 2);
+      r.style.setProperty('--p', `${((r.value - r.min) / Math.max(1e-9, r.max - r.min)) * 100}%`);
+      $('xpBuy').textContent = o ? `${o.name}, ${o.res}` : 'Too low: the cheapest model does not fit';
       const t = $('autoBudget'); if (t) t.value = cap.toFixed(2); // the field the Director reads
     };
     r.oninput = show; r.onchange = () => { X.opts.credit = +r.value; keep(); };
@@ -225,11 +225,14 @@
     const framings = info?.framings || {}, moves = info?.moves || [];
     const bud = budgetInfo();
     if (!bud && !drawPlan.again) { drawPlan.again = true; setTimeout(() => { drawPlan.again = false; if (budgetInfo() && $('xpPlan')) drawPlan(); }, 1500); }
-    box.innerHTML = `<div class="dreview"><div class="dr-h"><b>Production plan</b>${noticeBtn('plan', 'About this plan', p.notes)}</div>
-      <div class="dr-s"><span>${p.seconds} s</span><span>${p.shots.length} shots</span><span>${p.takes.length} clips to generate</span><span>${p.worlds.length} locations</span><span>music ${esc(p.music)}</span></div>
+    // the same card as the story page's price confirmation: the total first, one slider, the facts, then the buttons
+    const v0 = bud ? Math.min(bud.max, Math.max(bud.min, X.opts.credit || bud.rec)) : 0;
+    box.innerHTML = `<div class="inline-confirm xp-confirm" role="group" aria-label="Production plan"><h3>Production plan ${noticeBtn('plan', 'About this plan', p.notes)}</h3>
+      ${bud ? `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total" id="xpTot">${S.money(v0, 2)}</b></div>` : ''}
       ${bud ? budgetHTML(bud) : ''}
-      ${missing.length ? `<div class="actions"><button type="button" class="btn" id="xpAll">${icon('image')} Draw all ${missing.length} references (about ${S.money(missing.length * REF_COST)})</button></div>` : ''}
-      <details id="xpPlanBody" ${planOpen ? 'open' : ''}><summary>Characters, locations and shot plan</summary>
+      <dl class="cf-rows"><dt>Length</dt><dd>${p.seconds} s in ${p.takes.length} clips</dd><dt>Shots</dt><dd>${p.shots.length}</dd><dt>Locations</dt><dd>${p.worlds.length}</dd><dt>Music</dt><dd>${esc(p.music)}</dd>${bud ? '<dt>Video</dt><dd id="xpBuy"></dd>' : ''}</dl>
+      <div class="cf-act"><button type="button" class="btn primary" id="xpUse">${icon('clapper')} Approve${bud ? ` · <span id="xpUseP">${S.money(v0, 2)}</span>` : ''}</button>${missing.length ? `<button type="button" class="btn" id="xpAll">${icon('image')} Draw ${missing.length} pictures</button>` : ''}</div></div>
+      <details id="xpPlanBody" class="proc xp-proc" ${planOpen ? 'open' : ''} ${planSeen || entries().some(([, x]) => x.reference) || X.approved ? '' : 'hidden'}><summary>${icon('image')} Characters, locations and shot plan</summary>
       <div class="xp-cards">${entries().map(([kind, x], i) => `<div class="xp-card">
         ${x.reference ? `<a href="/api/cast/${x.reference}" target="_blank" rel="noopener"><img src="/api/cast/${x.reference}" alt="${esc(x.name)} reference"></a>` : '<div class="xp-noimg">no reference yet</div>'}
         <small class="meta">${KIND[kind]}${x.saved ? ' · saved character' : ''}</small><b>${esc(x.name)}</b>
@@ -245,7 +248,7 @@
         <label>Camera<select data-shot="${s.id}" data-k="move">${moves.map((m) => `<option ${m === s.move ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>
         <p class="meta">${s.move !== 'static' && s.why ? 'Why: ' + esc(s.why) + '<br>' : ''}${s.acting ? 'Intention: ' + esc(s.acting.intent) + '<br>' : ''}${s.timeline.map((x) => `${x.from}–${x.to} s ${esc(x.what)}`).join('<br>')}${s.look ? '<br>Look at: ' + esc(s.look) : ''}${s.gesture ? '<br>Gesture: ' + esc(s.gesture.kind + (s.gesture.target ? ' → ' + s.gesture.target : '')) : ''}${s.moves?.length ? '<br>Background: ' + esc(s.moves.join('; ')) : ''}${s.fx ? `<br>${icon('volume')} ${esc(s.fx.name)} at ${s.fx.at} s: ${esc(s.fx.event)}${s.fx.use === false ? ' <b>· left out</b>: ' + esc(s.fx.why) : ''}` : ''}</p></div>`).join('')}</div>`).join('')}</details>
       </details>
-      <div class="actions"><button type="button" class="btn primary" id="xpUse">${icon('clapper')} Approve</button></div></div>`;
+`;
     const at = (i) => entries()[+i];
     if (bud) wireBudget(bud);
     if ($('xpPlanBody')) $('xpPlanBody').ontoggle = (e) => { planOpen = e.target.open; }; // collapsed to start with; stays as you leave it while you edit
@@ -262,7 +265,7 @@
       for (const [i, [kind, x]] of missing.entries()) { note(`Drawing ${i + 1} of ${missing.length}: ${x.name}`); await drawRef(kind, x); }
     });
     box.querySelectorAll('[data-shot]').forEach((el) => el.onchange = () => { const s = p.takes.flatMap((t) => t.shots).find((y) => y.id === el.dataset.shot); s[el.dataset.k] = el.value; if (el.dataset.k === 'move' && el.value !== 'static' && !s.why) s.why = 'chosen by you'; X.approved = false; X.frames = {}; keep(); });
-    $('xpUse').onclick = (e) => during(e.currentTarget, 'Preparing the scenes…', use);
+    $('xpUse').onclick = (e) => { planSeen = true; const body = $('xpPlanBody'); if (body) body.hidden = false; return during(e.currentTarget, 'Preparing the scenes…', use); };
     drawGraphics();
   }
 

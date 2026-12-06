@@ -879,3 +879,5 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
 .inline-confirm .cf-ends{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font:500 11.5px/1.4 var(--font-ui);color:var(--mute)}
 .inline-confirm .cf-slide .sd-note{margin:8px 0 0}
 .inline-confirm .cf-rows{padding:10px 0 2px;border-top:1px solid var(--line2)}
+.inline-confirm.xp-confirm .cf-act{grid-template-columns:1fr}
+.inline-confirm.xp-confirm h3 .xp-note,.inline-confirm.xp-confirm h3 button{margin-left:auto}
