@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawn, execFileSync } = require("child_process");
+const { spawn, spawnSync, execFileSync } = require("child_process");
 const { Readable } = require("stream");
 const clipcheck = require("../lib/clipcheck");
 
@@ -35,7 +35,7 @@ test("clips: normal passes, black and frozen are reported, a broken file fails, 
   assert.deepEqual(short.issues.map((x) => x.code).sort(), ["aspect", "duration", "noaudio", "resolution"], "expectations are judged afresh on kept measurements");
 }));
 
-function studio(root, flags = {}) {
+function studio(root, flags = {}, voice = null) {
   const calls = { net: [], spend: [] };
   const settings = require("../lib/settings")(path.join(root, "data"));
   if (Object.keys(flags).length) settings.set(flags);
@@ -48,7 +48,7 @@ function studio(root, flags = {}) {
   const story = require("../routes/story")({
     STORE: root, DATA: path.join(root, "data"), API: "http://fake", getKey: () => "k", orHeaders: () => ({}), run, settings, renderSlot, FFMPEG: FF,
     orFetch: async (url, o) => { calls.net.push({ url, body: o && o.body }); return { ok: true, status: 200, json: async () => ({ usage: { cost: 0.005 }, choices: [{ message: { content: '{"verdict":"good","summary":"Fine.","scores":{"story":8},"issues":[]}' } }] }) }; },
-    send: (res, code, obj) => Object.assign(res, { code, obj }), readBody: async (req) => req.body, serveMp4() {}, tts: async () => { throw new Error("no voices in this test"); },
+    send: (res, code, obj) => Object.assign(res, { code, obj }), readBody: async (req) => req.body, serveMp4() {}, tts: voice || (async () => { throw new Error("no voices in this test"); }),
     spend: { log: (...a) => calls.spend.push(a), capBlock: async () => null },
     mediaDuration: async (f) => { const m = (await info(f)).match(/Duration: (\d+):(\d+):([\d.]+)/); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0; },
     hasAudio: async (f) => /Audio:/.test(await info(f)), glitchFilter: () => "", ensureVideo: async () => { throw new Error("nothing to download"); },
@@ -93,6 +93,27 @@ test("stitch: with both AI reviews on, one request per film; a new sound mix reu
   assert.equal(first.st.qc.areas.story, "pass"); assert.ok(s.calls.net.every((c) => /chat\/completions/.test(c.url)));
   const again = await s.stitch(["a"], { sound: { music: "chill" } });
   assert.equal(again.st.qc.ai.state, "reused"); assert.equal(s.calls.net.length, 1);
+}));
+
+test("stitch: keeping each shot's own sound uses it, and the cast voice only fills in a silent clip", { skip }, () => temp(async (root) => {
+  const spoken = [];
+  const s = studio(root, {}, async ({ text }) => {
+    spoken.push(text);
+    const f = path.join(root, "v.mp3");
+    spawnSync(FF, ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=500:d=1", f]);
+    return fs.readFileSync(f);
+  });
+  make(s.videos, "quiet.mp4", LIFE);
+  make(s.videos, "plain.mp4", LIFE.replace("#203040", "#304020"));
+  const muxed = spawnSync(FF, ["-v", "error", "-y", "-i", path.join(s.videos, "plain.mp4"), "-f", "lavfi", "-i", "sine=f=300:d=8", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", path.join(s.videos, "talks.mp4")]);
+  assert.equal(muxed.status, 0, String(muxed.stderr));
+  const r = await s.stitch(["talks", "quiet"], { keepSound: true, sound: { ambience: "rain" }, dialogue: { model: "m", voices: { A: "x" }, lines: [[{ who: "A", text: "Hello there." }], [{ who: "A", text: "Goodbye now." }]] } });
+  assert.equal(r.st.status, "completed", r.st.error);
+  assert.deepEqual(r.st.timeline.map((c) => c.source), ["model", "cast voice"]);
+  assert.deepEqual(spoken, ["Goodbye now."], "no voice is bought for a shot that has its own sound");
+  assert.equal(s.calls.net.length, 0, "keeping the sound costs no listening call");
+  assert.ok(r.st.warnings.some((w) => /Shot 2[\s\S]*without sound[\s\S]*Remake/.test(w)), r.st.warnings.join(" | "));
+  assert.ok(!fs.existsSync(path.join(r.dir, "amb-rain.m4a")), "no second ambience under kept sound");
 }));
 
 test("score: measured problems cost points by how bad and how widespread; notes and AI opinions cost nothing", () => {

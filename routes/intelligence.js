@@ -1,8 +1,8 @@
-// HTTP for the Intelligence page and the per-shot feedback. Everything here reads or writes the local memory only:
-// no request to any provider, nothing that costs money, nothing that starts a generation.
+// HTTP for the Intelligence page and the per-shot feedback. Everything here reads or writes the local memory only,
+// except POST judge: the owner's confirmed, paid request to the AI judge. Nothing here starts a generation.
 const registry = require("../lib/intelligence/model-capabilities");
 
-module.exports = function intelligenceRoutes({ intel, send, readBody, liveModels, isGuest }) {
+module.exports = function intelligenceRoutes({ intel, judge, send, readBody, liveModels, isGuest }) {
   return async (req, res, url) => {
     if (!url.pathname.startsWith("/api/intel/")) return false;
     const done = (code, body) => { send(res, code, body); return true; };
@@ -10,9 +10,16 @@ module.exports = function intelligenceRoutes({ intel, send, readBody, liveModels
     try {
       if (req.method === "GET" && p === "summary") return done(200, intel.summary());
       if (req.method === "GET" && p === "lessons") { const b = intel.rules(); return done(200, { lessons: intel.lessons(), version: b.version, history: b.history.map(({ version, t, action, lessonId, active }) => ({ version, t, action, lessonId, rules: active.length })).reverse() }); }
-      if (req.method === "GET" && p === "experiences") return done(200, { items: intel.experiences({ outcome: q.get("outcome") || undefined, model: q.get("model") || undefined, task: q.get("task") || undefined, limit: Number(q.get("limit")) || 100 }) });
+      if (req.method === "GET" && p === "experiences") return done(200, { items: intel.experiences({ outcome: q.get("outcome") || undefined, model: q.get("model") || undefined, task: q.get("task") || undefined, kind: q.get("kind") === "all" ? undefined : q.get("kind") || "shots", limit: Number(q.get("limit")) || 100 }) });
       if (req.method === "GET" && p === "successes") return done(200, { items: intel.successes({ q: q.get("q"), model: q.get("model") || undefined, task: q.get("task") || undefined }) });
       if (req.method === "GET" && p === "models") return done(200, { models: registry.registry(await liveModels()) });
+      if (req.method === "GET" && p === "analytics") return done(200, intel.insights());
+      const by = q.get("by") === "template" ? "template" : "prompt";
+      if (req.method === "GET" && p === "prompts") return done(200, { by, items: intel.versions({ by, model: q.get("model") || undefined, category: q.get("category") || undefined, limit: Number(q.get("limit")) || 100 }) });
+      if (req.method === "GET" && p === "compare") return done(200, intel.compare(q.get("a"), q.get("b"), by));
+      if (req.method === "GET" && p === "profile") return done(200, intel.profile(String(q.get("model") || "")));
+      // what the AI judge would send and cost; reading it spends nothing
+      if (req.method === "GET" && p === "judge") return isGuest() ? done(403, { error: "Only the owner can use the AI judge.", guest: true }) : done(200, await judge.plan());
       let m;
       if (req.method === "GET" && (m = p.match(/^shot\/([\w-]+)$/))) {
         const x = intel.get(m[1]);
@@ -25,8 +32,13 @@ module.exports = function intelligenceRoutes({ intel, send, readBody, liveModels
       if (isGuest()) return done(403, { error: "Only the owner can change what the app has learnt.", guest: true });
       if (p === "lessons") { intel.decide(String(b.id || ""), String(b.action || "")); return done(200, { version: intel.rules().version }); }
       if (p === "rollback") { intel.rollback(b.version); return done(200, { version: intel.rules().version }); }
+      // one shot per request, and only with the cost the user accepted
+      if (p === "judge") {
+        if (b.confirm !== true || !(Number(b.maxCost) >= 0)) return done(400, { error: "Confirm the estimated cost first." });
+        return done(200, await judge.judgeShot(String(b.id || ""), { maxCost: Number(b.maxCost) }));
+      }
       if (p === "clear") return done(200, { changed: intel.clear(String(b.mode || "")) });
       return done(404, { error: "Not found." });
-    } catch (e) { return done(e.status || 500, { error: e.message }); }
+    } catch (e) { return done(e.status || 500, { error: e.message, ...(e.cap ? { cap: true } : {}) }); }
   };
 };

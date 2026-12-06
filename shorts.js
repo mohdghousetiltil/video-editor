@@ -16,6 +16,7 @@ const { VOICES } = require("./lib/voices"); // narrator voices
 
 const { MOOD_EXPR, MOODS, renderMood } = require("./lib/music");
 const hing = require("./lib/hinglish"); // Hinglish mode
+const space = require("./lib/space");
 const { cameoPrompt, cameoTalkPrompt } = require("./lib/identity-prompt");
 
 // Influencer cameo (Pictures -> explainer): a saved influencer is drawn into up to CAMEO_MAX of the pictures.
@@ -47,9 +48,17 @@ function pictureShots(slides, X) {
 }
 
 module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, serveMp4, tts, logSpend = () => {}, orFetch = fetch, renderSlot = null, getModel = () => null, serveThumb, history = null,
-  readInf = () => [], imgFile = () => undefined, viewFile = () => undefined, getImageModel = () => "meta/muse-image" }) {
+  readInf = () => [], imgFile = () => undefined, viewFile = () => undefined, getImageModel = () => "meta/muse-image", remember = () => {} }) {
   if (!renderSlot || !renderSlot.submit) renderSlot = require("./lib/render").createRenderer({ slots: 99 }); // stand-alone use: no limit
   const hist = (id, rec) => { try { history && history.put("short-" + id, { kind: "short", url: `/api/shorts/${id}/short.mp4`, thumb: `/api/shorts/${id}/thumb.jpg`, ...rec }); } catch {} };
+  // what was really made, for the Intelligence records (kept apart from video shots); never fails a render
+  const learn = (job, rec) => { try { remember(job.who || "owner", { provider: "openrouter", run: String(job.createdAt || ""), ...rec }); } catch {} };
+  const learnShort = (id, job, opts, meta) => learn(job, { id: "short-" + id, jobId: "short-" + id, kind: "clipper", task: "clipper", feature: opts.images ? "Clipper pictures" : "Clipper", model: modelNow(),
+    idea: opts.hint || opts.title || "", duration: meta?.length ?? null, resolution: meta ? "1080x1920" : null, aspect: "9:16",
+    settings: { ...Object.fromEntries(["framing", "captions", "capStyle", "music", "safe", "fit", "narration", "voice", "len", "look", "orig", "lang", "sfx"].filter((k) => opts[k] !== undefined && opts[k] !== "").map((k) => [k, opts[k]])),
+      ...(opts.images ? { pictures: opts.images.length, cameo: opts.cameo ? { name: opts.cameo.name, asked: opts.cameo.count ?? null, imageModel: getImageModel(), videoModel: CAMEO_VIDEO.model } : null } : {}) },
+    result: { status: job.status === "done" ? "completed" : "failed", error: job.error || null, cost: meta ? meta.cost : (job.cost || 0) + (job.cameoCost || 0) } });
+  const learnCameo = (job, dir, out, rec, result) => learn(job, { id: `short-${path.basename(dir)}-${out}`, ...rec, aspect: "9:16", result });
   const DIR = path.join(STORE, "work", "shorts");
   // video-understanding model: Settings page choice, else SHORTS_MODEL, else Gemini Flash Lite
   const modelNow = () => getModel() || process.env.SHORTS_MODEL || "google/gemini-3.5-flash-lite";
@@ -377,7 +386,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
   // ---------- the pipeline ----------
   async function runShort(id, opts) {
     const job = jobs.get(id), dir = dirOf(id);
-    job.lang = opts.lang || ""; // Hinglish mode: every question to the AI carries the Hinglish rule
+    job.lang = opts.lang || ""; job.who = opts.who; // Hinglish mode: every question to the AI carries the Hinglish rule
     let [min, max] = opts.len === "30-60" ? [30, 60] : [15, 30];
     try {
       setStep(job, 0, 1);
@@ -710,6 +719,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       logSpend("Shorts", (job.cost || 0) - (job.ttsCost || 0), modelNow(), "short-" + id); // voice is logged by tts() itself
       const keepSrc = job.status === "failed" && fs.existsSync(path.join(dir, "plan.json"));
       for (const f of fs.readdirSync(dir)) if (!(keepSrc && /^src\./.test(f)) && /^(src\.|proxy\.mp4|part\d+\.mp4|win\d+\.mp4|wins\.txt|beat\d+\.mp4|beats\.txt|reel\.mp4|cut\.mp4|cap\.mp4|vo\d+\.mp3|cookies\.txt|.*\.part$)/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
+      learnShort(id, job, opts, job.status === "done" ? readMeta(id) : null);
       setTimeout(() => jobs.delete(id), 60 * 60 * 1000);
     }
   }
@@ -752,7 +762,9 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
   // Each one is logged as spent the moment it comes back, under the image model.
   async function drawCameo(job, dir, cameo, subject, narration, out, act = "", beat = "point") {
     const url = (f) => `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,${fs.readFileSync(path.join(dir, f)).toString("base64")}`;
-    const model = getImageModel(), prompt = cameoPrompt({ refs: cameo.refs.length, desc: cameo.desc, narration, act, beat });
+    const model = getImageModel(), prompt = cameoPrompt({ refs: cameo.refs.length, desc: cameo.desc, narration, act, beat }), t0 = Date.now();
+    const seen = (result) => learnCameo(job, dir, out, { kind: "still", task: "still", feature: "Clipper cameo picture", model, prompt, refImages: cameo.refs.length + 1, latencyMs: Date.now() - t0 }, result);
+    try {
     const r = await orFetch(`${API}/images`, {
       method: "POST", headers: { Authorization: `Bearer ${getKey()}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(180000),
       body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: "9:16", input_references: [...cameo.refs, subject].map((f) => ({ type: "image_url", image_url: { url: url(f) } })) }),
@@ -766,7 +778,9 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
     if (!d?.b64_json) throw new Error("the image model returned no picture");
     const file = `${out}.${/png/.test(d.media_type || "") ? "png" : /webp/.test(d.media_type || "") ? "webp" : "jpg"}`;
     fs.writeFileSync(path.join(dir, file), Buffer.from(d.b64_json, "base64"));
+    seen({ status: "completed", cost: Number.isFinite(j.usage?.cost) ? j.usage.cost : undefined });
     return file;
+    } catch (e) { seen({ status: "failed", error: e.message }); throw e; }
   }
 
   // One talking clip: the cameo picture as the first frame, the person explaining the line to camera. Logged as spent
@@ -774,9 +788,12 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
   async function animateCameo(job, dir, still, narration, desc, secs, out, act = "", beat = "point") {
     const H = { Authorization: `Bearer ${getKey()}`, "Content-Type": "application/json" };
     const mime = "image/" + path.extname(still).slice(1).replace("jpg", "jpeg");
+    const prompt = cameoTalkPrompt({ desc, narration, act, beat }), t0 = Date.now();
+    const seen = (result) => learnCameo(job, dir, out, { kind: "video", task: "talking", feature: "Clipper cameo clip", model: CAMEO_VIDEO.model, prompt, duration: secs, resolution: CAMEO_VIDEO.res, startFrame: true, latencyMs: Date.now() - t0, estimate: secs * CAMEO_VIDEO.perSec }, result);
+    try {
     const r = await orFetch(`${API}/videos`, {
       method: "POST", headers: H, signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({ model: CAMEO_VIDEO.model, prompt: cameoTalkPrompt({ desc, narration, act, beat }), duration: secs, resolution: CAMEO_VIDEO.res, aspect_ratio: "9:16", generate_audio: false,
+      body: JSON.stringify({ model: CAMEO_VIDEO.model, prompt, duration: secs, resolution: CAMEO_VIDEO.res, aspect_ratio: "9:16", generate_audio: false,
         frame_images: [{ type: "image_url", image_url: { url: `data:${mime};base64,` + fs.readFileSync(path.join(dir, still)).toString("base64") }, frame_type: "first_frame" }] }),
     }, { safe: false });
     let j = await r.json().catch(() => ({}));
@@ -795,12 +812,15 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
     const d = await orFetch(`${API}/videos/${vid}/content?index=0`, { headers: { Authorization: `Bearer ${getKey()}` }, signal: AbortSignal.timeout(120000) });
     if (!d.ok) throw new Error(`couldn't download the clip (${d.status})`);
     fs.writeFileSync(path.join(dir, `${out}.mp4`), Buffer.from(await d.arrayBuffer()));
+    // the provider's own figure; without one the cost is an estimate and is marked so
+    seen({ status: "completed", cost: Number(j.usage?.cost) || undefined });
     return `${out}.mp4`;
+    } catch (e) { seen({ status: "failed", error: e.message }); throw e; }
   }
 
   async function runPictures(id, opts) {
     const job = jobs.get(id), dir = dirOf(id);
-    job.lang = opts.lang || "";
+    job.lang = opts.lang || ""; job.who = opts.who;
     const W = 1080, H = 1920, X = 0.35; // X = crossfade length
     try {
       const files = opts.images.map((_, i) => path.join(dir, `pic${i}.jpg`));
@@ -942,6 +962,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
     } finally {
       logSpend("Shorts", (job.cost || 0) - (job.ttsCost || 0), modelNow(), "short-" + id);
       for (const f of fs.readdirSync(dir)) if (/^(s\d+\.mp4|slide\d+\.png|vo\d+\.mp3|vt\d+\.wav|voice\.wav|sfx-.*\.wav|music-.*\.m4a|cameoref\d+\.(jpg|png|webp)|cameo\d+\.(jpg|png|webp)|cameovid\d+(-ls(-in)?)?\.(mp4|wav))$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
+      learnShort(id, job, opts, job.status === "done" ? readMeta(id) : null);
       setTimeout(() => jobs.delete(id), 60 * 60 * 1000).unref?.(); // (never keeps the process alive by itself)
     }
   }
@@ -965,7 +986,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
     job.step = ahead ? `Waiting for ${ahead} other video${ahead > 1 ? "s" : ""} to finish rendering` : "Starting"; // another Short or Story is rendering
     saveMeta(id, { id, status: "running", createdAt: job.createdAt, source: { title: opts.title || "", link: opts.link || null } });
     hist(id, { status: "running", title: opts.title || opts.link || "Short", t: job.createdAt, ...(opts.link ? { retry: { endpoint: "/api/shorts", body: { ...opts, url: opts.link, link: undefined, file: undefined } } } : {}) });
-    renderSlot.submit("short", { id, opts: { ...opts, file: opts.file ? path.basename(opts.file) : opts.file } });
+    renderSlot.submit("short", { id, opts: { ...opts, who: space.current(), file: opts.file ? path.basename(opts.file) : opts.file } });
   };
   // Shorts render through lib/render.js: in this process, or on a render worker that gets the Short's folder, the
   // chosen music track and the settings, and sends the folder back. The source file is always in the Short's folder.
@@ -1081,7 +1102,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       job.step = ahead ? `Waiting for ${ahead} other video${ahead > 1 ? "s" : ""} to finish rendering` : "Starting";
       saveMeta(id, { id, status: "running", kind: "pictures", createdAt: job.createdAt, source: { title: opts.title || "Pictures" } });
       hist(id, { status: "running", title: opts.title || "Picture explainer", t: job.createdAt });
-      renderSlot.submit("pictures", { id, opts });
+      renderSlot.submit("pictures", { id, opts: { ...opts, who: space.current() } });
       return send(res, 200, { id }), true;
     }
     if (req.method === "POST" && url.pathname === "/api/shorts/check") {

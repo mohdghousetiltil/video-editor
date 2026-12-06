@@ -13,6 +13,9 @@ const screenplay = require("../lib/screenplay"); // characters, their lines and 
 const shots = require("../lib/shots"); // scenes into shots, blocking, performance
 const continuity = require("../lib/intelligence/continuity");
 const voicefinish = require("../lib/voicefinish");
+const explainer = require("../lib/formats/explainer-edit"); // the 2.5D Story Explainer's edit
+const explainerSound = require("../lib/formats/explainer-sound"); // and its own audio policy
+const FONT = path.join(__dirname, "..", "fonts", "Anton-Regular.ttf");
 const capability = require("../lib/capability"); // what each model can do, and what we have measured
 const { MOODS } = require("../lib/music");
 const hing = require("../lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
@@ -60,12 +63,15 @@ module.exports = function storyRoutes(ctx) {
   const readStories = () => { try { return JSON.parse(fs.readFileSync(STORIES(), "utf8")); } catch { return []; } };
   const writeStories = (a) => { fs.mkdirSync(space.dirFor(DATA), { recursive: true }); fs.writeFileSync(STORIES(), JSON.stringify(a.slice(0, 40))); };
 
-  const imageCall = async (body) => {
-    const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(body) }, { safe: false });
+  const imageCall = async (body, feature) => {
+    const t0 = Date.now(), learn = (more) => ctx.intelStill && ctx.intelStill(feature, body, { ...more, latencyMs: Date.now() - t0 });
+    let r;
+    try { r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(body) }, { safe: false }); }
+    catch (e) { learn({ status: "failed", error: e.message }); throw e; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error?.message || `Image failed (${r.status})`), { status: r.status });
-    const d = j.data?.[0];
-    if (!d?.b64_json) throw new Error("The image model returned no picture.");
+    const d = j.data?.[0], error = !r.ok ? j.error?.message || `Image failed (${r.status})` : !d?.b64_json ? "The image model returned no picture." : null;
+    learn({ ...(error ? { status: "failed", error } : {}), cost: j.usage?.cost });
+    if (error) throw Object.assign(new Error(error), r.ok ? {} : { status: r.status });
     return { d, cost: j.usage?.cost || 0 };
   };
   const castFile = (id) => /^[a-f0-9]{16}$/.test(id || "") && ["png", "jpg", "webp"].map((e) => path.join(CAST, `${id}.${e}`)).find((f) => fs.existsSync(f));
@@ -78,7 +84,7 @@ module.exports = function storyRoutes(ctx) {
     stitches.set(sid, st);
     st.status = "failed"; st.error = String(e.message || e).slice(-500); saveStatus(sid, st); stitchHist(sid, { status: "failed", error: st.error, qc: st.qc });
   };
-  async function runStitch({ sid, b, lang, clipCost }, { attempt = 1 } = {}) {
+  async function runStitch({ sid, b, lang, clipCost, who }, { attempt = 1 } = {}) {
     // budget mode (extend): clips shorter than their narration are slowed down (up to 1.5x) and then hold their last
     // frame, instead of cutting the narration off
     const ids = b.ids, dir = path.join(WORK, sid), extend = !!b.extend;
@@ -87,13 +93,18 @@ module.exports = function storyRoutes(ctx) {
     const hist = (rec) => stitchHist(sid, rec);
     const step = (s) => { st.step = s; saveStatus(sid, st); };
     try {
-      const [W, H] = b.aspect === "16:9" ? [1280, 720] : b.aspect === "1:1" ? [720, 720] : [720, 1280];
-      const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,format=yuv420p`;
+      const xp = explainer.read(b.explainer, ids.length); // a production format with its own size, frame rate and edit
+      const [W, H] = xp ? [xp.width, xp.height] : b.aspect === "16:9" ? [1280, 720] : b.aspect === "1:1" ? [720, 720] : [720, 1280];
+      const RATE = xp ? xp.fps : stitch.FPS, shaped = [], nativeFps = [];
+      const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease${xp ? ":flags=lanczos" : ""},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${RATE},format=yuv420p`;
       const enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2"];
       let list = "", t = 0;
       const starts = [], durs = []; // where each scene starts in the final video and how long it is (for sound effects and the edit)
       const voiced = []; // scenes with a narration line (voice<i>.m4a), laid on the merged timeline after the merge
       const said = []; // per shot: when each spoken part is heard, relative to the shot (the cue sheet)
+      // "Keep each shot's own sound": speaking shots are heard as the video model made them; the cast voice only fills
+      // in for a clip that came silent
+      const keepSound = b.keepSound === true, kept = new Set(), LEVEL = "loudnorm=I=-16:TP=-1.5:LRA=11,";
       // what quality checking asks of a paid model for this film: the requests made now, and answers reused from before
       const paid = [], reused = [];
       // one call to the vision model (it also hears audio and watches video): checks a clip's own voices, reviews the film
@@ -135,7 +146,7 @@ module.exports = function storyRoutes(ctx) {
       const meta = (k) => (Array.isArray(b.meta) && b.meta[k]) || {};
       const checked = [], rows = [], darkShots = [], unreadable = [];
       // shots that are quiet on purpose are not marked down for little movement
-      const still = ids.map((_, i) => clipcheck.STILL_SHOTS.includes(meta(i).shot) || !!meta(i).speaking || !!(dlg && dlg.lines[i] && dlg.lines[i].length));
+      const still = ids.map((_, i) => (!!xp && xp.takes[i].every((s) => s.move === "static" && !s.action.length)) || clipcheck.STILL_SHOTS.includes(meta(i).shot) || !!meta(i).speaking || !!(dlg && dlg.lines[i] && dlg.lines[i].length));
       for (let i = 0; i < ids.length; i++) {
         step(`Downloading clip ${i + 1}/${ids.length}`);
         const cached = path.join(WORK, "videos", ids[i] + ".mp4");
@@ -146,6 +157,7 @@ module.exports = function storyRoutes(ctx) {
         step(`Checking clip ${i + 1}/${ids.length}`);
         const src = await stitch.checkFinal(path.join(dir, `raw${i}.mp4`), { FFMPEG: ctx.FFMPEG });
         if (!src.info.frames) unreadable.push(i);
+        nativeFps[i] = src.info.fps || null;
         if (src.problems.some((p) => /black picture/.test(p))) darkShots.push(i);
         if (technical) {
           const made = ctx.history?.get(ids[i]) || {};
@@ -167,23 +179,29 @@ module.exports = function storyRoutes(ctx) {
         const line = speech.map((x) => x.text).join(" ");
         step(`Preparing clip ${i + 1}/${ids.length}`);
         const audio = await hasAudio(path.join(dir, `raw${i}.mp4`));
-        let args, own = false; // own: this shot keeps the voices the video model made
-        if (hasLines && Array.isArray(b.native) && b.native[i] && !(nar && String(nar.lines[i] || "").trim())) {
+        let args, own = false, scene = null; // own: this shot keeps the voices the video model made; scene: a format's timing
+        if (hasLines && (keepSound || (Array.isArray(b.native) && b.native[i])) && !(nar && String(nar.lines[i] || "").trim())) {
           const who = [...new Set(dlg.lines[i].map((l) => l.who))].join(" and ");
           try {
             if (!audio) throw new Error("the clip came without sound");
-            step(`Listening to ${who} in shot ${i + 1}`);
-            const r = await listen(i, dlg.lines[i]);
-            const model = ctx.history?.get(ids[i])?.model;
-            if (model) capability.record(DATA, model, r.ok, ids[i]);
-            if (!r.ok) throw new Error(`only ${Math.round(r.share * 100)}% of the words were heard`);
+            if (keepSound) { // free: only that there is something to hear
+              const m = checked[i] || await clipcheck.measureCached(path.join(dir, `raw${i}.mp4`), { FFMPEG: ctx.FFMPEG, cacheDir: QC });
+              if (m.mean != null && m.mean < clipcheck.LIMITS.silentDb) throw new Error("the clip's sound track is silent");
+              kept.add(i);
+            } else {
+              step(`Listening to ${who} in shot ${i + 1}`);
+              const r = await listen(i, dlg.lines[i]);
+              const model = ctx.history?.get(ids[i])?.model;
+              if (model) capability.record(DATA, model, r.ok, ids[i]);
+              if (!r.ok) throw new Error(`only ${Math.round(r.share * 100)}% of the words were heard`);
+            }
             own = true;
-          } catch (e) { st.warnings.push(`Shot ${i + 1}: the model's own voice for ${who} was not used (${e.message.slice(0, 100)}); the cast voice replaces it. No new video was made.`); }
+          } catch (e) { st.warnings.push(`Shot ${i + 1}: the model's own voice for ${who} was not used (${e.message.slice(0, 100)}); the cast voice replaces it. ${keepSound ? "Remake that shot to get its own sound. " : ""}No new video was made.`); }
         }
         if (own) {
           const vd = await mediaDuration(path.join(dir, `raw${i}.mp4`)), ds = vd.toFixed(3);
           args = ["-y", "-i", `raw${i}.mp4`, "-filter_complex", `[0:v]${vf}[v];anullsrc=r=44100:cl=stereo,atrim=0:${ds}[a]`, "-map", "[v]", "-map", "[a]", "-t", ds, ...enc, `n${i}.mp4`];
-          await run(["-y", "-i", `raw${i}.mp4`, "-vn", "-af", `aresample=44100,atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
+          await run(["-y", "-i", `raw${i}.mp4`, "-vn", "-af", `${keepSound ? LEVEL : ""}aresample=44100,atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
           voiced.push(i);
           said[i] = dlg.lines[i].map((l, k) => ({ who: l.who, kind: "dialogue", text: l.text, source: "model", start: (vd * k) / dlg.lines[i].length, end: (vd * (k + 1)) / dlg.lines[i].length }));
         } else if (line) {
@@ -215,7 +233,7 @@ module.exports = function storyRoutes(ctx) {
           // 2. the clip is slowed a little (at most 1.3x, 1.5x in budget mode),
           // 3. only then does the last frame hold for the rest.
           // Plus a short breath after the line so scenes don't run into each other.
-          const plan = fitScene(vd, ad, extend);
+          const plan = xp ? explainer.fit(xp.takes[i], vd, ad, { fitScene, last: i === ids.length - 1 }) : fitScene(vd, ad, extend);
           const D = plan.D, ds = D.toFixed(3);
           // the cue sheet: where each part of the speech falls in this shot (narration and dialogue stay told apart)
           let off = hasLines ? 0.15 : 0.06; const cue = [];
@@ -227,13 +245,15 @@ module.exports = function storyRoutes(ctx) {
             off += len + 0.3;
           }
           said[i] = cue;
+          scene = { ...plan, speech: cue.length ? [cue[0].start, cue[cue.length - 1].end] : null };
           let v = "[0:v]";
           if (plan.slow > 1.001) v += `setpts=${plan.slow.toFixed(3)}*PTS,`;
           v += vf;
           if (plan.hold > 0.01) { // the last frame holds with a slow push-in, so it never looks frozen
             const t0 = (vd * plan.slow).toFixed(3), hd = Math.max(0.5, plan.hold).toFixed(3);
-            v += `,tpad=stop_mode=clone:stop_duration=${(plan.hold + 0.1).toFixed(3)}` +
-              `,zoompan=z='if(gt(it,${t0}),1+0.06*min(1,(it-${t0})/${hd}),1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=24`;
+            v += `,tpad=stop_mode=clone:stop_duration=${(plan.hold + 0.1).toFixed(3)}`;
+            // (a format with its own camera plan holds still instead: no move that nobody planned)
+            if (!xp) v += `,zoompan=z='if(gt(it,${t0}),1+0.06*min(1,(it-${t0})/${hd}),1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=${RATE}`;
           }
           v += "[v]";
           // every pad has a fixed length (an endless apad never stops on the server's older ffmpeg 5.1) and so does
@@ -243,7 +263,7 @@ module.exports = function storyRoutes(ctx) {
           // After the clips are merged, the lines are laid on the merged timeline as one narration track (see below).
           const fc = `${v};anullsrc=r=44100:cl=stereo,atrim=0:${ds}[a]`;
           args = ["-y", "-i", `raw${i}.mp4`, "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", ds, ...enc, `n${i}.mp4`];
-          await run(["-y", "-i", `nar${i}.mp3`, "-af", `${plan.tempo > 1.001 ? `atempo=${plan.tempo.toFixed(3)},` : ""}atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
+          await run(["-y", "-i", `nar${i}.mp3`, "-af", `${plan.tempo > 1.001 ? `atempo=${plan.tempo.toFixed(3)},` : ""}${keepSound && hasLines ? LEVEL + "aresample=44100," : ""}atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
           voiced.push(i);
         } else {
           // a scene without narration keeps its own sound (quieter when the story is narrated)
@@ -255,6 +275,11 @@ module.exports = function storyRoutes(ctx) {
             })();
         }
         await run(args, dir);
+        if (xp) { // the clip is cut into its shots and captioned; its own sound is left out unless the user chose it
+          const t = scene || explainer.fit(xp.takes[i], await mediaDuration(path.join(dir, `raw${i}.mp4`)), 0, { fitScene, last: i === ids.length - 1 });
+          step(`Cutting clip ${i + 1}/${ids.length} into shots`);
+          shaped[i] = await explainer.shape(xp, i, { run, dir, FFMPEG: ctx.FFMPEG, D: t.D, slow: t.slow, hold: t.hold, tempo: t.tempo, speech: t.speech || null, line: nar ? nar.lines[i] : undefined, fonts: FONT, clipAudio: audio });
+        }
         list += `file 'n${i}.mp4'\n`;
         const di = (await mediaDuration(path.join(dir, `n${i}.mp4`))) || 0;
         starts.push(t); durs.push(di); t += di;
@@ -278,17 +303,17 @@ module.exports = function storyRoutes(ctx) {
       }
       const cuts = frames.map(() => "cut");
       // a clip that is black in places is still used (the report says so), so the finished film may be black there
-      const allowed = (plan) => stitch.mergeWindows([...stitch.allowedBlack(plan), ...darkShots.map((i) => [plan.at[i] - 0.1, plan.at[i] + frames[i] / stitch.FPS + 0.1])]);
+      const allowed = (plan) => stitch.mergeWindows([...stitch.allowedBlack(plan), ...darkShots.map((i) => [plan.at[i] - 0.1, plan.at[i] + frames[i] / RATE + 0.1])]);
       // one render of the whole film; `safe` = plain cuts and no titles (the repair if the edited render fails its check)
       const join = async (safe) => {
-        const plan = stitch.planJoin(frames, safe ? cuts : trans);
+        const plan = stitch.planJoin(frames, safe ? cuts : trans, RATE);
         let extra = "";
         // titles and captions: Anton, fading in with a small rise, out before the next cut; text goes through files (no escaping)
         if (!safe && texts.some(Boolean)) fs.copyFileSync(path.join(__dirname, "..", "fonts", "Anton-Regular.ttf"), path.join(dir, "font.ttf"));
         if (!safe) texts.forEach((x, i) => {
           if (!x) return;
           fs.writeFileSync(path.join(dir, `txt${i}.txt`), x.text);
-          const title = x.style === "title", S = plan.at[i] + (title ? 0.15 : 0.35), E = plan.at[i] + Math.max(0.8, Math.min(frames[i] / stitch.FPS - 0.25, title ? 2.4 : 1.9));
+          const title = x.style === "title", S = plan.at[i] + (title ? 0.15 : 0.35), E = plan.at[i] + Math.max(0.8, Math.min(frames[i] / RATE - 0.25, title ? 2.4 : 1.9));
           const size = Math.round(Math.min(W * (title ? 0.12 : 0.075), (W * (title ? 1.5 : 1.25)) / Math.max(6, x.text.length)));
           const alpha = `if(lt(t,${S.toFixed(2)}),0,if(lt(t,${(S + 0.25).toFixed(2)}),(t-${S.toFixed(2)})/0.25,if(gt(t,${(E - 0.25).toFixed(2)}),max(0,(${E.toFixed(2)}-t)/0.25),1)))`;
           const rise = `14*max(0,1-(t-${S.toFixed(2)})/0.35)`;
@@ -329,7 +354,8 @@ module.exports = function storyRoutes(ctx) {
         const rubber = await run(["-v", "error", "-f", "lavfi", "-i", "anullsrc=d=0.1", "-af", "rubberband=pitch=1.05", "-f", "null", "-"], dir).then(() => true, () => false);
         const roomy = await run(["-v", "error", "-f", "lavfi", "-i", "sine=d=0.3", "-af", voicefinish.room("p"), "-f", "null", "-"], dir).then(() => true, () => false);
         voiced.forEach((i, k) => {
-          const fx = voicefinish.shotFilter({ roomy, lines: dlg && Array.isArray(dlg.lines[i]) ? dlg.lines[i] : [], narrated: !!(nar && String(nar.lines[i] || "").trim()),
+          // a shot's own soundtrack is left as it is: the voice finish is for the added cast voices
+          const fx = kept.has(i) ? "" : voicefinish.shotFilter({ roomy, lines: dlg && Array.isArray(dlg.lines[i]) ? dlg.lines[i] : [], narrated: !!(nar && String(nar.lines[i] || "").trim()),
             tag: k, finish: b.voiceFinish !== false, pitch: (b.pitch && typeof b.pitch === "object" && b.pitch) || {}, rubber });
           ins.push("-i", `voice${i}.m4a`);
           parts.push(`[${k}:a]${fx ? fx + "," : ""}aformat=sample_rates=48000:channel_layouts=stereo,adelay=${Math.round(at[i] * 1000)}:all=1[n${k}]`);
@@ -346,11 +372,19 @@ module.exports = function storyRoutes(ctx) {
       }
       // 3. effects across the timeline, music + ambience ducked under the narration, fades, and the loudness master
       step(snd ? "Adding sound effects, music and the final mix" : "Mixing and mastering the sound");
-      const cues = snd ? orch.cueTimes(Array.isArray(snd.sfx) ? snd.sfx : [], at, durs) : [];
+      // a format with its own timeline has its own audio policy: its sound plan decides what is heard
+      const production = xp ? explainer.timeline(xp, shaped, at, total, { nativeFps }) : null;
+      let soundDesign = null;
+      const cues = !snd || xp ? [] : orch.cueTimes(Array.isArray(snd.sfx) ? snd.sfx : [], at, durs);
       try {
-        if (await mixStory(run, dir, { input: "final.mp4", output: "mixed.mp4", total, music: snd && snd.music, ambience: snd && snd.ambience, cues, hasVoice: !!narration || b.speech === true, narration }))
+        if (xp) {
+          soundDesign = await explainerSound.mix({ run, dir, FFMPEG: ctx.FFMPEG, spec: xp, tl: production, narration, total });
+          production.sounds = explainerSound.used(soundDesign).map((e) => ({ shot: e.shot, fx: e.fx, event: e.description, t: e.t, frame: e.frame, essential: e.essential, timing: "planned contact time; check it against the picture" }));
+          fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4"));
+        } else if (await mixStory(run, dir, { input: "final.mp4", output: "mixed.mp4", total, music: snd && snd.music, ambience: kept.size ? null : snd && snd.ambience, cues, hasVoice: !!narration || b.speech === true, narration }))
           fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4"));
       } catch (e) {
+        if (production) production.sounds = [];
         st.warnings.push("The sound mix failed (" + e.message.slice(0, 120) + ").");
         // the narration must never be lost: lay it on its own
         if (narration) try { await run(["-y", "-i", "final.mp4", "-i", narration, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", "mixed.mp4"], dir); fs.renameSync(path.join(dir, "mixed.mp4"), path.join(dir, "final.mp4")); } catch {}
@@ -405,8 +439,18 @@ module.exports = function storyRoutes(ctx) {
         }
       }
       st.qc = qcreport.build({ technical, clips: rows.filter(Boolean), continuity: between, film, ai, checks, cost: qcCost(!!film) });
-      try { ctx.intelFilm && ctx.intelFilm({ filmId: "story-" + sid, ids, qc: st.qc }); } catch (e) { console.error("intelligence film:", e.message); }
+      try { ctx.intelFilm && ctx.intelFilm({ filmId: "story-" + sid, ids, qc: st.qc, who }); } catch (e) { console.error("intelligence film:", e.message); }
       try { fs.writeFileSync(path.join(dir, "qc.json"), JSON.stringify(st.qc)); } catch {}
+      if (xp) try { // contact sheet, phone sheet, shot-by-shot report and the production record (free)
+        step("Making the review sheets");
+        const sheets = await explainer.sheets(run, dir, production.duration, FONT);
+        const report = explainer.report(production, st.qc, st.review, xp, soundDesign);
+        const native = [...new Set(nativeFps.filter(Boolean))];
+        const delivery = { size: `${W}x${H}`, fps: RATE, nativeFps: native, note: `Delivered at ${W}x${H}, ${RATE} fps. The clips came at ${native.join(" / ") || "an unreported"} fps and were converted${native.some((f) => f < RATE) ? " by repeating frames; no new motion was created" : ""}; push-ins, pans and captions are drawn at ${RATE} fps.` };
+        fs.writeFileSync(path.join(dir, "explainer.json"), JSON.stringify(explainer.record(xp, production, { report, delivery, sound: soundDesign })));
+        st.explainer = { report, delivery, sheets: sheets.map((f) => `/api/explainer/sheet/${sid}/${f.replace(".jpg", "")}.jpg`), record: `/api/explainer/record/${sid}`, sounds: production.sounds, graphics: production.graphics,
+          sound: soundDesign && { label: soundDesign.label, music: soundDesign.music.label, ambience: soundDesign.ambience.kind, levels: soundDesign.levels, leftOut: soundDesign.events.filter((e) => e.type === "sfx" && !e.used).map((e) => ({ t: e.t, fx: e.fx, why: e.why })) } };
+      } catch (e) { console.error("explainer review:", e.message); st.warnings.push("The review sheets could not be made (" + e.message.slice(0, 120) + "). The film itself is fine."); }
       // keep only what's needed to replay / re-stitch
       for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|txt\d+\.txt|font\.ttf|voice\d+\.m4a|narration\.m4a|sp\d+_\d+\.mp3|spt\d+_\d+\.mp3|hear\d+\.mp3)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
       st.status = "completed"; st.step = "Done"; saveStatus(sid, st);
@@ -434,15 +478,16 @@ module.exports = function storyRoutes(ctx) {
       if (!b.script || !b.script.trim()) return send(res, 400, { error: "Paste a script first." }), true;
       const H = hing.isHinglish(req), autoLen = b.total === "auto", total = autoLen ? null : Number(b.total) || 30, model = H ? settings.get().directorModel || "google/gemini-3.5-flash" : settings.get().orchestratorModel || settings.get().textModel;
       // the Director's choices: the look (when the request says auto) and the length (auto); a saved influencer as the hero
-      const LOOK_LIST = ctx.themes.all().map((l) => `${l.id} (${l.name}: ${String(l.desc || "").replace(/\.$/, "")})`).join("; ");
       const hero = typeof b.influencer_id === "string" && b.influencer_id ? await ctx.influencerProfile(b.influencer_id) : null;
       const movingShot = (b.camera === "look" || b.camera === "locked" ? b.camera : settings.get().camera) === "look";
       const revise = b.revise && typeof b.revise === "object" && Array.isArray(b.revise.scenes) ? b.revise : null;
+      // the budget the user chose buys this many seconds: the story is adapted to fit them
+      const cap = Number(b.max_seconds) > 0 ? Math.max(6, Math.min(180, Math.round(Number(b.max_seconds)))) : null;
       const sys = [
         "You are a feature-film director and cinematographer planning a short film for an AI text-to-video model. Plan it shot by shot so it looks and feels like a real movie, not a slideshow. First work out what the story is really about, who these people are to each other and what each wants (output \"idea\", and \"rl\" for each cast member).",
         "SCENES AND SHOTS: a SCENE is one place and moment (number it sn); a SHOT is one generated clip, and each entry of sc is one shot. A scene usually needs several shots; never turn a paragraph into a single shot by habit. Give every shot its type st: establishing, wide, two, medium, ots, closeup, extreme, pov, tracking, pushin, reaction or insert, chosen for what the moment needs. Keep geography consistent: who stands left and right, which way they face and where things are stay the same from shot to shot within a scene.",
         "BLOCKING: for every shot give a (where each body is and its posture at the start) and z (where they are when the action has finished). A shot that continues (c) starts exactly where the previous one's z left off. The prompt covers: the action step by step, secondary movement, how characters touch or respond to each other and to the place, and the camera.",
-        "LENGTH: the total length given in the request (in seconds). Prefer fewer, longer, coherent scenes: each 5 to 10 seconds (integers), split only when the place, time or main action really changes; a quick beat may be 4. The seconds must add up to about that total; never drop part of the script to make it shorter.",
+        "SHOT LENGTH: give each shot the seconds its own moment needs, a whole number from 4 to 12: a quick reaction or insert 4 or 5; an action that plays out 6 to 8; a long line, a walk, an arrival or a slow emotional beat 8 to 12. Vary them with the pace of the story; never give every shot the same length. Split only when the place, time, speaker or main action really changes. The seconds add up to the total length; never drop part of the script to make it shorter.",
         "STORY PROGRESSION: every scene must move the story forward with a new action or event, and the last scene shows the concluding action (never just a held close-up). Never two similar compositions in a row, no repeated action, at most one close-up in a row. Show a wider shot to establish a place before close-ups there. A new character is introduced clearly on screen (who they are, what they do) before they matter; nobody appears unexplained. Hair, clothing and props stay the same unless the story changes them, and then a scene shows the change (changing clothes, arriving somewhere).",
         "VISUAL THEME: first decide one look for the whole film that fits the story's mood: colour palette (2-3 named colours), lighting (time of day, light sources, contrast), era and texture. Every scene uses it, so the film feels like one piece.",
         "CAST: every person, animal or creature the script names or mentions must be in the bible and must be SHOWN: whenever the narration talks about a character, that scene's prompt puts that character on screen (never only the narrator's words, never a character who is mentioned but never seen). No extra characters beyond the script; props, furniture and plants have no faces or eyes.",
@@ -459,14 +504,14 @@ module.exports = function storyRoutes(ctx) {
         "SCREENPLAY: first understand the story (who, where, what they want, how it ends), then write it as shots. List every character in \"cast\" with gender, age and voice style.",
         "DIALOGUE (most important): whenever the script has speech, a conversation, or two people meeting where words are expected, the CHARACTERS SPEAK: put each line in \"dl\" with its speaker, keeping the user's own quoted lines word for word and in order; write short natural lines only where the script implies them. NEVER turn a character's words into narration and never narrate a conversation. Exactly one speaking character per shot (the reply is the next shot: shot / reverse shot, over-the-shoulder), and when the story has more than one person a speaking shot shows ONLY the speaker's face (st closeup, or ots with the listener seen from behind), with e, f and b describing how it is performed and rx saying what the listener does; lines must fit the shot (about 2.3 words per second). Cover a conversation like a film: first an establishing or two shot, then speaker shots from alternating angles, a reaction shot where a line lands, and a closing shot of both. Reverse angles do not use c.",
         "COVERAGE: choose each shot for its purpose: establishing first, medium for action, over-the-shoulder and close-ups for replies and emotion, tracking for travel, push-in for a realisation, point-of-view for discovery; never the same framing twice in a row.",
-        "SHOT BUDGET: every shot is paid for and lasts at least 4 s. When the request says COVERAGE: budget (it overrides the coverage advice above), use as few shots as tell the story well, about one per 5 to 6 seconds of the total: one opening shot, the speaking shots (consecutive lines of one speaker share a shot), and a silent reaction or insert only when the story cannot be understood without it. COVERAGE: cinematic allows more angles.",
-        "NARRATION: use \"v\" ONLY when the story really has a narrator (first or third person storytelling, documentary, inner thoughts, a time jump that cannot be shown). A story told through conversation or pure action gets no narration. At most 2.3 words per second of the scene.",
+        "SHOT BUDGET: every shot is paid for and lasts at least 4 s. When the request says COVERAGE: budget (it overrides the coverage advice above), use as few shots as tell the story well, about one per 6 to 8 seconds of the total: one opening shot, the speaking shots (consecutive lines of one speaker share a shot), and a silent reaction or insert only when the story cannot be understood without it. COVERAGE: cinematic allows more angles.",
+        "NARRATION is a choice, not a habit. First decide \"vo\" for the whole film from the kind of story: \"none\" (acted stories, where people talk or the action, faces and sound tell it: drama, comedy, romance, horror, action, mood pieces, product shots); \"pov\" (a POV or first-person story: the hero's own short thoughts, in the first person, only on the shots that need them); \"narrator\" (the script is written to be told or asks for voiceover: storytime, documentary, history, explainer, a fable). A script told in the first person (I, my, we outside the quotes) is ALWAYS \"pov\" or \"narrator\", even when its beats could be acted: its own sentences are the voiceover, kept in the user's words and laid over the shots in order. With \"none\" no shot has \"v\". With \"pov\" or \"narrator\", leave \"v\" off the shots that play better without words. At most 2.3 words per second of the shot.",
         "STORY LOGIC: before writing shots, know each character's motivation, the conflict, how the story opens, its climax and its ending. Events happen in order: nobody reacts to something that has not happened yet, an object is shown being taken before it is used, and every important action has a setup, the act itself and its visible consequence. Do not change the story the user gave.",
         orch.brief({ effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES }),
         ...(H ? [hing.RULE + " In the JSON, each scene's \"v\" (narration) is the Hinglish part; \"title\", \"bible\", every \"h\" and every scene \"p\" (what the video model reads) stay plain English, and nobody speaks on screen."] : []),
         // (the camera rule above follows the Fixed shot / Moving shot choice)
-        "LOOK: when the request says LOOK: auto, choose the one look id from this list that best fits the story's genre, mood and audience, output it as \"look\", and write every prompt and the bible's 'Look:' sentence in that look's visual language. When the request gives a visual style instead, use it and output the matching id from the list (or null). Looks: " + LOOK_LIST + ".",
-        "LENGTH: when the request says TOTAL LENGTH: auto, choose 15, 30, 45 or 60 seconds, whichever tells this script best (about 2.3 narration words per second; a short idea 15-30), output it as \"len\", and make the scenes add up to it. Otherwise \"len\" is the given total.",
+        ctx.themes.lookRule(),
+        "TOTAL LENGTH: when the request says TOTAL LENGTH: auto, work out the real running time this script needs from its actions and spoken words: any whole number of seconds that fits (such as 23, 38, 52 or 71), never rounded to a standard 15, 30, 45 or 60. Do not pad a short idea and do not rush a long one. Output it as \"len\" and make the shots add up to it. Otherwise \"len\" is the given total.",
         "NARRATOR: output \"narrator\": \"female\" or \"male\" ONLY when the script itself identifies who is telling the story (for example 'I am a mother...', 'the narrator, an old man'); the gender of characters in the story does not count. Otherwise \"neutral\".",
         "MAIN CHARACTER: when the request names a MAIN CHARACTER, that person IS the story's protagonist: cast them as the script's hero and use their name for the hero, describe them in the bible with exactly the words given (never change their look, age or gender), and show them in most scenes.",
         "REVISE: when the request gives a CURRENT PLAN and a CHANGE, return the whole plan again in the same format, keeping the story, characters, bible, titles, narration and wording wherever they still fit, and changing only what the change needs: for a new length add, merge or drop scenes and adjust seconds and narration to the new total; for a new look rewrite the visual words (medium, light, colours, texture, style tag) and the bible's Look sentence, keeping every action and character.",
@@ -480,6 +525,7 @@ module.exports = function storyRoutes(ctx) {
             (b.look === "auto" || !b.style ? " LOOK: auto." : " Visual style: " + b.style) +
             (hero ? `\nMAIN CHARACTER: ${hero.name}, exactly: ${hero.desc || "the person in their saved picture"}` : typeof b.character === "string" && b.character.trim() ? `\nMain character from the Look bar: ${b.character.trim().slice(0, 1200)}` : "") +
             (revise ? `\nCURRENT PLAN: ${JSON.stringify({ title: revise.title || "", bible: revise.bible || "", sc: revise.scenes.slice(0, 40).map((x) => ({ sn: x.scene, st: x.shot, a: x.from || undefined, z: x.to || undefined, rx: x.reaction || undefined, dl: x.lines && x.lines.length ? x.lines.map((l) => ({ w: l.who, t: l.text, e: l.feel, f: l.face, b: l.body })) : undefined, h: x.title, p: x.prompt, s: x.seconds, v: x.narration, ...(x.key ? { k: 1 } : {}), ...(x.continues ? { c: 1 } : {}), ...(x.transition && x.transition !== "cut" ? { tr: x.transition } : {}), ...(x.text ? { ts: x.textStyle, tx: x.text } : {}), ...(x.sfx && x.sfx.length ? { fx: x.sfx.map((e) => e.fx + (e.at && e.at !== "cut" ? "@" + e.at : "")) } : {}) })) }).slice(0, 16000)}\nCHANGE: ${String(revise.change || "").slice(0, 300)}` : "") +
+            (cap ? `\nBUDGET LIMIT: the user's budget pays for at most ${cap} seconds of video (this overrides the total length and never dropping parts of the script). Adapt the story to it like a good editor: keep the hook, the conflict and a clear ending, merge or drop the weakest beats, use fewer shots, and tighten narration and any lines the script does not quote. It must still feel complete, not cut off.` : "") +
             "\n\nSCRIPT:\n" + b.script.trim() }] }),
       });
       const j = await r.json().catch(() => ({}));
@@ -491,6 +537,8 @@ module.exports = function storyRoutes(ctx) {
         if (!Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error("no scenes");
         // only sounds, transitions and text this server can make
         orch.validate(plan, { effects: EFFECTS, moods: MOODS, ambiences: AMBIENCES });
+        plan.sound.music = orch.score(plan, b.script, MOODS); // every film gets music that fits, unless the script says no
+        if (H) delete plan.voiceover; // Hinglish speech is carried by the narration
         screenplay.normalize(plan);
         // every quoted line is spoken, unless the change being made asks to take dialogue out
         if (!(revise && /\b(remove|cut|drop|delete|without|no)\b[^.;]*\b(lines?|dialogue|talking|speech)\b/i.test(String(b.change || "")))) screenplay.keepLines(plan, b.script);
@@ -502,7 +550,8 @@ module.exports = function storyRoutes(ctx) {
         plan.narratorVoice = orch.voiceFor(plan.narrator, String(b.tts_model || ""));
         plan.voices = screenplay.castVoices(plan.characters, String(b.tts_model || ""), { narratorVoice: plan.narratorVoice || String(b.tts_voice || "") });
         plan.look = typeof plan.look === "string" && ctx.themes.get(plan.look) ? ctx.themes.get(plan.look).id : null;
-        shots.fitLength(plan, total, autoLen, { budget: b.coverage !== "cinematic" });
+        shots.fitLength(plan, cap || total, cap ? false : autoLen, { budget: !!cap || b.coverage !== "cinematic" });
+        if (cap) plan.len = plan.scenes.reduce((a, s) => a + (Number(s.seconds) || 0), 0); // what the shots really add up to
         // the scene graph and the story-logic questions: worked out here from the plan itself, no AI call
         try { plan.sceneGraph = continuity.sceneGraph(plan); plan.storyChecks = continuity.check(plan); } catch (e) { console.error("scene graph:", e.message); }
         return send(res, 200, { ...plan, orchestrator: model, mainCharacter: hero }), true;
@@ -517,7 +566,7 @@ module.exports = function storyRoutes(ctx) {
       if (!Array.isArray(b.scenes)) return send(res, 400, { error: "No scenes." }), true;
       const plan = { bible: String(b.bible || "").slice(0, 4000), characters: (Array.isArray(b.characters) ? b.characters : []).slice(0, 20).filter((c) => c && c.name).map((c) => ({ name: String(c.name).slice(0, 40) })),
         scenes: b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 1400), seconds: Number(s.seconds) || 5, scene: Number(s.scene) || undefined, shot: String(s.shot || ""),
-          from: String(s.from || "").slice(0, 200), to: String(s.to || "").slice(0, 200), energy: s.energy, continues: !!s.continues, transition: String(s.transition || "cut"), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, 4).map((l) => ({ who: String(l.who || "").slice(0, 40), text: String(l.text || "").slice(0, 300), feel: String(l.feel || "").slice(0, 60) })) })) };
+          from: String(s.from || "").slice(0, 200), to: String(s.to || "").slice(0, 200), energy: s.energy, continues: !!s.continues, transition: String(s.transition || "cut"), narration: String(s.narration || "").slice(0, 600), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, 4).map((l) => ({ who: String(l.who || "").slice(0, 40), text: String(l.text || "").slice(0, 300), feel: String(l.feel || "").slice(0, 60) })) })) };
       return send(res, 200, { graph: continuity.sceneGraph(plan), checks: continuity.check(plan) }), true;
     }
 
@@ -536,7 +585,7 @@ module.exports = function storyRoutes(ctx) {
           "Keep everything not named exactly as in the image: the same people, faces, age, hair, body shape, skin tone, clothing and colours, the same layout (side by side, full body, front view, plain light-grey background). " +
           `Characters and setting for reference: ${bible}` + (b.style ? ` Visual style: ${String(b.style).slice(0, 300)}` : "") + imageCraft(b.style) + " No text or labels.";
         try {
-          const { d, cost } = await imageCall({ model, prompt: rp, n: 1, aspect_ratio: "16:9", input_references: [{ type: "image_url", image_url: { url: dataUrl(base) } }] });
+          const { d, cost } = await imageCall({ model, prompt: rp, n: 1, aspect_ratio: "16:9", input_references: [{ type: "image_url", image_url: { url: dataUrl(base) } }] }, "Character sheet change");
           const id = crypto.randomBytes(8).toString("hex"), ext = /jpe?g/.test(d.media_type || "") ? "jpg" : /webp/.test(d.media_type || "") ? "webp" : "png";
           fs.writeFileSync(path.join(CAST, `${id}.${ext}`), Buffer.from(d.b64_json, "base64"));
           spend.log("Story", cost, model);
@@ -549,7 +598,7 @@ module.exports = function storyRoutes(ctx) {
         (refs.length ? `Image${refs.length > 1 ? "s 1-" + refs.length : " 1"} show${refs.length > 1 ? "" : "s"} real reference(s) for the main character(s): keep their faces identical. ` : "") +
         "Only characters have faces and eyes; props and furniture are plain. " + `Characters and setting: ${bible}` + (b.style ? ` Visual style: ${String(b.style).slice(0, 300)}` : "") + imageCraft(b.style);
       try {
-        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: "16:9", ...(refs.length ? { input_references: refs.map((f) => ({ type: "image_url", image_url: { url: dataUrl(f) } })) } : {}) });
+        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: "16:9", ...(refs.length ? { input_references: refs.map((f) => ({ type: "image_url", image_url: { url: dataUrl(f) } })) } : {}) }, "Character sheet");
         const id = crypto.randomBytes(8).toString("hex"), ext = /jpe?g/.test(d.media_type || "") ? "jpg" : /webp/.test(d.media_type || "") ? "webp" : "png";
         fs.writeFileSync(path.join(CAST, `${id}.${ext}`), Buffer.from(d.b64_json, "base64"));
         spend.log("Story", cost, model);
@@ -576,7 +625,7 @@ module.exports = function storyRoutes(ctx) {
         `One single full-frame cinematic film still composed for ${ar}, characters at natural size in the scene (not a lineup), no text, no panels, no borders.` +
         " Only characters have faces and eyes; props and furniture are plain." + (b.style ? ` Visual style: ${String(b.style).slice(0, 300)}` : "") + imageCraft(b.style);
       try {
-        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: ar, input_references: [{ type: "image_url", image_url: { url: dataUrl(f) } }] });
+        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: ar, input_references: [{ type: "image_url", image_url: { url: dataUrl(f) } }] }, "Scene frame");
         spend.log("Story", cost, model);
         return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost }), true;
       } catch (e) { return send(res, e.status || 502, { error: "Scene frame failed: " + e.message }), true; }
@@ -602,7 +651,7 @@ module.exports = function storyRoutes(ctx) {
         (inf && inf.desc ? ` Main character, exactly: ${inf.desc}.` : "") + ctx.themeText(theme, (inf && inf.desc) || (b.no_theme ? "" : st.character)) +
         (b.style ? ` Visual style: ${String(b.style).slice(0, 300)}` : "") + " Characters at natural size in the scene, no text, no panels, no borders." + imageCraft(b.style || (theme && theme.style));
       try {
-        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: ar, ...(refs.length ? { input_references: refs.map((u) => ({ type: "image_url", image_url: { url: u } })) } : {}) });
+        const { d, cost } = await imageCall({ model, prompt, n: 1, aspect_ratio: ar, ...(refs.length ? { input_references: refs.map((u) => ({ type: "image_url", image_url: { url: u } })) } : {}) }, "Storyboard");
         const id = "s" + crypto.randomBytes(8).toString("hex"), ext = /jpe?g/.test(d.media_type || "") ? "jpg" : /webp/.test(d.media_type || "") ? "webp" : "png";
         fs.writeFileSync(path.join(ctx.STILLS, `${id}.${ext}`), Buffer.from(d.b64_json, "base64"));
         spend.log("Storyboard", cost, model);

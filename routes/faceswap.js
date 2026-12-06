@@ -266,7 +266,16 @@ module.exports = function swapRoutes(ctx) {
           } catch (e) { console.error("face swap crop:", e.message); } // the whole video is sent instead
         }
       }
-      let out;
+      let out, keyframeUsed = 1;
+      // what this swap is really made with, remembered whether it is taken or refused (never the face or the video)
+      const learn = (id, more) => {
+        try {
+          ctx.intel && ctx.intel.record({ id, jobId: id, kind: "swap", task: "swap", feature: "Face swap", provider: "fal", model: E.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est,
+            characterRefs: voiceKey.startsWith("inf:") ? [b.influencer_id] : [], refVideos: 1, refImages: 1,
+            settings: { engine, engineName: E.name, seconds: +secs.toFixed(2), faceFrom: voiceKey.startsWith("inf:") ? "saved influencer" : "uploaded picture", voiceAsked: voiceMode, voiceApplied: voicePlan ? voicePlan.mode : "none",
+              voiceGender: voicePlan?.gender || null, voiceName: voicePlan?.voice || null, voiceCost, keyframe: engine === "pixverse" ? keyframeUsed : null, cropped: !!crop, coveredAreas: crop?.hide?.length || 0, keepsSound: E.keepsSound, safetyChecker: true }, ...more });
+        } catch (e) { console.error("intelligence record:", e.message); }
+      };
       try {
         face = await frameToJpeg(face); // the models take JPEG or PNG
         // both files go to fal.ai's storage first: its models download them by link
@@ -275,12 +284,19 @@ module.exports = function swapRoutes(ctx) {
           providers.falUpload(Buffer.from(face.split(",")[1], "base64"), face.slice(5, face.indexOf(";")), "face." + (face.includes("png") ? "png" : "jpg")),
         ]);
         const keyframe = Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1;
+        keyframeUsed = keyframe;
         out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe }));
-      } catch (e) { return send(res, e.status || 502, { error: `${E.name} refused the job: ${String(e.message).slice(0, 200)}` }), true; }
+      } catch (e) {
+        const refused = "x" + crypto.randomBytes(9).toString("hex");
+        learn(refused);
+        try { ctx.intel && ctx.intel.finish(refused, { status: "failed", error: String(e.message).slice(0, 300), cost: 0 }); } catch {}
+        return send(res, e.status || 502, { error: `${E.name} refused the job: ${String(e.message).slice(0, 200)}` }), true;
+      }
       finally { if (sendFile !== file(b.token)) fs.unlink(sendFile, () => {}); }
       jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: E.app, feature: "Face swap", ...out.job, ...(voicePlan ? { voicePlan } : {}), ...(crop ? { crop } : {}), swapVideoCost: estimate(engine, secs), estimate: est });
       history.put(out.id, { kind: "swap", title: String(b.title || "Face swap").slice(0, 140), model: E.app, duration: Math.round(secs), status: "pending", provider: "fal",
         url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
+      learn(out.id);
       return send(res, 202, { id: out.id, engine: E.name, estimate: est, cropped: !!crop, keepsSound: E.keepsSound, voice: voicePlan ? (voicePlan.mode === "real" ? `a real ${voicePlan.gender === "male" ? "man's" : "woman's"} voice (${voicePlan.voice})` : voicePlan.mode === "pitch" ? `the original voice, pitch moved for a ${voicePlan.gender === "male" ? "man" : "woman"} (free)` : "original sound") : "no sound", voiceCost }), true;
     }
     return false;

@@ -3,6 +3,65 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014625
+- New: full background run. Tick "Keep going if I leave" on the Story page and the server makes the whole film (every
+  scene, then the stitch), so you can lock your phone or close the page; reopen the story and it shows where the run is.
+  Your spending cap and the Stop button still apply, and a restart never pays for a scene twice.
+- New: "Notify me when it is ready" sends a phone notification when a background run finishes or fails (needs your
+  permission from that tap; on iPhone, add VD0 to the Home Screen first, iOS 16.4 or later).
+
+## 0.0.014624
+- New: 2.5D Story Explainer, its own page under the Story tab (the sparkles beside the title): a sourced script, a
+  shot plan with its own reference pictures, and cuts, captions and sound made in the edit. It sounds like a quiet
+  documentary: narration first, one soft music bed, a sound effect only for a physical event seen on screen. Captions
+  are short, with one highlighted word and slide in. It can explain on top of the picture: rings, arrows, labels,
+  magnified windows, lines, titles, counting numbers and steps, timed to the narration, with a Visual direction
+  setting (Cinematic, Educational, Balanced). Anything that points is drawn only where you place it, and costs no new
+  video. Animated diagrams (gears turning together, orbits, timelines) explain an idea in a panel, and captions sit on
+  one soft shade. Characters walk in along the floor instead of dropping in; sizes step gradually, and places are not
+  shown from the same side twice. Not yet proven with new generations: a first real test film showed picture
+  faults that the new picture rules aim at.
+- AI judge: requests made together can't pass the monthly cap; a request that was sent and never priced is held as
+  possibly charged; a saved answer belongs to its clip, model and rubric.
+- A saved file recovered after damage no longer brings back deleted entries, and a file you removed stays removed.
+- Auto length says so when a script's words need more than 180 s.
+- A second PostgreSQL (`DATABASE_URL_MIRROR`, e.g. Railway beside your local `DATABASE_URL`) gets a copy of the
+  Intelligence records; either one being down never stops the other, and it catches up later. The render queue stays
+  on `DATABASE_URL` only.
+- The Director and Analyse's budget count the price of sound for shots that keep their own, so the budget matches the
+  total you confirm.
+- Changing tab is a short cross-fade: the page you leave stays until the next one is ready, so no more dark flash.
+- Auto length is whatever the story needs (23 s, 43 s, 52 s...), no longer snapped to 15/30/45/60.
+- Shots are timed one by one (4 to 12 s) by what happens in them; trimming keeps long shots long.
+- Narration is decided per story: none for acted stories, first-person lines for POV, a narrator only where it fits.
+- Music follows the story's mood; a film is left without only when the script asks for that.
+- Choosing a budget in Analyse asks the Director to fit the story into the seconds it pays for.
+
+## 0.0.014623
+- More menu: the background circle sits 3 mm lower; the buttons stay where they were.
+- Intelligence V2: every finding shows its sample size and how far it can be trusted; nothing is ranked on fewer than
+  5 judged shots, and free technical checks are never mixed with your ratings.
+- Dashboard: best models by kind of shot and by look, motion lines and failed actions, remakes, costs, prompt versions
+  with comparison, and stills / Clipper / face swaps counted apart. Clipper renders, pictures and face-swap settings
+  are now recorded.
+- Hindi and Hinglish actions are understood for motion and continuity; your words are left as written. Continuity
+  questions name the shots and the words behind them, and changes you meant are left alone.
+- Saved records survive damaged files, failed writes and database outages. No new paid AI calls; nothing is remade.
+- Intelligence: an optional AI judge (off by default) can look at unjudged shots from a button, after showing the cost.
+
+## 0.0.014622
+- Intelligence: Recent shots and Shots that worked say why in words: the provider's error for a failed generation,
+  your rating and note, what the free or film check found, or that the shot was made again.
+
+## 0.0.014621
+- Story: "Keep each shot's own sound" is the new default for who speaks the lines. The finished film uses each clip's
+  own voices and effects, evened in loudness; the cast voice only fills in a clip that came silent, and a warning
+  names it. New shots are asked for with sound wherever the model has the choice (some models charge more for it).
+- Intelligence: a film rated 1 or 2 stars no longer marks every shot in it as failed.
+- Intelligence: an optional AI judge (off by default) for shots that are "Not judged". Its button shows the estimated
+  cost and asks first, then the vision model from Settings gives each shot a verdict with reasons. Each clip is paid
+  for once, the monthly cap applies, and nothing is ever remade.
+
 ## 0.0.014620
 - VD0 now learns from its own productions (new Intelligence page): every generated shot is remembered, you can rate
   shots and films, lessons need your approval and can be rolled back, and the Director uses measured model results.

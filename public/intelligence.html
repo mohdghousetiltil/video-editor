@@ -25,13 +25,15 @@
   .tile b{display:block;font-size:24px;font-family:var(--font-hud,inherit)}
   .tile span{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
   .scroll{overflow-x:auto}
+  .why{overflow-wrap:anywhere}
+  td.shot{min-width:170px;overflow-wrap:anywhere}
   table{width:100%;border-collapse:collapse;font-size:13px}
   th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
   th{color:var(--mute);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
   .card{border:1px solid var(--line);background:var(--panel2);padding:12px;margin-bottom:8px}
   .card p{margin:6px 0;font-size:14px;line-height:1.45}.card p.meta{font-size:13px}
   .tag{display:inline-block;border:1px solid var(--line2);padding:0 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
-  .tag.verified,.tag.success{color:var(--ok);border-color:rgba(57,255,156,.45)}.tag.failed,.tag.rejected{color:var(--err);border-color:rgba(255,77,109,.5)}.tag.flagged,.tag.supported{color:var(--warn)}
+  .tag.verified,.tag.success{color:var(--ok);border-color:rgba(57,255,156,.45)}.tag.failed,.tag.rejected{color:var(--err);border-color:rgba(255,77,109,.5)}.tag.flagged,.tag.preliminary{color:var(--warn)}.tag.supported,.tag.strong{color:var(--ok)}
   .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .toggle{display:flex;flex-direction:row;gap:8px;align-items:center;margin-bottom:8px}
   details summary{cursor:pointer}
@@ -52,6 +54,13 @@
     <p class="meta" id="note"></p>
   </div>
   <div class="panel">
+    <h2>AI judge (optional, paid)</h2>
+    <p class="meta">Lets the vision model from Settings look at the shots that are “Not judged” and say what is wrong. It shows the estimated cost and asks before it sends anything. It only judges: no video is ever made or remade.</p>
+    <label class="toggle"><input type="checkbox" data-sw="intelAiJudge" data-off> Allow the AI judge</label>
+    <div class="acts"><button class="btn" type="button" id="judge" disabled>Judge unjudged shots with AI</button></div>
+    <p class="meta" id="judgeNote" aria-live="polite"></p>
+  </div>
+  <div class="panel">
     <h2>Lessons to review</h2>
     <p class="meta">A lesson is added to prompts only after you approve it, and only for the model and kind of shot it came from. One example is only tentative.</p>
     <div id="lessons"></div>
@@ -59,6 +68,24 @@
   <div class="panel">
     <h2>Models, as measured here</h2>
     <div class="scroll" id="models"></div>
+  </div>
+  <div class="panel">
+    <h2>Evidence</h2>
+    <p class="meta">Counted from your own productions. Free technical checks and your ratings are always separate numbers. Nothing is ranked on fewer than 5 judged shots, and nothing here changes what is made. “Measured” is counted, “your rating” is what you said, “inferred” is a pattern that nothing proves.</p>
+    <p class="meta" id="evSources"></p>
+    <details open><summary>Best models by kind of shot</summary><div class="scroll" id="evCategory"></div></details>
+    <details><summary>Best models by look</summary><div class="scroll" id="evLook"></div></details>
+    <details><summary>Motion instructions and actions</summary><div class="scroll" id="evMotion"></div></details>
+    <details><summary>Remakes, costs and problems</summary><div class="scroll" id="evCost"></div></details>
+    <details><summary>Stills, Clipper and face swaps</summary><div class="scroll" id="evWork"></div></details>
+  </div>
+  <div class="panel">
+    <h2>Prompt versions</h2>
+    <p class="meta">What was really sent, and how it went. Compare two; nothing is promoted or switched by itself, and rules can always be rolled back under Controls.</p>
+    <div class="acts"><select id="pvBy" aria-label="Group prompt versions by"><option value="prompt">Each exact prompt</option><option value="template">By how prompts were built</option></select>
+      <button class="btn" type="button" id="pvCompare" disabled>Compare the two ticked</button></div>
+    <p class="meta" id="pvResult" aria-live="polite"></p>
+    <div class="scroll" id="pvList"></div>
   </div>
   <div class="panel">
     <h2>What goes wrong, and trend</h2>
@@ -110,13 +137,14 @@ function paintSummary(s) {
     .map(([l, v]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
   const judged = t.success + t.failed;
   $('note').textContent = (judged < s.minJudged ? `Not enough judged shots yet for conclusions (${judged} of ${s.minJudged} needed per model and kind of shot). Rate shots in Story or History to help. ` : '') +
-    'A clean technical check is not counted as success: only your rating, a kept film, or a clear failure decides. Learning makes no paid AI calls.' +
+    'A clean technical check is not counted as success: only your rating, a kept film, a clear failure or the AI judge decides. Learning makes no paid AI calls.' +
+    (s.spend.paidCalls ? ` The AI judge has looked at ${s.spend.paidCalls} shot${s.spend.paidCalls > 1 ? 's' : ''} (${money(s.spend.cost)}).` : '') +
     (s.storage.databaseError ? ' Database problem, using the local file: ' + s.storage.databaseError : '');
   const best = s.bestByTask;
   $('models').innerHTML = !s.models.length ? none('Nothing recorded yet. New generations appear here.') :
     (Object.keys(best).length ? `<p class="meta">Best by kind of shot: ${Object.entries(best).map(([k, v]) => `<b>${esc(k)}</b> ${esc(name(v.model))} (${pct(v.successRate)} of ${v.judged})`).join(' · ')}</p>` : '') +
-    table(['Model', 'Shots', 'Judged', 'Success', 'Motion problems', 'Consistency problems', 'Average cost'], s.models.map((m) =>
-      `<tr><td>${esc(name(m.model))}</td><td>${m.shots}</td><td>${m.judged}</td><td>${m.enough ? pct(m.successRate) : '<span class="meta">too few</span>'}</td><td>${m.motion.measured ? `${m.motion.problems} of ${m.motion.measured}` : '–'}</td><td>${m.consistency.judged ? `${m.consistency.problems} of ${m.consistency.judged}` : '–'}</td><td>${money(m.avgCost)}</td></tr>`));
+    table(['Model', 'Shots', 'Judged', 'Success', 'Technical checks passed', 'Rated good by you', 'Motion problems', 'Consistency problems', 'Average cost'], s.models.map((m) =>
+      `<tr><td>${esc(name(m.model))}</td><td>${m.shots}</td><td>${m.judged}</td><td>${m.enough ? pct(m.successRate) : '<span class="meta">too few</span>'}</td><td>${part(m.tech.passed, m.tech.checked)}</td><td>${part(m.user.positive, m.user.rated)}</td><td>${m.motion.measured ? `${m.motion.problems} of ${m.motion.measured}` : '–'}</td><td>${m.consistency.judged ? `${m.consistency.problems} of ${m.consistency.judged}` : '–'}</td><td>${money(m.avgCost)}</td></tr>`));
   $('problems').innerHTML = s.categories.length ? s.categories.map((c) => `<span class="tag">${esc(c.label)} · ${c.count}</span>`).join(' ') : none('No problems recorded.');
   const top = Math.max(1, ...s.trends.map((w) => w.shots));
   $('trend').innerHTML = s.trends.map((w) => `<div title="${w.shots} shots, ${w.judged} judged"><span>${w.shots}${w.judged >= s.minJudged ? ' · ' + pct(w.successRate) : ''}</span><i style="height:${(w.shots / top) * 60}px"></i><span>${new Date(w.from).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span></div>`).join('');
@@ -125,7 +153,7 @@ function paintLessons(l) {
   const order = { pending: 0, verified: 1, rejected: 2 };
   const list = l.lessons.slice().sort((a, b) => order[a.status] - order[b.status] || b.count - a.count);
   $('lessons').innerHTML = list.length ? list.slice(0, 40).map((x) => `<div class="card" data-l="${esc(x.id)}">
-      <p><span class="tag ${x.status}">${x.status}</span><span class="tag ${x.evidence}">${x.evidence}</span>${esc(x.observation.replace(x.model, name(x.model)))}</p>
+      <p><span class="tag ${x.status}">${x.status}</span><span class="tag ${x.level || ''}">${LEVEL[x.level] || x.evidence}</span>${esc(x.observation.replace(x.model, name(x.model)))}</p>
       <p class="meta">Likely cause: ${esc(x.cause)}</p>${x.advice ? `<p class="meta">Line added to prompts if approved: “${esc(x.advice)}”</p>` : ''}
       <p class="meta">Model ${esc(x.model)} (version ${esc(x.modelVersion)}) · ${x.count} example${x.count > 1 ? 's' : ''} · ${x.against} against · confidence ${pct(x.confidence)} · latest ${new Date(x.t).toLocaleDateString()}</p>
       <div class="acts">${x.status === 'verified' ? '<button class="btn danger" type="button" data-a="reset">Remove this rule</button>'
@@ -136,7 +164,86 @@ function paintLessons(l) {
     `<tr><td>${h.version}</td><td>${new Date(h.t).toLocaleString()}</td><td>${esc(h.action)}</td><td>${h.rules}</td><td>${h.version === l.version ? '<span class="meta">current</span>' : `<button class="btn" type="button" data-v="${h.version}">Roll back to this</button>`}</td></tr>`)) +
     '<div class="acts"><button class="btn" type="button" data-v="0">Roll back to no rules</button></div>' : none('No changes yet.');
 }
-const shotRows = (items) => items.map((x) => `<tr><td><span class="tag ${x.outcome}">${esc(x.outcome)}</span></td><td>${esc(name(x.model))}<br><span class="meta">${esc(x.task)}</span></td><td>${esc((x.idea || x.prompt).slice(0, 160))}${(x.failures || []).length ? `<br><span class="meta">${x.failures.map((f) => esc(f.category.replace(/-/g, ' '))).join(', ')}</span>` : ''}</td><td>${money(x.cost)}</td><td>${new Date(x.t).toLocaleDateString()}</td></tr>`);
+// the AI judge's verdict on a shot, with its reasons
+const aiLines = (a) => !a ? '' : `<br><span class="meta">AI (${esc(a.method)}): <b>${esc(a.verdict)}</b>${a.summary ? ' · ' + esc(a.summary) : ''}${(a.issues || []).map((i) => `<br>– ${esc(i.category.replace(/-/g, ' '))}: ${esc(i.reason)}`).join('')}</span>`;
+// why a shot is not a success, in words: what the provider, the checks or you said (the AI judge's lines are separate)
+const RATED = { needs: 'Needs improvement', incorrect: 'Incorrect result' };
+function whyLines(x) {
+  const lines = (x.failures || []).filter((f) => !(f.source === 'ai' && x.ai)).map((f) => {
+    const said = String(f.detail || '').trim(), rated = RATED[(x.feedback || {}).rating] || 'bad';
+    if (f.category === 'generation-failed') return `Generation failed: ${said || 'the provider gave no message'}`;
+    if (f.category === 'unspecified') return `You rated it “${rated}”: ${said || 'no reason given'}`;
+    const label = f.category.replace(/-/g, ' '), who = { user: 'you said', qc: 'free check', film: 'film check', provider: 'provider', ai: 'AI' }[f.source] || f.source;
+    return `${label[0].toUpperCase() + label.slice(1)} (${who})${said ? ': ' + said : ''}`;
+  });
+  if (x.outcome === 'failed' && (x.signals || {}).remade) lines.push('Replaced: you made this shot again');
+  return lines.length ? `<span class="meta why">${lines.map((l) => `<br>${esc(l)}`).join('')}</span>` : '';
+}
+// a few words say which shot it is; the full prompt and the reasons open on a tap
+const FRAMING_WORDS = [/^[^.]{0,40}(close-?up|shot)[^.]{0,30}\.\s*/i, /^Only one face is visible in this shot: .{1,40}?'s\.\s*/i, /^.{1,60}?(completely out of frame|turned away from the camera)\.\s*/i, /^Vertical 9:16\.\s*/i];
+function gist(t) {
+  const full = String(t || '').trim(), cut = FRAMING_WORDS.reduce((s, re) => s.replace(re, ''), full) || full;
+  return cut.length > 48 ? cut.slice(0, 48).replace(/\s+\S*$/, '') + '…' : cut;
+}
+function shotCell(x) {
+  const full = String(x.idea || x.prompt || ''), short = gist(full), more = (short !== full ? `<p class="meta">${esc(full.slice(0, 400))}</p>` : '') + whyLines(x) + aiLines(x.ai);
+  return more ? `<details><summary>${esc(short)}</summary><div class="why">${more}</div></details>` : esc(short);
+}
+const shotRows = (items) => items.map((x) => `<tr><td><span class="tag ${x.outcome}">${esc(x.outcome)}</span></td><td>${esc(name(x.model))}<br><span class="meta">${esc(x.task)}</span></td><td class="shot">${shotCell(x)}</td><td>${money(x.cost)}</td><td>${new Date(x.t).toLocaleDateString()}</td></tr>`);
+// what the records show, each with its sample size and how far it can be trusted
+const LEVEL = { insufficient: 'Insufficient evidence', preliminary: 'Preliminary', supported: 'Supported', strong: 'Strong evidence' };
+const part = (n, of) => (of ? `${n} of ${of}` : '–');
+const level = (l) => `<span class="tag ${esc(l)}">${LEVEL[l] || esc(l)}</span>`;
+const slices = (list, what) => (list.length ? table([what, 'Model', 'Success', 'Judged', 'Technical checks passed', 'Rated good by you', 'Evidence'], list.flatMap((g) => [
+  ...g.ranked.map((m, i) => `<tr><td>${i ? '' : esc(g.label)}</td><td>${esc(name(m.model))}</td><td>${pct(m.successRate)}</td><td>${m.judged} of ${m.shots}</td><td>${part(m.tech.passed, m.tech.checked)}</td><td>${part(m.user.positive, m.user.rated)}</td><td>${level(m.level)}</td></tr>`),
+  ...(g.ranked.length ? [] : [`<tr><td>${esc(g.label)}</td><td colspan="5" class="meta">Not ranked: ${g.tooFew.map((m) => `${esc(name(m.model))} (${m.judged} judged)`).join(', ')}</td><td>${level('insufficient')}</td></tr>`])]))
+  : none('Nothing recorded yet.'));
+const rated = (r) => `${r.excellent} excellent, ${r.acceptable} acceptable, ${r.needs} need work, ${r.incorrect} incorrect, ${r.unrated} not rated`;
+const PART = { body: 'Body movement line', timing: 'Timing line', order: 'Steps-in-order line', perform: '“Physically performs it” line' };
+const KIND = { video: 'Video shots', swap: 'Face swaps', still: 'Still pictures', clipper: 'Clipper renders' };
+async function paintEvidence() {
+  try {
+    const a = await get('/api/intel/analytics'), c = a.costs, r = a.remakes, so = a.sources;
+    $('evSources').textContent = `Production records: ${so.production} (with your word: ${so.user}, remakes: ${so.remake}, in a film: ${so.film}, looked at by the AI judge: ${so['ai-judge']}). Offline instruction checks: ${so.offline}, never counted as video quality.`;
+    $('evCategory').innerHTML = slices(a.byCategory, 'Kind of shot');
+    $('evLook').innerHTML = slices(a.byLook, 'Look');
+    const side = (s) => (s.successRate == null ? `too few (${s.judged})` : `${pct(s.successRate)} of ${s.judged}`);
+    $('evMotion').innerHTML = (a.patterns.length ? table(['Added instruction (inferred)', 'Success with', 'Success without', 'Evidence'], a.patterns.map((p) => `<tr><td>${esc(PART[p.key] || p.key)}</td><td>${side(p.with)}</td><td>${side(p.without)}</td><td>${level(p.level)}</td></tr>`)) : none('No judged shots with added motion lines yet.')) +
+      (a.failedActions.length ? table(['Action asked for (inferred)', 'Failed', 'Rate', 'Evidence'], a.failedActions.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.failed} of ${x.judged}</td><td>${x.failRate == null ? 'too few' : pct(x.failRate)}</td><td>${level(x.level)}</td></tr>`)) : none('No failed actions recorded.'));
+    const row = (what, value, n, l, basis) => `<tr><td>${what}</td><td>${value}</td><td>${n}</td><td>${level(l)}</td><td class="meta">${basis}</td></tr>`;
+    $('evCost').innerHTML = table(['Finding', 'Value', 'Sample', 'Evidence', 'Kind'], [
+      row('Remakes that succeeded', r.successRate == null ? 'too few' : pct(r.successRate), `${r.judged} judged of ${r.pairs} remakes`, r.level, 'measured'),
+      row('Average cost of an accepted shot', money(c.avgCostOfAcceptedShot), `${c.acceptedShots} accepted`, c.shotLevel, 'measured, video cost only'),
+      row('All video spend per accepted shot', money(c.spentPerAcceptedShot), `${c.acceptedShots} accepted`, c.shotLevel, 'measured, includes failed takes'),
+      row('Average video cost of a film you rated 4 or 5', money(c.avgCostPerLikedFilm), `${c.likedFilms} of ${c.ratedFilms} rated films`, c.filmLevel, 'your rating'),
+      row('Shots with a continuity problem', pct(a.issues.continuity.rate), `${a.issues.continuity.shots} of ${a.issues.continuity.of} checked`, a.issues.continuity.level, 'free checks and your word'),
+      row('Moving shots with a motion problem', pct(a.issues.motion.rate), `${a.issues.motion.shots} of ${a.issues.motion.of} checked`, a.issues.motion.level, 'free checks and your word'),
+    ]) + (r.pairs ? `<p class="meta">Your ratings of replaced takes: ${rated(r.originalRatings)}.<br>Your ratings of their replacements: ${rated(r.replacementRatings)}.</p>` : '');
+    $('evWork').innerHTML = a.workflows.length ? table(['Kind', 'Made by', 'Records', 'Failed', 'Cost'], a.workflows.flatMap((w) => w.features.map((f) => `<tr><td>${esc(KIND[w.kind] || w.kind)}</td><td>${esc(f.feature)}</td><td>${f.records}</td><td>${f.failed}</td><td>${money(f.cost)}</td></tr>`))) + '<p class="meta">These are different kinds of work and are not compared with each other. Cost is what the provider reported; work without a reported cost adds nothing.</p>' : none('Nothing recorded yet.');
+  } catch (err) { $('evSources').textContent = err.message; }
+}
+const counts = (o) => Object.entries(o).map(([k, n]) => `${esc(k)} ${n}`).join(', ');
+let pvItems = [];
+async function paintVersions() {
+  try {
+    const { items } = await get('/api/intel/prompts?limit=40&by=' + ($('pvBy').value || 'prompt'));
+    pvItems = items;
+    $('pvList').innerHTML = items.length ? table(['', 'Prompt', 'Model and kind', 'Success', 'Technical checks', 'Your ratings', 'Remade', 'Cost', 'Evidence'], items.map((v, i) =>
+      `<tr><td><input type="checkbox" data-pv="${i}" aria-label="Compare this version"></td><td class="shot"><details><summary>${esc(gist(v.prompt))}</summary><p class="meta why">${esc(v.version ? 'Version ' + v.version + ' · ' : '')}built with ${esc(v.template)}${v.version ? '' : ` · ${v.versions} different prompts, newest shown`}<br>${esc(v.prompt)}</p></details></td><td>${esc(name(v.model))}<br><span class="meta">${esc(v.category)} · ${counts(v.complexity)}</span></td><td>${v.successRate == null ? '<span class="meta">too few</span>' : pct(v.successRate)}<br><span class="meta">${v.judged} judged of ${v.shots}</span></td><td class="meta">${counts(v.technical)}</td><td class="meta">${counts(v.ratings)}</td><td>${v.remade}</td><td>${money(v.cost)}</td><td>${level(v.level)}</td></tr>`)) : none('No prompt versions recorded yet.');
+    $('pvCompare').disabled = true; $('pvResult').textContent = '';
+  } catch (err) { $('pvResult').textContent = err.message; }
+}
+$('pvBy').onchange = paintVersions;
+const ticked = () => [...document.querySelectorAll('[data-pv]')].filter((el) => el.checked).map((el) => pvItems[+el.dataset.pv]);
+$('pvList').onchange = () => { $('pvCompare').disabled = ticked().length !== 2; };
+$('pvCompare').onclick = async () => {
+  const [a, b] = ticked();
+  if (!a || !b) return;
+  try {
+    const r = await get(`/api/intel/compare?by=${$('pvBy').value || 'prompt'}&a=${encodeURIComponent(a.key)}&b=${encodeURIComponent(b.key)}`);
+    $('pvResult').textContent = `A: “${gist(r.a.prompt)}” (${r.a.judged} judged). B: “${gist(r.b.prompt)}” (${r.b.judged} judged). ${r.verdict} ${r.note}`;
+  } catch (err) { $('pvResult').textContent = err.message; }
+};
 async function library() {
   const { items } = await get('/api/intel/successes?q=' + encodeURIComponent($('q').value));
   $('library').innerHTML = items.length ? `<div class="scroll">${table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(items.slice(0, 15)))}</div>` : none($('q').value ? 'Nothing matches.' : 'No shot has been judged successful yet.');
@@ -146,10 +253,50 @@ async function load() {
     const [s, l, e, set] = await Promise.all([get('/api/intel/summary'), get('/api/intel/lessons'), get('/api/intel/experiences?limit=25'), get('/api/settings')]);
     paintSummary(s); paintLessons(l);
     $('recent').innerHTML = e.items.length ? table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(e.items)) : none('Nothing yet.');
-    document.querySelectorAll('[data-sw]').forEach((el) => { el.checked = set.settings[el.dataset.sw] !== false; });
-    await library();
+    document.querySelectorAll('[data-sw]').forEach((el) => { el.checked = 'off' in el.dataset ? set.settings[el.dataset.sw] === true : set.settings[el.dataset.sw] !== false; });
+    await Promise.all([library(), paintJudge(), paintEvidence(), paintVersions()]);
   } catch (err) { $('note').textContent = err.message; }
 }
+const count = (n) => `${n} shot${n === 1 ? '' : 's'}`;
+let judging = false;
+// requests that were sent and never priced: not in the spend total, but held against the cap
+const unsureLine = (p) => (p.uncertain && p.uncertain.requests ? `Possibly charged, no price reported: about ${money(p.uncertain.estimate)} (held against your monthly cap).` : '');
+async function paintJudge() {
+  if (judging) return;
+  const b = $('judge');
+  try {
+    const p = await get('/api/intel/judge');
+    b.disabled = !p.enabled || !p.shots.length;
+    b.textContent = p.shots.length ? `Judge ${count(p.shots.length)} with AI` : 'Judge unjudged shots with AI';
+    $('judgeNote').textContent = [!p.enabled ? 'Switched off.' : '',
+      p.shots.length ? `Waiting: ${count(p.paid)} to send (about ${money(p.estimate)}), ${p.cached} answered before (free).` : 'No shot with a clip on the server is waiting.',
+      p.missing ? `${count(p.missing)} can't be judged: the clip is no longer on the server.` : '', unsureLine(p), p.paid && p.capBlock ? p.capBlock : ''].filter(Boolean).join(' ');
+  } catch (err) { b.disabled = true; $('judgeNote').textContent = err.message; }
+}
+$('judge').onclick = async () => {
+  if (judging) return;
+  const b = $('judge');
+  b.disabled = true;
+  let p;
+  try { p = await get('/api/intel/judge'); } catch (err) { $('judgeNote').textContent = err.message; b.disabled = false; return; }
+  const ask = [`Judge ${count(p.shots.length)} with AI?`, `Model: ${p.model}, which ${p.method}.`,
+    p.paid ? `Estimated cost: about ${money(p.estimate)} for ${count(p.paid)}, one request each${p.priced ? '' : ' (price list not reachable: this is a high guess)'}.` : 'No cost: all were answered before.',
+    p.cached && p.paid ? `${count(p.cached)} answered before: free.` : '', unsureLine(p), p.capLeft == null ? '' : `Left under your monthly cap: ${money(p.capLeft)}.`,
+    'No video is made or remade.'].filter(Boolean).join('\n');
+  if (!p.shots.length || !confirm(ask)) return paintJudge();
+  judging = true;
+  let done = 0, spent = 0, problem = '';
+  for (const s of p.shots) {
+    $('judgeNote').textContent = `Judging shot ${done + 1} of ${p.shots.length}…`;
+    const r = await fetch('/api/intel/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: s.id, confirm: true, maxCost: s.cost }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r || !r.ok) { problem = j.error || 'The server could not be reached.'; break; } // stop at the first problem rather than keep paying
+    done++; spent += Number(j.charged) || 0;
+  }
+  judging = false;
+  await load();
+  toast(`${count(done)} judged, ${money(spent)} spent.${problem ? ' Stopped: ' + problem : ''}`, problem ? 'err' : 'ok');
+};
 $('lessons').onclick = async (e) => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   if (await post('/api/intel/lessons', { id: b.closest('[data-l]').dataset.l, action: b.dataset.a })) load();

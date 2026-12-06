@@ -137,6 +137,7 @@
   // a page reports its address and title: the address bar and the app switcher follow the page, not "/shell"
   // (only the page on screen does; the ones kept in the background stay quiet)
   window.__shell.page = function (url, title, win) {
+    if (win) ready(win);
     if (win && frame && win !== frame.contentWindow) return;
     try { if (url && url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url); } catch (e) {}
     if (title) document.title = title;
@@ -146,12 +147,39 @@
   // the first time. A link that asks for different settings (/ugc?inf=…) or a page's own request reloads that page. ----
   var frames = {}, stageEl = document.getElementById('stage');
   // the app starts on Story mode: "/" (and /index) are Story; Single clip lives at /single
-  var keyOf = function (url) { var u = new URL(url, location.href), p = u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/'); return !p || p === '/' ? '/story' : p; };
+  var keyOf = function (url) { var u = new URL(url, location.href), p = u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/'); p = !p || p === '/' ? '/story' : p; return p === '/story' && u.searchParams.get('format') ? p + '?' + u.searchParams.get('format') : p; };
   frames[keyOf(new URLSearchParams(location.search).get('to') || '/story')] = frame;
+  // A tab change is a short cross-fade: the page you leave stays on screen until the next one is ready (a page opened for
+  // the first time never shows as a dark blank), then the next fades in over it. With reduced motion it swaps at once.
+  var FADE = 180, seen = frame, layer = 1, waiting = 0, tidying = 0;
+  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function only(a, b) { Object.keys(frames).forEach(function (k) { var f = frames[k]; if (f !== a && f !== b) f.style.display = 'none'; }); }
+  function reveal(f) {
+    if (f !== frame || f === seen) return;
+    clearTimeout(waiting); seen = f;
+    f.style.transition = calm.matches ? 'none' : 'opacity ' + FADE + 'ms ease-out';
+    void f.offsetWidth;
+    f.style.opacity = '1'; f.style.pointerEvents = '';
+    tidying = setTimeout(function () { f.style.transition = 'none'; only(frame); }, calm.matches ? 0 : FADE + 30); // ends solid even if no frames were drawn
+  }
+  function ready(win) {
+    Object.keys(frames).forEach(function (k) {
+      var f = frames[k];
+      if (f.contentWindow !== win) return;
+      f.__ready = true;
+      if (f === frame && f !== seen) setTimeout(function () { reveal(f); }, 30);
+    });
+  }
   function show(f) {
     if (f === frame && f.style.display !== 'none') return;
-    Object.keys(frames).forEach(function (k) { frames[k].style.display = frames[k] === f ? 'block' : 'none'; });
+    clearTimeout(waiting); clearTimeout(tidying);
+    only(seen, f);
+    f.style.transition = 'none'; f.style.display = 'block';
+    if (f !== seen) { f.style.opacity = '0'; f.style.zIndex = ++layer; f.style.pointerEvents = 'none'; } // taps reach the page still on screen
     frame = f; fit(); push();
+    if (f === seen) { f.style.opacity = '1'; f.style.pointerEvents = ''; only(f); }
+    else waiting = setTimeout(function () { reveal(f); }, f.__ready ? 30 : 1500); // a page that never reports is shown anyway
+    if (!f.__ready) return; // still loading: it reports its own address when it is there
     try {
       var w = f.contentWindow, d = w.document;
       window.__shell.page(w.location.pathname + w.location.search + w.location.hash, d.title, w);
@@ -167,12 +195,12 @@
       f = document.createElement('iframe');
       f.title = 'VD0'; f.setAttribute('allow', frame.getAttribute('allow')); f.setAttribute('allowfullscreen', '');
       f.style.cssText = frame.style.cssText; f.className = frame.className; f.id = '';
-      f.addEventListener('load', function () { if (f === frame) { remeasure(); push(); } });
+      f.addEventListener('load', function () { f.__ready = true; if (f === frame) { remeasure(); push(); reveal(f); } });
       frames[k] = f; stageEl.appendChild(f); f.src = u.pathname + u.search + u.hash;
     } else {
       var cur = null; try { cur = f.contentWindow.location; } catch (e) {}
       var wantsNew = (opts && opts.reload) || (u.search && cur && u.search !== cur.search);
-      if (wantsNew) f.src = u.pathname + u.search + u.hash;
+      if (wantsNew) { f.__ready = false; f.src = u.pathname + u.search + u.hash; }
       else if (u.hash && cur && u.hash !== cur.hash) { try { cur.hash = u.hash; } catch (e) {} }
     }
     show(f);
@@ -203,7 +231,7 @@
   if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
   // The screen numbers: a small readout that says which shell version this is and where the frame ends. Turn it on with
   // /shell?debug, or from Settings > "Show screen numbers" (inside the home-screen app there is no address bar).
-  var VERSION = 'shell 5', pre = null, timer = 0;
+  var VERSION = 'shell 6', pre = null, timer = 0;
   function readout() {
     var r = frame.getBoundingClientRect(), st = stage.getBoundingClientRect(), c = frame.contentWindow, doc = c && c.document, tb = doc && doc.querySelector('.tabbar');
     var tr = tb ? tb.getBoundingClientRect() : null;

@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014620';
+  const VERSION = '0.0.014625';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -153,7 +153,7 @@
       R = Math.round(Math.max(110, Math.min(n > 5 ? 158 : 150, Math.min(W, 520) / 2 - 6 - RING, freeH / 2 - 6 - RING)));
       radial.style.left = cx + 'px'; radial.style.top = cy + 'px';
       const d = 2 * (R + RING);
-      ring.style.cssText = `left:${-d / 2}px;top:${-d / 2}px;width:${d}px;height:${d}px`;
+      ring.style.cssText = `left:${-d / 2}px;top:calc(${-d / 2}px + 3mm);width:${d}px;height:${d}px`; // the background circle sits 3 mm below the buttons' centre
       place();
     };
     radial.layout();

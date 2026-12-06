@@ -94,7 +94,8 @@ Limits of this step: the web service is still a single instance (live job state 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DATABASE_URL` | none | Postgres for the render queue (used when `RENDER_QUEUE=on`, and by workers) |
+| `DATABASE_URL` | none | Postgres for the render queue (used when `RENDER_QUEUE=on`, and by workers) and the Intelligence records |
+| `DATABASE_URL_MIRROR` | none | a second Postgres (e.g. Railway while `DATABASE_URL` is your local one) that also gets a copy of the Intelligence records; not used by the render queue |
 | `RENDER_ROLE` | `web` | `worker` (or `node server.js --worker`) = only pull and render jobs |
 | `RENDER_QUEUE` | off | `on` = queue renders for workers (needs `DATABASE_URL`) |
 | `RENDER_JOBS` | 1 public / 2 local; worker 2 | renders at once (per process) |

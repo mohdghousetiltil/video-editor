@@ -99,6 +99,7 @@
 <script src="/qc.js"></script>
 <script src="/feedback.js"></script>
 <script src="/mood.js"></script>
+<script src="/explainer.js"></script>
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
 <div class="wrap">
@@ -269,12 +270,31 @@
       .takes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12.5px}.takes:empty{display:none}.takes a{color:var(--acc)}</style>
     <style>.rf-pics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rf-pics figure{margin:0}.rf-pics img{width:100%;border:1px solid var(--line2)}.rf-pics figcaption{font-size:12px;color:var(--mute)}
       .rf-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rf-s{flex-direction:row !important;align-items:center;gap:8px}.rf-s input{width:auto}#refineDlg textarea{min-height:70px}
-      #analysis details p{font-size:13px}@media(max-width:520px){.rf-pics{grid-template-columns:1fr}}</style>
+      #analysis details p{font-size:13px}#analysis .an-story{margin:10px 0 6px}#analysis .an-acts{display:grid;grid-template-columns:3fr 2fr;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}#analysis .an-acts .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0}@media(max-width:520px){.rf-pics{grid-template-columns:1fr}}</style>
     <style>.dreview{margin-top:14px;padding:12px 14px;border:1px solid var(--line2);background:var(--panel2)}.dr-h{display:flex;align-items:center;gap:8px}.dr-mood{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--acc);color:var(--acc);font-weight:600}
       .dreview p{margin:8px 0;font-size:13.5px;color:var(--mute)}.dr-s{display:flex;flex-wrap:wrap;gap:6px}.dr-s span{font-size:12px;padding:2px 8px;border:1px solid var(--line2);text-transform:capitalize}.dr-s span.low{border-color:var(--warn);color:var(--warn)}
       .dr-i{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:13.5px}.dr-i small{color:var(--mute)}
       @media(max-width:520px){.dr-i{flex-direction:column;align-items:stretch}}</style>
+    <style>.xp-star{position:absolute;right:0;top:0;display:grid;place-items:center;width:46px;height:46px;color:var(--mute);-webkit-tap-highlight-color:transparent}
+      .xp-star .ic{width:30px;height:30px;stroke-width:1.6;transition:transform .25s}.xp-star:active .ic{transform:scale(.85) rotate(-12deg)}.xp-star:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
+      .xp-star.on{color:#ffd54a}.xp-star.on .ic{filter:drop-shadow(0 0 4px #ffd54a) drop-shadow(0 0 12px rgba(255,213,74,.7))}
+      @media(min-width:901px){.xp-star{top:24px}}
+      .xp{margin:12px 0;padding:12px;border:1px solid rgba(255,213,74,.45);border-left:3px solid #ffd54a;background:rgba(255,213,74,.04)}.xp .actions{margin:10px 0 0}
+      .xp-idea{display:flex;gap:8px;margin-bottom:10px}.xp-idea[hidden]{display:none}.xp-idea button{border:1px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;cursor:pointer}
+      #xpIdea{flex:1;min-width:0;padding:10px 12px;font-size:14px;line-height:1.35;text-align:left}#xpIdea small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}
+      #xpDice{flex:none;display:grid;place-items:center;width:56px;min-height:56px}#xpDice .ic{width:26px;height:26px;color:#ffd54a;transition:transform .3s}#xpDice:active .ic{transform:rotate(180deg)}
+      @media(max-width:520px){.xp{padding:10px}.xp .quick{grid-template-columns:1fr 1fr;gap:8px}.xp .quick>label{min-width:0}.xp .actions .btn{width:100%}}
+      .xp textarea,.xp input:not([type=checkbox]),.xp select{width:100%}.xp-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:6px 0}.xp-row label{flex:1;min-width:130px}.xp-row label.lockrow{flex:none}
+      .xp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:10px 0}.xp-card{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line2);background:var(--panel);min-width:0}
+      .xp-card img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#05070f}.xp-noimg{display:grid;place-items:center;aspect-ratio:4/3;border:1px dashed var(--line2);color:var(--mute);font-size:12px}
+      .xp-src,.xp-shot{padding:8px 0;border-top:1px solid var(--line2);overflow-wrap:anywhere}.xp-take{margin-top:8px}.xp .xp-mark{padding:8px 0;border-top:1px solid var(--line2)}.xp .xp-mark select,.xp .xp-mark input{flex:1 1 130px;width:auto;min-width:0}
+      .xp-pic{position:relative;max-width:300px;margin:0 auto 8px;cursor:crosshair;touch-action:manipulation}.xp-pic video,.xp-pic img{display:block;width:100%;pointer-events:none}.xp-pic span{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffd54a;border:2px solid #000;pointer-events:none}.xp-tag{font-size:11px;padding:1px 6px;border:1px solid var(--warn);color:var(--warn)}
+      body.fmt-explainer .quick>label:has(#quickLen),body.fmt-explainer .quick>label:has(#coverage),body.fmt-explainer .quick>label:has(#quickLook),body.fmt-explainer .quick>label:has(#castInf),body.fmt-explainer #drawBoard,body.fmt-explainer #bibleEnh,body.fmt-explainer .story-look,body.fmt-explainer #analyse,body.fmt-explainer #auto,body.fmt-explainer #plan,body.fmt-explainer #analysis{display:none !important}</style>
+    <style>.drl{display:flex;align-items:center;gap:10px;font-size:14px}.drl i{flex:none;width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:drl-spin .9s linear infinite}
+      .drl small{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}@keyframes drl-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.drl i{animation:none}}</style>
     <style>#breakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}</style>
+        <label class="lockrow" id="bgRow"><input type="checkbox" id="bgOn"> <span><b>Keep going if I leave</b> <span class="meta">(the server makes the whole film, so you can lock your phone; your spending cap and the Stop button still apply)</span></span></label>
+        <button class="btn" id="notifyBtn" type="button" style="margin:4px 0">Notify me when it is ready</button> <span class="meta" id="notifyMsg"></span>
         <button class="btn primary" id="gen">Make my video</button>
     <button class="btn danger hidden" id="stopGen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Stop generating (scenes not started yet are never paid)</button>
     <button class="btn hidden" id="regen" type="button" style="margin-top:8px"><svg class=ic aria-hidden=true><use href=#i-repeat></use></svg> Regenerate everything from scratch</button>
@@ -341,8 +361,10 @@ function applyHindiSpeech(){
 const LOCK_SHEET=0.01, LOCK_SCENE=0.02;
 const STILL_COST=0.02; // one storyboard picture + the video model reading it
 const boardScenes=()=>scenes.map((s,i)=>i).filter(i=>!scenes[i].noPicture&&!(i>0&&scenes[i].continues&&$('chain').checked));
-const stillCost=()=>$('pictureFirst')&&$('pictureFirst').checked?boardScenes().filter(i=>!scenes[i].still).length*STILL_COST:0;
-const lockCost=()=>$('lock').checked?LOCK_SHEET+($('pictureFirst')&&$('pictureFirst').checked?0:boardScenes().length*LOCK_SCENE):0;
+const stillCost=()=>!xpOn()&&$('pictureFirst')&&$('pictureFirst').checked?boardScenes().filter(i=>!scenes[i].still).length*STILL_COST:0;
+const XP_PAGE=!!(window.explainer&&window.explainer.page); // this is the 2.5D page: its own stories and form
+const xpOn=()=>!!(window.explainer&&window.explainer.active()); // the 2.5D Story Explainer's own plan is loaded
+const lockCost=()=>xpOn()?window.explainer.frameCost(scenes):$('lock').checked?LOCK_SHEET+($('pictureFirst')&&$('pictureFirst').checked?0:boardScenes().length*LOCK_SCENE):0;
 const minSec=m=>MIN[m]||4, maxSec=m=>MAX[m]||15;
 const NAME=m=>(CAT[m]&&CAT[m].name)||$('cheap').querySelector(`option[value="${m}"]`)?.textContent.split(' (')[0]||$('good').querySelector(`option[value="${m}"]`)?.textContent.split(' (')[0]||m;
 let scenes=[];
@@ -358,8 +380,8 @@ function renderCast(){
   box.hidden=false; const voices=(TTS[$('ttsModel').value]||{}).voices||[];
   box.innerHTML='<b><svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Characters and voices</b>'+projChars.filter(c=>scenes.some(s=>(s.lines||[]).some(l=>l.who===c.name))).map(c=>`<label>${esc(c.name)} <span class="meta">${esc(c.gender||'')}${c.voiceStyle?' · '+esc(c.voiceStyle):''}</span><select data-cv="${esc(c.name)}">${voices.map(v=>`<option ${v===projVoices[c.name]?'selected':''}>${v}</option>`).join('')}</select><select data-pitch="${esc(c.name)}" aria-label="${esc(c.name)}'s pitch">${[[-2,'Much deeper'],[-1,'Deeper'],[0,'Natural pitch'],[1,'Higher'],[2,'Much higher']].map(([v,l])=>`<option value="${v}" ${v===(projPitch[c.name]||0)?'selected':''}>${l}</option>`).join('')}</select></label>`).join('')+
     `<label class="cv-ls"><input type="checkbox" id="voiceFinish" ${projFinish?'checked':''}> Warm voice finish with a little room echo (less sharp and more even; free, applied when stitching)</label>`+
-    `<label>Who speaks the lines<select id="voiceMode">${[['auto','Automatic (the cast voices, unless a model has proved itself)'],['external','Always the cast voices'],['native','Try the video model’s own voices (test)']].map(([k,l])=>`<option value="${k}" ${k===projVoiceMode?'selected':''}>${l}</option>`).join('')}</select></label>`+
-    `<p class="meta">A line that comes out wrong is re-voiced with the cast voice; the video is not made again.</p>`;
+    `<label>Who speaks the lines<select id="voiceMode">${[['clip','Keep each shot’s own sound (cast voice only if a shot is silent)'],['external','Always the cast voices'],['native','Own voices, checked: wrong words get the cast voice']].map(([k,l])=>`<option value="${k}" ${k===projVoiceMode?'selected':''}>${l}</option>`).join('')}</select></label>`+
+    `<p class="meta">Changing this and stitching again makes no new video. A shot made without sound stays that way until remade.</p>`;
   box.querySelectorAll('[data-cv]').forEach(el=>el.onchange=()=>{ projVoices[el.dataset.cv]=el.value; save(); });
   box.querySelectorAll('[data-pitch]').forEach(el=>el.onchange=()=>{ projPitch[el.dataset.pitch]=+el.value; save(); });
   box.querySelector('#voiceFinish').onchange=e=>{ projFinish=e.target.checked; save(); };
@@ -429,7 +451,10 @@ function narCost(){ const p=TTS[$('ttsModel').value]?.perSec||0; return scenes.r
 // a length the scene's model really accepts (e.g. Veo only 4, 6 or 8 s)
 function dur(s){const d=Math.max(minSec(s.model),Math.min(maxSec(s.model),Math.round(s.seconds)||minSec(s.model))), a=DURS[s.model]; return a&&a.length?a.reduce((b,n)=>Math.abs(n-d)<Math.abs(b-d)?n:b,a[0]):d}
 const resOf=s=>s.res&&PRICE[s.model]?.[s.res]!=null?s.res:$('res').value;
-function price(s){const p=(((HSPEECH()&&GOOGLE_OK(s.model))||wantsNative(s))&&PRICE_SND[s.model])||PRICE[s.model]||{}; return (p[resOf(s)]??p['720p']??Object.values(p)[0]??0)*dur(s)}
+// whether a shot is paid for with sound, whatever model it gets (what price() asks of one model): for the Director and
+// the budget slider
+const keepsSound=(s,narrated=$('narOn').checked&&!!(s.narration||'').trim(),hindi=HSPEECH())=>hindi||(!narrated&&(projVoiceMode==='clip'||(projVoiceMode==='native'&&!!(s.lines&&s.lines.length))));
+function price(s){const p=(((HSPEECH()&&GOOGLE_OK(s.model))||wantsNative(s)||clipSound(s))&&PRICE_SND[s.model])||PRICE[s.model]||{}; return (p[resOf(s)]??p['720p']??Object.values(p)[0]??0)*dur(s)}
 function totals(){
   const nc=narCost(), lc=lockCost()+stillCost(), t=scenes.reduce((a,s)=>a+price(s),0)+nc+lc, d=scenes.reduce((a,s)=>a+dur(s),0);
   budgetNote();
@@ -453,6 +478,7 @@ function totals(){
 const budgetAmt=()=>Math.round(Math.max(0.05,Math.min(2,parseFloat($('budgetAmt').value)||0.15))*100)/100;
 $('budgetAmt').addEventListener('change',()=>{ $('budgetAmt').value=budgetAmt().toFixed(2); });
 function applyBudget(){
+  if(xpOn()) return; // the shot plan sets the lengths
   if(!$('budget').checked||!scenes.length) return;
   $('res').value='480p'; $('cheap').value=BUDGET_VIDEO; $('good').value=BUDGET_VIDEO;
   const rate=PRICE[BUDGET_VIDEO]['480p'];
@@ -494,7 +520,7 @@ function applyPreset(){
   if($('quickLen').value!=='auto') $('total').value=$('quickLen').value;
   if(p){ $('budget').checked=p.budget; $('res').value=p.res; $('cheap').value=p.cheap; $('good').value=p.good; }
   if(p&&p.talk){ projVoiceMode='native'; talkVoices=true; if(scenes.length) scenes.forEach(s=>{ s.model=p.cheap; s.res=p.res; delete s.dir; }); }
-  else if(talkVoices){ projVoiceMode='auto'; talkVoices=false; }
+  else if(talkVoices){ projVoiceMode='clip'; talkVoices=false; }
   presetNote();
 }
 function presetNote(){
@@ -584,10 +610,12 @@ const shotSpec=s=>({shot:s.shot,scene:s.scene,from:s.from,to:s.to,reaction:s.rea
 const soundOf=who=>{ const c=projChars.find(x=>x.name===who); return c?[c.gender!=='neutral'&&c.gender,c.age&&'age '+c.age,c.voiceStyle].filter(Boolean).join(', '):''; };
 const wordCount=t=>String(t||'').trim().split(/\s+/).filter(Boolean).length;
 const speechSecs=s=>[$('narOn').checked?s.narration:'',...(s.lines||[]).map(l=>l.text)].map(wordCount).filter(Boolean).reduce((a,n)=>a+n/2.4+0.55,0);
-// whose voices a speaking shot uses: auto | external (the cast's) | native (the video model's own, checked afterwards)
+// whose voices a speaking shot uses: clip (the shot's own sound) | external (the cast's) | native (own, checked afterwards)
 let talkVoices=false; // the voice choice was made by the low-cost talking setting
-let projVoiceMode='auto', projNotes=[], CAPS={models:{},needed:3,shotTypes:{}};
+let projVoiceMode='clip', projNotes=[], CAPS={models:{},needed:3,shotTypes:{}};
 fetch('/api/capabilities').then(r=>r.json()).then(j=>{ if(j.models){ CAPS=j; if(scenes.length) render(); } }).catch(()=>{});
+// keeping the shot's own sound: ask for it wherever the model has the choice, so no shot comes out silent
+const clipSound=s=>projVoiceMode==='clip'&&!($('narOn').checked&&(s.narration||'').trim())&&(!window.__hinglish||GOOGLE_OK(s.model))&&CAPS.models[s.model]?.nativeAudio.value===true;
 const wantsNative=s=>projVoiceMode==='native'&&s.lines&&s.lines.length&&!($('narOn').checked&&(s.narration||'').trim())&&CAPS.models[s.model]&&CAPS.models[s.model].nativeAudio.value===true;
 // changing the shot type rewrites the framing at the start of the prompt, so the two never disagree
 const FRAMING=/^\s*(an?\s+)?((extreme|medium|tight|slow|wide|full)[ -])*(establishing|wide|medium|close-?up|two[- ]shot|two[- ]person|two-person|over[- ]the[- ]shoulder|tracking|point[- ]of[- ]view|pov|insert|reaction|dolly)[^,.:]*[,.:]\s*/i;
@@ -601,17 +629,18 @@ function planBody(extra){
 }
 // with a story open, the one Make button is under its scenes; the two at the top give way to "Start a new story"
 function openPlan(){ $('planPanel').classList.remove('hidden'); $('auto').hidden=$('plan').hidden=true; $('newStory').hidden=false; }
-$('newStory').onclick=()=>{ saveNow(); $('script').value=''; $('script').dispatchEvent(new Event('input')); $('script').dispatchEvent(new Event('change')); setTimeout(()=>location.reload(),150); };
+$('newStory').onclick=()=>{ saveNow(); window.explainer&&window.explainer.reset(); $('script').value=''; $('script').dispatchEvent(new Event('input')); $('script').dispatchEvent(new Event('change')); setTimeout(()=>location.reload(),150); };
 async function applyPlan(j,{fresh}){
+  window.explainer&&window.explainer.applied(j);
   $('bible').value=j.bible||'';
   projSound=j.sound||null;
   scenes=j.scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:Math.round(s.seconds)||6,key:!!s.key,continues:!!s.continues,narration:s.narration||'',
-    sfx:Array.isArray(s.sfx)?s.sfx:(s.sfx&&s.sfx!=='none'?[{fx:s.sfx,at:'cut'}]:[]),transition:s.transition||'cut',text:s.text||'',textStyle:s.textStyle||'none',lines:Array.isArray(s.lines)?s.lines:[],
+    sfx:Array.isArray(s.sfx)?s.sfx:(s.sfx&&s.sfx!=='none'?[{fx:s.sfx,at:'cut'}]:[]),...(s.takeId?{takeId:s.takeId}:{}),transition:s.transition||'cut',text:s.text||'',textStyle:s.textStyle||'none',lines:Array.isArray(s.lines)?s.lines:[],
     scene:s.scene||1,shot:s.shot||'medium',from:s.from||'',to:s.to||'',reaction:s.reaction||'',energy:s.energy||'natural',model:s.key?$('good').value:$('cheap').value}));
   projNotes=j.notes||[];
   projChars=j.characters||[];
-  if(fresh&&j.conversation){ $('narOn').checked=false; $('narGrid').style.opacity=.4; }
-  else if(fresh&&j.scenes.some(s=>(s.narration||'').trim())){ $('narOn').checked=true; $('narGrid').style.opacity=1; }
+  // narration is on only when this story was given some (Hindi mode may force it back on)
+  if(fresh){ $('narOn').checked=j.scenes.some(s=>(s.narration||'').trim()); $('narGrid').style.opacity=$('narOn').checked?1:.4; applyHindiSpeech(); }
   projVoices=Object.assign({},j.voices||{},...Object.entries(projVoices).filter(([n])=>!fresh&&projChars.some(c=>c.name===n)).map(([n,v])=>({[n]:v})));
   projTitle=j.title||projTitle||'';
   if(j.len) $('total').value=j.len;
@@ -640,54 +669,94 @@ function costPlan(j){
     sheet:$('lock').checked?LOCK_SHEET+j.scenes.length*LOCK_SCENE:0,
     review:QC.qcAiVisual||QC.qcAiStory?0.006:0 };
   const extra=Object.values(parts).reduce((a,b)=>a+b,0), TIER={draft:1,regular:2,hero:3}, RES={'480p':0,'720p':0.4,'1080p':0.6};
+  // as the film will be priced once applied: shots that keep their own sound cost the with-sound rate
+  const hindi=!!window.__hinglish&&!j.scenes.some(x=>(x.narration||'').trim());
+  const videoCost=(id,r)=>j.scenes.reduce((a,x)=>a+(+x.seconds||0)*((keepsSound(x,!!(x.narration||'').trim(),hindi)&&(!window.__hinglish||GOOGLE_OK(id))&&PRICE_SND[id]?.[r])||PRICE[id][r]),0);
   const opts=[];
   // only the models this page offers (the provider's live list also has odd or experimental ones)
   const offered=new Set([...document.querySelectorAll('#cheap option,#good option')].map(o=>o.value).filter(Boolean));
-  for(const [id,x] of Object.entries(CAT)){ if(x.hidden||x.bare||!PRICE[id]||!offered.has(id)) continue; for(const r of ['480p','720p','1080p']){ const rate=PRICE[id][r]; if(rate>0) opts.push({id,name:x.name,res:r,video:rate*secs,rank:(TIER[x.tier]||2)+RES[r]}); } }
+  for(const [id,x] of Object.entries(CAT)){ if(x.hidden||x.bare||!PRICE[id]||!offered.has(id)) continue; for(const r of ['480p','720p','1080p']){ const rate=PRICE[id][r]; if(rate>0) opts.push({id,name:x.name,res:r,video:videoCost(id,r),rank:(TIER[x.tier]||2)+RES[r]}); } }
   opts.sort((a,b)=>a.video-b.video);
   const top=opts.reduce((m,o)=>!m||o.rank>m.rank||(o.rank===m.rank&&o.video<m.video)?o:m,null);
   const buy=total=>opts.filter(o=>o.video<=total-extra+1e-9).reduce((m,o)=>!m||o.rank>m.rank||(o.rank===m.rank&&o.video<m.video)?o:m,null);
   const min=opts.length?extra+opts[0].video:extra, max=top?extra+top.video:extra;
-  return {secs,parts,extra,min:Math.ceil(min*100)/100,max:Math.max(Math.ceil(max*100)/100,Math.ceil(min*100)/100),buy};
+  // $/s of the cheapest video, and of the cheapest 720p one: a budget that can't pay for the whole story at 720p adapts the story
+  const low=opts.length&&secs?opts[0].video/secs:0, good=opts.find(o=>o.res==='720p'), ref=good&&secs?good.video/secs:low;
+  return {secs,parts,extra,low,ref,min:Math.ceil(min*100)/100,max:Math.max(Math.ceil(max*100)/100,Math.ceil(min*100)/100),buy};
 }
-function budgetHTML(c){
-  const want=Math.min(c.max,Math.max(c.min,(parseFloat($('autoBudget').value)||1)+c.extra));
-  const line=Object.entries({voices:'voices',sheet:'character pictures',review:'review'}).filter(([k])=>c.parts[k]>0).map(([k,l])=>l+' '+S.money(c.parts[k],3)).join(' · ');
+function budgetHTML(c,chosen){
+  const want=Math.min(c.max,Math.max(c.min,chosen||(parseFloat($('autoBudget').value)||1)+c.extra));
   return `<div class="bud"><label for="anBudget">Your budget for this film <b id="anBudgetV"></b></label>
     <input type="range" id="anBudget" min="${c.min}" max="${c.max}" step="0.01" value="${want.toFixed(2)}">
     <div class="bud-r"><span>${S.money(c.min,2)} cheapest</span><span>${S.money(c.max,2)} best quality</span></div>
-    <div id="anBuy" class="meta"></div>${line?`<div class="meta">Included besides the video: ${line}. The exact price is confirmed before anything is made.</div>`:''}</div>`;
+    <div id="anBuy" class="meta"></div></div>`;
 }
-function wireBudget(c){
+function wireBudget(c,st,j){
   const r=$('anBudget'); if(!r) return;
   const show=()=>{ const v=+r.value, o=c.buy(v); $('anBudgetV').textContent=S.money(v,2);
-    $('anBuy').innerHTML=o?`Video for ${c.secs} s: about <b>${S.money(o.video,2)}</b>, up to <b>${escH(o.name)}</b> at ${o.res} quality. The Director picks the model for each scene within it.`:'Too low for this film: raise the budget or shorten the story.'; };
-  r.oninput=show; show();
+    $('anBuy').innerHTML=(o?`${c.secs} s video ≈ <b>${S.money(o.video,2)}</b> · up to <b>${escH(o.name)}</b>, ${o.res}`:'Too low for this film as it is.')+
+      (j!==st.full?`<br>Story fitted to your budget (full version ${costPlan(st.full).secs} s).`:''); };
+  r.oninput=show; r.onchange=()=>fitToBudget(st,j,+r.value); show();
+}
+// Choosing a budget: when it can't pay for the whole story in good quality, the Director rewrites the story to fit the
+// seconds it can pay for. A budget that covers the full story brings it back. Each length is asked for only once.
+async function fitToBudget(st,j,v){
+  const full=costPlan(st.full); if(!full.ref) return;
+  const room=Math.floor((v-full.extra)/full.ref);
+  if(room>=full.secs){ if(j!==st.full) showAnalysis(st,st.full,v); return; }
+  const want=Math.max(Math.min(12,full.secs),room), shown=costPlan(j).secs;
+  if(want>=full.secs||(shown<=want*1.08&&shown>=want*0.85)) return;
+  if(st.fits.has(want)) return showAnalysis(st,st.fits.get(want),v);
+  const r=$('anBudget'), ok=$('anApply'), note=$('anBuy'); r.disabled=ok.disabled=true;
+  const stop=directorWait(note,'Director is fitting the story to '+want+' s…');
+  try{
+    const f=st.full, res=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody({total:'auto',max_seconds:want,revise:{title:f.title,bible:f.bible,scenes:f.scenes,change:'fit the story into at most '+want+' seconds'}}))});
+    const n=await res.json(); if(!res.ok) throw new Error(n.error||'Could not fit the story');
+    st.fits.set(want,n); if(r.isConnected) showAnalysis(st,n,v);
+    window.dispatchEvent(new Event('spend-changed'));
+  }catch(e){ note.textContent=e.message; r.disabled=ok.disabled=false; }
+  stop();
+}
+// while the Director reads: one quiet line with the real time spent
+function directorWait(box,text='Director is reading your story…'){
+  box.innerHTML='<div class="drl" role="status"><i aria-hidden="true"></i><span></span><small aria-hidden="true">0 s</small></div>';
+  box.querySelector('span').textContent=text;
+  const t=box.querySelector('small'), from=Date.now();
+  const timer=setInterval(()=>{ t.textContent=Math.round((Date.now()-from)/1000)+' s'; },1000);
+  return ()=>clearInterval(timer);
 }
 $('analyse').onclick=async()=>{
   const b=$('analyse'), box=$('analysis'); if(!$('script').value.trim()) return $('err').textContent='Paste a script first.';
-  $('err').textContent=''; b.disabled=true; box.hidden=false; box.innerHTML='<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director is reading the whole story…';
+  $('err').textContent=''; b.disabled=true; box.hidden=false; const stopWait=directorWait(box);
   try{
     const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody({total:'auto'}))});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Analysis failed');
+    showAnalysis({full:j,fits:new Map()},j);
+    window.dispatchEvent(new Event('spend-changed'));
+  }catch(e){ box.innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
+  stopWait(); b.disabled=false;
+};
+// the analysis card for one version of the story; st keeps the full version and the ones fitted to a budget
+function showAnalysis(st,j,chosen){
+    const box=$('analysis');
     const secsAll=j.scenes.reduce((a,s)=>a+(+s.seconds||0),0);
     const look=S.themeState&&S.themeState().themes.find(x=>x.id===j.look), snd=j.sound||{}, fx=j.scenes.reduce((a,s)=>a+(s.sfx||[]).length,0);
     const cp=costPlan(j);
+    // the slider covers the full story down to a short fitted one, whichever version is on show
+    const all=costPlan(st.full); cp.max=all.max; cp.min=Math.ceil((all.extra+all.low*Math.min(12,all.secs))*100)/100;
     box.innerHTML=`<div class="dr-h"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> <b>Director's analysis: ${escH(j.title||'your story')}</b></div>
-      <div class="dr-s"><span>length <b>${j.len||secsAll} s</b></span><span>scenes <b>${new Set(j.scenes.map(s=>s.scene)).size}</b></span><span>shots <b>${j.scenes.length}</b></span><span>look <b>${escH(look?look.name:j.look||'yours')}</b></span><span>quality <b>${escH($('res').value)}</b></span><span>narrator <b>${escH(j.narrator==='neutral'?'your voice':j.narrator)}</b></span><span>music <b>${escH($('sndMusic').value==='auto'&&snd.music&&snd.music!=='none'&&(look||(S.theme&&S.theme())||{}).music==='lofi'?'lofi':snd.music||'none')}</b></span><span>effects <b>${fx}</b></span><span>characters <b>${(j.characters||[]).length}</b></span><span>dialogue lines <b>${j.scenes.reduce((a,s)=>a+(s.lines||[]).length,0)}</b></span></div>
-      ${budgetHTML(cp)}
+      <div class="dr-s"><span>length <b>${j.len||secsAll} s</b></span><span>scenes <b>${new Set(j.scenes.map(s=>s.scene)).size}</b></span><span>shots <b>${j.scenes.length}</b></span><span>look <b>${escH(look?look.name:j.look||'yours')}</b></span><span>quality <b>${escH($('res').value)}</b></span><span>narration <b>${escH(!j.scenes.some(s=>(s.narration||'').trim())?'none':(j.voiceover==='pov'?'POV, ':'')+(j.narrator==='neutral'?'your voice':j.narrator))}</b></span><span>music <b>${escH($('sndMusic').value==='auto'&&snd.music&&snd.music!=='none'&&(look||(S.theme&&S.theme())||{}).music==='lofi'?'lofi':snd.music||'none')}</b></span><span>effects <b>${fx}</b></span><span>characters <b>${(j.characters||[]).length}</b></span><span>dialogue lines <b>${j.scenes.reduce((a,s)=>a+(s.lines||[]).length,0)}</b></span></div>
+      ${budgetHTML(cp,chosen)}
+      <details class="an-story"><summary>Story and characters${(j.notes||[]).length?` · ${j.notes.length} note${j.notes.length>1?'s':''}`:''}</summary>
       ${j.idea?`<p><b>The story:</b> ${escH(j.idea)}</p>`:''}${(j.characters||[]).filter(c=>c.relationship).map(c=>`<p><b>${escH(c.name)}</b>: ${escH(c.relationship)}</p>`).join('')}${(j.notes||[]).map(n=>`<p class="meta">${escH(n)}</p>`).join('')}
-      <p>${escH(j.bible||'').slice(0,320)}…</p>
+      <p>${escH(j.bible||'')}</p></details>
       <details><summary>Shot by shot</summary>${j.scenes.map((s,i)=>`<p><b>${i+1}. ${escH(s.title||'')}</b> · scene ${s.scene||1} · ${escH(s.shot||'')} · ${s.seconds} s${s.transition&&s.transition!=='cut'?' · '+escH(s.transition):''}<br>${escH(s.prompt)}${s.from||s.to?`<br><small>${escH(s.from||'')} → ${escH(s.to||'')}</small>`:''}${s.reaction?`<br><small>Listener: ${escH(s.reaction)}</small>`:''}${s.narration?`<br><i>Narrator: “${escH(s.narration)}”</i>`:''}${(s.lines||[]).map(l=>`<br><b>${escH(l.who)}:</b> “${escH(l.text)}”`).join('')}</p>`).join('')}</details>
-      <div class="rf-acts"><button class="btn primary" type="button" id="anApply">Apply the Director's recommendations</button><button class="btn" type="button" id="anNo">Keep my settings</button></div>`;
-    wireBudget(cp);
+      <div class="rf-acts an-acts"><button class="btn primary" type="button" id="anApply" title="Apply the Director's recommendations"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Apply</button><button class="btn" type="button" id="anNo" title="Keep my settings"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Discard</button></div>`;
+    wireBudget(cp,st,j);
     window.directorMood&&directorMood.arm(box.querySelector('.dr-h'),j); // easter egg: hold the heading
     box.querySelector('#anNo').onclick=()=>{ box.hidden=true; };
-    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value=[...$('quickLen').options].some(o=>+o.value===+j.len)?String(j.len):'auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
-    window.dispatchEvent(new Event('spend-changed'));
-  }catch(e){ box.innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
-  b.disabled=false;
-};
+    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value='auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
+}
 async function planScenes(){
   pendingChange={}; $('err').textContent=''; const b=$('plan'); b.disabled=true; b.textContent='Planning…';
   let ok=false;
@@ -702,7 +771,7 @@ async function planScenes(){
 // quiet revise after a change of length or look (only before any clip is made: made clips would no longer match)
 let revising=null;
 async function reviseScenes(change){
-  if(!scenes.length) return;
+  if(!scenes.length||xpOn()) return; // a format plan is changed in its own panel, never by the standard planner
   if(jobs.some(j=>j&&j.id)){ autoNote('<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> Clips are already made for this plan, so it was not changed. Plan again to use the new '+escH(change.split(':')[0].replace('new ',''))+'.'); return; }
   const mine=revising=Symbol();
   autoNote('<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Revising the scenes for the '+escH(change)+'…');
@@ -733,8 +802,8 @@ async function directScenes(){
   $('dirNote').hidden=false; $('dirNote').innerHTML='<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director is choosing a model for every scene…';
   try{
     const budget=parseFloat($('autoBudget').value)||undefined;
-    const r=await S.director({page:'story',aspect:$('aspect').value,budget,speech:HSPEECH(),
-      scenes:scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:s.seconds,key:s.key,shot:s.shot,energy:s.energy,speaking:!!(s.lines&&s.lines.length),minSeconds:Math.ceil(speechSecs(s))||undefined}))});
+    const r=await S.director({page:'story',aspect:$('aspect').value,budget,speech:HSPEECH(),startPicture:xpOn()||undefined,
+      scenes:scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:s.seconds,key:s.key,shot:s.shot,energy:s.energy,speaking:!!(s.lines&&s.lines.length),sound:keepsSound(s),minSeconds:Math.ceil(speechSecs(s))||undefined}))});
     const p=r.plan;
     p.scenes.forEach(d=>{ const s=scenes[d.i]; if(!s) return; s.model=d.model; s.seconds=d.duration; s.res=d.resolution; s.dir=d.reason||''; if(d.picture===false) s.noPicture=true; });
     if(['480p','720p'].includes(p.resolution)) $('res').value=p.resolution;
@@ -832,6 +901,34 @@ function failJob(i,msg,skipped){
   if($('m'+i)) $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(msg); showRetry(i); save();
 }
 function progress(){const n=jobs.filter(j=>j.done&&!j.failed).length; $('final').textContent='Generating scenes… '+n+'/'+jobs.length+' done'}
+// Everything one scene's request needs, including the pictures drawn first (character frame, explainer first frame).
+// `prev` is the previous scene's job id, or any truthy mark when the server will fill it in (background run).
+async function prepare(i,prev){
+  const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
+  const xp=xpOn()&&!!s.takeId; // its first frame is drawn from the format's own references
+  const pf=!xp&&$('pictureFirst').checked&&s.still&&!prev;
+  // a planned change of camera view is a cut: animating toward the next view's picture morphs one into the other
+  const nx=scenes[i+1], sameView=nx&&(!s.shot||!nx.shot||(nx.shot===s.shot&&nx.scene===s.scene));
+  const endStill=pf&&$('connect').checked&&sameView&&nx.still&&!(nx.continues&&$('chain').checked)?nx.still.id:undefined;
+  if(xp){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> drawing this clip\'s first frame from the references…'; const f=await window.explainer.frame(s); $('r'+i).innerHTML=`<img class="kf" src="${f.url}" alt="First frame">`; }
+  if(!xp&&!pf&&$('lock').checked&&!prev&&projCast&&!s._frame){
+    $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-lock></use></svg> drawing this scene\'s first frame from the character sheet…';
+    const k=await fetch('/api/keyframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cast:projCast.id,prompt:s.prompt,aspect_ratio:$('aspect').value,style:lookStyle()})});
+    const kj=await k.json(); if(!k.ok) throw new Error(kj.error||'Scene frame failed');
+    s._frame=kj.image;
+  }
+  if(pf) $('r'+i).innerHTML=`<img class="kf" src="${s.still.url}" alt="Scene ${i+1} picture">`;
+  else if(!xp&&s._frame&&!prev) $('r'+i).innerHTML=`<img class="kf" src="${s._frame}" alt="First frame">`;
+  const um=useModel(s), sm=um===s.model?s:Object.assign({},s,{model:um}); // Hindi mode, narration off: a model that can speak Hindi
+  if(!s.sid) s.sid='s'+Math.random().toString(36).slice(2,10); // this shot's own id, kept through remakes
+  const asked={
+    production:{id:projId,shot:s.sid,index:i},cast_names:projChars.map(c=>c.name),prev_shots:scenes.slice(Math.max(0,i-6),i).map(p=>({scene:p.scene,prompt:p.prompt,from:p.from,to:p.to})),
+    // narrated stories: nobody talks on screen, so the clip never brings a second voice
+    model:um,prompt:s.prompt,bible,shot:shotSpec(s),narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
+    resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:(HSPEECH()&&GOOGLE_OK(um))||clipSound(sm),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
+    ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})};
+  return {body:xp?window.explainer.generateBody(asked,s):asked,pf,endStill};
+}
 let STOP=false; // Stop button: no new scene is sent; running ones are cancelled where the provider allows it
 async function run(i){
   const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
@@ -843,29 +940,11 @@ async function run(i){
     if(jobs[i-1].failed) return failJob(i,'skipped because the previous scene failed',true);
     prev=jobs[i-1].id;
   }
-  const pf=$('pictureFirst').checked&&s.still&&!prev;
-  // a planned change of camera view is a cut: animating toward the next view's picture morphs one into the other
-  const nx=scenes[i+1], sameView=nx&&(!s.shot||!nx.shot||(nx.shot===s.shot&&nx.scene===s.scene));
-  const endStill=pf&&$('connect').checked&&sameView&&nx.still&&!(nx.continues&&$('chain').checked)?nx.still.id:undefined;
   if(STOP&&!job.id){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped, not started (not paid)'; return; }
   if(!job.id){
     try{
-      if(!pf&&$('lock').checked&&!prev&&projCast&&!s._frame){
-        $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-lock></use></svg> drawing this scene\'s first frame from the character sheet…';
-        const k=await fetch('/api/keyframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cast:projCast.id,prompt:s.prompt,aspect_ratio:$('aspect').value,style:lookStyle()})});
-        const kj=await k.json(); if(!k.ok) throw new Error(kj.error||'Scene frame failed');
-        s._frame=kj.image;
-      }
-      if(pf) $('r'+i).innerHTML=`<img class="kf" src="${s.still.url}" alt="Scene ${i+1} picture">`;
-      else if(s._frame&&!prev) $('r'+i).innerHTML=`<img class="kf" src="${s._frame}" alt="First frame">`;
-      const um=useModel(s), sm=um===s.model?s:Object.assign({},s,{model:um}); // Hindi mode, narration off: a model that can speak Hindi
-      if(!s.sid) s.sid='s'+Math.random().toString(36).slice(2,10); // this shot's own id, kept through remakes
-      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        production:{id:projId,shot:s.sid,index:i},cast_names:projChars.map(c=>c.name),prev_shots:scenes.slice(Math.max(0,i-6),i).map(p=>({scene:p.scene,prompt:p.prompt,from:p.from,to:p.to})),
-        // narrated stories: nobody talks on screen, so the clip never brings a second voice
-        model:um,prompt:s.prompt,bible,shot:shotSpec(s),narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
-        resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:HSPEECH()&&GOOGLE_OK(um),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
-        ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})})});
+      const {body,pf,endStill}=await prepare(i,prev);
+      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
       job.id=j.id; job.ownVoice=!!j.ownVoice; note=j.note?'<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> '+j.note+' · ':(prev?'<svg class=ic aria-hidden=true><use href=#i-corner-right></use></svg> from previous last frame · ':pf?'<svg class=ic aria-hidden=true><use href=#i-image></use></svg> from its picture'+(endStill?' → next picture':'')+' · ':''); save();
     }catch(e){ return failJob(i,e.message); }
@@ -889,14 +968,15 @@ async function run(i){
 }
 async function execute(idxs,keep){
   $('gen').disabled=true; $('outPanel').classList.remove('hidden'); $('final').textContent='Starting scenes…';
-  if($('lock').checked&&!projCast){
+  if(!xpOn()&&$('lock').checked&&!projCast){
     try{ await ensureCast(); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)+' (untick "Keep characters consistent" to go without it)'; $('gen').disabled=false; return; }
     $('final').textContent='Starting scenes…';
   }
-  if($('pictureFirst').checked&&idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)){
+  if(!xpOn()&&$('pictureFirst').checked&&idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)){
     try{ await drawBoard(idxs.filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
   }
   if(!keep) idxs.forEach(i=>{ jobs[i]={i,id:null,done:false,failed:false}; if($('r'+i)) $('r'+i).innerHTML=''; if($('f'+i)) $('f'+i).style.width='0'; if($('m'+i)) $('m'+i).textContent=''; });
+  if(bgOn()&&await bgStart(idxs)) return;
   STOP=false; $('stopGen').classList.remove('hidden'); $('stopGen').disabled=false;
   idxs.forEach(i=>{ runP[i]=run(i); });
   await Promise.all(idxs.map(i=>runP[i]));
@@ -913,6 +993,7 @@ async function execute(idxs,keep){
   stitch(jobs.map(j=>j.id));
 }
 $('stopGen').onclick=async()=>{
+  if(projBg){ $('stopGen').disabled=true; $('final').textContent='Stopping…'; try{ await fetch('/api/bgrun/'+projBg+'/stop',{method:'POST'}); }catch{} return; }
   STOP=true; $('stopGen').disabled=true; $('final').textContent='Stopping…';
   // running clips: cancel where the provider allows it (fal.ai); others finish and are kept, so they're never paid twice
   await Promise.all(jobs.map(async(j,i)=>{ if(!j||!j.id||j.done) return;
@@ -937,7 +1018,7 @@ function updateGen(){
 async function confirmScenes(todo){
   if(!todo.length) return true;
   const vid=todo.reduce((a,i)=>a+price(scenes[i]),0), secs=todo.reduce((a,i)=>a+dur(scenes[i]),0);
-  const lock=($('lock').checked&&!projCast?lockCost():0)+stillCost(), nc=narCost();
+  const lock=xpOn()?window.explainer.frameCost(todo.map(i=>scenes[i])):($('lock').checked&&!projCast?lockCost():0)+stillCost(), nc=narCost();
   const names=[...new Set(todo.map(i=>NAME(scenes[i].model)))].join(', ');
   return S.confirmSpend({title:`Generate ${todo.length} scene${todo.length>1?'s':''} and stitch?`,total:vid+lock+nc,rows:[
     ['Models',names],['Video',`${secs} s in ${todo.length} clips`],['Resolution',$('res').value],['Aspect',$('aspect').value],
@@ -947,7 +1028,7 @@ async function confirmScenes(todo){
 // Capability check: with narration off the clips have to carry the sound themselves. A scene on a model that has no
 // sound at all would leave the film silent there, so the narration is switched back on (never a silent final video).
 function ensureVoice(){
-  if($('narOn').checked||hasDialogue()) return;
+  if($('narOn').checked||hasDialogue()||!scenes.some(s=>(s.narration||'').trim())) return; // nothing to narrate: music and effects carry it
   const silent=scenes.filter(s=>{ const x=CAT[useModel(s)]; return x&&x.audio===false; });
   if(!silent.length) return;
   $('narOn').checked=true; $('narGrid').style.opacity=1; save();
@@ -1009,6 +1090,7 @@ function showQc(r){
   const box=window.qcReport&&qcReport(r,{details:QC.qcDetails!==false,onRemake:i=>{ if(scenes[i]) remakeShot(i); }});
   if(box) $('final').append(box);
 }
+function showExplainer(x){ if(x&&window.explainer) window.explainer.showResult($('final'),x,i=>{ if(scenes[i]) remakeShot(i); }); }
 // the Director's review under the finished video: scores, the scenes with problems, and one button per scene to remake
 // only that one (the rest are kept and never charged again)
 function showReview(rv){
@@ -1026,36 +1108,135 @@ function showReview(rv){
     if(x&&x.fix&&!scenes[i].prompt.includes(x.fix)) scenes[i].prompt+=' '+x.fix;
     keepTake(i); jobs[i]={i,id:null,done:false,failed:false}; render(); save(); execute([i],true); };
 }
+function stitchAsked(ids){
+  const asked={ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('quickLook').value,sound:soundPlan(),
+    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), meta:scenes.map(s=>({title:s.title,scene:s.scene,shot:s.shot,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
+    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,pitch:projPitch,keepSound:projVoiceMode==='clip',
+    edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined};
+  return xpOn()?window.explainer.stitchBody(asked):asked;
+}
+// a finished stitch (d is /api/stitch/:id): what the page shows, shared by the page-driven and the background run
+function stitchEnded(d,ids){
+  $('gen').disabled=false;
+  if(d.status==='failed'){ // the clips are kept: joining them again costs nothing new (narration already bought is reused)
+    $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> Stitch failed: '+escH(d.error||'')+' ';
+    const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again (no new video, free)'; b.onclick=()=>stitch(ids); $('final').append(b); showQc(d.qc); return;
+  }
+  // the server restarted while stitching: the job is gone, the clips are not
+  if(d.status!=='completed'||!d.url){
+    $('final').innerHTML='The server restarted while stitching, so the video wasn\'t finished. Your clips are safe. ';
+    const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again'; b.onclick=()=>stitch(ids); $('final').append(b); return;
+  }
+  if(projFinal&&projFinal.url&&projFinal.url!==d.url) projVersions=[projFinal.url,...projVersions.filter(u=>u!==projFinal.url)].slice(0,5);
+  projFinal={url:d.url,warnings:d.warnings||[],review:d.review||null,qc:d.qc||null,explainer:d.explainer||null}; save(); render();
+  const actual=jobs.reduce((a,x)=>a+(x&&x.cost||0),0), est=scenes.reduce((a,s)=>a+price(s),0);
+  const costLine=actual?`<p class="meta">Video cost reported by OpenRouter for these scenes: <b>${S.money(actual,3)}</b> (estimate was ${S.money(est,3)}). Character pictures and narration are on top; the month total in the sidebar is OpenRouter's own figure.</p>`:'';
+  showFinal(d.url,{warnings:d.warnings||[],costLine,ids});
+  showQc(d.qc);
+  showReview(d.review);
+  showExplainer(d.explainer);
+  window.dispatchEvent(new Event('spend-changed'));
+}
 async function stitch(ids){
   $('final').textContent='Stitching…';
-  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('quickLook').value,sound:soundPlan(),
-    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), meta:scenes.map(s=>({title:s.title,scene:s.scene,shot:s.shot,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
-    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,pitch:projPitch,
-    edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined})});
+  const r=await fetch('/api/stitch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stitchAsked(ids))});
   const j=await r.json(); if(!r.ok){ $('final').textContent=j.error; $('gen').disabled=false; return; }
   const t=setInterval(async()=>{
     let d=null; try{ d=await (await fetch('/api/stitch/'+j.id)).json(); }catch{ return; } // a network blip: just ask again
     if(d.status==='running') return $('final').textContent=d.step;
-    clearInterval(t); $('gen').disabled=false;
-    if(d.status==='failed'){ // the clips are kept: joining them again costs nothing new (narration already bought is reused)
-      $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> Stitch failed: '+escH(d.error||'')+' ';
-      const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again (no new video, free)'; b.onclick=()=>stitch(ids); $('final').append(b); showQc(d.qc); return;
-    }
-    // the server restarted while stitching: the job is gone, the clips are not
-    if(d.status!=='completed'||!d.url){
-      $('final').innerHTML='The server restarted while stitching, so the video wasn\'t finished. Your clips are safe. ';
-      const b=document.createElement('button'); b.className='btn primary'; b.type='button'; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-film></use></svg> Stitch again'; b.onclick=()=>stitch(ids); $('final').append(b); return;
-    }
-    if(projFinal&&projFinal.url&&projFinal.url!==d.url) projVersions=[projFinal.url,...projVersions.filter(u=>u!==projFinal.url)].slice(0,5);
-    projFinal={url:d.url,warnings:d.warnings||[],review:d.review||null,qc:d.qc||null}; save(); render();
-    const actual=jobs.reduce((a,x)=>a+(x&&x.cost||0),0), est=scenes.reduce((a,s)=>a+price(s),0);
-    const costLine=actual?`<p class="meta">Video cost reported by OpenRouter for these scenes: <b>${S.money(actual,3)}</b> (estimate was ${S.money(est,3)}). Character pictures and narration are on top; the month total in the sidebar is OpenRouter's own figure.</p>`:'';
-    showFinal(d.url,{warnings:d.warnings||[],costLine,ids});
-    showQc(d.qc);
-    showReview(d.review);
-    window.dispatchEvent(new Event('spend-changed'));
+    clearInterval(t); stitchEnded(d,ids);
   },1500);
 }
+
+/* ---------------- full background run: the server makes the whole film, so the phone can be locked ---------------- */
+// The page prepares each scene's request exactly as it always did and hands the plan to the server (lib/bgrun.js), which
+// sends the scenes, waits for them, stitches, and sends a phone notification. This page only watches (and can Stop).
+const IC=n=>'<svg class=ic aria-hidden=true><use href=#i-'+n+'></use></svg> ';
+const bgOn=()=>!!$('bgOn')&&$('bgOn').checked;
+let projBg=null, bgT=null;
+async function bgStart(idxs){
+  if(idxs.some(i=>jobs[i]&&jobs[i].id)) return false; // already running from this page: carry on as before
+  if(scenes.some((_,i)=>!idxs.includes(i)&&!(jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed))) return false; // a scene would be missing, so no film could be stitched anyway
+  $('final').textContent='Preparing the scenes…';
+  try{
+    const chain=i=>i>0&&scenes[i].continues&&$('chain').checked, bodies={};
+    await Promise.all(idxs.map(async i=>{ bodies[i]=(await prepare(i,chain(i)?'pending':null)).body; }));
+    const stitchPlan=stitchAsked([]);
+    const plan={title:stitchPlan.title,stitch:stitchPlan,scenes:scenes.map((_,i)=>idxs.includes(i)?{body:bodies[i],chain:chain(i)}:{have:{id:jobs[i].id,ownVoice:!!jobs[i].ownVoice}})};
+    const r=await fetch('/api/bgrun',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(plan)});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||'The server could not take the run.');
+    save(); bgWatch(j.id);
+  }catch(e){ $('final').innerHTML=IC('circle-x')+escH(e.message); $('gen').disabled=false; }
+  return true;
+}
+function bgWatch(id){
+  clearInterval(bgT); projBg=id; save(); $('gen').disabled=true; $('outPanel').classList.remove('hidden');
+  $('stopGen').classList.remove('hidden'); $('stopGen').disabled=false;
+  const tick=async()=>{
+    let r,d; try{ r=await fetch('/api/bgrun/'+id); d=await r.json(); }catch{ return; } // a network blip: ask again
+    if(r.status===404){ clearInterval(bgT); projBg=null; $('stopGen').classList.add('hidden'); $('gen').disabled=false; updateGen(); save(); $('final').textContent='The server no longer has this run (it may have been reset). Finished scenes are kept; press Generate to continue.'; return; }
+    if(r.ok) bgApply(d);
+  };
+  bgT=setInterval(tick,3000); tick();
+}
+function bgApply(d){
+  d.scenes.forEach((x,i)=>{
+    if(!scenes[i]) return;
+    const j=jobs[i]||(jobs[i]={i}), was=j._bg;
+    j.id=x.id||null; j.ownVoice=!!x.ownVoice;
+    j.done=x.state==='done'||x.state==='failed'||x.state==='skipped'; j.failed=x.state==='failed'||x.state==='skipped'; j.skipped=x.state==='skipped'; j.stopped=x.state==='stopped';
+    j._bg=x.state;
+    const m=$('m'+i); if(!m) return;
+    if(x.state==='done'){
+      if(was==='done') return;
+      j.cost=x.cost||0; j.quality=x.quality; $('f'+i).parentElement.classList.remove('indet'); $('f'+i).style.width='100%';
+      m.innerHTML=IC('circle-check')+'done'+(x.cost!=null?' · '+S.money(+x.cost,3)+(x.estimated?' (estimate)':' (OpenRouter)'):'')+qcNote(x.quality); renderTakes(i);
+    }else if(x.state==='failed'||x.state==='skipped'){
+      if(was===x.state) return; m.innerHTML=IC('circle-x')+escH(x.error||'failed'); showRetry(i);
+    }else if(x.state==='stopped'){ m.innerHTML=IC('x')+escH(x.error||'stopped'); }
+    else if(x.state==='waiting'){ m.innerHTML=IC('hourglass')+'waiting on the server…'; }
+    else if(x.state==='submitting'){ m.innerHTML=IC('hourglass')+'sending…'; }
+    else{ const l=x.live||{}; $('f'+i).parentElement.classList.add('indet'); $('f'+i).style.width='35%';
+      m.innerHTML=(x.note?IC('alert')+escH(x.note)+' · ':'')+(l.stage==='queued'?'Queued':'Generating')+(l.elapsed!=null?' · '+l.elapsed+' s elapsed':'')+(l.typical?' · usually '+l.typical[0]+'–'+l.typical[1]+' s':''); }
+  });
+  const n=d.scenes.filter(x=>x.state==='done').length, ids=jobs.map(j=>j&&j.id);
+  if(d.status==='running'){ $('final').textContent=d.stopping?'Stopping…':d.step?d.step:'Making your film on the server… '+n+'/'+d.scenes.length+' scenes done. You can leave this page or lock your phone.'; return; }
+  clearInterval(bgT); projBg=null; $('stopGen').classList.add('hidden'); $('gen').disabled=false; updateGen(); save();
+  const bad=d.scenes.map((x,i)=>x.state==='failed'||x.state==='skipped'?i:-1).filter(i=>i>=0);
+  if(d.status==='done'&&d.final) return stitchEnded(d.final,ids);
+  if(d.status==='stopped'){ const left=pending().length; $('final').innerHTML=IC('x')+'Stopped. '+(left?left+' scene'+(left>1?'s were':' was')+' not made. ':'')+'Finished scenes are kept; press Generate to continue from here.'; return; }
+  if(bad.length){
+    $('final').innerHTML='A scene failed, so nothing was stitched. Your scenes and settings are kept, so you can edit them and retry. Successful scenes are kept and not charged again. ';
+    const b=document.createElement('button'); b.type='button'; b.className='btn'; b.innerHTML=IC('refresh')+'Retry failed scenes'; b.onclick=()=>retry(bad[0],true); $('final').append(b); return;
+  }
+  stitchEnded({status:'failed',error:d.error||'The run ended without a film.'},ids);
+}
+// phone notifications: asked from this tap only (a browser will not show the question otherwise)
+async function notifyState(){
+  const b=$('notifyBtn'); if(!b) return;
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){ b.hidden=true; return; }
+  let on=false; try{ const reg=await navigator.serviceWorker.getRegistration('/sw.js'); on=!!(reg&&await reg.pushManager.getSubscription())&&Notification.permission==='granted'; }catch{}
+  b.innerHTML=on?IC('circle-check')+'Phone notification is on (tap to turn off)':IC('bell')+'Notify me when it is ready'; b.dataset.on=on?'1':'';
+}
+async function notifyToggle(){
+  const b=$('notifyBtn'), msg=$('notifyMsg'); msg.textContent='';
+  try{
+    const reg=await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+    const have=await reg.pushManager.getSubscription();
+    if(b.dataset.on){ if(have){ await fetch('/api/push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:have.endpoint})}); await have.unsubscribe(); } return notifyState(); }
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent), standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+    if(ios&&!standalone){ msg.textContent='On iPhone, first tap Share, then Add to Home Screen, and open VD0 from the new icon. Then tap this again.'; return; }
+    if(await Notification.requestPermission()!=='granted'){ msg.textContent='Notifications are blocked for this site. Allow them in your browser or phone settings, then tap again.'; return; }
+    const k=await (await fetch('/api/push/key')).json();
+    const pad='='.repeat((4-k.key.length%4)%4), raw=atob((k.key+pad).replace(/-/g,'+').replace(/_/g,'/'));
+    const sub=have||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+    const r=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});
+    if(!r.ok) throw new Error((await r.json()).error||'The server did not accept it.');
+    msg.textContent='Done. You will get a notification when a background run finishes.';
+  }catch(e){ msg.textContent='Could not turn notifications on: '+e.message; }
+  notifyState();
+}
+if($('bgOn')){ try{ $('bgOn').checked=localStorage.getItem('vd0.bgrun')==='1'; }catch{} $('bgOn').onchange=()=>{ try{ localStorage.setItem('vd0.bgrun',$('bgOn').checked?'1':'0'); }catch{} }; $('notifyBtn').onclick=notifyToggle; notifyState(); }
 
 /* ---------------- scene breakdown and story checks: worked out from the shots as they are now (free) ---------------- */
 let checkT=null;
@@ -1064,7 +1245,7 @@ function refreshChecks(){
   checkT=setTimeout(async()=>{
     $('sceneChecks').hidden=!scenes.length; if(!scenes.length) return;
     try{
-      const r=await fetch('/api/scene-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bible:$('bible').value,characters:projChars,scenes:scenes.map(({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines})=>({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines}))})});
+      const r=await fetch('/api/scene-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({bible:$('bible').value,characters:projChars,scenes:scenes.map(({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines,narration})=>({title,prompt,seconds,scene,shot,from,to,energy,continues,transition,lines,narration}))})});
       if(!r.ok) return;
       const {graph,checks}=await r.json();
       $('checkN').textContent=checks.length?'· '+checks.length+' to look at':'· nothing to flag';
@@ -1156,7 +1337,8 @@ function saveNow(){
   if(!projId||!scenes.length) return;
   const f={}; FIELDS.forEach(k=>f[k]=$(k).value); f.narOn=$('narOn').checked; f.chain=$('chain').checked; f.budget=$('budget').checked; f.lock=$('lock').checked; f.sndFx=$('sndFx').checked;
   const p={id:projId,ts:Date.now(),title:($('script').value.trim().replace(/\s+/g,' ').slice(0,48))||'Untitled story',fields:f,scenes,sound:projSound,chars:projChars,voices:projVoices,finish:projFinish,pitch:projPitch,voiceMode:projVoiceMode,versions:projVersions,
-    jobs:jobs.map(j=>j?{id:j.id,done:!!j.done,failed:!!j.failed,skipped:!!j.skipped,ownVoice:!!j.ownVoice}:null),final:projFinal,cast:projCast};
+    explainer:xpOn()?window.explainer.state():null,format:XP_PAGE?'explainer':undefined,
+    jobs:jobs.map(j=>j?{id:j.id,done:!!j.done,failed:!!j.failed,skipped:!!j.skipped,ownVoice:!!j.ownVoice}:null),final:projFinal,cast:projCast,bg:projBg||undefined};
   HIST=[p,...HIST.filter(x=>x.id!==projId)]; putStory(p); renderHist();
 }
 // "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date
@@ -1164,7 +1346,7 @@ const ago=ts=>{ const s=(Date.now()-ts)/1000; if(s<60) return 'just now'; if(s<3
 const storyStatus=p=>{ const n=p.scenes.length, d=(p.jobs||[]).filter(j=>j&&j.done&&!j.failed).length; return p.final?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> finished':d?d+'/'+n+' scenes done':n+' scenes planned'; };
 let histAll=false;
 function renderHist(){
-  const all=hget();
+  const all=hget().filter(p=>!!(p.explainer||p.format==='explainer')===XP_PAGE); // each page lists its own
   // the newest unfinished story gets a Continue bar at the top (unless it's already open or you closed the bar)
   let hide=''; try{ hide=sessionStorage.getItem('contHide')||''; }catch{}
   const cur=all.find(p=>!p.final), showCont=!!cur&&cur.id!==projId&&cur.id!==hide;
@@ -1204,7 +1386,7 @@ function restore(id){
   const p=hget().find(x=>x.id===id); if(!p) return;
   lenOption(p.fields.quickLen);
   ['script','total','aspect','res','style','cheap','good','bible','ttsModel','preset','quickLen','quickLook','castInf','sndMusic','sndAmb','coverage'].forEach(k=>{ if(p.fields[k]!==undefined) $(k).value=p.fields[k]; });
-  projSound=p.sound||null; projChars=p.chars||[]; projVoices=p.voices||{}; projFinish=p.finish!==false; projPitch=p.pitch||{}; projVoiceMode=p.voiceMode||'auto'; projVersions=p.versions||[]; projNotes=[]; $('sndFx').checked=p.fields.sndFx!==false;
+  projSound=p.sound||null; projChars=p.chars||[]; projVoices=p.voices||{}; projFinish=p.finish!==false; projPitch=p.pitch||{}; projVoiceMode=!p.voiceMode||p.voiceMode==='auto'?'clip':p.voiceMode; projVersions=p.versions||[]; projNotes=[]; $('sndFx').checked=p.fields.sndFx!==false;
   $('lock').checked=p.fields.lock!==undefined?!!p.fields.lock:false; projCast=p.cast||null; showCast();
   fillVoices(); $('ttsVoice').value=p.fields.ttsVoice; $('ttsTone').value=p.fields.ttsTone||'';
   $('narOn').checked=p.fields.narOn!==false; $('narGrid').style.opacity=$('narOn').checked?1:.4; $('chain').checked=p.fields.chain!==false; $('budget').checked=!!p.fields.budget; if(p.fields.glitch) $('quickLook').value='glitch'; if(p.fields.budgetAmt) $('budgetAmt').value=p.fields.budgetAmt;
@@ -1212,12 +1394,14 @@ function restore(id){
   if($('budget').checked) $('preset').value='budget'; else if(!$('preset').value) $('preset').value='auto';
   presetNote();
   projId=p.id; projFinal=p.final||null; scenes=p.scenes; jobs=(p.jobs||[]).map((j,i)=>j?{i,...j}:undefined); runP=[];
+  window.explainer&&window.explainer.load(p.explainer||null);
   openPlan(); render(); totals(); $('planPanel').scrollIntoView({behavior:'smooth'});
   scenes.forEach((_,i)=>{ const j=jobs[i]; if(!j) return;
     if(j.done&&!j.failed){ $('f'+i).style.width='100%'; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done (from history)'; }
     else if(j.failed){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> failed last time'; showRetry(i); } });
   updateGen();
-  if(projFinal){ setTimeout(()=>{ showQc(projFinal.qc); showReview(projFinal.review); },0); showFinal(projFinal.url,{warnings:projFinal.warnings||[],ids:jobs.filter(j=>j&&j.done&&!j.failed&&j.id).length===scenes.length?jobs.map(j=>j.id):null}); return; }
+  if(p.bg){ bgWatch(p.bg); return; }
+  if(projFinal){ setTimeout(()=>{ showQc(projFinal.qc); showReview(projFinal.review); showExplainer(projFinal.explainer); },0); showFinal(projFinal.url,{warnings:projFinal.warnings||[],ids:jobs.filter(j=>j&&j.done&&!j.failed&&j.id).length===scenes.length?jobs.map(j=>j.id):null}); return; }
   const inflight=scenes.map((_,i)=>i).filter(i=>jobs[i]&&jobs[i].id&&!jobs[i].done&&!jobs[i].failed);
   if(inflight.length) execute(inflight,true);
 }
@@ -1254,18 +1438,20 @@ fetch('/api/stories').then(r=>r.json()).then(j=>{
 try{ if(!localStorage.getItem('storyAutoV1')){ localStorage.setItem('storyAutoV1','1'); const f=JSON.parse(localStorage.getItem('form:story')||'{}'); if(f.preset){ f.preset='auto'; localStorage.setItem('form:story',JSON.stringify(f)); } } }catch{}
 // a script written for another length (20 s, 90 s) adds that length to the list
 function lenOption(v){ const s=$('quickLen'); if(+v&&![...s.options].some(o=>o.value===String(v))) s.add(new Option(v+' s',String(v))); }
-lenOption(S.formValue('story','quickLen'));
-S.persistForm('story',['script','preset','quickLen','quickLook','castInf','lock','budgetAmt']);
+const FORM=XP_PAGE?'story25':'story';
+lenOption(S.formValue(FORM,'quickLen'));
+S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','budgetAmt']);
 // a look's own models are not saved with the form, so a fresh visit starts on Auto
 if($('preset').value==='custom') $('preset').value='auto';
 // a script sent from the Scripts page (Use in Story mode), with the length it was written for
-try{ const inc=sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. Pick a look and press Make my video.'); } }catch{}
+try{ const inc=!XP_PAGE&&sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. Pick a look and press Make my video.'); } }catch{}
 S.presetChips($('fmtPresets'),p=>{
   $('quickLen').value=String(p.len); $('aspect').value=p.aspect; if($('preset').value==='budget'||$('preset').value==='custom') $('preset').value='balanced';
   ['quickLen','preset'].forEach(id=>{ $(id).dispatchEvent(new Event('change')); });
   toast(`${p.label}: ${p.len} s, ${p.aspect}, 720p`);
 });
 applyPreset();
+window.explainer&&window.explainer.init({scenes:()=>scenes,jobs:()=>jobs,restitch:()=>stitch(jobs.map(j=>j.id)),apply:j=>applyPlan(j,{fresh:true}),save});
 </script>
 <script src="/app.js"></script>
 </body>

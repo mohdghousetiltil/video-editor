@@ -8,6 +8,7 @@ const { spawn } = require("child_process");
 const { glitchFilter } = require("./glitch");
 const crypto = require("crypto");
 const { orFetch } = require("./lib/openrouter");
+const { createAiJudge } = require("./lib/ai-judge");
 const { createLimiter } = require("./lib/queue");
 const { createRenderer } = require("./lib/render");
 const { createJobQueue, connect: connectDb } = require("./lib/jobqueue");
@@ -220,11 +221,23 @@ const prices = createPrices({ API, getKey: () => KEY });
 const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
 history.put = renderSlot.capture("history.put", history.put); // same for History records
 // The Intelligence Core (lib/intelligence): remembers every generated shot per space, in data/intelligence/ (and in
-// PostgreSQL as well when DATABASE_URL is set). It makes no AI calls.
-const intelDb = process.env.DATABASE_URL && ROLE === "web" ? connectDb(process.env.DATABASE_URL, { name: "video-studio-intelligence", max: 2 }) : null;
-const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb, space: who, settings: () => settings.get() }));
-// a stitched film's findings go to its shots' records (from a render worker: replayed by the web service)
-const intelFilm = renderSlot.capture("intel.film", (a) => intel.film(a));
+// PostgreSQL as well when DATABASE_URL is set). It makes no AI calls (see aiJudge below for the optional paid judge).
+// DATABASE_URL is the main database (the render queue uses only this one); DATABASE_URL_MIRROR, when set, gets a copy of
+// the Intelligence records too (for example the local database as the main one and Railway as the mirror)
+const intelDb = ROLE === "web" ? [["primary", process.env.DATABASE_URL], ["mirror", process.env.DATABASE_URL_MIRROR]].filter(([, u]) => u)
+  .map(([name, u]) => ({ name, db: connectDb(u, { name: "video-studio-intelligence", max: 2 }) })) : [];
+const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb.length ? intelDb : null, space: who, settings: () => settings.get() }));
+// what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
+// render worker it is replayed by the web service. Recording never makes a job fail.
+const intelFilm = renderSlot.capture("intel.film", (a) => space.run(a.who || "owner", () => { try { intel.film(a); } catch (e) { console.error("intelligence film:", e.message); } }));
+const intelWork = renderSlot.capture("intel.capture", (who, rec) => space.run(who, () => { try { intel.capture(rec); } catch (e) { console.error("intelligence capture:", e.message); } }));
+// every still picture is remembered with the settings it was really made with, never the picture itself
+const intelStill = (feature, body, { status = "completed", error = null, cost, latencyMs = null, settings: made = {} } = {}) => {
+  try {
+    intel.capture({ kind: "still", task: "still", feature, provider: "openrouter", model: body.model, prompt: body.prompt, aspect: body.aspect_ratio, refImages: (body.input_references || []).length,
+      settings: { picturesAsked: body.n || 1, ...made }, latencyMs, result: { status, error, cost: Number.isFinite(cost) ? cost : undefined } });
+  } catch (e) { console.error("intelligence capture:", e.message); }
+};
 const themes = createThemes();
 // storyboard stills: one picture per scene, approved before any video is paid for (work/stills/<id>.<ext>)
 const STILLS = path.join(STORE, "work", "stills");
@@ -289,7 +302,7 @@ async function influencerProfile(id) {
   }
   return { id: p.id, name: p.name || "the main character", desc: String(p.desc || "").trim() };
 }
-const PAID = /^\/api\/(generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -426,7 +439,8 @@ function startTunnel() {
 }
 function stopTunnel() { if (PUBLIC_URL) return; if (tunnel.proc) tunnel.proc.kill(); tunnel.status = "off"; tunnel.url = null; tunnel.proc = null; }
 process.on("exit", () => { try { tunnel.proc && tunnel.proc.kill(); } catch {} });
-if (ROLE === "web") process.on("SIGINT", () => { stopTunnel(); process.exit(0); });
+// a redeploy or Ctrl+C: leave through process.exit, so anything still waiting to be saved is written first
+if (ROLE === "web") for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => { stopTunnel(); process.exit(0); });
 
 // A pasted link must be a direct MP4 file. Video pages (YouTube, TikTok, Instagram...) are web pages, not video files.
 async function checkVideoLink(u) {
@@ -462,13 +476,25 @@ const readBody = (req, max = 25e6) =>
 const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
 // Shorts maker (long video -> analysed, cut, captioned 9:16 Short + thumbnail + title); see shorts.js
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
-  readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel });
+  readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
 const shortsRoutes = shorts.handle;
 const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
 ctx.intelFilm = intelFilm;
+ctx.intel = intel;
+ctx.intelStill = intelStill;
 const story = require("./routes/story")(ctx);
-const intelRoutes = require("./routes/intelligence")({ intel, send, readBody, liveModels, isGuest: space.isGuest });
+const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
+// the optional AI judge (off by default): paid only from its button, within the monthly cap
+const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
+  settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
+const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
+// full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
+const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
+const bgRunner = require("./lib/bgrun").createBgRun({ file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, proxyKey: () => PROXY_KEY,
+  notify: (run) => webPush.notify(run.who) });
+if (ROLE === "web") bgRunner.resume();
+const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
 const swapRoutes = require("./routes/faceswap")(ctx);
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
@@ -557,7 +583,9 @@ async function handleRequest(req, res) {
     if (await themeRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
+    if (await explainerRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
+    if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
     if (req.method === "POST" && url.pathname === "/api/generate") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
@@ -570,6 +598,9 @@ async function handleRequest(req, res) {
       const sent = { ...b };
       let ownVoice = false; // the model speaks the lines itself, with its own sound on
       const idea = String(b.prompt).trim(); // the user's own words, before anything is added
+      // 2.5D Story Explainer: its own art direction replaces the Look, and every clip starts from its drawn first frame
+      const explainer = b.format === "explainer";
+      if (explainer && live && !(live.frames || []).includes("first_frame")) return send(res, 400, { error: `${live.name || model} can't start a clip from a picture, which the 2.5D Story Explainer needs. Pick another model.` });
       const storyShot = !!(b.shot && typeof b.shot === "object");
       let shot = storyShot ? { ...b.shot, lines: Array.isArray(b.shot.lines) ? b.shot.lines.slice(0, 4) : [] } : null;
       if (shot && cameraMode(b) === "locked") ({ shot, prompt: b.prompt } = shots.still(shot, b.prompt));
@@ -580,11 +611,13 @@ async function handleRequest(req, res) {
         try {
           smart = intel.prepare({ prompt: b.prompt, shot, model, feature: pageFeature(req), cameraMode: cameraMode(b), seconds: Number(b.duration) || 5,
             previous: Array.isArray(b.prev_shots) ? b.prev_shots.slice(-6).filter((p) => p && typeof p === "object") : [], cast: Array.isArray(b.cast_names) ? b.cast_names.slice(0, 20).map((n) => String(n).slice(0, 40)) : [],
-            refVideos: b.driver_token || b.video_url ? 1 : 0 });
+            refVideos: b.driver_token || b.video_url ? 1 : 0, index: Number.isInteger(b.production?.index) ? b.production.index : null, format: explainer ? "explainer" : null });
         } catch (e) { console.error("intelligence prepare:", e.message); }
       }
-      if (storyShot) {
-        ownVoice = capability.route(shot, live, { observed: capability.read(DATA), mode: ["native", "external"].includes(b.voice_mode) ? b.voice_mode : "auto", narrated: !!b.narrated }).route === "native";
+      if (storyShot && !explainer) { // an explainer clip's prompt already carries its framing and timed action
+        ownVoice = capability.route(shot, live, { observed: capability.read(DATA), mode: ["clip", "native", "external"].includes(b.voice_mode) ? b.voice_mode : "auto", narrated: !!b.narrated }).route === "native";
+        // keeping the shot's own sound never asks for speech a model can't do in Hindi: the cast voice speaks there
+        if (b.voice_mode === "clip" && hing.isHinglish(req) && !hing.hindiSpeech(model)) ownVoice = false;
         b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost, notes: smart?.notes });
         if (ownVoice) b.generate_audio = true;
       }
@@ -607,9 +640,9 @@ async function handleRequest(req, res) {
       // The chosen look (one of the 20 in lib/themes.js) and the character description go into every prompt.
       // A page can pass theme_id to use a look once, or no_theme to skip both (e.g. copying a real video's motion).
       const st = settings.get();
-      const theme = b.no_theme ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
-      const charDesc = b.no_theme ? "" : typeof b.character === "string" ? b.character : st.character;
-      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" }) + qualityText({ booster: b.quality !== false, negative: b.negative }) + APPEAL_SHORT + CONTINUITY;
+      const theme = b.no_theme || explainer ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
+      const charDesc = b.no_theme || explainer ? "" : typeof b.character === "string" ? b.character : st.character;
+      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" }) + qualityText({ booster: !explainer && b.quality !== false, negative: b.negative }) + (explainer ? "" : APPEAL_SHORT) + CONTINUITY;
       // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
       // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
       // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
@@ -632,7 +665,7 @@ async function handleRequest(req, res) {
       }
       const hingSpeech = hing.isHinglish(req) && b.generate_audio !== false && !!(live && live.audio);
       if (hingSpeech && !hing.hindiSpeech(model)) return send(res, 400, { error: `${live.name || model} can't speak Hindi / Hinglish. Pick a Google Veo model, or turn the sound off.` });
-      const learnt = !storyShot && smart?.notes ? " " + smart.notes : ""; // a story shot already carries them
+      const learnt = (!storyShot || explainer) && smart?.notes ? " " + smart.notes : ""; // a story shot already carries them
       const body = { model, prompt: (directed || b.prompt.trim()) + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
@@ -737,7 +770,7 @@ async function handleRequest(req, res) {
         return { r, j: await r.json().catch(() => ({})) };
       };
       let { r, j } = await submit();
-      if (!r.ok && body.frame_images && /real person|sensitive/i.test(JSON.stringify(j))) {
+      if (!r.ok && body.frame_images && !explainer && /real person|sensitive/i.test(JSON.stringify(j))) {
         delete body.frame_images; // provider rejected the start frame, retry as plain text-to-video
         note = "Start frame was rejected by the provider (looks like a real person), generated without it. The look may change.";
         ({ r, j } = await submit());
@@ -752,13 +785,17 @@ async function handleRequest(req, res) {
         try {
           intel.record({ feature: pageFeature(req), provider: route.provider, model, prompt: body.prompt, idea, negativePrompt: b.negative, shot, task: smart?.task,
             productionId: prod.id, shotId: prod.shot, index: prod.index, remakeOf: prod.remake_of, duration: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, seed: body.seed, audio: body.generate_audio,
-            look: b.no_theme ? null : (themes.get(typeof b.theme_id === "string" ? b.theme_id : settings.get().themeId) || {}).name,
+            format: explainer ? "explainer" : null, formatData: explainer && b.format_data && typeof b.format_data === "object" ? b.format_data : null,
+            look: b.no_theme || explainer ? null : (themes.get(typeof b.theme_id === "string" ? b.theme_id : settings.get().themeId) || {}).name,
             camera: { mode: cameraMode(b), type: smart?.motion?.camera?.type || null, instruction: cameraRule(cameraMode(b), strictCamera).trim() },
             motion: smart?.motion && { mode: smart.motion.mode, subject: smart.motion.subject, mechanics: smart.motion.mechanics, timeline: smart.motion.timeline },
             characterRefs: [b.influencer_id, b.ref_influencer_id].filter(Boolean), sceneRefs: [b.still_id, b.last_still_id, b.frame_from_job].filter(Boolean),
             refImages: (body.input_references || []).filter((x) => x.type === "image_url").length, refVideos: (body.input_references || []).filter((x) => x.type === "video_url").length,
             startFrame: (body.frame_images || []).some((x) => x.frame_type === "first_frame"), endFrame: (body.frame_images || []).some((x) => x.frame_type === "last_frame"),
-            prompting: { ...promptEngine.version(body.prompt, smart?.template), lessons: smart?.lessonIds || [], added: smart?.parts?.map((p) => p.kind) || [] }, ...extra });
+            cast: Array.isArray(b.cast_names) ? b.cast_names.slice(0, 20).map((n) => String(n).slice(0, 40)) : [],
+            settings: { motionCopy: !!(b.driver_token || b.video_url), boost: !!b.boost, voiceMode: b.voice_mode || null, narrated: !!b.narrated, ownVoice, themeOff: !!b.no_theme },
+            prompting: { ...promptEngine.version(body.prompt, smart?.template), lessons: smart?.lessonIds || [], added: smart?.parts?.map((p) => p.kind) || [],
+              ...(smart && shot ? { keys: smart.keys, omitted: smart.omitted.map((o) => o.key) } : {}) }, ...extra });
         } catch (e) { console.error("intelligence record:", e.message); }
       };
       if (!r.ok) {
@@ -774,7 +811,7 @@ async function handleRequest(req, res) {
       // Copy motion: the provider only sees the silent copy of the driving clip; its own sound is put back when the result is ready
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
-      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
+      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length || (sent.format === "explainer" && sent.format_data?.motion === "still")) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
@@ -833,15 +870,17 @@ async function handleRequest(req, res) {
         (makeup ? `Change ONLY their makeup to: ${makeup}. ` : "Keep the makeup exactly the same. ") +
         "Realistic vertical 9:16 smartphone selfie photo, natural skin texture, no beauty filter, nothing else changed." +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
+      const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, ...(outfitImg ? [{ type: "image_url", image_url: { url: outfitImg } }] : [])] }, t0 = Date.now();
       try {
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, ...(outfitImg ? [{ type: "image_url", image_url: { url: outfitImg } }] : [])] }) }, { safe: false });
+        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Look change failed (" + r.status + ")" });
+        if (!r.ok) { intelStill("New look", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0 }); return send(res, r.status, { error: j.error?.message || "Look change failed (" + r.status + ")" }); }
         const d = j.data?.[0];
-        if (!d?.b64_json) return send(res, 502, { error: "The image model returned no picture." });
+        if (!d?.b64_json) { intelStill("New look", asked, { status: "failed", error: "The image model returned no picture.", cost: j.usage?.cost, latencyMs: Date.now() - t0 }); return send(res, 502, { error: "The image model returned no picture." }); }
+        intelStill("New look", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
         logSpend("Images", j.usage?.cost, model);
         return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: j.usage?.cost || 0 });
-      } catch (e) { return send(res, 502, { error: e.message }); }
+      } catch (e) { intelStill("New look", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
     }
 
     // ---- UGC start frame: saved influencer + uploaded product photo -> one image of them holding it ----
@@ -858,15 +897,17 @@ async function handleRequest(req, res) {
       const prompt = "Image 1 shows a person. Image 2 shows a product. Create one realistic vertical 9:16 smartphone selfie photo of exactly the same person as image 1 (identical face, hair, skin tone and outfit) holding exactly the product from image 2 up near the camera with its label facing the lens. " +
         "The product must keep its exact shape, size, colors, label text and packaging from image 2, with nothing added or changed. Natural window light, casual home setting, natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
+      const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }] }, t0 = Date.now();
       try {
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }] }) }, { safe: false });
+        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Start frame failed (" + r.status + ")" });
+        if (!r.ok) { intelStill("UGC start frame", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0 }); return send(res, r.status, { error: j.error?.message || "Start frame failed (" + r.status + ")" }); }
         const d = j.data?.[0];
-        if (!d?.b64_json) return send(res, 502, { error: "The image model returned no picture." });
+        if (!d?.b64_json) { intelStill("UGC start frame", asked, { status: "failed", error: "The image model returned no picture.", cost: j.usage?.cost, latencyMs: Date.now() - t0 }); return send(res, 502, { error: "The image model returned no picture." }); }
+        intelStill("UGC start frame", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
         logSpend("Images", j.usage?.cost, model);
         return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: j.usage?.cost || 0 });
-      } catch (e) { return send(res, 502, { error: e.message }); }
+      } catch (e) { intelStill("UGC start frame", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
     }
 
     // ---- Write a text description of an influencer from their picture (used by text-only edit models) ----
@@ -940,10 +981,13 @@ async function handleRequest(req, res) {
       // an invented person (from a description) is good-looking; a real person's photo keeps its own face
       const textPrompt = prompt + " " + APPEAL;
       const call = async (k) => {
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt: ref ? refPrompt : textPrompt, n: k, aspect_ratio: "9:16",
-          ...(ref ? { input_references: [{ type: "image_url", image_url: { url: ref } }] } : {}) }) }, { safe: false });
+        const asked = { model, prompt: ref ? refPrompt : textPrompt, n: k, aspect_ratio: "9:16", ...(ref ? { input_references: [{ type: "image_url", image_url: { url: ref } }] } : {}) };
+        const t0 = Date.now(), r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error?.message || "Image generation failed (" + r.status + ")");
+        const made = { style: b.style || null, fromPhoto: !!ref };
+        if (!r.ok) { intelStill("Influencer pictures", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0, settings: made }); throw new Error(j.error?.message || "Image generation failed (" + r.status + ")"); }
+        const got = (j.data || []).filter(picOf).length;
+        intelStill("Influencer pictures", asked, { ...(got ? {} : { status: "failed", error: "No picture came back." }), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { ...made, picturesMade: got } });
         return j;
       };
       // a picture comes back as base64 data or as a link: both work; anything else is skipped rather than shown broken
@@ -1067,11 +1111,12 @@ async function handleRequest(req, res) {
       const one = async (v) => {
         // identity first, then the camera angle for this pose (see lib/identity-prompt.js)
         const prompt = viewPrompt(v, p.desc);
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }] }) }, { safe: false });
+        const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }] }, t0 = Date.now();
+        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error?.message || `failed (${r.status})`);
-        const d = j.data?.[0];
-        if (!d?.b64_json) throw new Error("no picture returned");
+        const d = j.data?.[0], error = !r.ok ? j.error?.message || `failed (${r.status})` : !d?.b64_json ? "no picture returned" : null;
+        intelStill("Body profile", asked, { ...(error ? { status: "failed", error } : {}), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { view: v } });
+        if (error) throw new Error(error);
         const ext = /png/.test(d.media_type || "") ? "png" : /webp/.test(d.media_type || "") ? "webp" : "jpg";
         fs.mkdirSync(viewDir(p.id), { recursive: true });
         const old = viewFile(p.id, v); if (old) fs.unlinkSync(old);
@@ -1340,7 +1385,7 @@ async function handleRequest(req, res) {
         audio: b.audio === false ? false : b.audio === true ? true : undefined, startPicture: !!b.startPicture, budget, hinglish: hing.isHinglish(req), speech: talkH,
         theme: [theme ? `${theme.name} look: ${theme.style}` : typeof b.style === "string" ? b.style.slice(0, 200) : "", ["clip", "story"].includes(page) && st.character ? "main character: " + st.character.slice(0, 200) : ""].filter(Boolean).join("; ") || null,
         scenes: Array.isArray(b.scenes) ? b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 600), seconds: Number(s.seconds) || 4, key: !!s.key,
-          ...(shots.SHOT_TYPES[s.shot] ? { shot: s.shot } : {}), ...(s.speaking ? { speaking: true } : {}), ...(s.energy === "high" ? { energy: "high" } : {}), ...(Number(s.minSeconds) > 0 ? { minSeconds: Math.min(15, Math.ceil(Number(s.minSeconds))) } : {}) })) : undefined,
+          ...(shots.SHOT_TYPES[s.shot] ? { shot: s.shot } : {}), ...(s.speaking ? { speaking: true } : {}), ...(s.sound ? { sound: true } : {}), ...(s.energy === "high" ? { energy: "high" } : {}), ...(Number(s.minSeconds) > 0 ? { minSeconds: Math.min(15, Math.ceil(Number(s.minSeconds))) } : {}) })) : undefined,
       };
       // models that have enough judged shots here carry their measured record, so the choice can use it
       const measured = intel.adjustments();

@@ -979,6 +979,43 @@ test("shots: the seconds add up to the length that was asked for, but never cut 
   assert.equal(tight.notes.length, 1, "says so when it can't fit");
 });
 
+test("planner: any length, shots keep their own pace, narration only where the story has it, music always fits", () => {
+  const sh = require("../lib/shots"), sp = require("../lib/screenplay"), orch = require("../lib/orchestrator");
+  const mk = (len) => ({ len, notes: [], scenes: [4, 9, 6, 12, 7, 5].map((seconds) => ({ seconds })) });
+  const p = sh.fitLength(mk(43), null, true);
+  assert.equal(p.len, 43, "an odd length is kept"); assert.deepEqual(p.scenes.map((s) => s.seconds), [4, 9, 6, 12, 7, 5], "a plan that adds up is left as timed");
+  assert.equal(sh.fitLength(mk(40), null, true).len, 43, "a little over keeps every shot's seconds");
+  const beats = sh.fitLength({ len: 10, notes: [], scenes: [{ seconds: 6, narration: "word ".repeat(12) }, { seconds: 5, shot: "insert" }, { seconds: 6, narration: "word ".repeat(12) }] }, null, true, { budget: true });
+  assert.equal(beats.scenes.length, 3, "auto never drops a story beat"); assert.equal(beats.notes.length, 0);
+  const long = sh.fitLength({ len: 180, notes: [], scenes: Array.from({ length: 30 }, () => ({ seconds: 10, narration: "word ".repeat(22) })) }, null, true);
+  assert.ok(long.len > 180); assert.match(long.notes.join(" "), /past the 180 s Auto maximum/, "a film past the maximum says so");
+  const cut = sh.fitLength(mk(32), null, true).scenes.map((s) => s.seconds);
+  assert.equal(cut.reduce((a, b) => a + b, 0), 32); assert.ok(cut[3] > cut[1] && cut[1] > cut[0], "long shots stay the long ones");
+
+  const told = () => ({ voiceover: "none", scenes: [{ narration: "She waited." }] });
+  assert.equal(sp.enforceDialogue(told(), "A girl waits at a bus stop.").scenes[0].narration, "");
+  assert.equal(sp.enforceDialogue(told(), "A girl waits. Add a voiceover.").voiceover, "narrator");
+  assert.equal(sp.enforceDialogue(told(), "For six months I waited for her.").voiceover, "narrator", "a first-person story keeps its voice");
+  const pov = sp.enforceDialogue({ voiceover: "pov", scenes: [{ narration: "I should not open it." }] }, "POV: you find a box.");
+  assert.equal(pov.voiceover, "pov"); assert.ok(pov.scenes[0].narration);
+  assert.equal(sp.enforceDialogue({ voiceover: "narrator", scenes: [{ narration: "x y" }] }, "A story, no narration.").voiceover, "none");
+
+  const moods = ["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "lofi"];
+  assert.equal(orch.score({ sound: { music: "chill" } }, "A murder mystery.", moods), "chill", "the planner's pick stands");
+  assert.equal(orch.score({ sound: { music: "none" } }, "A ghost knocks in the dark.", moods), "suspense");
+  assert.equal(orch.score({ sound: {} }, "Two people talk.", moods), "cinematic");
+  assert.equal(orch.score({ sound: { music: "chill" } }, "No background music please.", moods), "none");
+  assert.equal(orch.expand({ vo: "pov", sc: [{ p: "x", s: 7 }] }).voiceover, "pov");
+});
+
+test("director's budget: the story is asked to fit the seconds the chosen budget pays for", () => {
+  const fs = require("fs"), p = (f) => fs.readFileSync(require("path").join(__dirname, "..", f), "utf8");
+  assert.match(p("routes/story.js"), /BUDGET LIMIT: the user's budget pays for at most \$\{cap\} seconds/);
+  assert.match(p("public/story.html"), /r\.onchange=\(\)=>fitToBudget[\s\S]*max_seconds:want/);
+  const sh = require("../lib/shots"), plan = sh.fitLength({ notes: [], scenes: [9, 8, 7, 6].map((seconds) => ({ seconds, shot: "medium" })) }, 22, false, { budget: true });
+  assert.ok(plan.scenes.reduce((a, s) => a + s.seconds, 0) <= 22);
+});
+
 test("shots: budget coverage drops extra silent angles, never speech, the opening, the ending or key shots", () => {
   const sh = require("../lib/shots"), say = [{ who: "A", text: "You came." }];
   const mk = () => ({ len: 15, notes: [], scenes: [{ shot: "establishing", seconds: 5 }, { shot: "reaction", seconds: 4, to: "A turns" }, { shot: "closeup", seconds: 4, lines: say, continues: true },
@@ -1020,6 +1057,26 @@ test("director: a shot is never shortened below its words, and speaking shots ar
   const cands = dir.candidates(catalog, req), plan = dir.rulesStory(req, cands);
   dir.fitStory(plan, catalog, cands, req);
   assert.ok(plan.scenes[0].duration >= 8);
+});
+
+test("director: shots that keep their own sound are priced with sound, and stay inside the budget", async () => {
+  const dir = require("../lib/director");
+  const m = (id, q, price) => ({ id, name: id, q, tags: [], res: ["720p"], price: { "720p": price }, durs: [5], asp: [], audio: true });
+  const catalog = { "a/loud": m("a/loud", 9, [0.4, 0.2]), "a/plain": m("a/plain", 5, [0.05, 0.05]) };
+  const shots = (sound) => [0, 1].map(() => ({ prompt: "A door opens.", seconds: 5, ...(sound ? { sound: true } : {}) }));
+  const run = (sound, extra = {}) => dir.decide({ page: "story", aspect: "9:16", budget: 2.5, scenes: shots(sound), ...extra }, { catalog, available: () => true, callBrain: async () => { throw new Error("down"); } });
+  const silent = await run(false), loud = await run(true);
+  assert.equal(silent.cost.video, 2); assert.ok(loud.cost.total <= 2.5 + 1e-9, "sound is counted before the budget is spent");
+  assert.ok(loud.plan.scenes.some((s) => s.model === "a/plain"));
+  // a plan from the brain that only fits when silent is brought inside the budget
+  const pick = async () => ({ text: JSON.stringify({ resolution: "720p", pictureFirst: false, scenes: [{ i: 0, model: "a/loud", duration: 5 }, { i: 1, model: "a/loud", duration: 5 }] }) });
+  const fitted = await dir.decide({ page: "story", budget: 2.5, scenes: shots(true) }, { catalog, available: () => true, callBrain: pick });
+  assert.ok(fitted.cost.total <= 2.5 + 1e-9); assert.match(fitted.warnings.join(" "), /to stay in budget/);
+  // in Hindi mode only Google's models are asked for sound
+  assert.equal(dir.costStory({ resolution: "720p", scenes: [{ i: 0, model: "a/loud", duration: 5 }] }, catalog, { hinglish: true, scenes: shots(true) }).video, 1);
+  const asked = JSON.parse(dir.brainPrompt({ page: "story", scenes: shots(true) }, Object.values(catalog))[1].content);
+  assert.equal(asked.task.scenes[0].own_sound, true); assert.equal(asked.models[0].usd_per_sec_with_sound["720p"], 0.4);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /s\.sound \? \{ sound: true \}/, "the route passes the mark on");
 });
 
 test("temporal review: a shot that stops moving, a repeated picture and a missing line are measured", async (t) => {
@@ -1088,4 +1145,11 @@ test("pages: every inline script parses", () => {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".html"))) {
     for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]), f);
   }
+});
+
+test("director's look: every look says what stories it suits, and Cinematic is only the fallback", () => {
+  const t = require("../lib/themes").createThemes(), rule = t.lookRule();
+  for (const l of t.all()) assert.ok(rule.includes(`${l.id} (${l.name}: for `), l.id);
+  assert.ok(rule.indexOf("retro35 (") < rule.indexOf("real ("), "Cinematic is listed last");
+  assert.match(rule, /Do not default to "real"/);
 });
