@@ -668,7 +668,10 @@ module.exports = function storyRoutes(ctx) {
       const inf = infId && ctx.readInf().find((x) => x.id === infId);
       const refs = [], said = [];
       const cast = castFile(b.cast);
+      // the picture that first shows the printed design: later pictures copy it instead of drawing a new pattern
+      const dref = /^s[a-f0-9]{16}$/.test(b.design_ref || "") && ctx.stillFile(b.design_ref);
       if (cast) { refs.push(dataUrl(cast)); said.push(`Image ${refs.length} is the character reference sheet: every character looks exactly like on it (face, hair, body, clothes, colours).`); }
+      if (dref) { refs.push(dataUrl(dref)); said.push(`Image ${refs.length} shows the printed design of this story${b.design ? ` (${String(b.design).slice(0, 300)})` : ""}: every print, graphic or mark on the clothes or cloth in the new picture must be this exact design, copied as it is (same shape, colour, orientation and details), never a different or simplified pattern.`); }
       const infImg = inf && ctx.imgFile(inf.id);
       if (infImg && !cast) { refs.push(dataUrl(infImg)); said.push(`Image ${refs.length} is the main character: keep the same face, hair and look.`); }
       const prompt = `${said.join(" ")} Create the opening frame of this scene as one single full-frame film still composed for ${ar}: ${p}` +

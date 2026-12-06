@@ -4,6 +4,8 @@ The version lives in `public/app.js` (`VERSION`). Each release raises the last n
 v1.0 is kept for the first public release.
 
 ## Unreleased (not yet versioned)
+- Design drift: storyboard pictures that show the print are now drawn after the first picture that shows it (discovery or
+  test), and are given that picture plus the design spec as a reference to copy, instead of being drawn from words alone.
 - Final story and motion refinement: a flash-forward is only allowed when marked (`fb`) with a motivated way back (checks
   `preview` and `return`); the accident carries 3-6 physical steps (`cs`) that its shot must show in order with the contact
   point and the result (`steps`, `contact`); discovery, decision, test (`experiment`) and production are separate beats; one

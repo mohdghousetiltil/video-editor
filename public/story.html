@@ -1424,16 +1424,22 @@ async function drawBoard(idxs,confirmed,redo){
   if($('lock').checked&&!projCast) await ensureCast();
   $('drawBoard').disabled=true; let done=0, failed=0;
   const bible=$('bible').value.trim(), th=S.theme&&S.theme();
+  // the first picture that shows the printed design (discovery or test) is drawn first; later pictures that show the print copy it
+  const showsPrint=i=>{ const b=projBeats[(scenes[i].beat||0)-1]; return !!projDesign&&/\b(print(ed|s)?|design|pattern|mark|smear|stain|shirts?|cloth)\b/i.test(scenes[i].prompt+' '+(b?b.event:'')); };
+  const refIdx=projDesign?scenes.findIndex((s,i)=>{ const b=projBeats[(s.beat||0)-1]; return b&&/^(discovery|experiment)$/.test(b.purpose); }):-1;
+  const designRef=()=>refIdx>=0&&scenes[refIdx]&&scenes[refIdx].still?scenes[refIdx].still.id:undefined;
   const one=async(i)=>{ const s=scenes[i];
     $('boardMsg').textContent=`Drawing pictures… ${done}/${idxs.length}`;
     try{
-      const r=await fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:(bible?bible+' ':'')+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined})});
+      const r=await fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:(bible?bible+' ':'')+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design_ref:i>refIdx&&refIdx>=0&&showsPrint(i)?designRef():undefined,design:projDesign?projDesign.text:undefined})});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'Picture failed');
       s.still={id:j.id,url:j.url}; resetJob(i);
     }catch(e){ failed++; if(failed===1) toast('Scene '+(i+1)+': '+e.message,'err'); }
     done++; renderBoard();
   };
-  const q=[...idxs]; await Promise.all(Array.from({length:Math.min(3,q.length)},async()=>{ while(q.length) await one(q.shift()); }));
+  const run=async list=>{ const q=[...list]; await Promise.all(Array.from({length:Math.min(3,q.length)},async()=>{ while(q.length) await one(q.shift()); })); };
+  // wave 1: everything up to and including the design's first picture; wave 2: the rest, which may copy that picture
+  if(refIdx>=0&&idxs.some(i=>i>refIdx)&&!designRef()){ await run(idxs.filter(i=>i<=refIdx)); await run(idxs.filter(i=>i>refIdx)); } else await run(idxs);
   save(); renderBoard(); window.dispatchEvent(new Event('spend-changed'));
   $('boardMsg').textContent=failed?`${failed} picture${failed>1?'s':''} failed: press Draw again for the missing ones.`:'Pictures ready. Swap any that look off, then animate.';
   if(failed&&confirmed) throw new Error(failed+' storyboard picture(s) failed. Draw the missing ones, then try again.');
