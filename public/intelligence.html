@@ -36,6 +36,15 @@
   .tag.verified,.tag.success{color:var(--ok);border-color:rgba(57,255,156,.45)}.tag.failed,.tag.rejected{color:var(--err);border-color:rgba(255,77,109,.5)}.tag.flagged,.tag.preliminary{color:var(--warn)}.tag.supported,.tag.strong{color:var(--ok)}
   .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .toggle{display:flex;flex-direction:row;gap:8px;align-items:center;margin-bottom:8px}
+  .acts.two{display:grid;grid-template-columns:1fr 1fr}.acts.two .btn{width:100%;min-width:0;margin:0;padding-left:6px;padding-right:6px;font-size:13px;white-space:nowrap}
+  .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+  .hero>div{border:1px solid var(--line);background:var(--panel2);padding:12px;min-width:0}
+  .hero span{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .hero b{display:block;font-size:38px;line-height:1.2;color:var(--acc);font-family:var(--font-hud,inherit)}
+  .hero i{display:block;height:6px;background:var(--line);margin:4px 0 6px}.hero u{display:block;height:100%;width:0;background:var(--acc)}
+  .hero small{display:block;color:var(--mute);font-size:12px}
+  #tiles{grid-template-columns:repeat(3,1fr)}#tiles .tile{padding:10px;min-width:0}#tiles .tile span{font-size:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips .tag{margin:0}
   details summary{cursor:pointer}
   .bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:8px}
   .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
@@ -49,20 +58,27 @@
 <body data-title="Intelligence" data-sub="What the app has learnt from your productions.">
 <div class="wrap">
   <div class="panel">
+    <div class="hero">
+      <div><span>Intelligence score</span><b id="score">0</b><i><u id="scoreBar"></u></i><small>From rules, rated shots and nights</small></div>
+      <div><span>Experience</span><b id="xp">0</b><small id="xpNote">+1 for each night it learns</small></div>
+    </div>
+  </div>
+  <div class="panel">
     <h2>Overview</h2>
     <div class="tiles" id="tiles"></div>
+    <div class="chips" id="chips"></div>
     <p class="meta" id="note"></p>
   </div>
   <div class="panel">
     <h2>AI judge (optional, paid)</h2>
-    <p class="meta">Lets the vision model from Settings look at the shots that are “Not judged” and say what is wrong. It shows the estimated cost and asks before it sends anything. It only judges: no video is ever made or remade.</p>
+    <p class="meta">Checks unrated shots and says what went wrong. Paid, and it asks first.</p>
     <label class="toggle"><input type="checkbox" data-sw="intelAiJudge" data-off> Allow the AI judge</label>
     <div class="acts"><button class="btn" type="button" id="judge" disabled>Judge unjudged shots with AI</button></div>
     <p class="meta" id="judgeNote" aria-live="polite"></p>
   </div>
   <div class="panel">
-    <h2>Lessons to review</h2>
-    <p class="meta">A lesson is added to prompts only after you approve it, and only for the model and kind of shot it came from. One example is only tentative.</p>
+    <h2>Lessons</h2>
+    <p class="meta" id="lessonNote"></p>
     <div id="lessons"></div>
   </div>
   <div class="panel">
@@ -71,7 +87,7 @@
   </div>
   <div class="panel">
     <h2>Evidence</h2>
-    <p class="meta">Counted from your own productions. Free technical checks and your ratings are always separate numbers. Nothing is ranked on fewer than 5 judged shots, and nothing here changes what is made. “Measured” is counted, “your rating” is what you said, “inferred” is a pattern that nothing proves.</p>
+    <p class="meta">From your own videos. Nothing is ranked under 5 rated shots.</p>
     <p class="meta" id="evSources"></p>
     <details open><summary>Best models by kind of shot</summary><div class="scroll" id="evCategory"></div></details>
     <details><summary>Best models by look</summary><div class="scroll" id="evLook"></div></details>
@@ -103,15 +119,16 @@
   </div>
   <div class="panel" id="controls">
     <h2>Controls</h2>
-    <label class="toggle"><input type="checkbox" data-sw="intelLearn"> Remember every generated shot and how it went</label>
-    <label class="toggle"><input type="checkbox" data-sw="intelUse"> Use approved lessons and measured model results</label>
-    <label class="toggle"><input type="checkbox" data-sw="intelMotion"> Add continuity and motion timing to Story action shots</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelLearn"> Remember every shot</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelNightly"> Learn lessons every night at 12</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelUse"> Use lessons and results</label>
+    <label class="toggle"><input type="checkbox" data-sw="intelMotion"> Add motion timing to Story</label>
     <details style="margin-top:10px"><summary class="meta">Rule versions</summary><div id="versions"></div></details>
-    <div class="acts">
-      <button class="btn" type="button" data-clear="archive">Archive the memory</button>
-      <button class="btn danger" type="button" data-clear="delete">Delete the memory</button>
+    <div class="acts two">
+      <button class="btn" type="button" data-clear="archive">Archive memory</button>
+      <button class="btn danger" type="button" data-clear="delete">Delete memory</button>
     </div>
-    <p class="meta">Archived shots stop counting but are kept. Approved rules stay until you remove them. Everything stays on your server: nothing is sent anywhere to train a model.</p>
+    <p class="meta">Archive keeps the records; delete removes them. Videos and rules stay.</p>
   </div>
 </div>
 <script>
@@ -133,13 +150,19 @@ const none = (t) => `<p class="meta">${t}</p>`;
 
 function paintSummary(s) {
   const t = s.totals;
-  $('tiles').innerHTML = [['Shots remembered', t.shots], ['Successful', t.success], ['Failed', t.failed], ['Flagged', t.flagged], ['Not judged', t.unrated], ['Lessons waiting', s.lessons.pending], ['Verified rules', s.lessons.verified]]
+  $('tiles').innerHTML = [['Shots', t.shots], ['Rated', t.success + t.failed], ['Not rated', t.unrated]]
     .map(([l, v]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('chips').innerHTML = [['success', 'Good', t.success], ['failed', 'Failed', t.failed], ['flagged', 'Flagged', t.flagged], ['', 'Lessons waiting', s.lessons.pending], ['verified', 'Rules in use', s.lessons.verified]]
+    .map(([c, l, v]) => `<span class="tag ${c}">${l} ${v}</span>`).join('');
+  $('score').textContent = s.score || 0; Object.assign($('scoreBar').style || {}, { width: (s.score || 0) + '%' }); $('xp').textContent = s.experience || 0;
+  $('xpNote').textContent = s.experience ? 'nights of learning' : 'No night run yet';
   const judged = t.success + t.failed;
-  $('note').textContent = (judged < s.minJudged ? `Not enough judged shots yet for conclusions (${judged} of ${s.minJudged} needed per model and kind of shot). Rate shots in Story or History to help. ` : '') +
-    'A clean technical check is not counted as success: only your rating, a kept film, a clear failure or the AI judge decides. Learning makes no paid AI calls.' +
-    (s.spend.paidCalls ? ` The AI judge has looked at ${s.spend.paidCalls} shot${s.spend.paidCalls > 1 ? 's' : ''} (${money(s.spend.cost)}).` : '') +
+  $('note').textContent = (judged < s.minJudged ? `Rate shots in Story or History so it can learn (${judged} of ${s.minJudged} rated).` : 'Learning from your ratings and checks. Free.') +
+    (s.spend.paidCalls ? ` AI judge: ${s.spend.paidCalls} shot${s.spend.paidCalls > 1 ? 's' : ''}, ${money(s.spend.cost)}.` : '') +
     (s.storage.databaseError ? ' Database problem, using the local file: ' + s.storage.databaseError : '');
+  $('lessonNote').textContent = s.switches?.nightly && s.switches.use
+    ? 'Lessons seen twice are used from 12 at night.' + (s.nightly ? ` Last run ${new Date(s.nightly.t).toLocaleDateString()}: ${s.nightly.added} added.` : '')
+    : 'Approve a lesson to use it.';
   const best = s.bestByTask;
   $('models').innerHTML = !s.models.length ? none('Nothing recorded yet. New generations appear here.') :
     (Object.keys(best).length ? `<p class="meta">Best by kind of shot: ${Object.entries(best).map(([k, v]) => `<b>${esc(k)}</b> ${esc(name(v.model))} (${pct(v.successRate)} of ${v.judged})`).join(' · ')}</p>` : '') +
@@ -153,13 +176,13 @@ function paintLessons(l) {
   const order = { pending: 0, verified: 1, rejected: 2 };
   const list = l.lessons.slice().sort((a, b) => order[a.status] - order[b.status] || b.count - a.count);
   $('lessons').innerHTML = list.length ? list.slice(0, 40).map((x) => `<div class="card" data-l="${esc(x.id)}">
-      <p><span class="tag ${x.status}">${x.status}</span><span class="tag ${x.level || ''}">${LEVEL[x.level] || x.evidence}</span>${esc(x.observation.replace(x.model, name(x.model)))}</p>
-      <p class="meta">Likely cause: ${esc(x.cause)}</p>${x.advice ? `<p class="meta">Line added to prompts if approved: “${esc(x.advice)}”</p>` : ''}
+      <p><span class="tag ${x.status}">${x.status === 'verified' ? 'in use' : x.status}</span><span class="tag ${x.level || ''}">${LEVEL[x.level] || x.evidence}</span>${esc(x.observation.replace(x.model, name(x.model)))}</p>
+      <p class="meta">Likely cause: ${esc(x.cause)}</p>${x.advice ? `<p class="meta">Added to prompts: “${esc(x.advice)}”</p>` : ''}
       <p class="meta">Model ${esc(x.model)} (version ${esc(x.modelVersion)}) · ${x.count} example${x.count > 1 ? 's' : ''} · ${x.against} against · confidence ${pct(x.confidence)} · latest ${new Date(x.t).toLocaleDateString()}</p>
-      <div class="acts">${x.status === 'verified' ? '<button class="btn danger" type="button" data-a="reset">Remove this rule</button>'
+      <div class="acts">${x.status === 'verified' ? '<button class="btn danger" type="button" data-a="reject">Stop using</button>'
         : x.status === 'rejected' ? '<button class="btn" type="button" data-a="reset">Look at it again</button>'
         : `${x.canApprove ? '<button class="btn primary" type="button" data-a="approve">Approve</button>' : ''}<button class="btn" type="button" data-a="reject">Reject</button>`}</div></div>`).join('')
-    : none('No lessons yet. They appear once shots fail, are rated, or succeed repeatedly.');
+    : none('No lessons yet.');
   $('versions').innerHTML = l.history.length ? table(['Version', 'When', 'Change', 'Rules', ''], l.history.map((h) =>
     `<tr><td>${h.version}</td><td>${new Date(h.t).toLocaleString()}</td><td>${esc(h.action)}</td><td>${h.rules}</td><td>${h.version === l.version ? '<span class="meta">current</span>' : `<button class="btn" type="button" data-v="${h.version}">Roll back to this</button>`}</td></tr>`)) +
     '<div class="acts"><button class="btn" type="button" data-v="0">Roll back to no rules</button></div>' : none('No changes yet.');
@@ -204,7 +227,7 @@ const KIND = { video: 'Video shots', swap: 'Face swaps', still: 'Still pictures'
 async function paintEvidence() {
   try {
     const a = await get('/api/intel/analytics'), c = a.costs, r = a.remakes, so = a.sources;
-    $('evSources').textContent = `Production records: ${so.production} (with your word: ${so.user}, remakes: ${so.remake}, in a film: ${so.film}, looked at by the AI judge: ${so['ai-judge']}). Offline instruction checks: ${so.offline}, never counted as video quality.`;
+    $('evSources').textContent = `${so.production} shots · ${so.film} in films · ${so.user} rated by you · ${so.remake} remade`;
     $('evCategory').innerHTML = slices(a.byCategory, 'Kind of shot');
     $('evLook').innerHTML = slices(a.byLook, 'Look');
     const side = (s) => (s.successRate == null ? `too few (${s.judged})` : `${pct(s.successRate)} of ${s.judged}`);

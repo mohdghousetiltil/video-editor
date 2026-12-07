@@ -114,15 +114,15 @@
   .stage video{width:100%;max-height:520px;display:block}
   .prog{width:100%;padding:24px}
   .pct{font-size:46px;font-weight:800;line-height:1}
-  #lookRow{display:flex;flex-wrap:nowrap;align-items:stretch;gap:12px;margin-bottom:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
-  #lookRow.hidden{display:none}
-  .lookpic{flex:0 0 112px;aspect-ratio:9/16;display:grid;place-items:center;border:1px dashed var(--line2);border-radius:10px;overflow:hidden;color:var(--mute);cursor:pointer}
-  .lookpic img{width:100%;height:100%;object-fit:cover}
-  .lookside{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px}
-  .lookside .btn{width:100%;justify-content:center;margin:0}
-  .saved{margin-bottom:10px}.saved-row{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}
-  .saved-row button{flex:0 0 58px;aspect-ratio:9/16;padding:0;border:1px solid var(--line);border-radius:8px;background:#000 center/cover no-repeat;cursor:pointer}
-  .saved-row button.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+  #lookRow{margin-bottom:14px}#lookRow.hidden{display:none}
+  .saved-row{display:flex;gap:10px;overflow-x:auto;padding:3px;scrollbar-width:thin}
+  .saved-row button{position:relative;flex:0 0 92px;width:92px;height:auto;aspect-ratio:9/16;min-height:0;margin:0;padding:0;clip-path:none;border:1px solid var(--line);border-radius:12px;background:#0a0d1c center/cover no-repeat;cursor:pointer;color:var(--mute)}
+  .saved-row button.sel{border:2px solid var(--acc);box-shadow:0 0 10px rgba(0,229,255,.45)}
+  .saved-row button.sel::after{content:"✓";position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#060914;font:700 12px/20px sans-serif;text-align:center}
+  .saved-row .newlk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--line2);font-size:12px}
+  .saved-row .newlk b{font-size:26px;line-height:1;color:var(--acc);font-weight:400}
+  #lookMsg{display:block;margin:6px 2px 0}#lookMsg:empty{display:none}
+  .lk-acts{display:flex;gap:8px;margin-top:8px}.lk-acts .btn{flex:1;justify-content:center;margin:0}.lk-acts .btn.hidden{display:none}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
@@ -167,11 +167,10 @@
           <label id="outfitCustomRow" class="hidden">Describe the outfit<input type="text" id="outfitCustom" placeholder="e.g. red satin slip dress, gold heels"></label>
           <label id="makeupCustomRow" class="hidden">Describe the makeup<input type="text" id="makeupCustom" placeholder="e.g. peach blush, winged liner, nude lip"></label>
         </div>
-        <div class="saved hidden" id="savedWrap"><span class="meta">Saved looks · tap to reuse, free</span><div class="saved-row" id="savedLooks"></div></div>
-        <div class="row" id="lookRow">
-          <div class="lookpic"><img id="lookImg" class="hidden" alt="New look"><svg class=ic aria-hidden=true id="lookEmpty"><use href=#i-image></use></svg></div>
-          <div class="lookside"><button class="btn" id="mkLook" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Preview look</button><button class="btn hidden" id="saveLook" type="button"><svg class=ic aria-hidden=true><use href=#i-save></use></svg> Save to looks</button><div class="meta" id="lookMsg"></div></div>
-          <!-- end of the look card -->
+        <div id="lookRow">
+          <div class="saved-row" id="savedLooks"></div>
+          <span class="meta" id="lookMsg" aria-live="polite"></span>
+          <div class="lk-acts"><button class="btn hidden" id="mkLook" type="button"></button><button class="btn hidden" id="saveLook" type="button"><svg class=ic aria-hidden=true><use href=#i-save></use></svg> Save look</button></div>
         </div>
 
         <h2 style="margin-top:14px">3 · Poses (pick as many as you like)</h2>
@@ -355,7 +354,7 @@ async function loadInfs(){
   const opts=(list)=>list.length?list.map(i=>`<option value="${i.id}">${i.name.replace(/</g,'&lt;')}${i.seedance==='ok'?'  <svg class=ic aria-hidden=true><use href=#i-check></use></svg> Seedance':i.seedance==='blocked'?'  <svg class=ic aria-hidden=true><use href=#i-x></use></svg> Seedance blocks':''}</option>`).join(''):'<option value="">No influencers with a picture yet</option>';
   $('pInf').innerHTML=opts(withPic); $('mInf').innerHTML=opts(infs.length?infs:[]);
   const want=new URLSearchParams(location.search).get('inf'); if(want&&infs.some(i=>i.id===want)){ $('pInf').value=want; $('mInf').value=want; }
-  showInf(); autoPrompt();
+  showInf(); autoPrompt(); wearDefault();
 }
 function inf(id){return infs.find(i=>i.id===id)}
 function showInf(){
@@ -374,10 +373,13 @@ const outfitText=()=>$('outfit').value==='__custom'?$('outfitCustom').value.trim
 const makeupText=()=>$('makeup').value==='__custom'?$('makeupCustom').value.trim():$('makeup').value;
 let lookFrame=null, lookSig='', lookSaved=''; // lookSaved: id of the saved look in use ('new' once saved just now)
 // the chosen influencer's saved looks; tapping one uses it as the first frame, with nothing to pay
+// one row: the saved looks (free), then the picture just made and not yet saved, or the tile that makes one
 function savedUi(){
-  const p=inf($('pInf').value), list=p?.looks||[];
-  $('savedWrap').classList.toggle('hidden',!list.length);
-  $('savedLooks').innerHTML=list.map(l=>`<button type="button" data-look="${l.id}" class="${lookFrame&&lookSaved===l.id?'sel':''}" style="background-image:url('${l.image}')" title="${l.name.replace(/[&<>"]/g,'')}" aria-label="Use saved look ${l.name.replace(/[&<>"]/g,'')}"></button>`).join('');
+  const list=inf($('pInf').value)?.looks||[], clean=t=>t.replace(/[&<>"]/g,'');
+  let html=list.map(l=>`<button type="button" data-look="${l.id}" class="${lookFrame&&lookSaved===l.id?'sel':''}" aria-pressed="${!!lookFrame&&lookSaved===l.id}" style="background-image:url('${l.image}')" title="${clean(l.name)}" aria-label="Use saved look ${clean(l.name)}"></button>`).join('');
+  if(lookFrame&&!lookSaved) html+=`<button type="button" class="sel" aria-pressed="true" style="background-image:url('${lookFrame}')" aria-label="New look, not saved yet"></button>`;
+  else if(needsLook()&&!lookFrame) html+='<button type="button" class="newlk" data-new><b>+</b>New look</button>';
+  $('savedLooks').innerHTML=html;
 }
 const lookKey=()=>[$('pInf').value,outfitText(),makeupText()].join('|');
 const needsLook=()=>!!(outfitText()||makeupText());
@@ -385,24 +387,33 @@ function lookUi(){
   $('outfitCustomRow').classList.toggle('hidden',$('outfit').value!=='__custom'); $('makeupCustomRow').classList.toggle('hidden',$('makeup').value!=='__custom');
   const need=needsLook();
   if(lookFrame&&lookSig!==lookKey()) lookFrame=null;
-  $('lookRow').classList.toggle('hidden',!need&&!lookFrame);
-  $('lookImg').classList.toggle('hidden',!lookFrame); $('lookEmpty').style.display=lookFrame?'none':''; if(lookFrame) $('lookImg').src=lookFrame;
-  $('saveLook').classList.toggle('hidden',!lookFrame||!!lookSaved); $('mkLook').classList.toggle('hidden',!need);
+  $('lookRow').classList.toggle('hidden',!need&&!lookFrame&&!(inf($('pInf').value)?.looks||[]).length);
+  $('saveLook').classList.toggle('hidden',!lookFrame||!!lookSaved);
+  $('mkLook').classList.toggle('hidden',!need||!lookFrame); $('mkLook').innerHTML='<svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New one · $0.07';
   savedUi();
-  $('lookMsg').textContent=lookFrame?(lookSaved?'In looks. Used for every pose.':'Used for every pose. Not right? Try again.'):need?'About $0.07, made once for all poses.':'';
+  $('lookMsg').textContent=lookFrame?'Used for every pose.':need?'About $0.07, made once for all poses.':'Tap a saved look to use it, free.';
   if(typeof cost==='function') cost();
 }
 ['outfit','makeup','outfitCustom','makeupCustom','pInf'].forEach(i=>$(i).addEventListener('input',lookUi));
+$('pInf').addEventListener('input',wearDefault);
+// the look chosen with the hanger on the Influencers page is the first frame here, unless a new outfit or makeup is picked
+async function wearDefault(){
+  const p=inf($('pInf').value), l=p?.look&&p.looks.find(x=>x.id===p.look);
+  if(!l||needsLook()) return lookUi();
+  try{ const f=await shrinkImg(l.image); if($('pInf').value!==p.id) return; lookFrame=f; lookSig=lookKey(); lookSaved=l.id; }catch{}
+  lookUi();
+}
 async function makeLook(){
   const r=await fetch('/api/lookframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:$('pInf').value,outfit:outfitText(),makeup:makeupText()})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
   lookFrame=await shrinkImg(j.image); lookSig=lookKey(); lookSaved=''; lookUi();
-  $('lookMsg').textContent='Cost $'+(j.cost||0).toFixed(2)+'. Not right? Try again.';
+  $('lookMsg').textContent='Made for $'+(j.cost||0).toFixed(2)+'. Used for every pose.';
 }
 function shrinkImg(src,max=1024){
   return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.9));};im.onerror=()=>rej(new Error('image load failed'));im.src=src;});
 }
 $('savedLooks').onclick=async e=>{
+  if(e.target.closest('[data-new]')){ if(!$('mkLook').disabled) $('mkLook').click(); return; }
   const b=e.target.closest('[data-look]'), l=b&&(inf($('pInf').value)?.looks||[]).find(x=>x.id===b.dataset.look); if(!l) return;
   if(lookFrame&&lookSaved===l.id){ lookFrame=null; lookSaved=''; return lookUi(); } // tap again to let go
   try{ lookFrame=await shrinkImg(l.image); lookSig=lookKey(); lookSaved=l.id; lookUi(); }catch(err){ $('pErr').textContent='Could not open that look.'; }
@@ -418,13 +429,13 @@ $('saveLook').onclick=async()=>{
   }catch(e){ $('pErr').textContent=e.message; }
   b.disabled=false;
 };
-$('lookImg').parentElement.onclick=()=>{ if(!lookFrame&&needsLook()&&!$('mkLook').disabled) $('mkLook').click(); };
 $('mkLook').onclick=async()=>{
   $('pErr').textContent=''; if(!inf($('pInf').value)?.image) return $('pErr').textContent='Choose an influencer with a saved picture first.';
   if(!needsLook()) return;
-  const b=$('mkLook'); b.disabled=true; b.textContent='Creating…'; $('lookMsg').textContent='About 15-40 seconds…';
-  try{ await makeLook(); }catch(e){ $('pErr').textContent=e.message; $('lookMsg').textContent=''; }
-  b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> '+(lookFrame?'Try again':'Preview look');
+  const b=$('mkLook'), tile=$('savedLooks').querySelector('[data-new]'); b.disabled=true; b.textContent='Creating…'; if(tile){ tile.disabled=true; tile.textContent='Creating…'; }
+  $('lookMsg').textContent='About 15-40 seconds…';
+  try{ await makeLook(); }catch(e){ lookUi(); $('pErr').textContent=e.message; }
+  b.disabled=false; if(b.textContent==='Creating…') lookUi();
 };
 
 /* ---------------- POSE PACK ---------------- */
@@ -503,7 +514,7 @@ async function runPose(c,p){
   c.failed=false; c.done=false;
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,
-      model:$('pModel').value,prompt,title:'Pose: '+c.label,duration:+$('pDur').value,resolution:$('pRes').value,aspect_ratio:'9:16',...(lookFrame?{frame_image:lookFrame}:{influencer_id:p.id,use_frame:true})})});
+      model:$('pModel').value,prompt,title:'Pose: '+c.label,pose_of:p.id,duration:+$('pDur').value,resolution:$('pRes').value,aspect_ratio:'9:16',...(lookFrame?{frame_image:lookFrame}:{influencer_id:p.id,use_frame:true})})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
     c.id=j.id; if(j.note&&!/saved influencer picture/.test(j.note)) $('s'+c.k).textContent=j.note;
   }catch(e){ c.failed=true; c.done=true; $('s'+c.k).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); retryBtn(c,p); return; }

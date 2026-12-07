@@ -21,6 +21,8 @@ const { checkClip, STILL_SHOTS } = require("./lib/clipcheck");
 const shots = require("./lib/shots"), capability = require("./lib/capability");
 const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
+const productSize = require("./lib/product-size");
+const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib/photo-master");
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
 const scriptKit = require("./public/script-kit");
@@ -233,6 +235,10 @@ const intelDb = ROLE === "web" ? [["primary", process.env.DATABASE_URL], ["mirro
 const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb.length ? intelDb : null, space: who, settings: () => settings.get() }));
 // what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
 // render worker it is replayed by the web service. Recording never makes a job fail.
+// lessons are learnt every night at 12 (server clock); a night the server was off is caught up when it next runs. Free: no AI calls.
+const learnNightly = () => space.run("owner", () => { try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); } });
+setTimeout(learnNightly, 30000).unref();
+setInterval(learnNightly, 5 * 60000).unref();
 const intelFilm = renderSlot.capture("intel.film", (a) => space.run(a.who || "owner", () => { try { intel.film(a); } catch (e) { console.error("intelligence film:", e.message); } }));
 const intelWork = renderSlot.capture("intel.capture", (who, rec) => space.run(who, () => { try { intel.capture(rec); } catch (e) { console.error("intelligence capture:", e.message); } }));
 // every still picture is remembered with the settings it was really made with, never the picture itself
@@ -861,6 +867,10 @@ async function handleRequest(req, res) {
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
+      if (/^[\w-]+$/.test(b.pose_of || "")) { // a Poses clip: kept on the influencer so Meet can play it
+        const all = readInf(), p = all.find((x) => x.id === b.pose_of);
+        if (p) { p.clips = [...(p.clips || []), { id: j.id, name: String(b.title || "Pose").replace(/<[^>]*>/g, "").replace(/^Pose:\s*/, "").trim().slice(0, 60) || "Pose" }].slice(-40); writeInf(all); }
+      }
       experienceOf({ id: j.id, jobId: j.id, estimate: rate * (body.duration || 0) });
       return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed, ownVoice });
     }
@@ -940,10 +950,26 @@ async function handleRequest(req, res) {
       const model = FRAME_MODELS.includes(b.model) ? b.model : FRAME_MODELS[0];
       const mime = "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
       const person = `data:${mime};base64,` + fs.readFileSync(f).toString("base64");
-      const prompt = "Image 1 shows a person. Image 2 shows a product. Create one realistic vertical 9:16 smartphone selfie photo of exactly the same person as image 1 (identical face, hair, skin tone and outfit) holding exactly the product from image 2 up near the camera with its label facing the lens. " +
-        "The product must keep its exact shape, size, colors, label text and packaging from image 2, with nothing added or changed. Natural window light, casual home setting, natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
+      // how big is it really? the user's choice, or a vision model's look at the product photo
+      let size = productSize.PLACES[b.place] ? { place: b.place } : null, sizeCost = 0;
+      if (!size) {
+        try {
+          const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 300, reasoning: { enabled: false },
+            messages: [{ role: "user", content: [{ type: "text", text: productSize.SIZE_PROMPT }, { type: "image_url", image_url: { url: b.product } }] }] }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) { sizeCost = Number(j.usage?.cost) || 0; logSpend("UGC", j.usage?.cost, "product size"); size = productSize.parseSize(j.choices?.[0]?.message?.content); }
+        } catch {}
+        if (!size) return send(res, 502, { error: "Couldn't work out the product's size. Choose it under Product size and try again." });
+      }
+      const angles = (Array.isArray(b.angles) ? b.angles : []).filter((a) => typeof a === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a)).slice(0, 2);
+      const prompt = (angles.length ? "Images 2 onwards are all the SAME single product seen from different angles: use them to get it right and show only one of it. " : "") + "Image 1 shows a person. Image 2 is the real product being advertised. Create one realistic vertical 9:16 smartphone selfie photo of exactly the same person as image 1 (identical face, hair, skin tone and outfit) presenting the product from image 2.\n" +
+        productSize.sizeLines(size) + "\n" +
+        "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2, as if cut out of that photo and placed in the person's hand. Keep its exact silhouette, proportions, cap, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. " +
+        "Never redesign, restyle, simplify, translate or invent a label, and never swap it for a similar product. Do not add or remove any part, box or sticker.\n" +
+        "FRAMING: the product is upright, its front facing the lens straight on, in sharp focus and evenly lit, clearly visible and not covered by hands.\n" +
+        "Natural window light, casual home setting, natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
-      const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }] }, t0 = Date.now();
+      const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
       try {
         const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
@@ -952,7 +978,7 @@ async function handleRequest(req, res) {
         if (!d?.b64_json) { intelStill("UGC start frame", asked, { status: "failed", error: "The image model returned no picture.", cost: j.usage?.cost, latencyMs: Date.now() - t0 }); return send(res, 502, { error: "The image model returned no picture." }); }
         intelStill("UGC start frame", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
         logSpend("Images", j.usage?.cost, model);
-        return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: j.usage?.cost || 0 });
+        return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: (Number(j.usage?.cost) || 0) + sizeCost, size });
       } catch (e) { intelStill("UGC start frame", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
     }
 
@@ -1020,12 +1046,12 @@ async function handleRequest(req, res) {
           ? "The same person in a new photo: a new pose, new framing and a new clean background, but the face and body exactly as in the reference. "
           : "Do not copy the photo: a new pose, new framing and a new clean background. ";
       // Realistic: the full identity-preservation prompt (the same person, nothing beautified); the other looks restyle the person
-      const refPrompt = style === "real" ? realisticPrompt(String(b.desc || "").trim() ? desc : "")
+      const refPrompt = style === "real" ? realisticPrompt(String(b.desc || "").trim() ? desc : "") + "\n\n" + PHOTO_MASTER
         : `Image 1 is a reference photo of a person, used only for their look. Create ${refStyle}. ${redraw}${String(b.desc || "").trim() ? "Extra details: " + desc + ". " : ""}` +
         "Made to be animated by an AI video model: one person only, head and shoulders, front-facing and looking straight into the camera, eyes open, both hands relaxed and out of frame or clearly visible, neutral friendly expression with a slight smile, even soft lighting, plain uncluttered background, sharp focus, no text, logos or watermark. Vertical 9:16 framing.";
       const n = Math.max(1, Math.min(4, Number(b.count) || 4));
       // an invented person (from a description) is good-looking; a real person's photo keeps its own face
-      const textPrompt = prompt + " " + APPEAL;
+      const textPrompt = prompt + " " + APPEAL + ((b.style || "photo") === "photo" ? "\n\n" + PHOTO_MASTER : "");
       const call = async (k) => {
         const asked = { model, prompt: ref ? refPrompt : textPrompt, n: k, aspect_ratio: "9:16", ...(ref ? { input_references: [{ type: "image_url", image_url: { url: ref } }] } : {}) };
         const t0 = Date.now(), r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
@@ -1105,6 +1131,9 @@ async function handleRequest(req, res) {
     const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
       views: Object.fromEntries(INF_VIEWS.map((v) => [v, viewFile(p.id, v)]).filter(([, f]) => f).map(([v, f]) => [v, `/api/influencers/${p.id}/view/${v}?v=${Math.round(fs.statSync(f).mtimeMs)}`])),
       looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
+      look: (p.looks || []).some((l) => l.id === p.look) ? p.look : null,
+      // Meet: the finished clips made on Poses, newest first
+      clips: (p.clips || []).filter((c) => history.get(c.id)?.status === "completed").reverse().map((c) => ({ id: c.id, name: c.name, video: `/api/video/${c.id}`, thumb: `/api/video/${c.id}/thumb.jpg` })),
       voice: p.voice || null, video: p.video ? `/api/video/${p.video}` : null });
     // Visitor location: on the live site the Cloudflare proxy answers this itself (from its own request data); reaching the
     // server directly (running locally) there is no such data
@@ -1136,7 +1165,7 @@ async function handleRequest(req, res) {
       const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
       if (m) {
         const old = imgFile(p.id); if (old) fs.unlinkSync(old);
-        p.seedance = null; delete p.video; writeInf(all); // new picture: earlier Seedance test and Meet clip no longer apply
+        p.seedance = null; delete p.video; delete p.clips; delete p.look; writeInf(all); // new picture: earlier Seedance test and Meet clip no longer apply
         fs.rmSync(viewDir(p.id), { recursive: true, force: true }); // and the old body profiles would show someone else now
         fs.writeFileSync(path.join(imgDir(), `${p.id}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
       }
@@ -1238,6 +1267,16 @@ async function handleRequest(req, res) {
       writeInf(all);
       return send(res, 200, pub(p));
     }
+    let wear;
+    if ((wear = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/look$/)) && req.method === "POST") { // wear a saved look (null = original)
+      const b = await readBody(req), all = readInf(), p = all.find((x) => x.id === wear[1]);
+      if (!p) return send(res, 404, { error: "No such influencer." });
+      if (b.look === null) delete p.look;
+      else if ((p.looks || []).some((l) => l.id === b.look)) p.look = b.look;
+      else return send(res, 400, { error: "No such look." });
+      writeInf(all);
+      return send(res, 200, pub(p));
+    }
     let lk;
     if ((lk = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/looks(?:\/([a-f0-9]{8}))?$/))) {
       const [, id, look] = lk;
@@ -1331,6 +1370,15 @@ async function handleRequest(req, res) {
         const out = (j.choices?.[0]?.message?.content || "").replace(/^["'\s]+|["'\s]+$/g, "").trim();
         return out ? send(res, 200, { prompt: out.slice(0, 1500) }) : send(res, 502, { error: "Enhancer returned nothing, try again." });
       }
+      if (b.kind === "ugc-concepts") {
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: textModel(), max_tokens: 2000, reasoning: { enabled: false },
+          messages: [{ role: "system", content: ugcDirector.MASTER + "\n\n" + ugcDirector.CONCEPTS }, { role: "user", content: b.prompt.trim().slice(0, 1500) }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Could not write concepts" });
+        logSpend("Prompt writing", j.usage?.cost, textModel());
+        const concepts = ugcDirector.parseConcepts(j.choices?.[0]?.message?.content);
+        return concepts.length ? send(res, 200, { concepts, cost: j.usage?.cost || 0 }) : send(res, 502, { error: "No concepts came back. Try again." });
+      }
       const charNote = settings.get().character && !b.no_character
         ? "A fixed main-character description is added to the prompt separately: call them 'the main character', never describe their face, hair or outfit differently. " : "";
       // No duration given: let the enhancer choose one the selected model accepts (e.g. Veo only does 4, 6 or 8 s).
@@ -1347,7 +1395,7 @@ async function handleRequest(req, res) {
         "Describe only what can be seen and heard in one continuous shot, following any timed beats given at the end; no abstract story, no on-screen text unless essential. " +
         "Never describe split screens, comic panels, multiple frames or a storyboard: the whole frame shows one scene. " +
         "End with a short 'Sound:' line (ambience, effects, any short spoken line in quotes). Keep under " + (Number(b.max_words) || 180) + " words. " +
-        "\n\n" + house.enhancerGuide() + "\n\n" +
+        "\n\n" + house.enhancerGuide() + "\n\n" + (b.ugc === true ? ugcDirector.MASTER + "\nThis clip is one continuous take: apply the story and camera ideas inside it, without cuts.\n\n" : "") +
         lenRule + "Aspect ratio: " + (b.aspect_ratio || "9:16") + ". " +
         (b.style ? "Visual style to respect: " + b.style + " " : look ? `Visual style to respect (${look.name} look): ${look.style}. ` : "") + charNote + (b.extra || "") +
         (hing.isHinglish(req) ? " Every line a person SAYS inside the prompt (spoken dialogue in quotes, or a voiceover) is written in Hinglish: modern Hindi mixed with English, in English letters only, never Devanagari. Everything else in the prompt stays in English." : "");

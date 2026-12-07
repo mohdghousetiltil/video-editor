@@ -253,10 +253,25 @@
   .pd-act .pd-del.arm{border-color:var(--err) !important;color:var(--err) !important}
   .gmsg .gerr{display:inline-flex;align-items:flex-start;gap:6px;color:var(--err);font-family:var(--font-ui,Inter);letter-spacing:.02em}
   .gmsg .gerr .ic{flex:none;margin-top:2px}
-  .lk-row{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
-  .lk-it{position:relative;flex:0 0 46px}.lk-it img{display:block;width:46px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
-  .lk-it button{position:absolute;top:2px;right:2px;min-width:20px;height:20px;padding:0 4px;border:0;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;line-height:20px;cursor:pointer}
-  .lk-it button.sure{background:var(--err);font-size:10px}
+  .pic .hang{position:absolute;right:8px;bottom:8px;z-index:3;width:34px;height:34px;min-width:0;min-height:0;margin:0;padding:0;clip-path:none;display:grid;place-items:center;cursor:pointer;color:#fff;
+    background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);border:1px solid rgba(255,255,255,.3);border-radius:11px;box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);transition:background .15s,transform .12s}
+  .pic .hang::after{content:"";position:absolute;inset:-5px}
+  .pic .hang:hover{background:rgba(255,255,255,.26)}.pic .hang:active{transform:scale(.92)}
+  .pic .hang svg{width:20px;height:20px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+  .pic .hang.on{color:#060914;background:linear-gradient(135deg,var(--acc),#8b7bff);border-color:transparent}.pic .hang.on svg{filter:none}
+  .pic .hang i{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--acc);color:#060914;font:700 10px/16px var(--font-ui,Inter);font-style:normal;text-align:center}
+  .pic .hang.on i{background:#fff}
+  .pic .cap{padding-right:50px !important}
+  .lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:10px 0}
+  .lk-it{position:relative}
+  .lk-it .lk-pick{display:block;width:100%;aspect-ratio:9/16;padding:0;overflow:hidden;cursor:pointer;background:#000;border:2px solid var(--line);border-radius:10px;color:var(--mute)}
+  .lk-it .lk-pick img{width:100%;height:100%;object-fit:cover;display:block}.lk-it .lk-pick.sel{border-color:var(--acc);box-shadow:0 0 8px var(--acc)}
+  .lk-it span{display:block;margin-top:4px;font-size:11px;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lk-it .lk-del{position:absolute;top:4px;right:4px;min-width:24px;height:24px;min-height:0;padding:0 6px;border:0;border-radius:12px;background:rgba(0,0,0,.75);color:#fff;font-size:13px;line-height:24px;cursor:pointer}
+  .lk-it .lk-del.sure{background:var(--err);font-size:11px}
+  .meet-strip{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}.meet-strip:empty{display:none}
+  .meet-strip button{flex:0 0 56px;aspect-ratio:9/16;min-height:0;padding:0;cursor:pointer;background:#000 center/cover no-repeat;border:2px solid var(--line);border-radius:8px}
+  .meet-strip button.sel{border-color:var(--acc)}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
@@ -331,9 +346,15 @@
   <p class="meta pd-note">Redo or delete a single pose. The main picture is never changed.</p>
   <div class="pd-grid" id="posesGrid" data-confirm-anchor></div>
 </dialog>
+<dialog class="spend-dlg" id="looksDlg" aria-labelledby="looksTitle">
+  <div class="sd-head"><h2 id="looksTitle">Looks</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
+  <div class="lk-grid" id="looksGrid"></div>
+  <a class="btn" id="looksNew" href="/motion">Make a new look on Poses</a>
+</dialog>
 <dialog class="spend-dlg" id="meetDlg" aria-labelledby="meetTitle">
   <div class="sd-head"><h2 id="meetTitle">Meet</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
-  <video id="meetVid" controls playsinline loop style="width:100%;max-height:70vh;background:#000"></video>
+  <video id="meetVid" controls playsinline loop style="width:100%;max-height:62vh;background:#000"></video>
+  <div class="meet-strip" id="meetStrip"></div>
 </dialog>
 <dialog class="spend-dlg" id="animDlg" aria-label="Animate influencer">
   <div class="sd-head"><h2 id="animTitle">Animate</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
@@ -582,6 +603,7 @@ const LOOP=['left','front','right','back','half','full'], TALL={back:1,half:1,fu
 function slideList(p){
   // the front is always the influencer's own main picture (a generated front pose must never replace their face on the card);
   // the other sides are the generated profiles, and ones not made yet are skipped
+  const worn=p.look&&p.looks?.find(l=>l.id===p.look); if(worn) return [['front',worn.image]];
   return LOOP.map(v=>[v,v==='front'?p.image:p.views?.[v]]).filter(x=>x[1]);
 }
 function slidesHTML(p){
@@ -639,12 +661,28 @@ function paintPoses(){
     }catch(e){ toast("Couldn’t delete the "+l+' pose: '+e.message,'err'); b.disabled=false; }
   });
 }
-// a saved look is deleted on the second tap, so one stray tap loses nothing
-$('list').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-lkdel]'); if(!b) return;
-  if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Del?'; setTimeout(()=>{ b.classList.remove('sure'); b.textContent='×'; },3000); return; }
-  const r=await fetch('/api/influencers/'+b.dataset.inf+'/looks/'+b.dataset.lkdel,{method:'DELETE'}), p=items.find(x=>x.id===b.dataset.inf);
-  if(r.ok&&p){ p.looks=(await r.json()).looks; render(); }
+// ---------- Looks (the hanger on the picture): wear a saved outfit + makeup; Poses then starts from it ----------
+const HANGER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 6.6a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.8-.9 1.4v.6"/><path d="M12 10.8 3.7 16.4c-1 .7-.5 2.2.7 2.2h15.2c1.2 0 1.7-1.5.7-2.2z"/></svg>';
+let looksFor=null;
+function openLooks(id){ looksFor=id; paintLooks(); if(!$('looksDlg').open) $('looksDlg').showModal(); }
+function paintLooks(){
+  const p=items.find(x=>x.id===looksFor); if(!p){ $('looksDlg').close(); return; }
+  $('looksTitle').textContent='Looks · '+p.name;
+  const item=(id,img,name)=>`<div class="lk-it"><button type="button" class="lk-pick${(p.look||'')===id?' sel':''}" data-wear="${id}" aria-pressed="${(p.look||'')===id}" aria-label="Wear ${esc(name)}"><img src="${img}" alt="" loading="lazy"></button><span>${esc(name)}</span>${id?`<button type="button" class="lk-del" data-lkdel="${id}" aria-label="Delete look ${esc(name)}">×</button>`:''}</div>`;
+  $('looksGrid').innerHTML=item('',p.image,'Original')+(p.looks||[]).map(l=>item(l.id,l.image,l.name)).join('');
+  $('looksNew').href='/motion?inf='+p.id;
+}
+$('looksDlg').addEventListener('click',async e=>{
+  if(e.target.closest('[data-x]')||e.target===$('looksDlg')) return $('looksDlg').close();
+  const p=items.find(x=>x.id===looksFor), del=e.target.closest('[data-lkdel]'), w=e.target.closest('[data-wear]'); if(!p||(!del&&!w)) return;
+  // a saved look is deleted on the second tap, so one stray tap loses nothing
+  if(del&&!del.classList.contains('sure')){ del.classList.add('sure'); del.textContent='Del?'; setTimeout(()=>{ del.classList.remove('sure'); del.textContent='×'; },3000); return; }
+  try{
+    const r=del?await fetch('/api/influencers/'+p.id+'/looks/'+del.dataset.lkdel,{method:'DELETE'})
+      :await fetch('/api/influencers/'+p.id+'/look',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({look:w.dataset.wear||null})});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
+    Object.assign(p,j); render(); if(w) $('looksDlg').close(); else paintLooks();
+  }catch(err){ toast(err.message,'err'); }
 });
 $('posesDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')||e.target===$('posesDlg')) $('posesDlg').close(); });
 function closeMenus(){ document.querySelectorAll('.menu').forEach(m=>m.hidden=true); document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-expanded','false')); }
@@ -658,15 +696,15 @@ function render(){
   $('list').innerHTML=items.map(p=>`
     <div class="card ${p.id===editing?'sel':''}" data-confirm-anchor>
       <div class="pic" data-c="${p.id}">${p.image?slidesHTML(p):`<span class="nopic" data-e="${p.id}" title="Edit ${esc(p.name)}"><svg class=ic aria-hidden=true><use href=#i-user></use></svg></span>`}
-        <div class="cap"><b>${esc(p.name)}</b>${seedBadge(p)}</div></div>
+        <div class="cap"><b>${esc(p.name)}</b>${seedBadge(p)}</div>
+        ${p.image?`<button type="button" class="hang${p.look?' on':''}" data-lk="${p.id}" title="Looks" aria-label="Choose a look for ${esc(p.name)}">${HANGER}${p.looks?.length?`<i>${p.looks.length}</i>`:''}</button>`:''}</div>
       <div class="info">
         ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of 6 poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
         ${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}
-        ${p.looks?.length?`<div class="lk-row" aria-label="Saved looks">${p.looks.map(l=>`<span class="lk-it"><a href="${l.image}" target="_blank" rel="noopener" title="${esc(l.name)}"><img src="${l.image}" alt="${esc(l.name)}" loading="lazy"></a><button type="button" data-lkdel="${l.id}" data-inf="${p.id}" aria-label="Delete look ${esc(l.name)}">×</button></span>`).join('')}</div>`:''}
         <div class="actions">
           ${!p.image?`<button class="btn primary" data-e="${p.id}">${ic('image')} Add a picture</button>`
             // animated already: Meet plays their clip (Animate again and the poses stay in the menu)
-            :p.video?`<button class="btn primary" data-meet="${p.id}">${ic('play')} Meet</button>`
+            :p.video||p.clips?.length?`<button class="btn primary" data-meet="${p.id}">${ic('play')} Meet</button>`
             // no poses (body profiles) yet: making them comes first; once there are poses the button is Animate
             :!nViews(p)?`<button class="btn primary" data-v="${p.id}" ${busy[p.id]?'disabled':''} title="Make the poses: front, sides, back, half and full body">${ic(busy[p.id]?'hourglass':'person')} ${busy[p.id]?'Posing…':'Pose'}</button>`
             :`<button class="btn primary" data-a="${p.id}">${ic('clapper')} Animate</button>`}
@@ -707,10 +745,18 @@ function render(){
   $('list').querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>openPoses(b.dataset.pm));
   if($('posesDlg').open) paintPoses(); // keep the panel in step with the latest poses
   $('list').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>openAnim(items.find(x=>x.id===b.dataset.a)));
+  $('list').querySelectorAll('[data-lk]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openLooks(b.dataset.lk); });
   $('list').querySelectorAll('[data-meet]').forEach(b=>b.onclick=()=>meet(items.find(x=>x.id===b.dataset.meet)));
 }
 // ---------- Meet: play the clip made with Animate ----------
-function meet(p){ $('meetTitle').textContent='Meet '+p.name; const v=$('meetVid'); v.src=p.video; v.muted=false; $('meetDlg').showModal(); v.play().catch(()=>{}); }
+function meet(p){
+  const list=[...(p.clips||[]),...(p.video?[{video:p.video,thumb:p.video+'/thumb.jpg',name:'Animate'}]:[])]; if(!list.length) return;
+  $('meetTitle').textContent='Meet '+p.name; const v=$('meetVid'); v.muted=false;
+  $('meetStrip').innerHTML=list.length>1?list.map((c,i)=>`<button type="button" data-i="${i}" style="background-image:url('${c.thumb}')" title="${esc(c.name)}" aria-label="Play ${esc(c.name)}"></button>`).join(''):'';
+  const play=i=>{ v.src=list[i].video; v.play().catch(()=>{}); $('meetStrip').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i)); };
+  $('meetStrip').onclick=e=>{ const b=e.target.closest('[data-i]'); if(b) play(+b.dataset.i); };
+  $('meetDlg').showModal(); play(0);
+}
 $('meetDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')||e.target===$('meetDlg')) $('meetDlg').close(); });
 $('meetDlg').addEventListener('close',()=>{ const v=$('meetVid'); v.pause(); v.removeAttribute('src'); v.load(); });
 // ---------- picture -> video: animate a saved influencer from their picture (same face, seed and description) ----------

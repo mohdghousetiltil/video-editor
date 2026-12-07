@@ -78,6 +78,7 @@
       <label>Watching videos (Clipper)<select id="visionModel"></select></label>
       <label>Pictures (character sheets, scene frames)<select id="imageModel"></select></label>
       <label>Default narrator voice (Shorts)<select id="voice"></select></label>
+      <div><button class="btn" type="button" id="voiceTry">▶ Hear this voice</button><div class="meta" id="voiceMsg" aria-live="polite">Costs under a cent, once per voice.</div></div>
     </div>
   </div>
 
@@ -195,6 +196,7 @@ fetch('/api/settings').then((r) => r.json()).then((j) => {
   paint();
 });
 fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
+  VOICES = j.voices || [];
   $('voice').innerHTML = (j.voices || []).map((v) => `<option value="${esc(v.voice)}">${esc(v.label)}</option>`).join('');
   if (S) $('voice').value = S.voice;
 }).catch(() => {});
@@ -206,6 +208,19 @@ fetch('/api/spend').then((r) => r.json()).then((j) => {
 fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent = `Render queue: ${q.active} running, ${q.waiting} waiting (${q.slots} at a time).`; }).catch(() => {});
 document.querySelectorAll('.prov').forEach((b) => b.onclick = () => save({ provider: b.dataset.p }));
 document.querySelectorAll('[data-db]').forEach((el) => el.addEventListener('change', () => save({ directorBudget: { [el.dataset.db]: parseFloat(el.value) || 0 } })));
+// a short sample of the chosen narrator (the server keeps it, so the same voice is bought once)
+let VOICES = [], sample = null;
+$('voiceTry').onclick = async () => {
+  const v = VOICES.find((x) => x.voice === $('voice').value); if (!v) return;
+  const b = $('voiceTry'); b.disabled = true; $('voiceMsg').textContent = 'Loading…';
+  try {
+    sample?.pause();
+    const r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: v.model, voice: v.voice, text: 'Here is how I sound. Stay with me, because this next part is the one you will want to hear.' }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not make the sample.');
+    sample = new Audio(URL.createObjectURL(await r.blob())); await sample.play(); $('voiceMsg').textContent = 'Playing ' + v.label;
+  } catch (e) { $('voiceMsg').textContent = e.message; }
+  b.disabled = false;
+};
 for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
 for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));

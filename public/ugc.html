@@ -62,6 +62,23 @@
   .fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),#ff7ab6);transition:width .6s}
   .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
   a.btn{text-decoration:none;display:inline-block}
+  #d2{display:grid;width:100%;aspect-ratio:auto;height:210px;margin-bottom:12px}
+  #d2 img{object-fit:contain;background:#05070f}
+  .infs{display:flex;gap:10px;overflow-x:auto;padding:3px;margin-bottom:12px}
+  .infs>*{position:relative;flex:0 0 78px;width:78px;height:104px;min-height:0;margin:0;padding:0;clip-path:none;overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--mute);text-decoration:none;text-transform:none;letter-spacing:0}
+  .infs img{width:100%;height:100%;object-fit:cover;display:block}
+  .infs span{position:absolute;left:0;right:0;bottom:0;padding:12px 4px 4px;background:linear-gradient(transparent,#000d);color:#fff;font-size:12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .infs button.sel{border:2px solid var(--acc);box-shadow:0 0 10px rgba(0,229,255,.45)}
+  .infs button:disabled{opacity:.45;cursor:not-allowed}
+  .infs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-style:dashed;font-size:12px}
+  .infs a b{font-size:24px;font-weight:400;line-height:1}
+  .angles{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.angles label{margin:0;cursor:pointer;font-size:12px;color:var(--text)}
+  .angles img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line);vertical-align:middle;margin-right:6px;cursor:pointer}
+  .concepts{display:grid;gap:8px;margin-bottom:12px}.concepts:empty{display:none}
+  .concepts button{text-align:left;width:100%;min-width:0;margin:0;padding:10px;clip-path:none;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400}
+  .concepts button b{display:block;font-size:13px}.concepts button span{display:block;font-size:12px;color:var(--mute)}.concepts button.sel{border-color:var(--acc)}
+  .pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .pbtns .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-width:0;margin:0;padding-left:6px;padding-right:6px;white-space:nowrap;font-size:12px;letter-spacing:.04em}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
@@ -73,53 +90,44 @@
   <div class="layout">
     <div>
       <div class="panel">
-        <h2>1 · Influencer &amp; product</h2>
+        <h2>1 · Product</h2>
+        <label class="drop" id="d2"><span><svg class=ic aria-hidden=true><use href=#i-box></use></svg> Click or drop your product photo</span><input type="file" accept="image/*"></label>
+        <div class="angles"><label class="btn"><input type="file" id="angleIn" accept="image/*" multiple hidden>+ More angles (optional)</label><span id="angleList"></span></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:0">
-          <label>Influencer source<select id="mode">
-            <option value="persona">AI influencer (described, no photo)</option>
+          <label>Product name<input type="text" id="pname" placeholder="e.g. Vitamin C Serum"></label>
+          <label>Video type<select id="format">
+            <option value="an honest, authentic review">Authentic review</option>
+            <option value="an unboxing with first impressions">Unboxing</option>
+            <option value="a demonstration (demo) of the product in use">Demonstration</option>
+            <option value="a lifestyle moment where the product is part of the creator's day">Lifestyle</option>
+            <option value="a product showcase focused on its details">Product showcase</option>
+            <option value="a problem and solution video: a relatable problem, then the product">Problem–solution</option>
           </select></label>
-          <label id="personaPick"><span>Saved influencer (<a href="/influencers" style="color:var(--acc2)">manage</a>)</span><select id="persona"></select></label>
         </div>
-        <div id="picRow" style="display:none;align-items:center;gap:12px;margin-bottom:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)">
-          <img id="infPic" style="width:64px;height:86px;object-fit:cover;border-radius:8px">
-          <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);font-size:13px"><input type="checkbox" id="usePic" checked style="width:auto"> Start from the influencer's picture (describe the product below)</label>
-        </div>
+        <label style="margin-bottom:16px">Key benefits / what to say (optional)<textarea id="notes" style="min-height:70px" placeholder="Lightweight, absorbs fast, smells amazing…"></textarea></label>
+
+        <h2>2 · Influencer</h2>
+        <div class="infs" id="infRow" role="group" aria-label="Choose an influencer"></div>
+        <!-- state the script reads; the influencer is picked from the row above and edited on the Influencers page -->
+        <select id="mode" hidden><option value="persona">AI influencer</option></select><select id="persona" hidden></select>
+        <textarea id="pdesc" hidden></textarea><input type="checkbox" id="usePic" checked hidden>
         <div id="sfBox" style="display:none;margin-bottom:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)">
-          <div class="meta" style="margin-bottom:8px;color:var(--text)"><b><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Start frame</b>: the influencer holding your exact product, so the video matches it.</div>
+          <div class="meta" style="margin-bottom:8px;color:var(--text)">First a picture of them with your product. Check it matches, then generate the video.</div>
+          <label style="margin-bottom:8px">Product size<select id="psize"><option value="">Auto (AI works it out)</option><option value="one_hand">Fits in one hand</option><option value="two_hands">Needs both hands</option><option value="table">Sits on a table</option><option value="floor">Stands on the floor</option></select></label>
           <div class="row" style="margin:0;align-items:flex-start;gap:12px">
             <div><button class="btn" id="mkFrame" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Create start frame</button><div class="meta" id="sfMsg" style="margin-top:6px;max-width:220px"></div></div>
             <img id="sfImg" style="display:none;width:96px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
           </div>
         </div>
-        <div id="personaBox">
-          <label>Influencer description (reused word-for-word in every video so they stay consistent)
-            <textarea id="pdesc" style="min-height:90px" placeholder="e.g. A friendly woman in her mid-20s with warm light-brown skin, shoulder-length wavy dark brown hair, small gold hoop earrings, wearing a plain cream knit sweater."></textarea></label>
-          <div class="row"><span style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="pname2" aria-label="Influencer name" placeholder="Name, e.g. Maya" style="width:160px"><button class="btn" id="psave" type="button"><svg class=ic aria-hidden=true><use href=#i-save></use></svg> Save influencer</button><button class="btn" id="pnew" type="button">New</button></span><span class="meta" id="pseed"></span></div>
-        </div>
-        <div class="photos">
-          <label class="drop" id="d1" style="display:none"><span class="tag">Influencer</span><span><svg class=ic aria-hidden=true><use href=#i-camera></use></svg> Click or drop<br>influencer photo</span><input type="file" accept="image/*"></label>
-          <label class="drop" id="d2"><span class="tag">Product</span><span><svg class=ic aria-hidden=true><use href=#i-box></use></svg> Click or drop<br>product photo</span><input type="file" accept="image/*"></label>
-        </div>
 
-        <h2>2 · Product details</h2>
-        <div class="grid" style="grid-template-columns:1fr 1fr">
-          <label>Product name<input type="text" id="pname" placeholder="e.g. GlowUp Vitamin C Serum"></label>
-          <label>UGC format<select id="format">
-            <option value="an excited unboxing and first impressions">Unboxing</option>
-            <option value="an honest product review with pros">Honest review</option>
-            <option value="a 'try it with me' demo, using the product on camera">Try it with me / demo</option>
-            <option value="a TikTok Shop style hype recommendation">TikTok Shop pitch</option>
-            <option value="a before-and-after style testimonial">Testimonial</option>
-          </select></label>
-        </div>
-        <label id="plookRow" style="display:none;margin-bottom:10px">What the product looks like (only needed if you don't create a start frame)<input type="text" id="plook" placeholder="e.g. a small frosted glass bottle with a white dropper and a gold label"></label>
-        <label>Key benefits / what to say (optional)<textarea id="notes" style="min-height:70px" placeholder="Lightweight, absorbs fast, smells amazing, visible glow in a week…"></textarea></label>
-
-        <div class="row"><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="write" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Write UGC prompt</button><button class="btn" id="real" type="button"><svg class=ic aria-hidden=true><use href=#i-target></use></svg> Make it realistic</button></span><span class="meta">Both add flawless-UGC realism rules</span></div>
+        <h2 style="margin-top:16px">3 · Prompt</h2>
+        <button class="btn" id="ideas" type="button" style="width:100%;margin-bottom:8px"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Give me 4 concepts</button>
+        <div class="concepts" id="concepts"></div>
+        <div class="row"><span class="pbtns"><button class="btn" id="write" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Write UGC prompt</button><button class="btn" id="real" type="button"><svg class=ic aria-hidden=true><use href=#i-target></use></svg> Make it realistic</button></span><span class="meta">Both add flawless-UGC realism rules</span></div>
         <div id="tplBox"></div>
         <label>Final prompt (edit freely)<textarea id="prompt" placeholder="Click “Write UGC prompt”, or write your own…"></textarea></label>
 
-        <h2 style="margin-top:16px">3 · Settings</h2>
+        <h2 style="margin-top:16px">4 · Settings</h2>
         <div class="grid">
           <label>Model<select id="model">
             <option value="x-ai/grok-imagine-video-1.5-lite">Grok Imagine 1.5 Lite (~$0.02/s) - works with a saved picture</option>
@@ -141,7 +149,7 @@
     <div>
       <div class="panel">
         <h2>Result</h2>
-        <div class="stage" id="stage"><div class="empty"><div class="big"><svg class=ic aria-hidden=true><use href=#i-film></use></svg></div>Upload two photos and generate.</div></div>
+        <div class="stage" id="stage"><div class="empty"><div class="big"><svg class=ic aria-hidden=true><use href=#i-film></use></svg></div>Add your product, pick an influencer and generate.</div></div>
         <div class="actions" id="actions"></div>
         <div class="meta" id="note" style="margin-top:8px"></div>
       </div>
@@ -162,78 +170,96 @@ const mode=()=>$('mode').value;
 
 /* ---- saved AI influencers (server library, managed on the Influencers page) ---- */
 let seed=Math.floor(Math.random()*2e9), infs=[];
-function seedLabel(){$('pseed').textContent='Seed '+seed+' (kept with this influencer)'}
 async function loadInfs(sel){
   try{infs=(await (await fetch('/api/influencers')).json()).influencers||[];}catch{infs=[];}
   $('persona').innerHTML='<option value="">— new —</option>'+infs.map(p=>'<option value="'+p.id+'">'+p.name.replace(/</g,'&lt;')+'</option>').join('');
-  if(sel) {$('persona').value=sel; pickInf();}
+  if(sel) $('persona').value=sel;
+  pickInf();
 }
+const escA=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function infTiles(){
+  const cur=$('persona').value;
+  $('infRow').innerHTML=infs.map(p=>`<button type="button" data-inf="${p.id}" class="${p.id===cur?'sel':''}" aria-pressed="${p.id===cur}" ${p.image||p.desc?'':'disabled title="Add a picture on the Influencers page"'}>${p.image?`<img src="${p.image}" alt="">`:''}<span>${escA(p.name)}</span></button>`).join('')+'<a href="/influencers"><b>+</b>Add new</a>';
+}
+$('infRow').onclick=e=>{ const b=e.target.closest('[data-inf]'); if(!b) return; $('persona').value=b.dataset.inf; pickInf(); };
 function pickInf(){
   const p=infs.find(x=>x.id===$('persona').value);
-  if(p){$('pdesc').value=p.desc||'';$('pname2').value=p.name;seed=p.seed;}
-  seedLabel();
-  startFrameData=null;
-  const hasPic=!!(p&&p.image); $('picRow').style.display=hasPic?'flex':'none'; if(hasPic) $('infPic').src=p.image; updFrame();
+  $('pdesc').value=p?.desc||''; if(p) seed=p.seed;
+  startFrameData=null; $('sfMsg').textContent=''; infTiles(); updFrame();
 }
 // a saved influencer's picture is the start frame when ticked, or always when they have no description
 function frameMode(){const p=infs.find(x=>x.id===$('persona').value);return mode()==='persona'&&!!(p&&p.image)&&($('usePic').checked||!$('pdesc').value.trim())?p:null}
-let startFrameData=null;
+let startFrameData=null, placed=''; // placed: how the product is shown in the picture (one_hand, table…)
+$('psize').onchange=()=>{ startFrameData=null; $('sfMsg').textContent=''; showSF(); };
 function showSF(){
   const fm=frameMode();
   $('sfBox').style.display=fm?'':'none';
-  $('plookRow').style.display=fm&&!startFrameData?'':'none';
   $('sfImg').style.display=startFrameData?'':'none'; if(startFrameData) $('sfImg').src=startFrameData;
 }
 function updFrame(){ showSF(); }
 $('mkFrame').onclick=async()=>{
   $('err').textContent=''; const fm=frameMode();
   if(!fm) return; if(!imgs.d2) return $('err').textContent='Add the product photo first.';
+  const forProduct=imgs.d2, forSize=$('psize').value;
   const b=$('mkFrame'); b.disabled=true; b.textContent='Creating…'; $('sfMsg').textContent='About 15-40 seconds, costs a few cents.';
   try{
-    const r=await fetch('/api/startframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:fm.id,product:imgs.d2})});
+    const r=await fetch('/api/startframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:fm.id,product:imgs.d2,place:$('psize').value,angles})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
-    startFrameData=await shrinkSrc(j.image); showSF(); $('sfMsg').textContent='Check the product looks right. Not happy? Click again for a new one. Cost $'+(j.cost||0).toFixed(2);
+    const made=await shrinkSrc(j.image,1536); if(imgs.d2!==forProduct||$('psize').value!==forSize||$('persona').value!==fm.id) throw new Error('The product or influencer changed. Create the picture again.');
+    startFrameData=made; placed=j.size?.place||''; showSF();
+    const where={one_hand:'in one hand',two_hands:'in both hands',table:'on a table',floor:'on the floor'}[placed]||'';
+    $('sfMsg').textContent=(forSize?'':'AI: '+(j.size?.height?'about '+j.size.height+' cm tall, ':'')+where+'. Wrong? Set the size above. ')+'Check size, shape and label. Cost $'+(j.cost||0).toFixed(2);
   }catch(e){ $('err').textContent=e.message; $('sfMsg').textContent=''; }
   b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> Create start frame';
 };
 function shrinkSrc(src,max=1024){
   return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.9));};im.onerror=()=>rej(new Error('image load failed'));im.src=src;});
 }
-$('usePic').onchange=updFrame;
-$('persona').onchange=pickInf;
-$('psave').onclick=async()=>{
-  const name=$('pname2').value.trim(), desc=$('pdesc').value.trim();
-  if(!name||!desc) return $('err').textContent='Give the influencer a name and a description.';
-  const id=infs.find(p=>p.name===name)?.id;
-  const r=await fetch('/api/influencers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,name,desc,seed})});
-  const j=await r.json(); if(!r.ok) return $('err').textContent=j.error||'Save failed';
-  $('err').textContent=''; await loadInfs(j.id);
+loadInfs(new URLSearchParams(location.search).get('inf'));
+// sent with every video, also when the prompt was typed by hand
+const PRODUCT_LOCK='PRODUCT LOCK: the product is a rigid real object that never changes. Its shape, size, colours, cap, logo and label text stay exactly as in the supplied picture in every frame. It is not redesigned, morphed, swapped or duplicated. Move it slowly and only a little, never spin it or show its back, and keep fingers off the front label.';
+// extra photos of the same product, sent with the start frame; tap one to remove it
+let angles=[], concept=null;
+function paintAngles(){ $('angleList').innerHTML=angles.map((a,i)=>`<img src="${a}" data-i="${i}" alt="Angle ${i+2}, tap to remove" title="Tap to remove">`).join(''); startFrameData=null; showSF(); }
+$('angleIn').onchange=async e=>{ for(const f of [...e.target.files]){ if(angles.length>=2) break; try{ angles.push(await shrink(f)); }catch(err){ $('err').textContent=err.message; } } e.target.value=''; paintAngles(); };
+$('angleList').onclick=e=>{ const i=e.target.dataset.i; if(i==null) return; angles.splice(+i,1); paintAngles(); };
+const roughIdea=()=>`UGC-style video: ${$('format').value}. The creator presents ${$('pname').value.trim()||'the product'}. ${$('notes').value.trim()}`;
+$('ideas').onclick=async()=>{
+  $('err').textContent=''; if(!$('pname').value.trim()&&!$('notes').value.trim()) return $('err').textContent='Add the product name or what to say first.';
+  const b=$('ideas'), was=b.innerHTML; b.disabled=true; b.textContent='Thinking…';
+  try{
+    const d=+$('duration').value||8;
+    const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'ugc-concepts',prompt:`${roughIdea()} Length: ${d} seconds, at most ${Math.round(d*2.3)} spoken words.`})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
+    concept=null;
+    $('concepts').innerHTML=j.concepts.map((c,i)=>`<button type="button" data-c="${i}"><b>${escA(c.title)}</b><span>“${escA(c.hook)}”</span><span>${escA(c.shots)}</span></button>`).join('');
+    $('concepts').onclick=e=>{ const el=e.target.closest('[data-c]'); if(!el) return; concept=j.concepts[+el.dataset.c];
+      $('concepts').querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===el));
+      const key={review:'review',unboxing:'unboxing',demo:'demonstration',lifestyle:'lifestyle'}[concept.type]; const o=[...$('format').options].find(x=>x.value.includes(key)); if(o) $('format').value=o.value;
+      $('write').click(); };
+  }catch(e){ $('err').textContent=e.message; }
+  b.disabled=false; b.innerHTML=was;
 };
-$('pnew').onclick=()=>{$('persona').value='';$('pdesc').value='';$('pname2').value='';seed=Math.floor(Math.random()*2e9);seedLabel();};
-$('mode').onchange=()=>{
-  const p=mode()==='persona'; setTimeout(()=>{ if(!p){$('picRow').style.display='none';} else pickInf(); updFrame(); },0);
-  $('personaBox').style.display=p?'':'none'; $('personaPick').style.display=p?'':'none'; $('d1').style.display=p?'none':'';
-};
-loadInfs(new URLSearchParams(location.search).get('inf')); seedLabel();
 function ugcRules(){
   const d=Math.max(4,Math.min(15,+$('duration').value||8)), words=Math.round(d*2.3);
   const t=x=>Math.round(x*10)/10;
   const hook=Math.min(2,t(d*0.2)), show=t(d*0.45), use=t(d*0.8);
+  const handles=/unboxing|demo/.test($('format').value);
+  const put=startFrameData&&(placed==='table'||placed==='floor');
+  const act=put?'stays beside the product, gestures to it with one hand and never picks it up':handles?'demonstrates it gently and slowly, the front label turning back to the lens after every movement':'keeps holding it upright and still, front to the lens, and talks with the free hand and face';
   let beats;
-  if(d<=5) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook, the person looks at the lens and starts speaking while already holding the product; ${hook}-${d}s a quick demo of using it ending on a genuine reaction.`;
-  else if(d<=8) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s shows the product to the lens with the label facing camera; ${show}-${d}s uses it and ends on a genuine reaction.`;
-  else if(d<=12) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s shows the product with the label facing the lens; ${show}-${use}s demonstrates using it with natural pauses; ${use}-${d}s reaction plus a soft call to action.`;
-  else beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${t(d*0.3)}s shows the product, label to lens; ${t(d*0.3)}-${t(d*0.55)}s opens or prepares it; ${t(d*0.55)}-${use}s demonstrates using it; ${use}-${d}s reaction plus a soft call to action.`;
+  if(d<=5) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook, the person looks at the lens and starts speaking while already holding the product; ${hook}-${d}s ${act}, ending on a genuine reaction.`;
+  else if(d<=8) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${d}s ${act} and ends on a genuine reaction.`;
+  else beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${use}s ${act}; ${use}-${d}s reaction plus a soft call to action.`;
   const intro = frameMode()
-   ? startFrameData ? 'This is a UGC product review video that STARTS from a supplied first-frame image that already shows the influencer holding the product. Do NOT describe the face, hair, skin tone, age or clothing of the influencer, and do NOT describe the look of the product: keep the person, outfit, setting AND the product exactly as in the first frame throughout, with the product label facing the camera. Only describe actions, camera and speech. '
-   : 'This is a UGC product review video that STARTS from a supplied first-frame image of the influencer. Do NOT describe the face, hair, skin tone, age or clothing of the influencer; simply continue naturally from that first frame, keeping the same person, outfit and setting throughout. No product image is supplied, so describe the product exactly like this and keep it identical throughout: "'+($('plook').value.trim()||'the product')+'". '
+   ? 'This is a UGC product review video that STARTS from a supplied first-frame image that already shows the influencer with the product at its true size. The product keeps that size and place; never shrink it or put something large into the hand. Do NOT describe the face, hair, skin tone, age or clothing of the influencer, and do NOT describe the look of the product: keep the person, outfit, setting AND the product exactly as in the first frame throughout, with the product label facing the camera. Only describe actions, camera and speech. '
    : mode()==='persona'
    ? 'This is a UGC product review. ONE reference image is supplied: the product (keep its shape, size, colors, label and packaging exactly the same); refer to it as "the product from the reference image" and do NOT describe its look. The influencer is a fixed character with NO reference image, so begin the prompt by describing them with EXACTLY this description, copied word for word: "'+$('pdesc').value.trim()+'". Never change their looks or clothing. '
    : 'This is a UGC product review. Two reference images are supplied: the FIRST is the influencer (keep face, hair, skin tone and outfit exactly the same), the SECOND is the product (keep shape, size, colors, label and packaging exactly the same). Refer to them as "the person from the first reference image" and "the product from the second reference image". IMPORTANT: do NOT describe the face of the person, hair, skin tone, age, ethnicity, body or clothing, and do NOT describe the look of the product, label or colors. The reference images define all of that; only describe actions, setting, camera and speech. ';
   return intro+
   'REALISM RULES: it must look like a real vertical smartphone front-camera video, one continuous take with no cuts. Handheld with slight natural micro-shake, imperfect casual framing, natural window or room light, normal phone-camera color (no cinematic grading, no film look). '+
   'The person has real skin texture with visible pores and small imperfections, no beauty filter, no plastic or airbrushed skin; natural blinking, relaxed eye contact with the lens, small natural head and hand movements, a genuine expression. '+
-  'Hands are anatomically correct with five fingers and a natural grip; the product stays the same size and shape in the hand, label clearly facing the camera and never warping, morphing or floating. Realistic physics when opening, applying or using the product. '+
+  'Hands are anatomically correct with five fingers and a natural grip; the product stays the same size and shape in the hand, label clearly facing the camera and never warping, morphing or floating. '+PRODUCT_LOCK+' '+
   `Only ONE person and ONE product in frame, same setting for the whole clip. ${beats} `+
   `SPEECH: casual conversational delivery with small natural pauses, not an announcer voice. HARD LIMIT: no more than ${words} spoken words in TOTAL for the whole ${d}-second clip (about 2.3 words per second); fewer is better. Write the spoken words ONLY ONCE, inside quotes in the Sound line; in the action text just say 'speaks' or 'says the line', never repeat the words. Quiet room ambience, no background music. Do not pack in more action than ${d} seconds can show. `+
   'End the prompt with an Avoid line: Avoid: extra people, text overlays or captions, subtitles, logos changing, distorted hands or fingers, uncanny eyes, over-smooth skin, dramatic cinematic lighting, camera zooms, scene cuts, music.';
@@ -262,7 +288,7 @@ async function setImg(id,file){
     const im=document.createElement('img'); im.src=data; el.appendChild(im);
   }catch(e){$('err').textContent=e.message}
 }
-for(const id of ['d1','d2']){
+for(const id of ['d2']){
   const el=$(id);
   el.querySelector('input').onchange=e=>setImg(id,e.target.files[0]);
   ['dragenter','dragover'].forEach(t=>el.addEventListener(t,ev=>{ev.preventDefault();el.classList.add('over')}));
@@ -293,17 +319,16 @@ window.studio.addAutoOption($('model'));
 window.studio.models().then(({map})=>{ MODELS=map;
   [...$('model').options].forEach(o=>{const x=map[o.value]; if(x) o.textContent=`${x.name} (${window.studio.money(window.studio.rate(x,'720p',true),3)}/s @720p · ${window.studio.tierLabel(x.tier)})`+(o.value.includes('grok')?' - works with a saved picture':'');});
   applyModel(); });
-window.studio.persistForm('ugc',['pname','notes','plook','prompt','model','res','aspect','audio','duration']);
+window.studio.persistForm('ugc',['pname','notes','prompt','model','res','aspect','audio','duration']);
 window.studio.templatePicker($('tplBox'),'ugc',t=>{ $('prompt').value=t.prompt; $('prompt').dispatchEvent(new Event('input')); });
 
 $('write').onclick=async()=>{
   $('err').textContent='';
-  const name=$('pname').value.trim()||'the product';
-  const rough=`UGC-style ${$('format').value} video. The influencer reviews ${name}. ${$('notes').value.trim()}`;
+  const rough=roughIdea()+(concept?` Follow this concept. Opening line: "${concept.hook}". Spoken words: "${concept.script}". Shots: ${concept.shots}`:'');
   const b=$('write'); b.disabled=true; b.textContent='Writing…';
   try{
     const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      prompt:rough,duration:+$('duration').value,aspect_ratio:$('aspect').value,
+      ugc:true,prompt:rough,duration:+$('duration').value,aspect_ratio:$('aspect').value,
       style:'Authentic UGC smartphone selfie video, natural window light, handheld, casual home setting, not overly polished.',
       extra:ugcRules(),max_words:maxWords()})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
@@ -317,7 +342,7 @@ $('real').onclick=async()=>{
   const b=$('real'); b.disabled=true; b.textContent='Refining…';
   try{
     const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      prompt:'Rewrite this UGC video prompt so it looks as real and flawless as possible, keeping the same product, person and idea:\n\n'+cur,
+      ugc:true,prompt:'Rewrite this UGC video prompt so it looks as real and flawless as possible, keeping the same product, person and idea:\n\n'+cur,
       duration:+$('duration').value,aspect_ratio:$('aspect').value,style:'Authentic UGC smartphone selfie video.',extra:ugcRules(),max_words:maxWords()})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     $('prompt').value=j.prompt;
@@ -344,16 +369,20 @@ $('go').onclick=async()=>{
   // a chosen saved influencer is enough: with no description, their picture is used as the start frame
   const chosen=persona&&infs.find(x=>x.id===$('persona').value);
   if(persona&&!$('pdesc').value.trim()){
-    if(!chosen) return $('err').textContent='Pick a saved influencer or describe one.';
+    if(!chosen) return $('err').textContent='Pick an influencer.';
     if(!chosen.image) return $('err').textContent='This influencer has no picture or description yet. Add one on the Influencers page.';
     if(!$('usePic').checked){ $('usePic').checked=true; updFrame(); }
   }
   const fm=frameMode();
-  if(fm&&!startFrameData&&!$('plook').value.trim()) return $('err').textContent='Describe what the product looks like (or click Create start frame to use your product photo).';
+  if(fm&&!imgs.d2) return $('err').textContent='Add the product photo.';
+  if(fm&&!startFrameData){
+    if(await window.studio.confirmSpend({title:'First, picture them with your product',total:0.07,rows:[['Why','the video copies the product from this picture'],['Next','check it, then press Generate again']]})){ $('sfBox').scrollIntoView({block:'center'}); $('mkFrame').click(); }
+    return;
+  }
   if(!fm&&(!imgs.d2||(!persona&&!imgs.d1))) return $('err').textContent=persona?'Add the product photo.':'Add both photos (influencer and product).';
   if(!$('prompt').value.trim()) return $('err').textContent='Write or generate a prompt first.';
   // Auto: the Director's approved plan sets model, length and resolution and replaces the confirmation below
-  const auto=await window.studio.autoSelect($('model'),{page:'ugc',prompt:$('prompt').value,aspect:$('aspect').value,startPicture:!!(fm&&(startFrameData||fm.id)),durSel:$('duration'),resSel:$('res'),audioSel:$('audio'),title:'Director’s plan for this UGC video'});
+  const auto=await window.studio.autoSelect($('model'),{page:'ugc',prompt:$('prompt').value,aspect:$('aspect').value,startPicture:!!fm,durSel:$('duration'),resSel:$('res'),audioSel:$('audio'),title:'Director’s plan for this UGC video'});
   if(!auto.ok) return;
   const x=MODELS[$('model').value], c=x?window.studio.costLine(x,{res:$('res').value,dur:$('duration').value,audio:$('audio').value==='true'}):{total:0};
   if(!auto.plan&&!(await window.studio.confirmSpend({title:'Make this UGC video?',total:c.total,rows:[['Model',x?x.name:$('model').value],['Length',$('duration').value+' s'],['Resolution',$('res').value],['Aspect',$('aspect').value],['Voice / sound',$('audio').value==='true'?'On':'Off']]}))) return;
@@ -362,10 +391,11 @@ $('go').onclick=async()=>{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,
       model:$('model').value,duration:+$('duration').value,resolution:$('res').value,
       prompt:(()=>{let p=$('prompt').value.trim(),d=$('pdesc').value.trim();
-        return persona&&d&&!p.includes(d.slice(0,25))?d+' '+p:p})(),
+        if(persona&&!fm&&d&&!p.includes(d.slice(0,25))) p=d+' '+p;
+        return p.includes('PRODUCT LOCK')?p:p+'\n\n'+PRODUCT_LOCK})(),
       aspect_ratio:$('aspect').value,generate_audio:$('audio').value==='true',title:'UGC: '+($('pname').value.trim()||'product review'),
       ...(persona?{seed}:{}),
-      ...(fm?(startFrameData?{frame_image:startFrameData}:{influencer_id:fm.id,use_frame:true}):{input_references:(persona?[imgs.d2]:[imgs.d1,imgs.d2]).map(u=>({type:'image_url',image_url:{url:u}}))})})});
+      ...(fm?{frame_image:startFrameData}:{input_references:(persona?[imgs.d2]:[imgs.d1,imgs.d2]).map(u=>({type:'image_url',image_url:{url:u}}))})})});
     const j=await r.json(); if(!r.ok) return fail(j.error||'Request failed');
     $('note').textContent=j.note||''; timer=setInterval(()=>poll(j.id),3000); poll(j.id);
   }catch(e){fail(e.message)}
