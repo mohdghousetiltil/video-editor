@@ -140,6 +140,25 @@
   .rs-mode b{font-size:14px}.rs-mode small{margin:0;font-weight:400}
   .rs-mode label:has(:checked){border-color:var(--acc);background:rgba(0,229,255,.12)}
   .rs-mode label:has(:focus-visible){outline:1px dashed var(--acc);outline-offset:2px}
+  .rs-presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px}
+  .rs-presets button{background:none;border:0;border-radius:7px;min-height:36px;padding:4px 6px;font:600 13px/1.2 var(--font-ui,Inter);color:var(--mute);cursor:pointer}
+  .rs-presets button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--text)}
+  #rsFxCtl{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:12px;margin:6px 2px 0}
+  #rsFxCtl label{display:grid;width:100%;max-width:none;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center;gap:2px 10px;margin:0}
+  #rsFxCtl output{margin:0;font-variant-numeric:tabular-nums}
+  #rsFxCtl input[type=range]{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--acc)}
+  #rsFxCtl select{grid-column:1/-1}
+  #rsTlList .rs-row{grid-template-columns:auto 64px minmax(0,1fr);align-items:start;gap:12px;padding:12px}
+  #rsTlList .rs-row:not(:has(.rs-on)){grid-template-columns:minmax(0,1fr)}
+  #rsTlList .rs-on{align-self:center;margin:0}
+  #rsTlList .rs-t{gap:6px}
+  #rsTlList .rs-trim{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #rsTlList .rs-trim input{width:76px;min-height:36px;padding:4px 8px;margin:0;text-align:center;-moz-appearance:textfield;appearance:textfield}
+  #rsTlList .rs-trim input::-webkit-inner-spin-button{display:none}
+  #rsTlList .rs-bt{grid-column:1/-1;justify-content:flex-end}
+  #rsPv{width:100%;justify-content:center;margin-top:10px}
+  #rsGo{margin-top:10px}
+  .rs-pv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.rs-pv.hidden{display:none}.rs-pv figure{margin:0;min-width:0}.rs-pv video{width:100%;max-height:420px;background:#000;border-radius:8px}.rs-pv figcaption{font-size:12px;color:var(--mute);text-align:center}
   .rs-rng{flex-direction:column;gap:4px}.rs-rng output{color:var(--text);font-weight:600;margin-left:6px}.rs-rng input[type=range]{padding:0}
   .rs-cost dl{margin:0}.rs-res{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}.rs-res video{width:100%;max-height:70vh;background:#000;border-radius:12px}
   .rs-qc{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13px;padding:2px 0}.rs-qc.pass{color:var(--ok)}.rs-qc.warning{color:var(--warn)}.rs-qc.fail{color:var(--err)}.rs-qc.info{color:var(--mute)}.rs-qc b{color:var(--text)}
@@ -264,6 +283,13 @@
     <div class="rs-lookh"><span class="rs-h">Look</span><label class="rs-ai">AI restyle<small id="rsAiNote"></small><input type="checkbox" id="rsAi" role="switch"></label></div>
     <div class="look-swipe" id="rsLooks"></div>
     <div class="rs-look" id="rsLookInfo"></div>
+    <details class="rs-sndbox" id="rsFxBox">
+      <summary><b>Adjust look</b><span id="rsFxSum">Default</span></summary>
+      <div class="rs-snd">
+        <div class="rs-presets" id="rsFxPresets"></div>
+        <div id="rsFxCtl"></div>
+      </div>
+    </details>
 
     <div class="rs-h">Edit</div>
     <div class="rs-mode">
@@ -295,7 +321,8 @@
       <div class="rs-h">Proposed timeline <span class="meta" id="rsTlInfo"></span></div>
       <div class="rs-list" id="rsTlList"></div>
       <div class="note" id="rsTlNote"></div>
-      <div class="rs-cost" id="rsCost"></div>
+      <button type="button" class="btn" id="rsPv">Preview the look (3 s, free)</button>
+      <div class="rs-pv hidden" id="rsPvOut"><figure><video id="rsPvA" muted loop playsinline controls></video><figcaption>Before</figcaption></figure><figure><video id="rsPvB" loop playsinline controls></video><figcaption>After</figcaption></figure></div>
       <button type="button" class="btn primary makego" id="rsGo"><span class="mk-l"><svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Generate</span><span class="mk-p" title="Estimated cost"><b>$0.00</b></span></button>
     </div>
   </div>
@@ -766,7 +793,53 @@ function rsLook() {
   const f = I.filters.find((x) => x.id === RS.look);
   $('rsLookInfo').innerHTML = ai || !f ? '' : `<div class="rs-does"><b>${esc(f.label)}:</b> ${esc(f.does)}</div>`;
   ['rsAnalyse', 'rsGo'].forEach((k) => ($(k).disabled = ai));
+  $('rsFxBox').open = false; // starts closed for every look; only a tap opens it
+  rsFx();
 }
+// the chosen look's own settings, remembered per look while the page is open
+const rsFxSet = {};
+function rsFx() {
+  const f = RS.kind === 'ai' ? null : RS.info.filters.find((x) => x.id === RS.look);
+  $('rsFxBox').classList.toggle('hidden', !f?.params);
+  if (!f?.params) return;
+  const set = rsFxSet[f.id] || {};
+  $('rsFxPresets').innerHTML = ['Default', ...Object.keys(f.presets || {})].map((n) => `<button type="button" data-preset="${esc(n)}" title="${n === 'Default' ? 'Reset to defaults' : ''}">${esc(n)}</button>`).join('');
+  $('rsFxCtl').innerHTML = Object.entries(f.params).map(([k, p]) => Array.isArray(p[1])
+    ? `<label>${esc(p[0])}<select data-fx="${k}">${p[1].map((o) => `<option${(set[k] ?? p[2]) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`
+    : `<label class="rs-rng">${esc(p[0])} <output>${set[k] ?? p[3]}</output><input type="range" data-fx="${k}" min="${p[1]}" max="${p[2]}" step="${p[4]}" value="${set[k] ?? p[3]}"></label>`).join('');
+  rsFxSummary();
+}
+const rsFxSummary = () => {
+  const f = RS.info.filters.find((x) => x.id === RS.look), now = JSON.stringify(rsFxSet[RS.look] || {});
+  const name = Object.entries({ Default: {}, ...(f?.presets || {}) }).find(([, p]) => JSON.stringify(p) === now)?.[0];
+  $('rsFxSum').textContent = name || 'Custom';
+  $('rsFxPresets').querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.preset === name));
+  rsSet('rsPvOut', false);
+};
+$('rsFxCtl').addEventListener('input', (e) => {
+  const k = e.target.dataset.fx; if (!k) return;
+  (rsFxSet[RS.look] ||= {})[k] = e.target.type === 'range' ? +e.target.value : e.target.value;
+  const o = e.target.parentElement.querySelector('output'); if (o) o.textContent = e.target.value;
+  rsFxSummary();
+});
+$('rsFxPresets').onclick = (e) => {
+  const n = e.target.closest('[data-preset]')?.dataset.preset; if (!n) return;
+  rsFxSet[RS.look] = { ...(RS.info.filters.find((x) => x.id === RS.look).presets?.[n] || {}) };
+  rsFx();
+};
+$('rsPv').onclick = async () => {
+  const it = RS.plan?.items.find((x) => x.include); if (!it) return;
+  $('rsErr').textContent = ''; $('rsPv').disabled = true; $('rsPv').textContent = 'Making the preview…';
+  try {
+    const r = await fetch(`/api/shorts/${RS.job}/restyle/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ look: RS.look, settings: rsFxSet[RS.look] || {}, clip: it.id, at: it.start }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The preview could not be made.');
+    $('rsPvA').src = j.before; $('rsPvB').src = j.after; rsSet('rsPvOut', true);
+    for (const v of [$('rsPvA'), $('rsPvB')]) { v.muted = true; v.play().catch(() => {}); }
+    $('rsPvB').muted = false;
+    $('rsPvB').ontimeupdate = () => { if (Math.abs($('rsPvA').currentTime - $('rsPvB').currentTime) > 0.15) $('rsPvA').currentTime = $('rsPvB').currentTime; }; // the two stay on the same moment
+  } catch (e) { $('rsErr').textContent = e.message; }
+  $('rsPv').disabled = false; $('rsPv').textContent = 'Preview the look (3 s, free)';
+};
 // the same swipe carousel as the Look picker: the card that lands in the middle is the look. Built once per kind of
 // effect, so choosing a card never jumps the strip.
 const RS_CARD = { pixelate: ['dots', '#00e5ff'], mosaic: ['box', '#7dffb0'], poster: ['pen', '#ff7ad9'], print: ['zap', '#ff4d4d'], grade: ['clapper', '#ffbf69'], vhs: ['camera', '#ffd84d'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#b388ff'],
@@ -891,36 +964,30 @@ function rsShowPlan(j) {
 }
 function rsTimeline() {
   const P = RS.plan, bad = RS.clips.filter((c) => c.error);
-  const joinTxt = (it) => (it.join ? `${it.join.type} ${it.join.duration}s · ${esc(it.join.note || '')}${it.join.similarity != null ? ` (${it.join.similarity}% alike)` : ''}` : 'start');
+  const joinTxt = (it) => `${it.join.type} ${it.join.duration}s · ${esc(it.join.note || '')}${it.join.similarity != null ? ` (${it.join.similarity}% alike)` : ''}`;
   $('rsTlList').innerHTML = P.items.map((it, i) => { const c = RS.clips.find((k) => k.id === it.id);
     return `<div class="rs-row ${it.include ? '' : 'off'}" data-i="${i}"><label class="rs-on"><input type="checkbox" data-inc ${it.include ? 'checked' : ''} aria-label="Include"></label>
     <div class="rs-th" style="background-image:url('${esc(c.thumb || '')}')"><span>${i + 1}</span></div>
     <div class="rs-t"><b>${esc(it.name)}</b><span class="meta">${fmt(c.duration)} · ${c.w}×${c.h}${c.audio ? '' : ' · no sound'}${c.black ? ` · ${c.black}s black` : ''}${c.frozen ? ` · ${c.frozen}s frozen` : ''}${c.peak != null && c.peak >= -0.5 ? ' · loud peaks' : ''}</span>
       <span class="rs-trim">Use <input type="number" data-st min="0" max="${c.duration}" step="0.1" value="${it.start}"> → <input type="number" data-en min="0" max="${c.duration}" step="0.1" value="${it.end}"> s</span>
-      <span class="meta rs-join">${it.include ? 'Join: ' + joinTxt(it) : 'Left out'}</span>${(it.why || []).map((w) => `<span class="meta rs-why">${esc(w)}</span>`).join('')}</div>
-    <div class="rs-bt"><button type="button" class="btn" data-up ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn" data-dn ${i < P.items.length - 1 ? '' : 'disabled'}>↓</button></div></div>`; }).join('') +
+      ${!it.include ? '<span class="meta rs-join">Left out</span>' : it.join ? `<span class="meta rs-join">Join: ${joinTxt(it)}</span>` : ''}${(it.why || []).map((w) => `<span class="meta rs-why">${esc(w)}</span>`).join('')}</div>
+    ${P.items.length > 1 ? `<div class="rs-bt"><button type="button" class="btn" data-up ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn" data-dn ${i < P.items.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div>` : ''}</div>`; }).join('') +
     bad.map((c) => `<div class="rs-row bad"><div class="rs-t"><b>${esc(c.name || c.link || 'Video')}</b><span class="rs-st bad">${esc(c.error)}</span></div></div>`).join('');
   $('rsTlInfo').textContent = `${P.included} clip${P.included > 1 ? 's' : ''} · about ${fmt(P.seconds)} · order by ${P.order}`;
   $('rsTlNote').textContent = P.mode === 'intelligent' ? 'Nothing with speech is cut: only black ends where the sound is also silent are trimmed. Switch a clip back on if you want it. Joins are recalculated from the final order when you generate.' : 'Your order and your lengths. Joins are chosen from the sound and pictures at each edge.';
-  rsCost();
 }
 $('rsTlList').addEventListener('input', (e) => { const r = e.target.closest('.rs-row'); if (!r) return; const it = RS.plan.items[+r.dataset.i];
   if (e.target.matches('[data-inc]')) it.include = e.target.checked; else if (e.target.matches('[data-st]')) it.start = +e.target.value; else if (e.target.matches('[data-en]')) it.end = +e.target.value;
-  it.duration = +(it.end - it.start).toFixed(2); if (!e.target.matches('[data-st],[data-en]')) rsTimeline(); else rsCost(); });
+  it.duration = +(it.end - it.start).toFixed(2); if (!e.target.matches('[data-st],[data-en]')) rsTimeline(); });
 $('rsTlList').onclick = (e) => { const r = e.target.closest('.rs-row'); if (!r || !r.dataset.i) return; const i = +r.dataset.i, a = RS.plan.items;
   if (e.target.closest('[data-up]') && i) [a[i - 1], a[i]] = [a[i], a[i - 1]]; else if (e.target.closest('[data-dn]') && i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; else return; rsTimeline(); };
-function rsCost() {
-  const n = RS.plan.items.filter((x) => x.include).length, m = $('rsMusic').value;
-  $('rsCost').innerHTML = `<div class="rs-h" style="margin-top:12px">Cost estimate</div><dl class="preflight"><dt>Getting the videos</dt><dd>$0.00 (downloaded by this server)</dd><dt>Transformation</dt><dd>$0.00 · Filter, ${n} clip${n > 1 ? 's' : ''}, no AI provider or model</dd><dt>Music</dt><dd>${m === 'off' ? 'none' : '$0.00 (made or stored on this server)'}</dd><dt>Rendering</dt><dd>$0.00 (this server's own processor)</dd><dt>Total estimate</dt><dd><b>$0.00</b> · the actual cost is recorded after the render (also $0.00 unless something changes)</dd></dl>`;
-}
-['rsMusic'].forEach((k) => $(k).addEventListener('change', () => RS.plan && rsCost()));
 
 // ----- generate -----
 $('rsGo').onclick = async () => {
   $('rsErr').textContent = ''; $('rsGo').disabled = true; showProg('Starting…', 2);
   try {
     const r = await fetch(`/api/shorts/${RS.job}/restyle`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      look: RS.look, engine: 'local', mode: document.querySelector('input[name=rsMode]:checked').value, timeline: RS.plan.items.map((x) => ({ id: x.id, start: x.start, end: x.end, include: x.include })),
+      look: RS.look, settings: rsFxSet[RS.look] || {}, engine: 'local', mode: document.querySelector('input[name=rsMode]:checked').value, timeline: RS.plan.items.map((x) => ({ id: x.id, start: x.start, end: x.end, include: x.include })),
       music: { style: $('rsMusic').value, id: rsMusicId }, level: $('rsLv').value / 100, keepOriginal: $('rsKeep').checked, origVolume: $('rsOv').value / 100, matchLevels: $('rsMatch').checked, duck: $('rsDuck').checked, finalGainDb: +$('rsFg').value }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed');
     const done = await rsPoll(RS.job, (k) => showProg(k.step + '…', k.pct || 5));

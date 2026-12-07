@@ -22,6 +22,8 @@ const shots = require("./lib/shots"), capability = require("./lib/capability");
 const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
 const productSize = require("./lib/product-size");
+const motions = require("./lib/motion-behaviours"), { motionPlan } = motions;
+const identity = require("./lib/identity-package");
 const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib/photo-master");
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
@@ -61,6 +63,11 @@ const profileTasks = new Map(); // influencer id -> body-profile task running in
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
 const viewDir = (id) => path.join(imgDir(), `${id}.views`);
 const viewFile = (id, v) => INF_VIEWS.includes(v) ? ["jpg", "png", "webp"].map((e) => path.join(viewDir(id), `${v}.${e}`)).find((f) => fs.existsSync(f)) : undefined;
+// a view the user rejected is kept on disk but never used to make anything
+const okViewFile = (id, v) => readInf().find((x) => x.id === id)?.approval?.[v] === "rejected" ? undefined : viewFile(id, v);
+// the user's own extra reference photos: data/img/<id>.refs/<ref>.<ext>
+const refDir = (id) => path.join(imgDir(), `${id}.refs`);
+const refFile = (id, rid) => ["jpg", "png", "webp"].map((e) => path.join(refDir(id), `${rid}.${e}`)).find((f) => fs.existsSync(f));
 // Looks the user saved (outfit + makeup pictures): data/img/<id>.looks/<look>.<ext>. They stay when the main picture changes.
 const MAX_LOOKS = 24;
 const lookDir = (id) => path.join(imgDir(), `${id}.looks`);
@@ -312,7 +319,17 @@ async function influencerProfile(id) {
   }
   return { id: p.id, name: p.name || "the main character", desc: String(p.desc || "").trim() };
 }
-const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles))$/;
+// a vision model's look at the product photo: how big is it really? size is null when it can't tell
+async function lookSize(product) {
+  try {
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 300, reasoning: { enabled: false },
+      messages: [{ role: "user", content: [{ type: "text", text: productSize.SIZE_PROMPT }, { type: "image_url", image_url: { url: product } }] }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { logSpend("UGC", j.usage?.cost, "product size"); return { size: productSize.parseSize(j.choices?.[0]?.message?.content), cost: Number(j.usage?.cost) || 0 }; }
+  } catch {}
+  return { size: null, cost: 0 };
+}
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -486,9 +503,9 @@ const readBody = (req, max = 25e6) =>
 const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
 // Shorts maker (long video -> analysed, cut, captioned 9:16 Short + thumbnail + title); see shorts.js
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
-  readInf, imgFile, viewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
+  readInf, imgFile, viewFile: okViewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
 const shortsRoutes = shorts.handle;
-const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
+const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
 ctx.intelStill = intelStill;
@@ -717,7 +734,9 @@ async function handleRequest(req, res) {
       const hingSpeech = hing.isHinglish(req) && b.generate_audio !== false && !!(live && live.audio);
       if (hingSpeech && !hing.hindiSpeech(model)) return send(res, 400, { error: `${live.name || model} can't speak Hindi / Hinglish. Pick a Google Veo model, or turn the sound off.` });
       const learnt = (!storyShot || explainer) && smart?.notes ? " " + smart.notes : ""; // a story shot already carries them
-      const body = { model, prompt: (directed || b.prompt.trim()) + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
+      // the chosen motion behaviour; added after the length cut above, so it never pushes the locks off the end
+      const moving = !MODELS[model]?.bare && b.motion && typeof b.motion === "object" ? motionPlan({ ...b.motion, seconds: b.duration }) : "";
+      const body = { model, prompt: (directed || b.prompt.trim()) + moving + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
       if (b.duration) body.duration = Number(b.duration);
@@ -769,7 +788,9 @@ async function handleRequest(req, res) {
       }
       // Saved influencer picture as the first frame (keeps the same face)
       if (b.influencer_id && b.use_frame && /^[\w-]+$/.test(b.influencer_id) && !body.frame_images) {
-        const f = imgFile(b.influencer_id);
+        const [kind, pick] = String(b.frame_ref || "").split(":");
+        const f = kind === "ref" && /^[a-f0-9]{8}$/.test(pick) ? refFile(b.influencer_id, pick) : kind === "view" ? okViewFile(b.influencer_id, pick) : imgFile(b.influencer_id);
+        if (!f && b.frame_ref) return send(res, 400, { error: "That start picture is no longer there. Pick another." });
         if (f) {
           const mime = "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
           body.frame_images = [{ type: "image_url", image_url: { url: `data:${mime};base64,` + fs.readFileSync(f).toString("base64") }, frame_type: "first_frame" }];
@@ -939,6 +960,14 @@ async function handleRequest(req, res) {
       } catch (e) { intelStill("New look", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
     }
 
+    // ---- how big is the product? asked before a UGC prompt is written, so a car is never "unboxed" ----
+    if (req.method === "POST" && url.pathname === "/api/productsize") {
+      if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+      const b = await readBody(req);
+      if (typeof b.product !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(b.product)) return send(res, 400, { error: "Add the product photo first." });
+      return send(res, 200, { size: (await lookSize(b.product)).size });
+    }
+
     // ---- UGC start frame: saved influencer + uploaded product photo -> one image of them holding it ----
     if (req.method === "POST" && url.pathname === "/api/startframe") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
@@ -953,21 +982,17 @@ async function handleRequest(req, res) {
       // how big is it really? the user's choice, or a vision model's look at the product photo
       let size = productSize.PLACES[b.place] ? { place: b.place } : null, sizeCost = 0;
       if (!size) {
-        try {
-          const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 300, reasoning: { enabled: false },
-            messages: [{ role: "user", content: [{ type: "text", text: productSize.SIZE_PROMPT }, { type: "image_url", image_url: { url: b.product } }] }] }) });
-          const j = await r.json().catch(() => ({}));
-          if (r.ok) { sizeCost = Number(j.usage?.cost) || 0; logSpend("UGC", j.usage?.cost, "product size"); size = productSize.parseSize(j.choices?.[0]?.message?.content); }
-        } catch {}
+        ({ size, cost: sizeCost } = await lookSize(b.product));
         if (!size) return send(res, 502, { error: "Couldn't work out the product's size. Choose it under Product size and try again." });
       }
+      const big = productSize.LARGE.includes(size.place);
       const angles = (Array.isArray(b.angles) ? b.angles : []).filter((a) => typeof a === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a)).slice(0, 2);
-      const prompt = (angles.length ? "Images 2 onwards are all the SAME single product seen from different angles: use them to get it right and show only one of it. " : "") + "Image 1 shows a person. Image 2 is the real product being advertised. Create one realistic vertical 9:16 smartphone selfie photo of exactly the same person as image 1 (identical face, hair, skin tone and outfit) presenting the product from image 2.\n" +
+      const prompt = (angles.length ? "Images 2 onwards are all the SAME single product seen from different angles: use them to get it right and show only one of it. " : "") + "Image 1 shows a person. Image 2 is the real product being advertised. Create one realistic vertical 9:16 " + (big ? "smartphone photo, taken by a friend a few steps back," : "smartphone selfie photo") + " of exactly the same person as image 1 (identical face, hair, skin tone and outfit) presenting the product from image 2.\n" +
         productSize.sizeLines(size) + "\n" +
-        "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2, as if cut out of that photo and placed in the person's hand. Keep its exact silhouette, proportions, cap, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. " +
+        "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2, as if cut out of that photo and placed " + (big ? "beside the person" : "in the person's hand") + ". Keep its exact silhouette, proportions, cap, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. " +
         "Never redesign, restyle, simplify, translate or invent a label, and never swap it for a similar product. Do not add or remove any part, box or sticker.\n" +
         "FRAMING: the product is upright, its front facing the lens straight on, in sharp focus and evenly lit, clearly visible and not covered by hands.\n" +
-        "Natural window light, casual home setting, natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
+        (size.place === "vehicle" ? "Natural outdoor daylight," : "Natural window light, casual home setting,") + " natural skin," + " natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
       const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
       try {
@@ -1132,6 +1157,8 @@ async function handleRequest(req, res) {
       views: Object.fromEntries(INF_VIEWS.map((v) => [v, viewFile(p.id, v)]).filter(([, f]) => f).map(([v, f]) => [v, `/api/influencers/${p.id}/view/${v}?v=${Math.round(fs.statSync(f).mtimeMs)}`])),
       looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
       look: (p.looks || []).some((l) => l.id === p.look) ? p.look : null,
+      refs: (p.refs || []).map((r) => ({ id: r.id, role: r.role, image: `/api/influencers/${p.id}/refs/${r.id}` })),
+      approval: p.approval || {}, analysis: p.analysis?.data || null,
       // Meet: the finished clips made on Poses, newest first
       clips: (p.clips || []).filter((c) => history.get(c.id)?.status === "completed").reverse().map((c) => ({ id: c.id, name: c.name, video: `/api/video/${c.id}`, thumb: `/api/video/${c.id}/thumb.jpg` })),
       voice: p.voice || null, video: p.video ? `/api/video/${p.video}` : null });
@@ -1165,7 +1192,8 @@ async function handleRequest(req, res) {
       const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
       if (m) {
         const old = imgFile(p.id); if (old) fs.unlinkSync(old);
-        p.seedance = null; delete p.video; delete p.clips; delete p.look; writeInf(all); // new picture: earlier Seedance test and Meet clip no longer apply
+        p.seedance = null; delete p.video; delete p.clips; delete p.look; delete p.analysis; delete p.approval; delete p.refs; writeInf(all);
+        fs.rmSync(refDir(p.id), { recursive: true, force: true }); // new picture: earlier Seedance test and Meet clip no longer apply
         fs.rmSync(viewDir(p.id), { recursive: true, force: true }); // and the old body profiles would show someone else now
         fs.writeFileSync(path.join(imgDir(), `${p.id}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
       }
@@ -1197,6 +1225,8 @@ async function handleRequest(req, res) {
         fs.mkdirSync(viewDir(p.id), { recursive: true });
         const old = viewFile(p.id, v); if (old) fs.unlinkSync(old);
         fs.writeFileSync(path.join(viewDir(p.id), `${v}.${ext}`), Buffer.from(d.b64_json, "base64"));
+        const now = readInf(), me = now.find((x) => x.id === p.id);
+        if (me?.approval?.[v]) { delete me.approval[v]; writeInf(now); }
         return j.usage?.cost || 0;
       };
       // Runs in the background: six pictures can take over a minute, and a request held open that long gets
@@ -1267,6 +1297,78 @@ async function handleRequest(req, res) {
       writeInf(all);
       return send(res, 200, pub(p));
     }
+    // ---- identity package: analysis of the pictures, the user's extra photos, and which views are approved ----
+    let ident;
+    if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|approve|refs|motionplan)(?:\/([a-f0-9]{8}))?$/))) {
+      const [, id, what, rid] = ident;
+      let all = readInf(), p = all.find((x) => x.id === id);
+      if (!p) return send(res, 404, { error: "No such influencer." });
+      const mimeOf = (f) => "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
+      if (what === "identity" && req.method === "GET") return send(res, 200, identity.identityPackage(p, { views: INF_VIEWS.filter((v) => viewFile(id, v)) }));
+      if (what === "refs" && rid && req.method === "GET") {
+        const f = refFile(id, rid);
+        if (!f) { res.writeHead(404); return res.end("No such photo"); }
+        res.writeHead(200, { "Content-Type": mimeOf(f), "Cache-Control": "private, max-age=31536000, immutable" });
+        return fs.createReadStream(f).pipe(res);
+      }
+      if (what === "refs" && rid && req.method === "DELETE") {
+        const f = refFile(id, rid); if (f) fs.unlinkSync(f);
+        p.refs = (p.refs || []).filter((r) => r.id !== rid);
+        writeInf(all); return send(res, 200, pub(p));
+      }
+      if (req.method !== "POST") return send(res, 405, { error: "Not allowed" });
+      const b = await readBody(req);
+      all = readInf(); p = all.find((x) => x.id === id);
+      if (what === "refs") {
+        const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if (!m || !Object.hasOwn(identity.ROLES, b.role)) return send(res, 400, { error: "Choose a photo and what it shows." });
+        if ((p.refs || []).length >= identity.MAX_REFS) return send(res, 400, { error: `Up to ${identity.MAX_REFS} extra photos. Delete one first.` });
+        const nid = crypto.randomBytes(4).toString("hex");
+        fs.mkdirSync(refDir(id), { recursive: true });
+        fs.writeFileSync(path.join(refDir(id), `${nid}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
+        p.refs = [...(p.refs || []), { id: nid, role: b.role, w: Number(b.w) || null, h: Number(b.h) || null, t: Date.now() }];
+        writeInf(all); return send(res, 200, pub(p));
+      }
+      if (what === "approve") {
+        if (!viewFile(id, b.view) || !["approved", "rejected", "unreviewed"].includes(b.status)) return send(res, 400, { error: "No such view." });
+        p.approval = { ...p.approval, [b.view]: b.status };
+        if (b.status === "unreviewed") delete p.approval[b.view];
+        writeInf(all); return send(res, 200, pub(p));
+      }
+      if (what === "motionplan") {
+        if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+        const action = String(b.action || "").trim().slice(0, 800), secs = Math.max(2, Math.min(15, Number(b.seconds) || 6));
+        if (!action) return send(res, 400, { error: "Say what they should do first." });
+        const seen = p.analysis?.data ? ["pose", "body", "clothing", "background", "missing"].map((k) => `${k}: ${p.analysis.data[k]}`).join("; ") : "";
+        const ask = `Clip length: ${secs} seconds. Movement style: ${motions.BEHAVIOURS[b.behaviour]?.label || "as the action needs"}, ${b.intensity || "medium"} intensity.` + (seen ? ` The starting photograph: ${seen}.` : "") + motions.speechRule(action, secs) + `\nWhat they should do: ${action}`;
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: textModel(), max_tokens: 1200, reasoning: reasoningFor(req), messages: [{ role: "system", content: motions.PLAN_PROMPT }, { role: "user", content: ask }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Planning failed" });
+        logSpend("Influencers", j.usage?.cost, "motion plan");
+        const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
+        return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
+      }
+      if (what === "analyse") {
+        if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+        // only real photos are analysed: never the generated views
+        const files = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
+        if (!imgFile(id)) return send(res, 400, { error: "Save a main picture for this influencer first." });
+        const bytes = files.map((f) => fs.readFileSync(f)), hash = identity.hashOf(bytes);
+        if (p.analysis?.hash === hash) return send(res, 200, { ...pub(p), cost: 0, cached: true });
+        const model = process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl";
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 1500, reasoning: { enabled: false },
+          messages: [{ role: "user", content: [{ type: "text", text: identity.ANALYSIS_PROMPT }, ...files.map((f, i) => ({ type: "image_url", image_url: { url: `data:${mimeOf(f)};base64,` + bytes[i].toString("base64") } }))] }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Analysis failed" });
+        logSpend("Influencers", j.usage?.cost, "identity analysis");
+        const data = identity.parseAnalysis(j.choices?.[0]?.message?.content);
+        if (!data) return send(res, 502, { error: "The analysis came back unreadable. Try again." });
+        const latest = readInf(), me = latest.find((x) => x.id === id);
+        me.analysis = { hash, model, data, cost: Number(j.usage?.cost) || 0, t: Date.now() };
+        writeInf(latest); return send(res, 200, { ...pub(me), cost: me.analysis.cost });
+      }
+      return send(res, 405, { error: "Not allowed" });
+    }
     let wear;
     if ((wear = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/look$/)) && req.method === "POST") { // wear a saved look (null = original)
       const b = await readBody(req), all = readInf(), p = all.find((x) => x.id === wear[1]);
@@ -1322,6 +1424,7 @@ async function handleRequest(req, res) {
         const f = imgFile(id); if (f) fs.unlinkSync(f);
         fs.rmSync(viewDir(id), { recursive: true, force: true });
         fs.rmSync(lookDir(id), { recursive: true, force: true });
+        fs.rmSync(refDir(id), { recursive: true, force: true });
         return send(res, 200, { ok: true });
       }
     }
@@ -1372,7 +1475,7 @@ async function handleRequest(req, res) {
       }
       if (b.kind === "ugc-concepts") {
         const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: textModel(), max_tokens: 2000, reasoning: { enabled: false },
-          messages: [{ role: "system", content: ugcDirector.MASTER + "\n\n" + ugcDirector.CONCEPTS }, { role: "user", content: b.prompt.trim().slice(0, 1500) }] }) });
+          messages: [{ role: "system", content: ugcDirector.MASTER + "\n\n" + ugcDirector.conceptsFor(b.place) }, { role: "user", content: b.prompt.trim().slice(0, 1500) }] }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) return send(res, r.status, { error: j.error?.message || "Could not write concepts" });
         logSpend("Prompt writing", j.usage?.cost, textModel());

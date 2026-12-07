@@ -54,3 +54,51 @@ test("UGC concepts: at most four are read, junk gives none", () => {
   assert.equal(parseConcepts(JSON.stringify({ concepts: [one, one, one, one, one] })).length, 4);
   assert.deepEqual(parseConcepts("no json"), []);
 });
+
+test("motion behaviours: a timed plan, no gripping something large, nothing when off", () => {
+  const { BEHAVIOURS, motionPlan } = require("../lib/motion-behaviours");
+  for (const k of Object.keys(BEHAVIOURS)) assert.match(motionPlan({ behaviour: k }), /MOTION PLAN .*0-0\.9s .*4\.8-6s .*Medium intensity.*controlled and steady/);
+  assert.match(motionPlan({ behaviour: "product", place: "vehicle" }), /without lifting or moving it/);
+  assert.equal(motionPlan({ behaviour: "" }), "");
+  assert.equal(motionPlan({ behaviour: "constructor" }), "");
+  assert.ok(motionPlan({ behaviour: "talk" }).length < 900);
+});
+
+test("identity package: the original is the anchor, analysis marks what it can't see", () => {
+  const id = require("../lib/identity-package");
+  assert.equal(id.parseAnalysis('x {"hair":"black, long"} y').skin, "unknown");
+  assert.equal(id.parseAnalysis("no json"), null);
+  assert.equal(id.hashOf([Buffer.from("a")]), id.hashOf([Buffer.from("a")]));
+  assert.notEqual(id.hashOf([Buffer.from("a")]), id.hashOf([Buffer.from("a"), Buffer.from("b")]));
+  const pk = id.identityPackage({ id: "p", approval: { left: "rejected" }, refs: [{ id: "r", role: "full_body" }] }, { views: ["front", "left"] });
+  assert.equal(pk.anchor.type, "PRIMARY_IDENTITY");
+  assert.deepEqual(pk.references.map((r) => r.status), ["approved", "unreviewed", "rejected"]);
+});
+
+test("motion director: the plan stays inside the clip, in order, and replaces the preset steps", () => {
+  const m = require("../lib/motion-behaviours");
+  const plan = m.parsePlan('{"phases":[{"to":2,"what":"looks at the bottle."},{"to":1,"what":"lifts it"},{"to":99,"what":"shows it"}]}', 6);
+  assert.deepEqual(plan.phases.map((p) => [p.from, p.to]), [[0, 2], [2, 4], [4, 6]]);
+  assert.equal(m.parsePlan("no", 6), null);
+  assert.match(m.motionPlan({ behaviour: "", seconds: 6, phases: [{ what: "waves" }] }), /MOTION PLAN \(Planned\): 0-6s waves\./);
+  const many = m.cleanPhases(Array.from({ length: 6 }, () => ({ to: 50, what: "x" })), 4);
+  assert.ok(many.every((p) => p.to > p.from) && many.at(-1).to === 4);
+});
+
+test("motion director: spoken words get their time, starting early", () => {
+  const { speechRule } = require("../lib/motion-behaviours");
+  assert.match(speechRule('says "Okay, so... hmm, I love this."', 4), /6 spoken words take about 3 s.*no later than 0\.6 s/);
+  assert.equal(speechRule("waves at the camera", 4), "");
+  assert.match(speechRule('says "' + "word ".repeat(20) + '"', 4), /too long for this clip/);
+});
+
+test("UGC: something too big to hold is never unboxed or held, and the creator speaks on screen", () => {
+  const { parseSize, PLACES } = require("../lib/product-size"), ugc = require("../lib/ugc-director");
+  assert.equal(parseSize('{"name":"car","place":"vehicle"}').place, "vehicle");
+  assert.ok(PLACES.vehicle.frame && PLACES.vehicle.video);
+  assert.match(ugc.conceptsFor("vehicle"), /too big to hold or unbox/);
+  assert.doesNotMatch(ugc.conceptsFor("one_hand"), /too big to hold/);
+  const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public/ugc.html"), "utf8");
+  assert.match(page, /await findPlace\(\)/);
+  assert.match(page, /SPEECH LOCK: the person on screen says the quoted words/);
+});

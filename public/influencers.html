@@ -359,14 +359,33 @@
 <dialog class="spend-dlg" id="animDlg" aria-label="Animate influencer">
   <div class="sd-head"><h2 id="animTitle">Animate</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
   <label>What should they do?<textarea id="animPrompt" style="min-height:80px">smiles, waves at the camera and says hi, natural handheld selfie video</textarea></label>
-  <div class="grid" style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:10px 0">
+  <label>Start picture<select id="animFrame"></select></label>
+  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0">
     <label>Model<select id="animModel"><option value="x-ai/grok-imagine-video-1.5-lite">Grok Imagine 1.5 Lite</option><option value="bytedance/seedance-2.0-mini">Seedance 2.0 Mini (stylized only)</option><option value="google/veo-3.1-lite">Veo 3.1 Lite</option></select></label>
     <label>Length<select id="animDur"></select></label>
     <label>Resolution<select id="animRes"></select></label>
   </div>
+  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 10px"><label>Motion<select id="anBeh"><option value="talk">Creator talk</option><option value="walk">Natural walking</option><option value="product">Product interaction</option><option value="lifestyle">Lifestyle motion</option><option value="">Off</option></select></label><label>Intensity<select id="anInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="anCam"><option value="controlled">Controlled</option><option value="fixed">Fixed</option><option value="handheld">Handheld</option></select></label></div>
+  <button class="btn" id="animPlanBtn" type="button" style="margin-bottom:8px">Plan the movement</button>
+  <label id="animPlanWrap" hidden>Movement plan (edit freely, one step per line)<textarea id="animPlan" style="min-height:120px"></textarea></label>
+  <div class="model-notes" id="animNote"></div>
   <div class="model-notes" id="animCost"></div>
   <div id="animStage"></div>
   <div class="cf-act"><button class="btn primary" id="animGo" type="button">Animate</button></div>
+</dialog>
+<dialog class="spend-dlg" id="identDlg" aria-labelledby="identTitle">
+  <style>#identDlg .id-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 12px}#identDlg .id-it{display:flex;flex-direction:column;gap:4px;font-size:12px}#identDlg .id-it img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}#identDlg .id-ok{display:flex;gap:4px}#identDlg .id-ok .btn{flex:1}#identDlg dl{font-size:13px;margin:10px 0 0}#identDlg dt{color:var(--mute);text-transform:capitalize}#identDlg dd{margin:0 0 6px}</style>
+  <div class="sd-head"><h2 id="identTitle">Identity</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
+  <h3>Your photos</h3>
+  <div class="id-g" id="identPhotos"></div>
+  <label>Add a photo of the same person<select id="identRole"><option value="face_front">Face, front</option><option value="face_three_quarter">Face, three-quarter</option><option value="face_profile">Face, side</option><option value="full_body">Full body</option><option value="expression">Expression</option><option value="clothing">Clothing</option></select></label>
+  <input type="file" id="identFile" accept="image/*" aria-label="Choose a photo">
+  <h3>Generated views</h3>
+  <p class="meta">A rejected view is never used to make anything.</p>
+  <div class="id-g" id="identViews"></div>
+  <div class="cf-act"><button class="btn primary" id="identGo" type="button">Analyse pictures</button></div>
+  <p class="meta">One vision model call on your photos, under a cent. Unchanged photos are not charged again.</p>
+  <dl id="identFacts"></dl>
 </dialog>
 <script>
 if(location.protocol==='file:'){location.replace('http://localhost:3100/influencers.html');}
@@ -716,6 +735,7 @@ function render(){
             ${p.image?`<button role="menuitem" data-v="${p.id}" ${busy[p.id]?'disabled':''}>${ic('person')} ${nViews(p)===VIEWS.length?'Redo':'Make'} body profiles<span class="sub">${nViews(p)}/6</span></button>
             <button role="menuitem" data-t="${p.id}">${ic('zap')} Test with Seedance<span class="sub">${p.seedance==='ok'?'accepts':p.seedance==='blocked'?'blocks':'untested'}</span></button>`:''}
             ${p.image?`<button role="menuitem" data-pm="${p.id}">${ic('image')} Manage poses<span class="sub">redo / delete one</span></button>`:''}
+            ${p.image?`<button role="menuitem" data-id="${p.id}">${ic('user')} Identity<span class="sub">photos, analysis</span></button>`:''}
             <button role="menuitem" data-e="${p.id}">${ic('pen')} Edit<span class="sub">seed ${p.seed}</span></button>
             <hr>
             <button role="menuitem" class="danger" data-d="${p.id}">${ic('trash')} Delete</button>
@@ -746,8 +766,49 @@ function render(){
   if($('posesDlg').open) paintPoses(); // keep the panel in step with the latest poses
   $('list').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>openAnim(items.find(x=>x.id===b.dataset.a)));
   $('list').querySelectorAll('[data-lk]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openLooks(b.dataset.lk); });
+  $('list').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openIdentity(b.dataset.id));
   $('list').querySelectorAll('[data-meet]').forEach(b=>b.onclick=()=>meet(items.find(x=>x.id===b.dataset.meet)));
 }
+// ---------- Identity: the original, your extra photos, what the pictures show, and which generated views may be used ----------
+let identFor=null;
+function openIdentity(id){ identFor=id; paintIdentity(); $('identDlg').showModal(); }
+function paintIdentity(){
+  const p=items.find(x=>x.id===identFor); if(!p){ $('identDlg').close(); return; }
+  $('identTitle').textContent='Identity · '+p.name;
+  const roles=Object.fromEntries([...$('identRole').options].map(o=>[o.value,o.text]));
+  const tile=(img,label,act='')=>`<div class="id-it"><img src="${img}" alt="${esc(label)}" loading="lazy"><span>${esc(label)}</span>${act}</div>`;
+  $('identPhotos').innerHTML=tile(p.image,'Original')+(p.refs||[]).map(r=>tile(r.image,roles[r.role]||r.role,`<button type="button" class="btn" data-refdel="${r.id}">Remove</button>`)).join('');
+  const views=VIEWS.filter(([v])=>p.views?.[v]);
+  $('identViews').innerHTML=views.length?views.map(([v,l])=>{ const s=p.approval?.[v];
+    return tile(p.views[v],l+(s?' · '+s:''),`<div class="id-ok"><button type="button" class="btn${s==='approved'?' primary':''}" data-view="${v}" data-s="approved" aria-pressed="${s==='approved'}" aria-label="Approve ${l}">✓</button><button type="button" class="btn${s==='rejected'?' danger':''}" data-view="${v}" data-s="rejected" aria-pressed="${s==='rejected'}" aria-label="Reject ${l}">✕</button></div>`); }).join(''):'<p class="meta">No generated views yet. Make body profiles from the menu.</p>';
+  $('identFacts').innerHTML=p.analysis?Object.entries(p.analysis).map(([k,v])=>`<dt>${esc(k.replace(/_/g,' '))}</dt><dd>${esc(v)}</dd>`).join(''):'';
+  $('identGo').textContent=p.analysis?'Analyse again':'Analyse pictures';
+}
+async function identCall(path,opts){
+  const p=items.find(x=>x.id===identFor), r=await fetch('/api/influencers/'+p.id+'/'+path,opts), j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
+  Object.assign(p,j); paintIdentity(); return j;
+}
+const post=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+$('identDlg').addEventListener('click',async e=>{
+  if(e.target.closest('[data-x]')||e.target===$('identDlg')) return $('identDlg').close();
+  const del=e.target.closest('[data-refdel]'), v=e.target.closest('[data-view]');
+  try{
+    if(del) await identCall('refs/'+del.dataset.refdel,{method:'DELETE'});
+    if(v){ const p=items.find(x=>x.id===identFor); await identCall('approve',post({view:v.dataset.view,status:p.approval?.[v.dataset.view]===v.dataset.s?'unreviewed':v.dataset.s})); }
+  }catch(err){ toast(err.message,'err'); }
+});
+$('identFile').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const image=await shrink(f,1536), im=new Image(); im.src=image; await im.decode();
+    await identCall('refs',post({image,role:$('identRole').value,w:im.width,h:im.height})); }catch(err){ toast(err.message,'err'); }
+};
+$('identGo').onclick=async()=>{
+  const b=$('identGo'); b.disabled=true; b.textContent='Analysing…';
+  try{ const j=await identCall('analyse',post({})); toast(j.cached?'Same pictures: saved analysis, no charge.':'Analysed. Cost $'+(j.cost||0).toFixed(4)); }
+  catch(err){ toast(err.message,'err'); }
+  b.disabled=false; paintIdentity();
+};
 // ---------- Meet: play the clip made with Animate ----------
 function meet(p){
   const list=[...(p.clips||[]),...(p.video?[{video:p.video,thumb:p.video+'/thumb.jpg',name:'Animate'}]:[])]; if(!list.length) return;
@@ -762,26 +823,55 @@ $('meetDlg').addEventListener('close',()=>{ const v=$('meetVid'); v.pause(); v.r
 // ---------- picture -> video: animate a saved influencer from their picture (same face, seed and description) ----------
 let MM={}, animP=null, animT=null;
 S.models().then(({map})=>{ MM=map; fillAnim(); });
+// (the list is rebuilt for each influencer when the box opens)
 function fillAnim(){
   const x=MM[$('animModel').value]; if(!x) return;
-  const d=+$('animDur').value||4, ds=x.durs.filter(n=>n<=8);
+  const d=+$('animDur').value||6, ds=x.durs.filter(n=>n<=8);
   $('animDur').innerHTML=ds.map(n=>`<option value="${n}">${n} s</option>`).join(''); $('animDur').value=String(ds.reduce((b,n)=>Math.abs(n-d)<Math.abs(b-d)?n:b,ds[0]));
   const r=$('animRes').value; $('animRes').innerHTML=x.res.map(o=>`<option>${o}</option>`).join(''); $('animRes').value=x.res.includes(r)?r:(x.res.includes('720p')?'720p':x.res[0]);
-  $('animCost').textContent=S.costLine(x,{res:$('animRes').value,dur:$('animDur').value,audio:false}).text;
+  $('animCost').textContent=S.costLine(x,{res:$('animRes').value,dur:$('animDur').value,audio:speaks()}).text;
 }
 ['animModel','animDur','animRes'].forEach(id=>$(id).addEventListener('change',fillAnim));
-function openAnim(p){ animP=p; $('animTitle').textContent='Animate '+p.name; $('animStage').innerHTML=''; $('animGo').disabled=false; fillAnim(); $('animDlg').showModal(); }
+// only models that can start from a picture, in 9:16, and can speak when words are quoted; Seedance only if it accepts this face
+const speaks=()=>/["“][^"”]{2,}["”]/.test($('animPrompt').value);
+function fillModels(){
+  const was=$('animModel').value, ok=Object.values(MM).filter(x=>(x.frames||[]).includes('first_frame')&&(x.asp||[]).includes('9:16')&&x.durs.some(n=>n>=4&&n<=8)&&(!speaks()||x.audio)&&!(animP?.seedance==='blocked'&&/seedance/.test(x.id)))
+    .sort((a,b)=>S.rate(a,'720p',speaks())-S.rate(b,'720p',speaks()));
+  if(!ok.length) return;
+  $('animModel').innerHTML=ok.map(x=>`<option value="${x.id}">${S.esc(x.name)} · ${S.money(S.rate(x,'720p',speaks()),3)}/s</option>`).join('');
+  $('animModel').value=ok.some(x=>x.id===was)?was:ok[0].id;
+  $('animNote').textContent=speaks()?'Quoted words: only models with sound are listed.':'';
+  fillAnim();
+}
+$('animPrompt').addEventListener('change',fillModels);
+$('animDur').addEventListener('change',()=>{ if(!$('animPlanWrap').hidden) $('animNote').textContent='Length changed: plan again so the timing fits.'; });
+// the plan is "from-to: what" lines; anything the user types without times is timed evenly
+const planLines=()=>$('animPlanWrap').hidden?null:$('animPlan').value.split('\n').map(l=>{ const m=l.match(/^\s*[\d.]+\s*-\s*([\d.]+)\s*s?\s*:?\s*(.*)$/); return m?{to:+m[1],what:m[2]}:{what:l.trim()}; }).filter(p=>p.what);
+$('animPlanBtn').onclick=async()=>{
+  const b=$('animPlanBtn'); b.disabled=true; b.textContent='Planning…';
+  try{
+    const r=await fetch('/api/influencers/'+animP.id+'/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:$('animPrompt').value,seconds:+$('animDur').value,behaviour:$('anBeh').value,intensity:$('anInt').value})});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
+    $('animPlan').value=j.phases.map(p=>p.from+'-'+p.to+'s: '+p.what).join('\n'); $('animPlanWrap').hidden=false;
+    $('animNote').textContent=(j.note?j.note+' ':'')+'Plan cost $'+(j.cost||0).toFixed(4)+'.';
+  }catch(e){ $('animNote').textContent=e.message; }
+  b.disabled=false; b.textContent='Plan the movement';
+};
+function openAnim(p){ if(animP?.id!==p.id){ $('animPlan').value=''; $('animPlanWrap').hidden=true; } animP=p;
+  $('animFrame').innerHTML='<option value="">Original picture</option>'+(p.refs||[]).map((r,i)=>`<option value="ref:${r.id}">Your photo ${i+1}: ${r.role.replace(/_/g,' ')}</option>`).join('')
+    +VIEWS.filter(([v])=>p.views?.[v]&&p.approval?.[v]==='approved').map(([v,l])=>`<option value="view:${v}">Approved view: ${l}</option>`).join('');
+  fillModels(); $('animTitle').textContent='Animate '+p.name; $('animStage').innerHTML=''; $('animGo').disabled=false; fillAnim(); $('animDlg').showModal(); }
 $('animDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')){ clearInterval(animT); $('animDlg').close(); } });
 $('animGo').onclick=async()=>{
-  const x=MM[$('animModel').value], c=S.costLine(x,{res:$('animRes').value,dur:$('animDur').value,audio:false});
+  const x=MM[$('animModel').value], c=S.costLine(x,{res:$('animRes').value,dur:$('animDur').value,audio:speaks()});
   $('animDlg').close();
-  const ok=await S.confirmSpend({title:'Animate '+animP.name+'?',total:c.total,rows:[['Model',x.name],['Length',$('animDur').value+' s'],['Resolution',$('animRes').value],['Starts from','the saved picture, seed '+animP.seed]]});
+  const ok=await S.confirmSpend({title:'Animate '+animP.name+'?',total:c.total,rows:[['Model',x.name],['Length',$('animDur').value+' s'],['Resolution',$('animRes').value],['Starts from',$('animFrame').selectedOptions[0].text],['Movement',planLines()?'your plan':$('anBeh').selectedOptions[0].text]]});
   $('animDlg').showModal(); if(!ok) return;
   $('animGo').disabled=true; $('animStage').innerHTML=S.stageHTML({stage:'queued',msg:'Submitting…'});
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,model:$('animModel').value,
       prompt:(animP.desc?animP.desc+' ':'')+'The person '+$('animPrompt').value.trim()+'. Same face, hair and clothes as the first frame.',title:'Animate '+animP.name,
-      duration:+$('animDur').value,resolution:$('animRes').value,aspect_ratio:'9:16',generate_audio:false,seed:animP.seed,influencer_id:animP.id,use_frame:true})});
+      duration:+$('animDur').value,resolution:$('animRes').value,aspect_ratio:'9:16',motion:{behaviour:$('anBeh').value,intensity:$('anInt').value,camera:$('anCam').value,phases:planLines()},frame_ref:$('animFrame').value||undefined,generate_audio:speaks(),seed:animP.seed,influencer_id:animP.id,use_frame:true})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     const poll=async()=>{ const d=await (await fetch('/api/jobs/'+j.id)).json();
       if(d.status==='failed'){ clearInterval(animT); $('animStage').innerHTML='<p class="err"><svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+S.esc(d.error||'failed')+'</p>'; $('animGo').disabled=false; return; }

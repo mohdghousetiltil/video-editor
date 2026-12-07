@@ -55,6 +55,14 @@ v1.0 is kept for the first public release.
   render (motion in the beginning, middle and end of each shot) and the plan. Free, kept apart from the technical score,
   the AI review and your ratings. It never remakes anything by itself.
 
+## 0.0.014626
+
+- Clipper looks, version 2: all ten filters reworked (palette Pixelate, halftone Print, highlight-only bloom, VHS jitter and date stamp, and more), each with its own settings, presets and a free 3-second before/after preview. The video keeps its own frame rate. Glitch can follow the beat.
+- UGC prompts fit the product's size (a car or lamp is never held or unboxed) and the creator speaks on camera.
+- Influencers: Identity panel with extra photos, one analysis of what the pictures show (cached), and approve or reject per generated view.
+- Animate: plan the movement and edit it, choose the start picture, and pick from every model that can do the clip.
+- Motion behaviours on UGC and Animate: Creator talk, Natural walking, Product interaction, Lifestyle motion, with intensity and camera.
+
 ## 0.0.014625
 - New: full background run. Tick "Keep going if I leave" on the Story page and the server makes the whole film (every
   scene, then the stitch), so you can lock your phone or close the page; reopen the story and it shows where the run is.

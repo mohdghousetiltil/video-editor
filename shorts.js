@@ -18,7 +18,7 @@ const { MOOD_EXPR, MOODS, renderMood } = require("./lib/music");
 const hing = require("./lib/hinglish"); // Hinglish mode
 const space = require("./lib/space");
 const { cameoPrompt, cameoTalkPrompt } = require("./lib/identity-prompt");
-const restyle = require("./lib/restyle"), rsPlan = require("./lib/restyle-plan"), RP = require("./lib/restyle-profiles");
+const restyle = require("./lib/restyle"), rsPlan = require("./lib/restyle-plan"), RP = require("./lib/restyle-profiles"), FX = require("./lib/filters");
 
 // Influencer cameo (Pictures -> explainer): a saved influencer is drawn into up to CAMEO_MAX of the pictures.
 const CAMEO_MAX = 3;
@@ -1114,7 +1114,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       // the join into each clip: recomputed from the clips as they now sit in the timeline
       const items = used.map((x) => ({ clip: all.indexOf(x.c), id: x.id, name: x.c.name, start: x.start, end: x.end, duration: +(x.end - x.start).toFixed(2), include: true }));
       rsPlan.addJoins(items, all, { look: opts.look, defaultJoin: restyle.LOOKS[opts.look].transition });
-      const clips = items.map((it) => ({ file: all[it.clip].file, name: all[it.clip].name, duration: all[it.clip].duration, w: all[it.clip].w, h: all[it.clip].h, audio: all[it.clip].audio, mono: !!(all[it.clip].a && all[it.clip].a.mono), start: it.start, end: it.end }));
+      const clips = items.map((it) => ({ file: all[it.clip].file, name: all[it.clip].name, duration: all[it.clip].duration, w: all[it.clip].w, h: all[it.clip].h, audio: all[it.clip].audio, mono: !!(all[it.clip].a && all[it.clip].a.mono), fps: all[it.clip].a?.measure?.fps, start: it.start, end: it.end }));
       const joins = items.map((it) => (it.join ? { type: opts.transition === "cut" ? "cut" : it.join.type, duration: it.join.duration } : null));
       // music: one track across the finished timeline
       let music = null, mlicence = null;
@@ -1135,23 +1135,23 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
           mlicence = def.source === "recorded" ? { licence: "CC0 1.0 (public domain) recordings from Freesound", attribution: "Not required; credited here anyway", commercial: true, credits } : { ...RP.GENERATED_LICENCE };
         }
       }
-      const r = await restyle.render({ run, dir, clips, look: opts.look, aspect: opts.aspect, size: opts.size, transition: opts.transition, joins, music, level: opts.level, keepOriginal: opts.keepOriginal, origVolume: opts.origVolume, matchLevels: opts.matchLevels, duck: opts.duck, finalGainDb: opts.finalGainDb,
+      const r = await restyle.render({ run, dir, clips, look: opts.look, aspect: opts.aspect, size: opts.size, transition: opts.transition, joins, music, level: opts.level, keepOriginal: opts.keepOriginal, origVolume: opts.origVolume, matchLevels: opts.matchLevels, duck: opts.duck, finalGainDb: opts.finalGainDb, settings: opts.settings,
         onStep: (t) => { job.step = t; job.pct = Math.max(job.pct || 0, t.startsWith("Placing") ? 80 : t.startsWith("Measuring") ? 15 : 30); } });
       setStep(job, 6, 92);
       await run(["-y", "-ss", "1", "-i", "short.mp4", "-frames:v", "1", "-q:v", "2", "thumb.jpg"], dir).catch(() => run(["-y", "-i", "short.mp4", "-frames:v", "1", "-q:v", "2", "thumb.jpg"], dir));
       // technical checks only; nothing is remade because of them
-      const q = await rsPlan.qc(path.join(dir, "short.mp4"), { FFMPEG, expect: { seconds: r.seconds, width: r.width, height: r.height, hadSound: opts.keepOriginal && clips.some((c) => c.audio), music: !!music, clips: clips.length } }).catch((e) => ({ checks: [{ id: "qc", label: "Technical checks", level: "warning", detail: "could not run: " + e.message }], worst: "warning" }));
+      const q = await rsPlan.qc(path.join(dir, "short.mp4"), { FFMPEG, expect: { seconds: r.seconds, width: r.width, height: r.height, hadSound: opts.keepOriginal && clips.some((c) => c.audio), music: !!music, clips: clips.length, fps: r.fps } }).catch((e) => ({ checks: [{ id: "qc", label: "Technical checks", level: "warning", detail: "could not run: " + e.message }], worst: "warning" }));
       const title = `${RP.FILTERS[opts.look].label} · ${clips.length} video${clips.length > 1 ? "s" : ""}`;
       const meta = { id, status: "done", kind: "restyle", createdAt: job.createdAt, source: { title: clips.map((c) => c.name).join(" + ").slice(0, 120), clips: clips.length }, title, length: r.seconds, cost: 0,
         restyle: { engine: "local", engineLabel: "Filter (ffmpeg on this server, not AI restyling)", look: opts.look, lookLabel: RP.FILTERS[opts.look].label, localDoes: RP.FILTERS[opts.look].does,
-          mode: opts.mode, width: r.width, height: r.height, aspect: r.aspect, joins: r.joins, keepOriginal: r.keepOriginal, origVolume: r.origVolume, matchLevels: r.matchLevels, matched: r.matched, finalGainDb: r.finalGainDb,
+          mode: opts.mode, settings: r.settings, filterVersion: FX.VERSION, fps: r.fps, width: r.width, height: r.height, aspect: r.aspect, joins: r.joins, keepOriginal: r.keepOriginal, origVolume: r.origVolume, matchLevels: r.matchLevels, matched: r.matched, finalGainDb: r.finalGainDb,
           music: r.music ? { ...r.music, style: music.name, licence: mlicence } : null, notes: r.notes, timeline: items.map((x) => ({ name: x.name, start: x.start, end: x.end, join: x.join })), qc: q,
           costs: { estimated: 0, actual: 0, currency: "USD", note: "Everything ran on this server; no AI model or paid service was used." }, renderSeconds: +((Date.now() - t0) / 1000).toFixed(1) },
         opts: { look: opts.look } };
       saveMeta(id, meta);
       Object.assign(job, { status: "done", pct: 100, step: "Done" });
       hist(id, { status: "completed", title, duration: r.seconds, cost: 0 });
-      for (const f of fs.readdirSync(dir)) if (/^(clip\d+\.|dl\d+$|music-.*\.m4a|an\.raw|thumb\d+\.jpg)/.test(f)) fs.rm(path.join(dir, f), { recursive: true, force: true }, () => {});
+      for (const f of fs.readdirSync(dir)) if (/^(clip\d+\.|dl\d+$|music-.*\.m4a|an\.raw|thumb\d+\.jpg|pal\d+\.png|screen\d+\.png|stampfont\.|pv-)/.test(f)) fs.rm(path.join(dir, f), { recursive: true, force: true }, () => {});
     } catch (e) {
       Object.assign(job, { status: "failed", retryable: fs.existsSync(rsFile(id, "restyle-clips.json")), error: String(e.message || e).slice(0, 500) });
       saveMeta(id, { id, status: "failed", kind: "restyle", createdAt: job.createdAt, error: job.error, source: { title: "Restyle" }, retryable: fs.existsSync(rsFile(id, "restyle-clips.json")) });
@@ -1161,10 +1161,36 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
   renderSlot.define("restyle", { ...shortJob((id, opts) => runRestyle(id, opts)), run: (p) => runRestyle(p.id, p.opts),
     inputs: ({ id, opts }) => [`work/shorts/${id}/`, "data/settings.json", ...(opts && opts.music && opts.music.id ? [`work/shorts/music/${opts.music.id}`] : [])] });
 
+  // before/after of a few seconds of one clip, with the chosen settings. Kept by what went into it, so the same
+  // choice is not rendered twice; a changed clip, setting or filter version makes a new one.
+  const PV_SECS = 3, previews = new Map();
+  async function restylePreview(id, clip, look, given, at) {
+    const dir = dirOf(id), src = path.join(dir, clip.file), st = fs.statSync(src), set = FX.settings(look, given);
+    const start = +Math.max(0, Math.min(+at || 0, clip.duration - PV_SECS)).toFixed(2), end = +Math.min(clip.duration, start + PV_SECS).toFixed(2);
+    const key = crypto.createHash("sha1").update(JSON.stringify([clip.file, st.size, Math.round(st.mtimeMs), start, end, look, set, FX.VERSION, set.stamp && set.stamp !== "off" ? FX.stampText(set.stamp) : ""])).digest("hex").slice(0, 16);
+    const out = path.join(dir, "pv-" + key), url = (n) => `/api/shorts/${id}/preview/${key}/${n}.mp4`;
+    const done = () => fs.existsSync(path.join(out, "short.mp4")) && fs.existsSync(path.join(out, "before.mp4"));
+    const cached = done();
+    if (!cached) {
+      if (!previews.has(out)) previews.set(out, (async () => {
+        const tmp = out + ".part";
+        fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+        try {
+          const c = { file: "../" + clip.file, name: clip.name, duration: clip.duration, w: clip.w, h: clip.h, audio: clip.audio, mono: !!clip.a?.mono, fps: clip.a?.measure?.fps, start, end };
+          const r = await restyle.render({ run, dir: tmp, clips: [c], look, size: 720, settings: set });
+          await run(["-y", "-ss", String(start), "-t", String(+(end - start).toFixed(2)), "-i", c.file, "-filter_complex", restyle.fitChain(0, c, r.width, r.height, r.fps), "-map", "[fit0]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", "before.mp4"], tmp);
+          fs.rmSync(out, { recursive: true, force: true }); fs.renameSync(tmp, out);
+        } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+      })().finally(() => previews.delete(out)));
+      await previews.get(out);
+    }
+    return { before: url("before"), after: url("short"), start, seconds: +(end - start).toFixed(2), settings: set, cached };
+  }
+
   // what the page needs to know: the looks and what each one really does, the engines, the sources, the music
   async function restyleInfo() {
     return {
-      filters: RP.publicFilters(), styles: RP.publicStyles(), ai: RP.AI, music: Object.entries(RP.MUSIC).map(([id, m]) => ({ id, label: m.label, source: m.source })), maxClips: restyle.MAX_CLIPS, maxMinutes: restyle.MAX_TOTAL_SECS / 60,
+      filters: RP.publicFilters().map((f) => ({ ...f, params: { strength: FX.STRENGTH, ...FX.PARAMS[f.id] }, presets: FX.PRESETS[f.id] })), styles: RP.publicStyles(), ai: RP.AI, music: Object.entries(RP.MUSIC).map(([id, m]) => ({ id, label: m.label, source: m.source })), maxClips: restyle.MAX_CLIPS, maxMinutes: restyle.MAX_TOTAL_SECS / 60,
       sources: { direct: "Direct video file links (.mp4, .mov, .webm…), Dropbox and Google Drive share links", sites: (await hasYtdlp()) ? "Public pages of sites the downloader reads (YouTube, X, Instagram, TikTok, Reddit, Vimeo and others), when the server can reach them" : "Site pages (YouTube, Instagram…) are not available: the downloader is not installed on this server. Direct file links and uploads work.", notSupported: "Private or login-only videos, DRM-protected video, and anything the site does not let this server download. Upload the file instead; use only footage you have the rights to." },
       downloader: await hasYtdlp(),
     };
@@ -1300,7 +1326,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       const ms = body.music && typeof body.music === "object" ? body.music : {}, style = ["off", "auto", "upload", ...Object.keys(RP.MUSIC)].includes(ms.style) ? ms.style : "lofi";
       const opts = { look, mode: body.mode === "intelligent" ? "intelligent" : "order", timeline, aspect: ["9:16", "16:9", "1:1"].includes(body.aspect) ? body.aspect : "auto", size: 1080, transition: ["auto", "cut"].includes(body.transition) ? body.transition : "auto",
         music: { style, id: style === "upload" && /^m[a-f0-9]{16}$/.test(ms.id || "") ? ms.id : null }, level: num(body.level, 0.05, 0.4, 0.18), keepOriginal: body.keepOriginal !== false, origVolume: +num(body.origVolume, 0, 1.5, 1).toFixed(2),
-        matchLevels: body.matchLevels === true, duck: body.duck !== false, finalGainDb: +num(body.finalGainDb, -12, 12, 0).toFixed(1) };
+        settings: FX.settings(look, body.settings), matchLevels: body.matchLevels === true, duck: body.duck !== false, finalGainDb: +num(body.finalGainDb, -12, 12, 0).toFixed(1) };
       if (style === "upload" && !opts.music.id) return send(res, 400, { error: "Upload your music track first." }), true;
       fs.writeFileSync(rsFile(id, "restyle-opts.json"), JSON.stringify(opts));
       const job = jobs.get(id) || {}; Object.assign(job, { kind: "restyle", status: "running", pct: 0, step: "Starting", createdAt: job.createdAt || Date.now(), error: null }); jobs.set(id, job);
@@ -1309,6 +1335,19 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       renderSlot.submit("restyle", { id, opts: { ...opts, who: space.current() } });
       return send(res, 200, { id }), true;
     }
+    if (req.method === "POST" && (m = url.pathname.match(/^\/api\/shorts\/(\w+)\/restyle\/preview$/))) {
+      let b = ""; for await (const c of req) { b += c; if (b.length > 1e4) break; }
+      let body = {}; try { body = JSON.parse(b || "{}"); } catch {}
+      if (!restyle.LOOKS[body.look]) return send(res, 400, { error: "Choose a filter." }), true;
+      const clips = rsRead(m[1], "restyle-clips.json");
+      const clip = clips && (clips.find((c) => c.id === body.clip && !c.error) || clips.find((c) => !c.error));
+      if (!clip || !fs.existsSync(path.join(dirOf(m[1]), clip.file))) return send(res, 404, { error: "The analysed clips are gone. Press Preview edit again." }), true;
+      if (jobs.get(m[1])?.status === "running") return send(res, 409, { error: "Still working on it." }), true;
+      try { return send(res, 200, await restylePreview(m[1], clip, body.look, body.settings, body.at)), true; }
+      catch (e) { return send(res, 500, { error: "The preview could not be made: " + String(e.message || e).slice(-300) }), true; }
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && (m = url.pathname.match(/^\/api\/shorts\/(\w+)\/preview\/([a-f0-9]{16})\/(before|short)\.mp4$/)))
+      return serveMp4(req, res, path.join(dirOf(m[1]), "pv-" + m[2], m[3] + ".mp4"), false), true;
     if (req.method === "POST" && url.pathname === "/api/shorts/check") {
       let b = "";
       for await (const c of req) { b += c; if (b.length > 1e4) break; }

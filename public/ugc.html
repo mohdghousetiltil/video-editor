@@ -113,7 +113,7 @@
         <textarea id="pdesc" hidden></textarea><input type="checkbox" id="usePic" checked hidden>
         <div id="sfBox" style="display:none;margin-bottom:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)">
           <div class="meta" style="margin-bottom:8px;color:var(--text)">First a picture of them with your product. Check it matches, then generate the video.</div>
-          <label style="margin-bottom:8px">Product size<select id="psize"><option value="">Auto (AI works it out)</option><option value="one_hand">Fits in one hand</option><option value="two_hands">Needs both hands</option><option value="table">Sits on a table</option><option value="floor">Stands on the floor</option></select></label>
+          <label style="margin-bottom:8px">Product size<select id="psize"><option value="">Auto (AI works it out)</option><option value="one_hand">Fits in one hand</option><option value="two_hands">Needs both hands</option><option value="table">Sits on a table</option><option value="floor">Stands on the floor</option><option value="vehicle">Vehicle (car, bike)</option></select></label>
           <div class="row" style="margin:0;align-items:flex-start;gap:12px">
             <div><button class="btn" id="mkFrame" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Create start frame</button><div class="meta" id="sfMsg" style="margin-top:6px;max-width:220px"></div></div>
             <img id="sfImg" style="display:none;width:96px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;border:1px solid var(--line)">
@@ -134,7 +134,8 @@
             <option value="bytedance/seedance-2.0-fast">Seedance 2.0 Fast (~$0.04/s)</option>
             <option value="bytedance/seedance-2.0">Seedance 2.0 (~$0.07/s)</option>
           </select></label>
-          <label>Duration<select id="duration"><option value="8">8 s</option></select></label>
+          <label>Duration<select id="duration"><option value="6">6 s</option></select></label>
+          <label>Motion<select id="moBeh"><option value="talk">Creator talk</option><option value="walk">Natural walking</option><option value="product">Product interaction</option><option value="lifestyle">Lifestyle motion</option><option value="">Off</option></select></label><label>Intensity<select id="moInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="moCam"><option value="controlled">Controlled</option><option value="fixed">Fixed</option><option value="handheld">Handheld</option></select></label>
           <label>Resolution<select id="res"><option>480p</option><option selected>720p</option></select></label>
           <label>Aspect<select id="aspect"><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
           <label>Audio (voice)<select id="audio"><option value="true">On</option><option value="false">Off</option></select></label>
@@ -189,7 +190,16 @@ function pickInf(){
 }
 // a saved influencer's picture is the start frame when ticked, or always when they have no description
 function frameMode(){const p=infs.find(x=>x.id===$('persona').value);return mode()==='persona'&&!!(p&&p.image)&&($('usePic').checked||!$('pdesc').value.trim())?p:null}
-let startFrameData=null, placed=''; // placed: how the product is shown in the picture (one_hand, table…)
+let startFrameData=null, placed='', placedFor=null; // placed: how big the product in placedFor is (one_hand, table…)
+const place=()=>$('psize').value||(placedFor===imgs.d2?placed:'');
+const isBig=p=>['table','floor','vehicle'].includes(p);
+// asked before a prompt is written, so something big is never held or unboxed
+async function findPlace(){
+  const pic=imgs.d2; if(place()||!pic) return;
+  try{ const j=await (await fetch('/api/productsize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({product:pic})})).json();
+    if(j.size){ placed=j.size.place; placedFor=pic; } }catch{}
+}
+const SPEECH_LOCK='SPEECH LOCK: the person on screen says the quoted words themselves, to the camera, mouth and lips visibly moving in time with every word. No voiceover, no narrator. Relaxed everyday voice, uneven natural rhythm, pausing only where the line has "..." or "hmm".';
 $('psize').onchange=()=>{ startFrameData=null; $('sfMsg').textContent=''; showSF(); };
 function showSF(){
   const fm=frameMode();
@@ -206,8 +216,8 @@ $('mkFrame').onclick=async()=>{
     const r=await fetch('/api/startframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:fm.id,product:imgs.d2,place:$('psize').value,angles})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     const made=await shrinkSrc(j.image,1536); if(imgs.d2!==forProduct||$('psize').value!==forSize||$('persona').value!==fm.id) throw new Error('The product or influencer changed. Create the picture again.');
-    startFrameData=made; placed=j.size?.place||''; showSF();
-    const where={one_hand:'in one hand',two_hands:'in both hands',table:'on a table',floor:'on the floor'}[placed]||'';
+    startFrameData=made; placed=j.size?.place||''; placedFor=forProduct; showSF();
+    const where={one_hand:'in one hand',two_hands:'in both hands',table:'on a table',floor:'on the floor',vehicle:'parked beside them'}[placed]||'';
     $('sfMsg').textContent=(forSize?'':'AI: '+(j.size?.height?'about '+j.size.height+' cm tall, ':'')+where+'. Wrong? Set the size above. ')+'Check size, shape and label. Cost $'+(j.cost||0).toFixed(2);
   }catch(e){ $('err').textContent=e.message; $('sfMsg').textContent=''; }
   b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> Create start frame';
@@ -217,6 +227,8 @@ function shrinkSrc(src,max=1024){
 }
 loadInfs(new URLSearchParams(location.search).get('inf'));
 // sent with every video, also when the prompt was typed by hand
+const BIG_LOCK='PRODUCT LOCK: the product is a large rigid real object that never changes. Its shape, size, colours, badges and details stay exactly as in the supplied picture in every frame. It stays where it stands: it is never lifted, held, carried, shrunk, boxed or duplicated.';
+const productLock=()=>isBig(place())?BIG_LOCK:PRODUCT_LOCK;
 const PRODUCT_LOCK='PRODUCT LOCK: the product is a rigid real object that never changes. Its shape, size, colours, cap, logo and label text stay exactly as in the supplied picture in every frame. It is not redesigned, morphed, swapped or duplicated. Move it slowly and only a little, never spin it or show its back, and keep fingers off the front label.';
 // extra photos of the same product, sent with the start frame; tap one to remove it
 let angles=[], concept=null;
@@ -229,7 +241,8 @@ $('ideas').onclick=async()=>{
   const b=$('ideas'), was=b.innerHTML; b.disabled=true; b.textContent='Thinking…';
   try{
     const d=+$('duration').value||8;
-    const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'ugc-concepts',prompt:`${roughIdea()} Length: ${d} seconds, at most ${Math.round(d*2.3)} spoken words.`})});
+    await findPlace();
+    const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'ugc-concepts',place:place(),prompt:`${roughIdea()} Length: ${d} seconds, at most ${Math.round(d*2)} spoken words.`})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     concept=null;
     $('concepts').innerHTML=j.concepts.map((c,i)=>`<button type="button" data-c="${i}"><b>${escA(c.title)}</b><span>“${escA(c.hook)}”</span><span>${escA(c.shots)}</span></button>`).join('');
@@ -241,14 +254,14 @@ $('ideas').onclick=async()=>{
   b.disabled=false; b.innerHTML=was;
 };
 function ugcRules(){
-  const d=Math.max(4,Math.min(15,+$('duration').value||8)), words=Math.round(d*2.3);
+  const d=Math.max(4,Math.min(15,+$('duration').value||8)), words=Math.round(d*2);
   const t=x=>Math.round(x*10)/10;
   const hook=Math.min(2,t(d*0.2)), show=t(d*0.45), use=t(d*0.8);
   const handles=/unboxing|demo/.test($('format').value);
-  const put=startFrameData&&(placed==='table'||placed==='floor');
-  const act=put?'stays beside the product, gestures to it with one hand and never picks it up':handles?'demonstrates it gently and slowly, the front label turning back to the lens after every movement':'keeps holding it upright and still, front to the lens, and talks with the free hand and face';
+  const where=place(), put=isBig(where);
+  const act=where==='vehicle'?'walks a step along the vehicle, touches one real detail and looks back to the lens':put?'stays beside the product, gestures to it or touches one real part of it and never picks it up':handles?'demonstrates it gently and slowly, the front label turning back to the lens after every movement':'keeps holding it upright and still, front to the lens, and talks with the free hand and face';
   let beats;
-  if(d<=5) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook, the person looks at the lens and starts speaking while already holding the product; ${hook}-${d}s ${act}, ending on a genuine reaction.`;
+  if(d<=5) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook, the person looks at the lens and starts speaking, ${put?'standing beside the product':'already holding the product'}; ${hook}-${d}s ${act}, ending on a genuine reaction.`;
   else if(d<=8) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${d}s ${act} and ends on a genuine reaction.`;
   else beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${use}s ${act}; ${use}-${d}s reaction plus a soft call to action.`;
   const intro = frameMode()
@@ -256,12 +269,15 @@ function ugcRules(){
    : mode()==='persona'
    ? 'This is a UGC product review. ONE reference image is supplied: the product (keep its shape, size, colors, label and packaging exactly the same); refer to it as "the product from the reference image" and do NOT describe its look. The influencer is a fixed character with NO reference image, so begin the prompt by describing them with EXACTLY this description, copied word for word: "'+$('pdesc').value.trim()+'". Never change their looks or clothing. '
    : 'This is a UGC product review. Two reference images are supplied: the FIRST is the influencer (keep face, hair, skin tone and outfit exactly the same), the SECOND is the product (keep shape, size, colors, label and packaging exactly the same). Refer to them as "the person from the first reference image" and "the product from the second reference image". IMPORTANT: do NOT describe the face of the person, hair, skin tone, age, ethnicity, body or clothing, and do NOT describe the look of the product, label or colors. The reference images define all of that; only describe actions, setting, camera and speech. ';
-  return intro+
-  'REALISM RULES: it must look like a real vertical smartphone front-camera video, one continuous take with no cuts. Handheld with slight natural micro-shake, imperfect casual framing, natural window or room light, normal phone-camera color (no cinematic grading, no film look). '+
+  const size=where==='vehicle'?'THE PRODUCT IS A VEHICLE: full size, parked, with the person standing beside it, filmed by a friend a few steps back (not a selfie). '
+    :put?'THE PRODUCT IS LARGE: it stays where it stands and the person is beside it; nobody holds, lifts or unboxes it. ':'';
+  const moves=$('moBeh').value?`The person's movement style is "${$('moBeh').selectedOptions[0].text}", ${$('moInt').value} intensity, ${$('moCam').value} camera; write actions that fit it. `:'';
+  return intro+size+moves+'Show only what a real person would do with this product. Never invent a box, a package or another object. '+
+  'REALISM RULES: it must look like a real vertical smartphone video, one continuous take with no cuts. Handheld with slight natural micro-shake, imperfect casual framing, natural window or room light, normal phone-camera color (no cinematic grading, no film look). '+
   'The person has real skin texture with visible pores and small imperfections, no beauty filter, no plastic or airbrushed skin; natural blinking, relaxed eye contact with the lens, small natural head and hand movements, a genuine expression. '+
-  'Hands are anatomically correct with five fingers and a natural grip; the product stays the same size and shape in the hand, label clearly facing the camera and never warping, morphing or floating. '+PRODUCT_LOCK+' '+
+  'Hands are anatomically correct with five fingers; the product keeps the same size and shape, never warping, morphing or floating. '+productLock()+' '+
   `Only ONE person and ONE product in frame, same setting for the whole clip. ${beats} `+
-  `SPEECH: casual conversational delivery with small natural pauses, not an announcer voice. HARD LIMIT: no more than ${words} spoken words in TOTAL for the whole ${d}-second clip (about 2.3 words per second); fewer is better. Write the spoken words ONLY ONCE, inside quotes in the Sound line; in the action text just say 'speaks' or 'says the line', never repeat the words. Quiet room ambience, no background music. Do not pack in more action than ${d} seconds can show. `+
+  `SPEECH: the person on screen talks to the camera with lips moving, never a voiceover. Write the line the way people really talk, with contractions and loose short sentences, and one "hmm", "okay so" or "..." where they would stop to think (not in every sentence). Not an announcer voice. HARD LIMIT: no more than ${words} spoken words in TOTAL for the whole ${d}-second clip (about 2 words per second, leaving room for pauses); fewer is better. Write the spoken words ONLY ONCE, inside quotes in the Sound line; in the action text just say 'speaks' or 'says the line', never repeat the words. Quiet room ambience, no background music. Do not pack in more action than ${d} seconds can show. `+
   'End the prompt with an Avoid line: Avoid: extra people, text overlays or captions, subtitles, logos changing, distorted hands or fingers, uncanny eyes, over-smooth skin, dramatic cinematic lighting, camera zooms, scene cuts, music.';
 }
 function maxWords(){const d=+$('duration').value||8;return d<=6?110:d<=10?160:220}
@@ -301,7 +317,7 @@ let MODELS={};
 function applyModel(){
   if($('model').value===window.studio.AUTO){ $('modelNotes').innerHTML='<svg class=ic aria-hidden=true><use href=#i-brain></use></svg> The Director picks the model, length and resolution for a realistic person holding your product, within your budget. You see its plan before paying.'; return cost(); }
   const x=MODELS[$('model').value]; if(!x) return cost();
-  const cur=+$('duration').value||8;
+  const cur=+$('duration').value||6;
   $('duration').innerHTML=x.durs.filter(d=>d>=4).map(d=>`<option value="${d}">${d} s</option>`).join('');
   $('duration').value=String(x.durs.filter(d=>d>=4).reduce((b,n)=>Math.abs(n-cur)<Math.abs(b-cur)?n:b,x.durs.find(d=>d>=4)));
   const r=$('res').value; $('res').innerHTML=x.res.map(o=>`<option>${o}</option>`).join(''); $('res').value=x.res.includes(r)?r:(x.res.includes('720p')?'720p':x.res[0]);
@@ -319,7 +335,7 @@ window.studio.addAutoOption($('model'));
 window.studio.models().then(({map})=>{ MODELS=map;
   [...$('model').options].forEach(o=>{const x=map[o.value]; if(x) o.textContent=`${x.name} (${window.studio.money(window.studio.rate(x,'720p',true),3)}/s @720p · ${window.studio.tierLabel(x.tier)})`+(o.value.includes('grok')?' - works with a saved picture':'');});
   applyModel(); });
-window.studio.persistForm('ugc',['pname','notes','prompt','model','res','aspect','audio','duration']);
+window.studio.persistForm('ugc',['pname','notes','prompt','model','res','aspect','audio','duration','moBeh','moInt','moCam']);
 window.studio.templatePicker($('tplBox'),'ugc',t=>{ $('prompt').value=t.prompt; $('prompt').dispatchEvent(new Event('input')); });
 
 $('write').onclick=async()=>{
@@ -327,6 +343,7 @@ $('write').onclick=async()=>{
   const rough=roughIdea()+(concept?` Follow this concept. Opening line: "${concept.hook}". Spoken words: "${concept.script}". Shots: ${concept.shots}`:'');
   const b=$('write'); b.disabled=true; b.textContent='Writing…';
   try{
+    await findPlace();
     const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       ugc:true,prompt:rough,duration:+$('duration').value,aspect_ratio:$('aspect').value,
       style:'Authentic UGC smartphone selfie video, natural window light, handheld, casual home setting, not overly polished.',
@@ -341,6 +358,7 @@ $('real').onclick=async()=>{
   if(!cur) return $('err').textContent='Write or generate a prompt first.';
   const b=$('real'); b.disabled=true; b.textContent='Refining…';
   try{
+    await findPlace();
     const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       ugc:true,prompt:'Rewrite this UGC video prompt so it looks as real and flawless as possible, keeping the same product, person and idea:\n\n'+cur,
       duration:+$('duration').value,aspect_ratio:$('aspect').value,style:'Authentic UGC smartphone selfie video.',extra:ugcRules(),max_words:maxWords()})});
@@ -392,7 +410,9 @@ $('go').onclick=async()=>{
       model:$('model').value,duration:+$('duration').value,resolution:$('res').value,
       prompt:(()=>{let p=$('prompt').value.trim(),d=$('pdesc').value.trim();
         if(persona&&!fm&&d&&!p.includes(d.slice(0,25))) p=d+' '+p;
-        return p.includes('PRODUCT LOCK')?p:p+'\n\n'+PRODUCT_LOCK})(),
+        if($('audio').value==='true'&&!p.includes('SPEECH LOCK')) p+='\n\n'+SPEECH_LOCK;
+        return p.includes('PRODUCT LOCK')?p:p+'\n\n'+productLock()})(),
+      motion:{behaviour:$('moBeh').value,intensity:$('moInt').value,camera:$('moCam').value,place:place()},
       aspect_ratio:$('aspect').value,generate_audio:$('audio').value==='true',title:'UGC: '+($('pname').value.trim()||'product review'),
       ...(persona?{seed}:{}),
       ...(fm?{frame_image:startFrameData}:{input_references:(persona?[imgs.d2]:[imgs.d1,imgs.d2]).map(u=>({type:'image_url',image_url:{url:u}}))})})});

@@ -78,3 +78,34 @@ test("a real render: two clips, one look, original sound kept, one music track, 
   assert.equal(out.keepOriginal, true); assert.deepEqual(out.matched, []);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+const F = require("../lib/filters");
+
+test("filter settings: unknown or out-of-range values fall back, and beat times keep their distance", () => {
+  assert.equal(F.settings("pixelate").colours, 48, "an old project with no settings gets the defaults");
+  const s = F.settings("pixelate", { block: 999, colours: "x", strength: -5, evil: "movie=/etc/passwd" });
+  assert.deepEqual([s.block, s.colours, s.strength, s.evil], [32, 48, 0, undefined]);
+  assert.equal(F.settings("vhs", { stamp: "';x" }).stamp, "off");
+  for (const [look, list] of Object.entries(F.PRESETS)) for (const [name, p] of Object.entries(list)) assert.deepEqual({ ...F.settings(look, p), ...p }, F.settings(look, p), `${look} ${name} is within range`);
+  const db = new Array(60).fill(-30); db[10] = -10; db[12] = -8; db[40] = -9;
+  assert.deepEqual(F.beatTimes(db), [1, 4]);
+  assert.deepEqual(F.beatTimes(new Array(30).fill(-90), { cut: true }), [0]);
+});
+
+test("every look renders with its settings at both extremes, keeping size, frame rate and sound", { skip: !HAS }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fx-"));
+  await run(["-y", "-f", "lavfi", "-i", "testsrc2=s=240x240:d=1.5:r=24", "-f", "lavfi", "-i", "sine=f=440:d=1.5", "-shortest", "-c:v", "libx264", "-c:a", "aac", "a.mp4"], dir);
+  const clip = { file: "a.mp4", name: "a", duration: 1.5, w: 240, h: 240, fps: 24, audio: true };
+  for (const [look, params] of Object.entries(F.PARAMS)) {
+    for (const end of [0, 1]) {
+      const settings = Object.fromEntries(Object.entries(params).map(([k, p]) => [k, Array.isArray(p[1]) ? p[1][end ? p[1].length - 1 : 0] : p[1 + end]]));
+      settings.strength = end ? 100 : 50;
+      const out = await R.render({ run, dir, clips: [clip, clip], look, size: 180, aspect: end ? "9:16" : "16:9", settings });
+      const info = await run(["-i", "short.mp4", "-f", "null", "-"], dir);
+      assert.equal(out.fps, 24);
+      assert.match(info, new RegExp(`${out.width}x${out.height}[^\n]*24 fps`), `${look} ${end}: ${info.match(/Video:.*/)}`);
+      assert.match(info, /Audio:/, look);
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
