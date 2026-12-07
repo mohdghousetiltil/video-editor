@@ -59,6 +59,10 @@ const profileTasks = new Map(); // influencer id -> body-profile task running in
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
 const viewDir = (id) => path.join(imgDir(), `${id}.views`);
 const viewFile = (id, v) => INF_VIEWS.includes(v) ? ["jpg", "png", "webp"].map((e) => path.join(viewDir(id), `${v}.${e}`)).find((f) => fs.existsSync(f)) : undefined;
+// Looks the user saved (outfit + makeup pictures): data/img/<id>.looks/<look>.<ext>. They stay when the main picture changes.
+const MAX_LOOKS = 24;
+const lookDir = (id) => path.join(imgDir(), `${id}.looks`);
+const lookFile = (id, l) => /^[a-f0-9]{8}$/.test(l) ? ["jpg", "png", "webp"].map((e) => path.join(lookDir(id), `${l}.${e}`)).find((f) => fs.existsSync(f)) : undefined;
 
 // which page asked (from the Referer), so video costs can be split by feature
 const pageFeature = (req) => {
@@ -1100,6 +1104,7 @@ async function handleRequest(req, res) {
     // ---- Influencer library (saved on disk in ./data so every page can use it) ----
     const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
       views: Object.fromEntries(INF_VIEWS.map((v) => [v, viewFile(p.id, v)]).filter(([, f]) => f).map(([v, f]) => [v, `/api/influencers/${p.id}/view/${v}?v=${Math.round(fs.statSync(f).mtimeMs)}`])),
+      looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
       voice: p.voice || null, video: p.video ? `/api/video/${p.video}` : null });
     // Visitor location: on the live site the Cloudflare proxy answers this itself (from its own request data); reaching the
     // server directly (running locally) there is no such data
@@ -1233,6 +1238,35 @@ async function handleRequest(req, res) {
       writeInf(all);
       return send(res, 200, pub(p));
     }
+    let lk;
+    if ((lk = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/looks(?:\/([a-f0-9]{8}))?$/))) {
+      const [, id, look] = lk;
+      if (look && req.method === "GET") {
+        const f = readInf().some((x) => x.id === id) && lookFile(id, look);
+        if (!f) { res.writeHead(404); return res.end("No such look"); }
+        res.writeHead(200, { "Content-Type": "image/" + path.extname(f).slice(1).replace("jpg", "jpeg"), "Cache-Control": "private, max-age=31536000, immutable" });
+        return fs.createReadStream(f).pipe(res);
+      }
+      if (req.method === "POST" || req.method === "DELETE") {
+        const b = req.method === "POST" ? await readBody(req) : {};
+        const all = readInf(), p = all.find((x) => x.id === id);
+        if (!p) return send(res, 404, { error: "No such influencer." });
+        if (look && req.method === "DELETE") {
+          const f = lookFile(id, look); if (f) fs.unlinkSync(f);
+          p.looks = (p.looks || []).filter((l) => l.id !== look);
+        } else if (!look && req.method === "POST") {
+          const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+          if (!m) return send(res, 400, { error: "No picture to save." });
+          if ((p.looks || []).length >= MAX_LOOKS) return send(res, 400, { error: `${p.name} already has ${MAX_LOOKS} looks. Delete one on the Influencers page.` });
+          const lid = crypto.randomBytes(4).toString("hex");
+          fs.mkdirSync(lookDir(id), { recursive: true });
+          fs.writeFileSync(path.join(lookDir(id), `${lid}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
+          p.looks = [...(p.looks || []), { id: lid, name: String(b.name || "").trim().slice(0, 80) || "Look", t: Date.now() }];
+        } else return send(res, 405, { error: "Not allowed" });
+        writeInf(all);
+        return send(res, 200, pub(p));
+      }
+    }
     let im;
     if ((im = url.pathname.match(/^\/api\/influencers\/([\w-]+)(\/image)?$/))) {
       const id = im[1];
@@ -1248,6 +1282,7 @@ async function handleRequest(req, res) {
         writeInf(all.filter((x) => x.id !== id));
         const f = imgFile(id); if (f) fs.unlinkSync(f);
         fs.rmSync(viewDir(id), { recursive: true, force: true });
+        fs.rmSync(lookDir(id), { recursive: true, force: true });
         return send(res, 200, { ok: true });
       }
     }

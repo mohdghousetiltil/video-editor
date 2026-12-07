@@ -253,6 +253,10 @@
   .pd-act .pd-del.arm{border-color:var(--err) !important;color:var(--err) !important}
   .gmsg .gerr{display:inline-flex;align-items:flex-start;gap:6px;color:var(--err);font-family:var(--font-ui,Inter);letter-spacing:.02em}
   .gmsg .gerr .ic{flex:none;margin-top:2px}
+  .lk-row{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+  .lk-it{position:relative;flex:0 0 46px}.lk-it img{display:block;width:46px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .lk-it button{position:absolute;top:2px;right:2px;min-width:20px;height:20px;padding:0 4px;border:0;border-radius:10px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;line-height:20px;cursor:pointer}
+  .lk-it button.sure{background:var(--err);font-size:10px}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
@@ -635,6 +639,13 @@ function paintPoses(){
     }catch(e){ toast("Couldn’t delete the "+l+' pose: '+e.message,'err'); b.disabled=false; }
   });
 }
+// a saved look is deleted on the second tap, so one stray tap loses nothing
+$('list').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-lkdel]'); if(!b) return;
+  if(!b.classList.contains('sure')){ b.classList.add('sure'); b.textContent='Del?'; setTimeout(()=>{ b.classList.remove('sure'); b.textContent='×'; },3000); return; }
+  const r=await fetch('/api/influencers/'+b.dataset.inf+'/looks/'+b.dataset.lkdel,{method:'DELETE'}), p=items.find(x=>x.id===b.dataset.inf);
+  if(r.ok&&p){ p.looks=(await r.json()).looks; render(); }
+});
 $('posesDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')||e.target===$('posesDlg')) $('posesDlg').close(); });
 function closeMenus(){ document.querySelectorAll('.menu').forEach(m=>m.hidden=true); document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-expanded','false')); }
 document.addEventListener('click',e=>{ if(!e.target.closest('.menu')) closeMenus(); });
@@ -651,6 +662,7 @@ function render(){
       <div class="info">
         ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of 6 poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
         ${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}
+        ${p.looks?.length?`<div class="lk-row" aria-label="Saved looks">${p.looks.map(l=>`<span class="lk-it"><a href="${l.image}" target="_blank" rel="noopener" title="${esc(l.name)}"><img src="${l.image}" alt="${esc(l.name)}" loading="lazy"></a><button type="button" data-lkdel="${l.id}" data-inf="${p.id}" aria-label="Delete look ${esc(l.name)}">×</button></span>`).join('')}</div>`:''}
         <div class="actions">
           ${!p.image?`<button class="btn primary" data-e="${p.id}">${ic('image')} Add a picture</button>`
             // animated already: Meet plays their clip (Animate again and the poses stay in the menu)
