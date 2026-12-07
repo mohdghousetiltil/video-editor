@@ -50,6 +50,10 @@
   .seg .chip.sel{color:#03101a !important;background:linear-gradient(135deg,var(--acc),var(--violet)) !important;box-shadow:0 0 18px -4px rgba(0,229,255,.8);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
   .seg .chip.sel .ic{opacity:1}
   @media(max-width:420px){.seg .chip{font-size:12.5px;letter-spacing:.04em;gap:6px}.seg .chip .ic{width:16px;height:16px}}
+  /* the choice under a source (Link: what to do with it): quieter than the source tabs above, and on one line */
+  .seg.sub{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px;padding:0;border:0;background:none;clip-path:none}
+  .seg.sub .chip{min-height:44px;font-size:14px !important;letter-spacing:.01em;text-transform:none;white-space:nowrap;border:1px solid var(--line2) !important;border-radius:10px !important}
+  .seg.sub .chip.sel{color:var(--text) !important;background:rgba(0,229,255,.12) !important;border-color:var(--acc) !important;box-shadow:none;clip-path:none}
   .drop{border:2px dashed var(--line);border-radius:12px;padding:30px 16px;text-align:center;cursor:pointer;color:var(--mute)}
   .drop.over{border-color:var(--acc)}
   .drop b{color:var(--text);display:block;font-size:15px;margin-bottom:4px;word-break:break-all}
@@ -84,6 +88,62 @@
   .pics .pic button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.75);color:#fff;cursor:pointer;line-height:1}
   .grid.cameo{margin-bottom:0}
   #cameoPic{width:54px;height:72px;object-fit:cover;border:1px solid var(--line)}
+  /* Restyle & compile */
+  .rs-h{font:600 12px/1.2 var(--font-ui,Inter);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px}
+  /* videos: the link box with its Add button on one row, files below */
+  .rs-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.rs-add input{min-width:0;margin:0}
+  .rs-add .btn{justify-content:center;min-height:48px;margin:0}
+  .rs-add #rsAddFile{grid-column:1/-1;background:transparent;border:1px dashed var(--line2);border-radius:10px;clip-path:none}
+  #rsAddStat:empty,#rsList:empty{display:none}
+  .rs-lookh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}.rs-lookh .rs-h{margin:0}
+  .rs-ai{flex-direction:row;align-items:center;gap:8px;min-height:36px;margin:0;color:var(--mute);font-size:13px;text-transform:none;letter-spacing:0;cursor:pointer}
+  #rsList .rs-row{grid-template-columns:52px minmax(0,1fr) auto}#rsList .rs-th{width:52px}#rsList .rs-bt{grid-column:auto}
+  .rs-ai small{font-size:12px;font-weight:400}.rs-ai small:empty{display:none}
+  .rs-ai input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px !important;height:26px !important;min-width:46px;min-height:26px;margin:0 !important;padding:0 !important;clip-path:none;box-shadow:none;border-radius:99px !important;border:1px solid var(--line2);background:#0a0d1c;position:relative;cursor:pointer}
+  .rs-ai input[type=checkbox]::after{content:"";position:absolute;inset:auto;top:3px;left:3px;margin:0;border:0;width:18px;height:18px;border-radius:50%;background:var(--mute);transition:transform .18s,background .18s}
+  .rs-ai input[type=checkbox]:checked{background:rgba(0,229,255,.25);border-color:var(--acc)}.rs-ai input[type=checkbox]:checked::after{transform:translateX(20px);background:var(--acc)}
+  #srcVid .rs-list{margin-bottom:10px}#srcVid.over .rs-add{outline:1px dashed var(--acc);outline-offset:4px}
+  .seg.two{grid-template-columns:repeat(2,1fr)}.rs-mode label:has(:disabled){opacity:.5;cursor:not-allowed}
+  #rsAnalyse{width:100%;justify-content:center;min-height:52px;white-space:nowrap}
+  .rs-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .rs-row{display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);padding:8px;border-radius:10px}
+  .rs-row:not(:has(.rs-on)){grid-template-columns:64px minmax(0,1fr) auto}
+  .rs-row.bad{border-color:var(--err)}.rs-row.off{opacity:.55}
+  .rs-th{width:64px;aspect-ratio:9/12;background:#000 center/cover no-repeat;border-radius:6px;display:grid;place-items:center;color:var(--mute);font-size:12px}
+  .rs-t{display:flex;flex-direction:column;gap:2px;min-width:0}.rs-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rs-st.ok{color:var(--ok)}.rs-st.bad{color:var(--err)}.rs-st{font-size:12px}
+  .rs-bt{display:flex;gap:4px}.rs-bt .btn{padding:6px 10px;min-width:34px;justify-content:center}
+  .rs-trim{font-size:12px;color:var(--mute)}.rs-trim input{width:64px;padding:3px 6px;display:inline-block}
+  .rs-why{color:var(--warn)}.rs-on{flex-direction:row}.rs-on input{width:auto}
+  /* the looks use the Story page's neon swipe carousel (app.css .look-*), a little wider for the longer names */
+  #rsLooks .look-card{flex-basis:120px}#rsLooks .look-card b{white-space:normal;font-size:12px;line-height:1.35}
+  #rsLooks .look-track{padding-left:calc(50% - 60px);padding-right:calc(50% - 60px)}
+  .rs-look{margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:6px}.rs-does{padding:8px 10px;border-left:3px solid var(--acc);background:var(--panel2);font-size:12.5px}
+  .rs-eng{display:grid;gap:8px;margin-top:10px}.rs-eng label,.rs-mode label,.rs-chk{flex-direction:row;align-items:flex-start;gap:10px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .rs-eng input,.rs-chk input{width:auto;margin-top:3px}.rs-eng small,.rs-mode small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.rs-eng-off{opacity:.65}
+  .rs-snd{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  /* Sound is folded away; its one line says what is set. A control that does not apply is not shown. */
+  .rs-sndbox{margin:16px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:0 10px}
+  .rs-sndbox[open]{padding-bottom:10px}
+  .rs-sndbox summary{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none}
+  .rs-sndbox summary::-webkit-details-marker{display:none}
+  .rs-sndbox summary b{font:600 12px/1.2 var(--font-ui,Inter);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+  .rs-sndbox summary span{flex:1;min-width:0;text-align:right;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rs-sndbox summary::after{content:"";width:7px;height:7px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
+  .rs-sndbox[open] summary::after{transform:rotate(225deg)}
+  .rs-snd .rs-chk{text-transform:none;letter-spacing:0;margin:0;justify-content:flex-start}.rs-snd .rs-chk small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+  .rs-snd .rs-rng:has(input:disabled),.rs-snd .rs-chk:has(input:disabled){display:none}
+  /* the edit choice: two tiles side by side, the whole tile is the button */
+  .rs-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rs-mode label{position:relative;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;min-height:60px;margin:0;padding:10px 8px;text-transform:none;letter-spacing:0;cursor:pointer}
+  .rs-mode input{position:absolute;opacity:0;pointer-events:none}
+  .rs-mode b{font-size:14px}.rs-mode small{margin:0;font-weight:400}
+  .rs-mode label:has(:checked){border-color:var(--acc);background:rgba(0,229,255,.12)}
+  .rs-mode label:has(:focus-visible){outline:1px dashed var(--acc);outline-offset:2px}
+  .rs-rng{flex-direction:column;gap:4px}.rs-rng output{color:var(--text);font-weight:600;margin-left:6px}.rs-rng input[type=range]{padding:0}
+  .rs-cost dl{margin:0}.rs-res{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}.rs-res video{width:100%;max-height:70vh;background:#000;border-radius:12px}
+  .rs-qc{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13px;padding:2px 0}.rs-qc.pass{color:var(--ok)}.rs-qc.warning{color:var(--warn)}.rs-qc.fail{color:var(--err)}.rs-qc.info{color:var(--mute)}.rs-qc b{color:var(--text)}
+  @media(max-width:700px){.rs-res{grid-template-columns:1fr}.rs-row{grid-template-columns:auto 52px minmax(0,1fr)}.rs-bt{grid-column:1/-1}.rs-th{width:52px}}
   .range{display:flex;flex-direction:column;gap:6px;grid-column:span 2;min-width:0}
   .range-l{font-size:12px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
   .range-row{display:flex;align-items:flex-end;gap:10px}
@@ -102,13 +162,12 @@
 </head>
 <body data-title="Clipper" data-sub="A long video or a few pictures in, ready-to-post clips out.">
 <div class="wrap">
+  <div class="seg two">
+    <button class="btn chip sel" data-src="vid"><svg class=ic aria-hidden=true><use href=#i-video></use></svg> Videos</button>
+    <button class="btn chip" data-src="pics"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Pictures</button>
+  </div>
   <div class="panel">
     <h2>1 · Source</h2>
-    <div class="seg">
-      <button class="btn chip sel" data-src="file"><svg class=ic aria-hidden=true><use href=#i-upload></use></svg> Upload</button>
-      <button class="btn chip" data-src="link"><svg class=ic aria-hidden=true><use href=#i-link></use></svg> Link</button>
-      <button class="btn chip" data-src="pics"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Pictures</button>
-    </div>
     <div id="srcPics" class="hidden">
       <div class="drop" id="picDrop"><b>Drop pictures here or click to choose</b>Up to 10 · AI studies them and makes an explainer video</div>
       <input type="file" id="picFile" accept="image/*" multiple class="hidden">
@@ -120,20 +179,31 @@
       </div>
       <div class="note" id="cameoNote"><a href="/influencers">Manage influencers</a></div>
     </div>
-    <div id="srcFile">
-      <div class="drop" id="drop"><b id="dropName">Drop a video here or click to choose</b>MP4, MOV, WEBM · up to 500 MB</div>
-      <input type="file" id="file" accept="video/*" class="hidden">
-    </div>
-    <div id="srcLink" class="hidden">
-      <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Direct .mp4 link, Dropbox / Google Drive share link, YouTube, X, Instagram, TikTok…">
-      <div class="linkstat" id="linkStat" aria-live="polite"></div>
-      <div class="note">If a link fails, upload the file instead.</div>
+    <div id="srcVid">
+      <div class="rs-add">
+        <input id="rsLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste a video link">
+        <button type="button" class="btn" id="rsAddLink"><svg class=ic aria-hidden=true><use href=#i-link></use></svg> Add</button>
+        <button type="button" class="btn" id="rsAddFile"><svg class=ic aria-hidden=true><use href=#i-upload></use></svg> Upload videos</button>
+        <input type="file" id="rsFile" accept="video/*" multiple class="hidden">
+      </div>
+      <div class="linkstat" id="rsAddStat" aria-live="polite"></div>
+      <div class="rs-list" id="rsList"></div>
+      <!-- the Short's one link and its check, read by the estimate -->
+      <input id="link" type="hidden"><div id="linkStat" hidden></div>
     </div>
     <div class="note">Use only footage you have the rights to.</div>
   </div>
 
-  <div class="panel">
-    <h2>2 · Options</h2>
+  <div class="panel" id="cutPanel">
+    <h2>2 · Cut</h2>
+    <div class="rs-mode">
+      <label><input type="radio" name="cut" value="short" checked><b>Best moment</b><small id="cutShortNote">One Short from one video</small></label>
+      <label><input type="radio" name="cut" value="all"><b>Keep everything</b><small>Join videos, change the look</small></label>
+    </div>
+  </div>
+
+  <div class="panel" id="optPanel">
+    <h2 id="optHead">3 · Options</h2>
     <div class="grid">
       <label>Length<select id="len"><option value="15-30">15–30 seconds</option><option value="30-60">30–60 seconds</option></select></label>
       <label>Focus (optional)<input id="hint" maxlength="300" placeholder="e.g. the funniest moment, the car chase, the reveal"></label>
@@ -186,6 +256,60 @@
 
     <button class="btn primary makego" id="go"><span class="mk-l"><svg class=ic aria-hidden=true><use href=#i-scissors></use></svg> Make Short</span><span class="mk-p" title="Estimated cost"><b id="estCost">—</b></span></button>
     <div class="err" id="err"></div>
+  </div>
+
+  <div class="panel hidden" id="rsPanel">
+    <h2>3 · Look and sound</h2>
+
+    <div class="rs-lookh"><span class="rs-h">Look</span><label class="rs-ai">AI restyle<small id="rsAiNote"></small><input type="checkbox" id="rsAi" role="switch"></label></div>
+    <div class="look-swipe" id="rsLooks"></div>
+    <div class="rs-look" id="rsLookInfo"></div>
+
+    <div class="rs-h">Edit</div>
+    <div class="rs-mode">
+      <label><input type="radio" name="rsMode" value="order" checked><b>Keep my order</b><small>Your order and lengths</small></label>
+      <label title="Orders by recording date or picture flow, trims black ends and leaves out near-copies (you can put them back). It does not understand the story."><input type="radio" name="rsMode" value="intelligent"><b>Smart edit</b><small>Reorders, trims, drops copies</small></label>
+    </div>
+
+    <details class="rs-sndbox">
+      <summary><b>Sound</b><span id="rsSndSum"></span></summary>
+    <div class="rs-snd">
+      <label class="rs-chk"><input type="checkbox" id="rsKeep" checked> <span><b>Keep original sound</b></span></label>
+      <label class="rs-rng" id="rsOvWrap">Original volume <output id="rsOvV">100%</output><input type="range" id="rsOv" min="0" max="150" step="5" value="100"></label>
+      <label class="rs-chk"><input type="checkbox" id="rsMatch"> <span><b>Even out loudness</b><small>Gently, between clips</small></span></label>
+      <div class="grid" style="margin:8px 0 0">
+        <label>Background music<select id="rsMusic"><option value="off">Off</option></select></label>
+        <label class="rs-rng" id="rsLvWrap">Music level <output id="rsLvV">18%</output><input type="range" id="rsLv" min="5" max="40" step="1" value="18"></label>
+        <label class="rs-chk" id="rsDuckWrap"><input type="checkbox" id="rsDuck" checked> <span><b>Lower under speech</b></span></label>
+        <label class="rs-rng" id="rsFgWrap">Final volume <output id="rsFgV">0 dB</output><input type="range" id="rsFg" min="-12" max="12" step="1" value="0"></label>
+      </div>
+      <input type="file" id="rsMusicFile" accept="audio/*" class="hidden">
+      <div class="note" id="rsSndNote"></div>
+    </div>
+    </details>
+
+    <button type="button" class="btn primary" id="rsAnalyse"><svg class=ic aria-hidden=true><use href=#i-scissors></use></svg> Preview edit</button>
+    <div class="err" id="rsErr"></div>
+
+    <div id="rsTl" class="hidden">
+      <div class="rs-h">Proposed timeline <span class="meta" id="rsTlInfo"></span></div>
+      <div class="rs-list" id="rsTlList"></div>
+      <div class="note" id="rsTlNote"></div>
+      <div class="rs-cost" id="rsCost"></div>
+      <button type="button" class="btn primary makego" id="rsGo"><span class="mk-l"><svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Generate</span><span class="mk-p" title="Estimated cost"><b>$0.00</b></span></button>
+    </div>
+  </div>
+
+  <div class="panel hidden" id="rsOut">
+    <h2>Your restyled video</h2>
+    <div class="rs-res">
+      <div class="vwrap"><video id="rsVid" controls playsinline loop preload="metadata"></video></div>
+      <div class="fields">
+        <div class="actions"><a class="btn primary" id="rsDl"><svg class=ic aria-hidden=true><use href=#i-download></use></svg> Video</a><button type="button" class="btn" id="rsRetry" hidden><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Render again (same clips, same settings)</button></div>
+        <div class="rs-h" style="margin-top:6px">What was done</div><div class="meta" id="rsDone"></div>
+        <div class="rs-h">Technical checks <span class="meta">measured, not a quality opinion</span></div><div id="rsQc"></div>
+      </div>
+    </div>
   </div>
 
   <div class="panel hidden" id="progPanel">
@@ -334,17 +458,18 @@ const fmt = (s) => { s = Math.round(s); return Math.floor(s / 60) + ':' + String
 var mode = 'file'; let file = null, pollT = null; // var: preflight() may run before this line
 
 document.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => {
-  mode = b.dataset.src;
+  const p = b.dataset.src === 'pics';
+  mode = p ? 'pics' : 'file';
   document.querySelectorAll('[data-src]').forEach((x) => x.classList.toggle('sel', x === b));
-  $('srcFile').classList.toggle('hidden', mode !== 'file');
-  $('srcLink').classList.toggle('hidden', mode !== 'link');
-  $('srcPics').classList.toggle('hidden', mode !== 'pics');
+  $('srcVid').classList.toggle('hidden', p);
+  $('srcPics').classList.toggle('hidden', !p);
   // pictures are always narrated, and the video-only choices don't apply
-  $('narration').closest('label').classList.toggle('hidden', mode === 'pics');
-  document.querySelector('.more-opts').classList.toggle('hidden', mode === 'pics');
-  $('hint').placeholder = mode === 'pics' ? 'What should it explain? e.g. how this engine works' : 'e.g. the funniest moment, the car chase, the reveal';
+  $('narration').closest('label').classList.toggle('hidden', p);
+  document.querySelector('.more-opts').classList.toggle('hidden', p);
+  $('hint').placeholder = p ? 'What should it explain? e.g. how this engine works' : 'e.g. the funniest moment, the car chase, the reveal';
   syncCameo();
-  if (mode === 'pics') { $('preflightWrap').hidden = true; $('fitBox').hidden = true; $('estCost').textContent = '≈ ' + S.money(picCost(), 3); } else preflight();
+  shortSrc = null; applyCut();
+  if (p) { $('preflightWrap').hidden = true; $('fitBox').hidden = true; $('estCost').textContent = '≈ ' + S.money(picCost(), 3); }
 });
 
 // ---------- pictures -> explainer: up to 10, shrunk in the browser before upload ----------
@@ -427,13 +552,6 @@ async function goPictures() {
     location.hash = j.id; track(j.id);
   } catch (e) { fail(e.message); }
 }
-const pick = (f) => { if (!f) return; file = f; $('dropName').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + ' MB'; readLocal(f); };
-$('drop').onclick = () => $('file').click();
-$('file').onchange = (e) => pick(e.target.files[0]);
-$('drop').ondragover = (e) => { e.preventDefault(); $('drop').classList.add('over'); };
-$('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = (e) => { e.preventDefault(); $('drop').classList.remove('over'); pick(e.dataTransfer.files[0]); };
-
 // Check a pasted link right away: direct video file (with size) or a page the downloader handles
 let linkSeq = 0, linkT = null;
 async function checkLink() {
@@ -451,10 +569,6 @@ async function checkLink() {
     preflight();
   } catch { if (seq === linkSeq) { st.textContent = ''; st.className = 'linkstat'; } }
 }
-$('link').addEventListener('input', () => { clearTimeout(linkT); linkT = setTimeout(checkLink, 600); });
-$('link').addEventListener('paste', () => { clearTimeout(linkT); linkT = setTimeout(checkLink, 50); });
-$('link').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
-
 function showProg(step, pct) {
   $('progPanel').classList.remove('hidden');
   $('step').textContent = step; $('pct').textContent = Math.round(pct) + '%'; $('fill').style.width = pct + '%';
@@ -471,8 +585,9 @@ $('go').onclick = async () => {
   const music = $('music').value === 'upload' ? (musicId || 'none') : $('music').value;
   const opts = { len, hint, from: rg.from, to: rg.to, edit: $('edit').value, look: $('look').value, narration: $('narration').value, voice: $('voice').value,
     orig: $('orig').value, captions: $('captions').value, capStyle: $('capStyle').value, music, safe: $('safe').checked ? '1' : '0', sfx: $('sfx').checked ? '1' : '0', fit };
-  if (mode === 'file' && !file) return fail('Choose a video file first.');
-  if (mode === 'link' && !/^https?:\/\//.test($('link').value.trim())) return fail('Paste a full link starting with https://');
+  const src = RS.items[0];
+  if (!src) return fail('Add a video first.');
+  if (src.status !== 'ok') return fail(src.status === 'checking' ? 'Wait for the video to finish checking.' : src.msg);
   const e = estimate();
   const ok = await S.confirmSpend({ title: 'Make this Short?', total: e.total, rows: [
     ['Source', srcInfo && srcInfo.duration ? fmt(srcInfo.duration) + (mode === 'file' ? ' · ' + file.name : '') : (mode === 'file' ? file.name : $('link').value.trim().slice(0, 60))],
@@ -520,6 +635,7 @@ function track(id) {
     }
     $('go').disabled = false;
     $('progPanel').classList.add('hidden');
+    if (j.kind === 'restyle' && window.rsHandle) { window.rsHandle(j); loadHist(); return; }
     if (j.status === 'failed') {
       $('err').textContent = j.error || 'Something went wrong.';
       if (j.retryable) {
@@ -588,7 +704,7 @@ async function loadHist() {
   try { list = (await (await fetch('/api/shorts')).json()).shorts || []; } catch {}
   $('histPanel').classList.toggle('hidden', !list.length);
   $('hist').innerHTML = list.map((s) => `<div class="card" data-id="${esc(s.id)}">
-    ${s.status === 'done' ? `<img loading="lazy" src="${esc(s.thumbUrl)}" alt="">` : `<div class="ph">${s.status === 'running' ? 'Working… ' + (s.pct || 0) + '%' : 'Failed'}</div>`}
+    ${s.status === 'done' ? `<img loading="lazy" src="${esc(s.thumbUrl)}" alt="">` : `<div class="ph">${s.status === 'running' ? 'Working… ' + (s.pct || 0) + '%' : s.status === 'ready' ? 'Restyle ready to render' : 'Failed'}</div>`}
     <div class="t">${esc(s.title || s.source?.title || (s.status === 'failed' ? s.error : '') || 'Untitled')}</div>
     ${s.status !== 'running' ? `<button class="x" title="Delete" data-del="${esc(s.id)}">×</button>` : ''}</div>`).join('');
 }
@@ -605,6 +721,240 @@ $('hist').onclick = async (e) => {
   if (c) { location.hash = c.dataset.id; track(c.dataset.id); }
 };
 
+// ---------- Restyle & compile (Link / Upload): several videos, one look, the original sound kept, adaptive music ----------
+const RS = { items: [], info: null, kind: 'filter', look: 'pixelate', job: null, plan: null, clips: null, busy: false };
+const rsKey = (u) => { try { const x = new URL(u); x.hash = ''; return x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, '') + x.search; } catch { return u; } };
+const rsSet = (id, on) => $(id).classList.toggle('hidden', !on);
+// Best moment (a Short from one video) or Keep everything (join and restyle): the one list of videos feeds both
+let cut = 'short', shortSrc = null;
+function applyCut() {
+  const p = mode === 'pics', many = RS.items.length > 1;
+  if (many) cut = 'all';
+  document.querySelectorAll('input[name=cut]').forEach((r) => { r.checked = r.value === cut; r.disabled = many && r.value === 'short'; });
+  $('cutShortNote').textContent = many ? 'Needs just one video' : 'One Short from one video';
+  const all = !p && cut === 'all';
+  rsSet('cutPanel', !p); rsSet('optPanel', !all); rsSet('rsPanel', all);
+  $('optHead').textContent = p ? '2 · Options' : '3 · Options';
+  if (all) { $('outPanel').classList.add('hidden'); rsInit(); }
+  else { rsSet('rsOut', false); if (!p) syncShort(); }
+}
+// hand the one video to the Short's source check, once per video
+function syncShort() {
+  const it = RS.items[0] || null, key = it && it.status === 'ok' ? it : null;
+  if (key === shortSrc && key) return;
+  shortSrc = key; srcInfo = null; file = key?.file || null;
+  mode = key?.link ? 'link' : 'file';
+  $('link').value = key?.link || '';
+  if (file) readLocal(file); else if (key) checkLink();
+  preflight();
+}
+document.querySelectorAll('input[name=cut]').forEach((r) => r.onchange = () => { cut = r.value; applyCut(); });
+
+async function rsInit() {
+  if (RS.info) return;
+  try { RS.info = await (await fetch('/api/shorts/restyle/info')).json(); } catch { $('rsErr').textContent = 'Could not load the restyle options.'; return; }
+  const I = RS.info;
+  $('rsAi').onchange = () => { RS.kind = $('rsAi').checked ? 'ai' : 'filter'; rsLook(); };
+  $('rsMusic').innerHTML = [['off', 'Off'], ...I.music.map((m) => [m.id, m.label + (m.source === 'recorded' ? ' (recorded)' : '')]), ['auto', 'Match the look'], ['upload', 'Upload my own track…']].map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+  $('rsMusic').value = 'lofi';
+  rsLook(); rsSound(); rsList();
+}
+function rsLook() {
+  const ai = RS.kind === 'ai', I = RS.info;
+  $('rsAi').checked = ai; $('rsAiNote').textContent = ai ? '· coming soon' : '';
+  rsCarousel(ai ? I.styles : I.filters, ai);
+  const f = I.filters.find((x) => x.id === RS.look);
+  $('rsLookInfo').innerHTML = ai || !f ? '' : `<div class="rs-does"><b>${esc(f.label)}:</b> ${esc(f.does)}</div>`;
+  ['rsAnalyse', 'rsGo'].forEach((k) => ($(k).disabled = ai));
+}
+// the same swipe carousel as the Look picker: the card that lands in the middle is the look. Built once per kind of
+// effect, so choosing a card never jumps the strip.
+const RS_CARD = { pixelate: ['dots', '#00e5ff'], mosaic: ['box', '#7dffb0'], poster: ['pen', '#ff7ad9'], print: ['zap', '#ff4d4d'], grade: ['clapper', '#ffbf69'], vhs: ['camera', '#ffd84d'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#b388ff'],
+  'pixel-art': ['dots', '#00e5ff'], voxel: ['box', '#7dffb0'], anime: ['sparkles', '#ff7ad9'], 'game-cinematic': ['clapper', '#ffbf69'], comic: ['zap', '#ff4d4d'] };
+let rsQuiet = 0;
+function rsCarousel(list, ai) {
+  const box = $('rsLooks'), key = (ai ? 'ai:' : 'fx:') + list.map((l) => l.id).join();
+  const cards = () => [...box.querySelectorAll('.look-card')];
+  const near = (c) => cards().forEach((x) => x.classList.toggle('near', x === c));
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = `<button type="button" class="look-arrow prev" aria-label="Previous look">${ic('chevron')}</button><div class="look-track" role="radiogroup" aria-label="Look">${list.map((l) => { const [i, n] = RS_CARD[l.id] || ['sparkles', '#00e5ff']; return `<button type="button" class="look-card" role="radio" data-look="${l.id}" style="--n:${n}" title="${esc(ai ? l.hint + ' · not available yet' : l.hint)}"><span class="lc-ic">${ic(i)}</span><b>${esc(l.label)}</b></button>`; }).join('')}</div><button type="button" class="look-arrow next" aria-label="Next look">${ic('chevron')}</button>`;
+    const track = box.querySelector('.look-track');
+    const mid = () => { const m = track.scrollLeft + track.clientWidth / 2; return cards().reduce((b, c) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - m) < Math.abs(b.offsetLeft + b.offsetWidth / 2 - m) ? c : b)); };
+    const centre = (c, smooth) => { rsQuiet = Date.now() + (smooth ? 700 : 350); track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' }); near(c); };
+    const pick = (c) => { if (RS.kind === 'ai' || c.dataset.look === RS.look) return; RS.look = c.dataset.look; rsLook(); rsStale(); };
+    const step = (d) => { const cs = cards(), c = cs[Math.max(0, Math.min(cs.length - 1, cs.indexOf(mid()) + d))]; centre(c, true); pick(c); };
+    track.onclick = (e) => { const c = e.target.closest('.look-card'); if (c) { centre(c, true); pick(c); } };
+    let tm; track.addEventListener('scroll', () => { near(mid()); clearTimeout(tm); tm = setTimeout(() => { if (Date.now() > rsQuiet) pick(mid()); }, 170); }, { passive: true });
+    track.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); } });
+    box.querySelector('.prev').onclick = () => step(-1);
+    box.querySelector('.next').onclick = () => step(1);
+    // centre the chosen look once the strip has a width (it has none while the panel is hidden)
+    new ResizeObserver(() => { if (track.clientWidth) centre(box.querySelector('.look-card.sel') || cards()[0], false); }).observe(track);
+  }
+  cards().forEach((c) => { const on = !ai && c.dataset.look === RS.look; c.classList.toggle('sel', on); c.setAttribute('aria-checked', on); c.tabIndex = on ? 0 : -1; });
+}
+function rsSound() {
+  const keep = $('rsKeep').checked, m = $('rsMusic').value, on = m !== 'off';
+  $('rsOv').disabled = !keep; $('rsOvV').textContent = $('rsOv').value + '%';
+  $('rsLv').disabled = !on; $('rsLvV').textContent = $('rsLv').value + '%'; $('rsDuck').disabled = !on || !keep; $('rsFg').disabled = !on; $('rsFgV').textContent = ($('rsFg').value > 0 ? '+' : '') + $('rsFg').value + ' dB';
+  $('rsSndSum').textContent = [keep ? 'Original' : 'Original removed', on ? $('rsMusic').selectedOptions[0].textContent : 'no music'].join(' · ');
+  $('rsSndNote').innerHTML = [
+    keep ? '' : '<span style="color:var(--warn)">The original sound is removed.</span>',
+    on ? ($('rsMusic').value === 'upload' ? 'Only use music you have the rights to.' : 'Music is free for commercial use.') : '',
+  ].filter(Boolean).join(' ');
+}
+['rsKeep', 'rsOv', 'rsMatch', 'rsMusic', 'rsLv', 'rsDuck', 'rsFg'].forEach((k) => $(k).addEventListener('input', rsSound));
+$('rsMusic').addEventListener('change', () => { if ($('rsMusic').value === 'upload') $('rsMusicFile').click(); });
+let rsMusicId = null;
+$('rsMusicFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) { $('rsMusic').value = 'lofi'; rsSound(); return; }
+  try { const r = await fetch('/api/shorts/music', { method: 'POST', headers: { 'x-filename': encodeURIComponent(f.name) }, body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error); rsMusicId = j.id; $('rsSndNote').textContent = f.name + ' will be used.'; }
+  catch (err) { rsMusicId = null; $('rsMusic').value = 'lofi'; $('rsErr').textContent = err.message; }
+  rsSound();
+};
+
+// ----- the list of videos -----
+function rsStale() { RS.plan = null; rsSet('rsTl', false); }
+function rsList() {
+  $('rsList').innerHTML = RS.items.length ? RS.items.map((it, i) => `<div class="rs-row ${it.status}" data-i="${i}">
+    <div class="rs-th" style="background-image:url('${esc(it.thumb || '')}')">${it.thumb ? '' : '<span>' + (i + 1) + '</span>'}</div>
+    <div class="rs-t"><b>${esc(it.name || it.link || 'Video')}</b><span class="meta">${esc(it.link ? it.link.replace(/^https?:\/\//, '').slice(0, 60) : 'Uploaded file')}${it.duration ? ' · ' + fmt(it.duration) : ''}</span>
+      <span class="rs-st ${it.status}">${it.status === 'checking' ? 'Checking…' : it.status === 'bad' ? esc(it.msg) : '✓ ' + esc(it.msg || 'Ready')}</span></div>
+    <div class="rs-bt"><button type="button" class="btn" data-rm aria-label="Remove">×</button></div></div>`).join('') : '';
+  applyCut();
+}
+$('rsList').onclick = (e) => {
+  const r = e.target.closest('.rs-row'); if (!r || !e.target.closest('[data-rm]')) return;
+  RS.items.splice(+r.dataset.i, 1);
+  rsStale(); rsList();
+};
+async function rsAddLink() {
+  const v = $('rsLink').value.trim(), st = $('rsAddStat'); st.className = 'linkstat';
+  if (!/^https?:\/\/\S+\.\S+/.test(v)) { st.textContent = 'Paste a full link starting with https://'; st.className = 'linkstat bad'; return; }
+  if (RS.items.length >= (RS.info?.maxClips || 8)) { st.textContent = `Up to ${RS.info?.maxClips || 8} videos.`; st.className = 'linkstat bad'; return; }
+  if (RS.items.some((x) => x.link && rsKey(x.link) === rsKey(v))) { st.textContent = 'That link is already in the list.'; st.className = 'linkstat bad'; return; }
+  const it = { link: v, status: 'checking' }; RS.items.push(it); $('rsLink').value = ''; st.textContent = ''; rsStale(); rsList();
+  try {
+    const r = await fetch('/api/shorts/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: v }) }), j = await r.json();
+    if (!r.ok || !j.ok) { it.status = 'bad'; it.msg = j.error || 'Could not check that link. It may be private, removed or not a video.'; }
+    else { it.status = 'ok'; it.name = j.title || j.name || ''; it.thumb = j.thumbnail || ''; it.duration = j.duration || null; it.msg = j.kind === 'direct' ? 'Direct video file' : j.site + ' page'; }
+  } catch { it.status = 'bad'; it.msg = 'Could not check that link.'; }
+  rsList();
+}
+$('rsAddLink').onclick = rsAddLink;
+$('rsLink').addEventListener('keydown', (e) => { if (e.key === 'Enter') rsAddLink(); });
+$('rsAddFile').onclick = () => $('rsFile').click();
+// files stay in the browser until they are needed: a Short uploads the one file, Keep everything uploads at Preview
+function rsAddFiles(list) {
+  for (const f of [...list].filter((x) => /^video\//.test(x.type) || /\.(mp4|mov|webm|mkv|m4v)$/i.test(x.name))) {
+    if (RS.items.length >= (RS.info?.maxClips || 8)) { $('rsAddStat').textContent = `Up to ${RS.info?.maxClips || 8} videos.`; $('rsAddStat').className = 'linkstat bad'; break; }
+    const big = f.size > 500 * 1048576;
+    RS.items.push({ name: f.name.replace(/\.[a-z0-9]+$/i, ''), file: f, status: big ? 'bad' : 'ok', msg: big ? 'Video too large (max 500 MB).' : (f.size / 1048576).toFixed(1) + ' MB' });
+  }
+  rsStale(); rsList();
+}
+$('rsFile').onchange = (e) => { rsAddFiles(e.target.files); e.target.value = ''; };
+$('srcVid').ondragover = (e) => { e.preventDefault(); $('srcVid').classList.add('over'); };
+$('srcVid').ondragleave = () => $('srcVid').classList.remove('over');
+$('srcVid').ondrop = (e) => { e.preventDefault(); $('srcVid').classList.remove('over'); rsAddFiles(e.dataTransfer.files); };
+async function rsUpload(it) {
+  const r = await fetch('/api/shorts/restyle/source', { method: 'POST', headers: { 'x-filename': encodeURIComponent(it.file.name) }, body: it.file }), j = await r.json();
+  if (!r.ok) throw new Error(it.name + ': ' + (j.error || 'Upload failed'));
+  Object.assign(it, { sid: j.sid, thumb: j.thumb, duration: j.duration, msg: `${j.w}×${j.h}${j.audio ? '' : ' · no sound'}` });
+}
+
+// ----- analyse: fetch, measure, propose -----
+const rsPoll = async (id, onTick) => { for (;;) { const r = await fetch('/api/shorts/' + id), j = await r.json(); if (!r.ok) throw new Error(j.error || 'Lost the job'); if (j.status !== 'running') return j; onTick && onTick(j); await new Promise((ok) => setTimeout(ok, 1500)); } };
+$('rsAnalyse').onclick = async () => {
+  $('rsErr').textContent = '';
+  const ok = RS.items.filter((x) => x.status === 'ok');
+  if (RS.items.some((x) => x.status === 'checking')) return ($('rsErr').textContent = 'Wait for the videos to finish checking.');
+  if (RS.items.some((x) => x.status === 'bad')) return ($('rsErr').textContent = 'Remove the videos marked with a problem first (or upload them as files).');
+  if (!ok.length) return ($('rsErr').textContent = 'Add at least one video.');
+  $('rsAnalyse').disabled = true; showProg('Getting and measuring the videos…', 3);
+  try {
+    for (const it of ok) if (it.file && !it.sid) { showProg('Uploading ' + it.name + '…', 3); await rsUpload(it); }
+    rsList();
+    const r = await fetch('/api/shorts/restyle/analyse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: ok.map((x) => (x.sid ? { sid: x.sid, name: x.name } : { link: x.link, name: x.name })), look: RS.look, mode: document.querySelector('input[name=rsMode]:checked').value }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed');
+    RS.job = j.id; location.hash = j.id;
+    const done = await rsPoll(j.id, (k) => showProg(k.step + '…', k.pct || 5));
+    $('progPanel').classList.add('hidden');
+    if (done.status === 'failed') throw new Error(done.error || 'Could not read the videos.');
+    rsShowPlan(done);
+  } catch (e) { $('rsErr').textContent = e.message; $('progPanel').classList.add('hidden'); } finally { $('rsAnalyse').disabled = false; }
+};
+function rsShowPlan(j) {
+  RS.job = j.id; RS.plan = j.rs.plan; RS.clips = j.rs.clips;
+  rsSet('rsTl', true); rsSet('rsOut', false); rsTimeline();
+}
+function rsTimeline() {
+  const P = RS.plan, bad = RS.clips.filter((c) => c.error);
+  const joinTxt = (it) => (it.join ? `${it.join.type} ${it.join.duration}s · ${esc(it.join.note || '')}${it.join.similarity != null ? ` (${it.join.similarity}% alike)` : ''}` : 'start');
+  $('rsTlList').innerHTML = P.items.map((it, i) => { const c = RS.clips.find((k) => k.id === it.id);
+    return `<div class="rs-row ${it.include ? '' : 'off'}" data-i="${i}"><label class="rs-on"><input type="checkbox" data-inc ${it.include ? 'checked' : ''} aria-label="Include"></label>
+    <div class="rs-th" style="background-image:url('${esc(c.thumb || '')}')"><span>${i + 1}</span></div>
+    <div class="rs-t"><b>${esc(it.name)}</b><span class="meta">${fmt(c.duration)} · ${c.w}×${c.h}${c.audio ? '' : ' · no sound'}${c.black ? ` · ${c.black}s black` : ''}${c.frozen ? ` · ${c.frozen}s frozen` : ''}${c.peak != null && c.peak >= -0.5 ? ' · loud peaks' : ''}</span>
+      <span class="rs-trim">Use <input type="number" data-st min="0" max="${c.duration}" step="0.1" value="${it.start}"> → <input type="number" data-en min="0" max="${c.duration}" step="0.1" value="${it.end}"> s</span>
+      <span class="meta rs-join">${it.include ? 'Join: ' + joinTxt(it) : 'Left out'}</span>${(it.why || []).map((w) => `<span class="meta rs-why">${esc(w)}</span>`).join('')}</div>
+    <div class="rs-bt"><button type="button" class="btn" data-up ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn" data-dn ${i < P.items.length - 1 ? '' : 'disabled'}>↓</button></div></div>`; }).join('') +
+    bad.map((c) => `<div class="rs-row bad"><div class="rs-t"><b>${esc(c.name || c.link || 'Video')}</b><span class="rs-st bad">${esc(c.error)}</span></div></div>`).join('');
+  $('rsTlInfo').textContent = `${P.included} clip${P.included > 1 ? 's' : ''} · about ${fmt(P.seconds)} · order by ${P.order}`;
+  $('rsTlNote').textContent = P.mode === 'intelligent' ? 'Nothing with speech is cut: only black ends where the sound is also silent are trimmed. Switch a clip back on if you want it. Joins are recalculated from the final order when you generate.' : 'Your order and your lengths. Joins are chosen from the sound and pictures at each edge.';
+  rsCost();
+}
+$('rsTlList').addEventListener('input', (e) => { const r = e.target.closest('.rs-row'); if (!r) return; const it = RS.plan.items[+r.dataset.i];
+  if (e.target.matches('[data-inc]')) it.include = e.target.checked; else if (e.target.matches('[data-st]')) it.start = +e.target.value; else if (e.target.matches('[data-en]')) it.end = +e.target.value;
+  it.duration = +(it.end - it.start).toFixed(2); if (!e.target.matches('[data-st],[data-en]')) rsTimeline(); else rsCost(); });
+$('rsTlList').onclick = (e) => { const r = e.target.closest('.rs-row'); if (!r || !r.dataset.i) return; const i = +r.dataset.i, a = RS.plan.items;
+  if (e.target.closest('[data-up]') && i) [a[i - 1], a[i]] = [a[i], a[i - 1]]; else if (e.target.closest('[data-dn]') && i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; else return; rsTimeline(); };
+function rsCost() {
+  const n = RS.plan.items.filter((x) => x.include).length, m = $('rsMusic').value;
+  $('rsCost').innerHTML = `<div class="rs-h" style="margin-top:12px">Cost estimate</div><dl class="preflight"><dt>Getting the videos</dt><dd>$0.00 (downloaded by this server)</dd><dt>Transformation</dt><dd>$0.00 · Filter, ${n} clip${n > 1 ? 's' : ''}, no AI provider or model</dd><dt>Music</dt><dd>${m === 'off' ? 'none' : '$0.00 (made or stored on this server)'}</dd><dt>Rendering</dt><dd>$0.00 (this server's own processor)</dd><dt>Total estimate</dt><dd><b>$0.00</b> · the actual cost is recorded after the render (also $0.00 unless something changes)</dd></dl>`;
+}
+['rsMusic'].forEach((k) => $(k).addEventListener('change', () => RS.plan && rsCost()));
+
+// ----- generate -----
+$('rsGo').onclick = async () => {
+  $('rsErr').textContent = ''; $('rsGo').disabled = true; showProg('Starting…', 2);
+  try {
+    const r = await fetch(`/api/shorts/${RS.job}/restyle`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      look: RS.look, engine: 'local', mode: document.querySelector('input[name=rsMode]:checked').value, timeline: RS.plan.items.map((x) => ({ id: x.id, start: x.start, end: x.end, include: x.include })),
+      music: { style: $('rsMusic').value, id: rsMusicId }, level: $('rsLv').value / 100, keepOriginal: $('rsKeep').checked, origVolume: $('rsOv').value / 100, matchLevels: $('rsMatch').checked, duck: $('rsDuck').checked, finalGainDb: +$('rsFg').value }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed');
+    const done = await rsPoll(RS.job, (k) => showProg(k.step + '…', k.pct || 5));
+    $('progPanel').classList.add('hidden');
+    if (done.status === 'failed') { rsShowFail(done); return; }
+    rsShowResult(done); loadHist();
+  } catch (e) { $('rsErr').textContent = e.message; $('progPanel').classList.add('hidden'); } finally { $('rsGo').disabled = false; }
+};
+function rsShowFail(j) {
+  $('rsErr').textContent = j.error || 'The render failed.';
+  if (j.retryable) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.marginLeft = '10px'; b.textContent = 'Try again (same clips and settings)';
+    b.onclick = async () => { const r = await fetch('/api/shorts/' + j.id + '/retry', { method: 'POST' }); const k = await r.json().catch(() => ({})); if (!r.ok) return ($('rsErr').textContent = k.error || 'Retry failed'); $('rsErr').textContent = ''; showProg('Starting…', 2); const d = await rsPoll(j.id, (x) => showProg(x.step + '…', x.pct || 5)); $('progPanel').classList.add('hidden'); d.status === 'failed' ? rsShowFail(d) : rsShowResult(d); loadHist(); };
+    $('rsErr').append(b); }
+}
+const rsIc = (l) => `<svg class=ic aria-hidden=true><use href="#i-${l === 'pass' ? 'check' : l === 'fail' ? 'x' : 'alert'}"></use></svg>`;
+function rsShowResult(j) {
+  const R = j.restyle; rsSet('rsPanel', true); rsSet('rsOut', true);
+  $('rsVid').src = j.videoUrl + '?v=' + j.id; $('rsDl').href = j.videoUrl + '?dl=1';
+  const m = R.music, jn = (R.joins || []).map((x) => `${x.type} ${x.seconds}s`).join(', ');
+  $('rsDone').innerHTML = [
+    `<b>${esc(R.lookLabel)}</b> · ${esc(R.engineLabel)} · ${R.width}×${R.height} · ${fmt(j.length)} · ${R.timeline.length} clip${R.timeline.length > 1 ? 's' : ''} (${R.mode === 'intelligent' ? 'intelligent edit' : 'your order'})`,
+    esc(R.localDoes),
+    jn ? 'Joins: ' + esc(jn) : '',
+    R.keepOriginal ? `Original sound kept${R.origVolume !== 1 ? ' at ' + Math.round(R.origVolume * 100) + '% (you changed it)' : ' unchanged'}${R.matched && R.matched.length ? '; level-matched: ' + R.matched.map((x) => esc(x.name) + ' ' + (x.gainDb > 0 ? '+' : '') + x.gainDb + ' dB').join(', ') : ''}` : 'Original sound removed',
+    m ? `Music: ${esc(m.style)} · target ${Math.round(m.level * 100)}% of the original sound${m.ducking ? `, up to ${Math.round(m.gapLevel * 100)}% in quiet gaps (${m.gapSeconds}s of gaps)` : ', steady (no ducking)'}${m.continuous ? '; the source already has continuous sound/music, so much less was added' : ''}${m.silentSource ? '; the source had no usable sound, so the music is the only sound' : ''}${R.finalGainDb ? `; final ${R.finalGainDb > 0 ? '+' : ''}${R.finalGainDb} dB` : ''}<br>Licence: ${esc(m.licence.licence)}. Attribution: ${esc(m.licence.attribution)}.${(m.licence.credits || []).length ? ' Tracks: ' + m.licence.credits.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> by ${esc(c.by)} (${esc(c.licence)})`).join('; ') : ''}` : 'No background music',
+    `Cost: estimated $${R.costs.estimated.toFixed(2)}, actual $${R.costs.actual.toFixed(2)}. ${esc(R.costs.note)}`, `Rendered in ${R.renderSeconds}s. Saved to History.`,
+    ...(R.notes || []).map(esc)].filter(Boolean).join('<br>');
+  $('rsQc').innerHTML = R.qc.checks.map((c) => `<div class="rs-qc ${c.level}">${rsIc(c.level)} <b>${esc(c.label)}</b> <span class="meta">${esc(c.detail)}</span></div>`).join('');
+  $('rsOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// a finished or ready restyle opened from History / the address bar
+window.rsHandle = async (j) => { if (!RS.info) await rsInit(); document.querySelector('[data-src=vid]').click(); cut = 'all'; applyCut(); if (j.status === 'failed') return rsShowFail(j); if (j.status === 'ready') { RS.look = (j.rs.plan && RS.look) || RS.look; return rsShowPlan(j); } if (j.status === 'done') { RS.job = j.id; rsShowResult(j); } };
+
+rsList();
 loadHist();
 if (/^#\w+$/.test(location.hash)) track(location.hash.slice(1));
 </script>

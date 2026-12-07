@@ -4,6 +4,16 @@ The version lives in `public/app.js` (`VERSION`). Each release raises the last n
 v1.0 is kept for the first public release.
 
 ## Unreleased (not yet versioned)
+- Poses: a tidier new-look card with Save to looks. Saved looks are kept on the influencer, shown on the Influencers
+  page, and can be reused for another pose pack without paying for the picture again.
+- Clipper is one flow: add videos (links or files) once, then choose Best moment (a Short from one video) or Keep
+  everything (join and restyle). Pictures stay their own source.
+- Clipper -> Link -> Restyle & compile (new, beside Make a Short): up to 8 links or files, reorder / remove, Keep my order or
+  Intelligent edit with a timeline to check first, the original sound kept as recorded, one background track that sits near 18% of
+  it, rises in gaps and ducks under sound, technical checks, saved to History. The picture is changed either by free local Filters
+  (named for what they do) or by paid AI restyling, which is switched off: no model has passed
+  yet (docs/restyle-qualification.md, scripts/bench-restyle.js); an AI style is never replaced by a filter.
+  Two new generated music moods: ambient and retro.
 - Design drift: storyboard pictures that show the print are now drawn after the first picture that shows it (discovery or
   test), and are given that picture plus the design spec as a reference to copy, instead of being drawn from words alone.
 - Final story and motion refinement: a flash-forward is only allowed when marked (`fb`) with a motivated way back (checks
