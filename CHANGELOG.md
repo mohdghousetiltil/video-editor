@@ -3,7 +3,12 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
-## Unreleased (not yet versioned)
+## 0.0.014628 (2026-12-09)
+- 2.5D has a second look, Map documentary: the same idea and sourced script become a 9:16 film on an engraved paper
+  map, with cut-outs, an ElevenLabs narrator and a soft theme made in code. No video model is used.
+- Spending: the monthly cap (30 by default) now resets on the 9th and the weekly video limit (10) on Wednesday at
+  12:00 am. Typing 0verride in the Monthly cap box allows up to 2 cr past the caps for 10 minutes. It replaces the
+  hidden five-tap reset.
 - Poses: a tidier new-look card with Save to looks. Saved looks are kept on the influencer, shown on the Influencers
   page, and can be reused for another pose pack without paying for the picture again.
 - Clipper is one flow: add videos (links or files) once, then choose Best moment (a Short from one video) or Keep

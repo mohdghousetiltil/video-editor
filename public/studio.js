@@ -271,7 +271,8 @@
       // A page can say where a button's confirmation goes (data-confirm-anchor on an ancestor, e.g. a card in a grid). A button in a
       // ⋯ menu never hosts it: the menu closes right after the click and would hide the confirmation inside it.
       const menu = lastBtn.closest('[role="menu"]');
-      const at = lastBtn.closest('[data-confirm-anchor]') || (menu && menu.parentElement) || lastBtn;
+      // a button inside an action row puts it under the whole row, never beside the button as one more column
+      const at = lastBtn.closest('[data-confirm-anchor]') || (menu && menu.parentElement) || lastBtn.closest('.cf-act') || lastBtn;
       at.insertAdjacentElement('afterend', el);
     }
     else (document.querySelector('.wrap') || document.body).append(el);

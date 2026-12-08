@@ -226,11 +226,11 @@ test("providers: OpenRouter unless a cheaper keyed route exists; fal and BytePlu
   } finally { process.env = save; }
 });
 
-test("settings: $10 default cap, old 'no cap' files get it, a chosen 0 stays", () => {
+test("settings: $30 default cap, old 'no cap' files get it, a chosen 0 stays", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "set-"));
-  assert.equal(createSettings(dir).get().monthlyCap, 10);
+  assert.equal(createSettings(dir).get().monthlyCap, 30);
   fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ monthlyCap: 0 }));
-  assert.equal(createSettings(dir).get().monthlyCap, 10);
+  assert.equal(createSettings(dir).get().monthlyCap, 30);
   const s = createSettings(dir);
   s.set({ monthlyCap: 0 });
   assert.equal(createSettings(dir).get().monthlyCap, 0);
@@ -448,18 +448,18 @@ test("video limits: daily and weekly, counted in the user's time zone, videos on
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spend-"));
   let lim = { dailyCap: 1.5, weeklyCap: 10, tz: "Australia/Sydney" }, pending = 0;
   const sp = createSpend({ DATA: dir, API: "x", getKey: () => "", getCap: () => 0, getLimits: () => lim, getPending: () => pending });
-  // Monday 23 Nov 2026, 14:00 in Sydney (UTC+11)
-  const now = Date.parse("2026-11-23T03:00:00Z");
-  assert.strictEqual(localDay(now, "Australia/Sydney"), "2026-11-23");
-  assert.strictEqual(weekStart(now, "Australia/Sydney"), "2026-11-23");
-  assert.strictEqual(weekStart(Date.parse("2026-11-29T12:00:00Z"), "Australia/Sydney"), "2026-11-23"); // 23:00 Sunday there: still last week
-  assert.strictEqual(weekStart(Date.parse("2026-11-29T13:30:00Z"), "Australia/Sydney"), "2026-11-30"); // 00:30 Monday there: a new week
+  // Wednesday 25 Nov 2026, 14:00 in Sydney (UTC+11)
+  const now = Date.parse("2026-11-25T03:00:00Z");
+  assert.strictEqual(localDay(now, "Australia/Sydney"), "2026-11-25");
+  assert.strictEqual(weekStart(now, "Australia/Sydney"), "2026-11-25");
+  assert.strictEqual(weekStart(Date.parse("2026-12-01T12:00:00Z"), "Australia/Sydney"), "2026-11-25"); // 23:00 Tuesday there: still last week
+  assert.strictEqual(weekStart(Date.parse("2026-12-01T13:30:00Z"), "Australia/Sydney"), "2026-12-02"); // 00:30 Wednesday there: a new week
   fs.writeFileSync(path.join(dir, "spend-2026-11.json"), JSON.stringify([
-    { t: Date.parse("2026-11-23T01:00:00Z"), feature: "Story", cost: 0.9, id: "gen-vid-a", kind: "video" },       // today
-    { t: Date.parse("2026-11-22T13:30:00Z"), feature: "Single clips", cost: 0.3, id: "gen-vid-b" },              // 00:30 Monday in Sydney: today (an older row without kind)
-    { t: Date.parse("2026-11-22T10:00:00Z"), feature: "UGC", cost: 2, id: "gen-vid-c", kind: "video" },          // Sunday in Sydney: last week
-    { t: Date.parse("2026-11-23T01:00:00Z"), feature: "Story", cost: 5 },                                         // pictures / text: not video
-    { t: Date.parse("2026-11-23T01:00:00Z"), feature: "Shorts", cost: 4, id: "short-x" },                        // a Short: not video generation
+    { t: Date.parse("2026-11-25T01:00:00Z"), feature: "Story", cost: 0.9, id: "gen-vid-a", kind: "video" },       // today
+    { t: Date.parse("2026-11-24T13:30:00Z"), feature: "Single clips", cost: 0.3, id: "gen-vid-b" },              // 00:30 Wednesday in Sydney: today (an older row without kind)
+    { t: Date.parse("2026-11-24T10:00:00Z"), feature: "UGC", cost: 2, id: "gen-vid-c", kind: "video" },          // Tuesday in Sydney: last week
+    { t: Date.parse("2026-11-25T01:00:00Z"), feature: "Story", cost: 5 },                                         // pictures / text: not video
+    { t: Date.parse("2026-11-25T01:00:00Z"), feature: "Shorts", cost: 4, id: "short-x" },                        // a Short: not video generation
   ]));
   const u = sp.limits(now);
   assert.strictEqual(u.today, 1.2); assert.strictEqual(u.week, 1.2);
@@ -469,7 +469,7 @@ test("video limits: daily and weekly, counted in the user's time zone, videos on
   assert.match(sp.videoBlock(0.15, 0.2, now), /Daily/);                                    // a video being submitted right now counts too
   assert.match(sp.videoBlock(2, 0, now), /more than the whole daily video limit/);
   lim = { dailyCap: 0, weeklyCap: 1.3, tz: "Australia/Sydney" };                          // weekly only
-  assert.match(sp.videoBlock(0.2, 0, now), /Weekly video limit reached.*resets on Monday \(Sydney time\)/);
+  assert.match(sp.videoBlock(0.2, 0, now), /Weekly video limit reached.*resets on Wednesday \(Sydney time\)/);
   lim = { dailyCap: 0, weeklyCap: 0, tz: "Australia/Sydney" };                            // 0 = no limit
   assert.strictEqual(sp.videoBlock(50, 0, now), null);
 });
@@ -544,17 +544,28 @@ test("start pictures that are not JPEG or PNG are converted before they reach a 
   assert.match(src, /mustTalk/); assert.match(src, /generate_audio = true/);
 });
 
-test("system reboot: the monthly cap counts again from the reboot, the real total is kept", async () => {
+test("cap override: $2 past the caps for 10 minutes, and no stacking", async () => {
   const os = require("os"), fs = require("fs"), path = require("path"), { createSpend } = require("../lib/spend");
   const DATA = fs.mkdtempSync(path.join(os.tmpdir(), "spend-"));
   const sp = createSpend({ DATA, API: "", getKey: () => "", getCap: () => 1 });
   sp.log("Test", 1.5, "m");
   assert.match(await sp.capBlock(), /cap reached/);
-  await sp.reboot();
-  assert.equal(await sp.capBlock(), null, "allowed again right after the reboot");
-  assert.ok((await sp.monthTotal()) >= 1.5, "the real total is untouched");
-  sp.log("Test", 1.2, "m");
-  assert.match(await sp.capBlock(), /cap reached/, "the cap applies again to what is spent after the reboot");
+  await new Promise((r) => setTimeout(r, 5));
+  const at = Date.now(), o = sp.startOverride(at);
+  assert.equal(await sp.capBlock(), null);
+  assert.equal(sp.startOverride(at + 1000).until, o.until);
+  assert.equal(sp.override(at + 10 * 60000), null);
+  sp.log("Test", 2, "m");
+  assert.match(await sp.capBlock(), /cap reached/);
+});
+
+test("cap periods: the month starts on the 9th, the week on Wednesday", () => {
+  const { periodStart, weekStart } = require("../lib/spend"), tz = "Australia/Sydney";
+  assert.equal(periodStart(Date.parse("2026-12-08T12:00:00Z"), tz), "2026-11-09"); // 11 pm on the 8th there
+  assert.equal(periodStart(Date.parse("2026-12-08T13:30:00Z"), tz), "2026-12-09");
+  assert.equal(periodStart(Date.parse("2027-01-03T00:00:00Z"), tz), "2026-12-09");
+  assert.equal(weekStart(Date.parse("2026-12-08T12:00:00Z"), tz), "2026-12-02");
+  assert.equal(weekStart(Date.parse("2026-12-08T13:30:00Z"), tz), "2026-12-09");
 });
 
 test("face swap: consent is required, engines are priced, jobs are ordinary fal jobs", async () => {
@@ -716,7 +727,7 @@ test("guest mode: signed roles, separate spaces, owner-only routes and the guest
   assert.deepEqual(made, ["owner", "guest"]);
   const src = require("fs").readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.ok(src.includes('req.headers["x-vd0-role"] === "guest"') && src.includes('String(req.headers["x-proxy-key"] || "").trim() === PROXY_KEY && req.headers["x-vd0-role"]'), "behind Cloudflare the role is only believed with the proxy key");
-  assert.ok(src.includes("(settings\\/test|system\\/reboot|spend)"), "Settings changes, the reset and the spend dashboard are owner-only");
+  assert.ok(src.includes("(settings\\/test|system\\/override|spend)"), "Settings changes, the reset and the spend dashboard are owner-only");
   assert.ok(src.includes("guestBlock(est) || spend.videoBlock"), "a guest's video estimate is checked against the guest cap");
   const mw = require("fs").readFileSync(path.join(__dirname, "..", "functions", "_middleware.js"), "utf8");
   assert.ok(mw.includes('h.set("x-vd0-role", role)'), "the Cloudflare gate always overwrites the role header");

@@ -10,7 +10,7 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   // the draft is also kept in this browser, so a reload before any scene exists loses nothing paid for
   const keep = () => { store.set('storyExplainer', JSON.stringify(state())); page.save(); };
-  const blank = () => ({ opts: { seconds: 65, shotsPerClip: 2, captions: 'phrase', height: 1920, fps: 30, research: true, sound: 'quiet', direction: 'balanced' }, idea: '', draft: null, scriptOk: false, plan: null, data: [], approved: false, frames: {} });
+  const blank = () => ({ opts: { seconds: 65, shotsPerClip: 2, captions: 'phrase', height: 1920, fps: 30, research: true, sound: 'quiet', direction: 'balanced', look: 'clips', mapVoice: 'george' }, idea: '', draft: null, scriptOk: false, plan: null, data: [], approved: false, frames: {}, map: null });
   // 2.5D has its own page under the Story tab (/story?format=2.5d): the same page file, with its own draft and stories
   const PAGE = new URLSearchParams(location.search).get('format') === '2.5d';
   let X = blank(), page = null, info = null, busy = false;
@@ -68,11 +68,13 @@
   function draw() {
     const box = $('xp'); if (!box) return;
     const o = X.opts, voices = [...$('ttsVoice').options].map((v) => v.value);
-    box.innerHTML = `
+    const map = isMap();
+    box.innerHTML = `${looksHTML()}
       <div class="xp-idea"><label><small>Idea · type your own or tap the dice</small><textarea id="xpIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${icon('dice')}</button></div>
       <div class="quick">
-        <label>Seconds<input id="xpSecs" type="number" min="20" max="120" value="${o.seconds}"></label>
-        <label>Narrator<select id="xpVoice">${voices.map((v) => `<option ${v === $('ttsVoice').value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label>Seconds<input id="xpSecs" type="number" min="20" max="${map ? 90 : 120}" value="${o.seconds}"></label>
+        ${map ? `<label>Narrator<select id="xpMapVoice">${(mapInfo?.voices || ['george']).map((v) => `<option value="${v}">${cap1(v)}</option>`).join('')}</select></label>` : ''}
+        <label class="xp-clipsonly">Narrator<select id="xpVoice">${voices.map((v) => `<option ${v === $('ttsVoice').value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
         <label>Shots per clip<select id="xpCut"><option value="2">2 shots</option><option value="1">1 shot</option><option value="3">3 shots</option></select></label>
         <label>Visual direction<select id="xpDir">${Object.entries(info?.directions || { balanced: 'Balanced' }).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
         <label>Sound<select id="xpSound">${Object.entries(info?.sounds || { quiet: 'Quiet' }).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
@@ -85,6 +87,8 @@
       <div id="xpMsg" class="meta" role="status"></div>
       <div id="xpScript"></div><div id="xpPlan"></div><div id="xpGfx"></div>`;
     $('xpCut').value = String(o.shotsPerClip); $('xpSound').value = o.sound; $('xpDir').value = o.direction; $('xpCaps').value = o.captions; $('xpSize').value = String(o.height); $('xpFps').value = String(o.fps);
+    wireLooks(box);
+    if ($('xpMapVoice')) { $('xpMapVoice').value = o.mapVoice || 'george'; $('xpMapVoice').onchange = (e) => { o.mapVoice = e.target.value; keep(); drawMap(); }; }
     if (qLabel) { qLabel.hidden = true; $('xpQ').append(qLabel); } // the original Quality select stays (the page reads it) but one list below sets it and the export size
     {
       const names = { auto: 'Auto (Recommended)', budget: 'Budget', talk: 'Low cost talking', balanced: 'Balanced', best: 'Best', custom: 'The look’s own models' };
@@ -100,12 +104,12 @@
     $('xpDice').onclick = async (e) => {
       const b = e.currentTarget; if (b.disabled) return;
       try {
-        if (!ideas.length) { b.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown }); ideas = j.ideas; note(''); }
+        if (!ideas.length) { b.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown, look: o.look }); ideas = j.ideas; note(''); }
         const t = ideas.shift(); shown = [...shown, t].slice(-12); put(t);
       } catch (err) { note(err.message, true); } finally { b.disabled = false; }
     };
     const bind = (id, key, read) => { $(id).onchange = (e) => { o[key] = read(e.target); keep(); }; };
-    bind('xpSecs', 'seconds', (t) => Math.max(20, Math.min(120, +t.value || 65)));
+    bind('xpSecs', 'seconds', (t) => Math.max(20, Math.min(isMap() ? 90 : 120, +t.value || 65)));
     bind('xpCut', 'shotsPerClip', (t) => +t.value); bind('xpSound', 'sound', (t) => t.value); bind('xpDir', 'direction', (t) => t.value); bind('xpCaps', 'captions', (t) => t.value); bind('xpSize', 'height', (t) => +t.value); bind('xpFps', 'fps', (t) => +t.value);
     $('xpVoice').onchange = (e) => { $('ttsVoice').value = e.target.value; $('ttsVoice').dispatchEvent(new Event('change')); };
     $('xpWrite').onclick = (e) => during(e.currentTarget, 'Writing…', write);
@@ -118,6 +122,72 @@
     const j = await api('/script', { idea, ...X.opts, research: true }); // the web search always finds the sources; the user can still tick a claim as checked
     X = { ...blank(), opts: { ...X.opts, sound: j.sound || X.opts.sound }, idea, draft: j };
     keep(); draw();
+  }
+
+  // ---------------- the Map documentary look: same idea and sourced script, then one map film, no video models ----------------
+  const isMap = () => X.opts.look === 'map';
+  const mapApi = async (path, body) => {
+    const r = await fetch('/api/mapdoc' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'Request failed (' + r.status + ')'), { status: r.status });
+    if (body) window.dispatchEvent(new Event('spend-changed'));
+    return j;
+  };
+  const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  let mapInfo = null, mapTimer = null, mapState = null; // what the server says about the film being drawn
+  // each look shows a small drawing of the film it makes
+  const ART = {
+    clips: '<rect width="160" height="90" fill="#141a3a"/><circle cx="118" cy="26" r="13" fill="#ffd9a0"/><path d="M0 62 34 34 62 58 92 30 128 60 160 42V90H0Z" fill="#33407a"/><path d="M0 74 30 60 70 76 112 58 160 72V90H0Z" fill="#202a57"/><circle cx="52" cy="52" r="8" fill="#05070f"/><path d="M40 90c0-20 4-29 12-29s12 9 12 29Z" fill="#05070f"/>',
+    map: '<rect width="160" height="90" fill="#efebe3"/><path d="M0 0H62L70 14 58 24 66 38 54 52 36 50 24 66 0 62ZM96 0h64v90H104l-6-18 12-10-14-14 6-20-12-14Z" fill="#f7f4ec" stroke="#1d1c20" stroke-width="2"/><path d="M36 30C62 66 96 66 124 36" fill="none" stroke="#1d1c20" stroke-width="2.5" stroke-dasharray="6 4"/><path d="m116 36 10-3-1 11" fill="none" stroke="#1d1c20" stroke-width="2.5"/><circle cx="36" cy="30" r="4" fill="#1d1c20"/><circle cx="124" cy="36" r="8" fill="#edbd2e" stroke="#1d1c20" stroke-width="2"/><rect x="8" y="70" width="52" height="13" fill="#edbd2e" transform="rotate(-3 34 76)"/><path d="M14 77h40" stroke="#1d1c20" stroke-width="3"/>',
+  };
+  const looksHTML = () => `<div class="xp-looks" role="radiogroup" aria-label="Look">${[['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary']].map(([k, name, sub]) =>
+    `<button type="button" role="radio" aria-checked="${(X.opts.look || 'clips') === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div>`;
+  function wireLooks(box) {
+    box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
+      if (busy || (X.opts.look || 'clips') === b.dataset.look) return;
+      X.opts.look = b.dataset.look; ideas = []; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); keep(); draw();
+    });
+    document.body.classList.toggle('fmt-map', isMap());
+  }
+  async function planMap() {
+    const j = await mapApi('/plan', { title: X.draft.title, script: $('xpText').value });
+    X.scriptOk = true; X.map = { plan: j.plan, cost: j.cost, id: null };
+    keep(); drawScript(); drawPlan();
+    $('xpPlan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function drawMap() {
+    const box = $('xpPlan'), m = X.map; if (!box) return;
+    clearTimeout(mapTimer);
+    if (!m) { box.innerHTML = ''; return; }
+    const making = m.id && mapState?.status !== 'done' && mapState?.status !== 'failed';
+    const done = m.id && mapState?.status === 'done';
+    const cannot = mapInfo && !mapInfo.available;
+    box.innerHTML = `<div class="inline-confirm xp-confirm" role="group" aria-label="Map film"><h3>${esc(m.plan.title)}</h3>
+      ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${S.money(m.cost, 2)}</b></div>`}
+      ${done ? `<video class="xp-film" src="/api/mapdoc/${m.id}/final.mp4" poster="/api/mapdoc/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
+      ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
+      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>Soft strings and piano</dd></dl>`}
+      ${mapState?.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
+      ${cannot ? `<p class="err">${icon('alert')} This server cannot draw map films yet (Python is missing).</p>` : ''}
+      <div class="cf-act">${done ? `<a class="btn primary" href="/api/mapdoc/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/mapdoc/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
+        : making ? '' : `<button type="button" class="btn primary" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
+      ${done ? '<p class="meta">Coastlines are simplified. Check every name, date and place before you publish.</p>' : ''}</div>
+      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+    if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
+      const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george' });
+      m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
+    });
+    if (making) mapTimer = setTimeout(pollMap, 2500);
+  }
+  async function pollMap() {
+    const m = X.map; if (!m?.id || !isMap()) return;
+    try { mapState = await mapApi('/' + m.id); } catch (e) {
+      if (e.status === 404) mapState = { status: 'failed', error: e.message };
+      else { mapTimer = setTimeout(pollMap, 5000); return; } // a dropped connection: ask again
+    }
+    if (mapState.status === 'failed') { m.id = null; keep(); }
+    if (mapState.status === 'done') window.dispatchEvent(new Event('spend-changed'));
+    drawMap();
   }
 
   // ---------------- 4-5: review the script and its sources, then approve ----------------
@@ -134,14 +204,15 @@
         <div class="xp-row">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open source</a>` : `<input data-url="${i}" placeholder="paste the page you checked (https://…)" aria-label="Source URL">`}
         <label class="lockrow"><input type="checkbox" data-ok="${i}" ${s.status === 'verified' ? 'checked' : ''}> I checked this</label></div></div>`).join('')}
       </details>
-      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : 'Approve'}</button></div></div>`;
+      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : isMap() ? 'Approve and plan the map' : 'Approve'}</button></div></div>`;
     const count = () => { const n = wordsOf($('xpText').value), s = X.opts.seconds; $('xpCount').textContent = `${n} words · aim ${Math.round(s * 2.3)}–${Math.round(s * 2.62)}`; };
     count();
-    $('xpText').oninput = () => { d.script = $('xpText').value; if (X.scriptOk) { X.scriptOk = false; X.plan = null; X.approved = false; drawPlan(); } count(); };
+    $('xpText').oninput = () => { d.script = $('xpText').value; if (X.scriptOk) { X.scriptOk = false; X.plan = null; X.map = null; X.approved = false; drawPlan(); } count(); };
     $('xpText').onchange = () => keep();
     box.querySelectorAll('[data-url]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.url]; if (/^https?:\/\//.test(el.value.trim())) { s.url = el.value.trim(); keep(); drawScript(); } else if (el.value) note('A source URL starts with http:// or https://', true); });
     box.querySelectorAll('[data-ok]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.ok]; s.status = el.checked ? 'verified' : (s.url && d.researched ? 'found' : 'needs-checking'); keep(); drawScript(); });
     $('xpApprove').onclick = (e) => during(e.currentTarget, 'Planning…', async () => {
+      if (isMap()) return planMap();
       const j = await api('/plan', { title: d.title, category: d.category, script: $('xpText').value, tts_model: $('ttsModel').value, ...X.opts });
       X.scriptOk = true; X.plan = j.plan; X.scenes = j.scenes; X.data = j.data; X.approved = false; X.frames = {};
       try { const g = await api('/suggest', { plan: X.plan, sound: X.opts.sound }); if (g.added) X.plan = g.plan; } catch {} // graphics are filled in automatically (free)
@@ -220,6 +291,7 @@
   }
   function drawPlan() {
     const box = $('xpPlan'), p = X.plan; if (!box) return;
+    if (isMap()) { if ($('xpGfx')) $('xpGfx').innerHTML = ''; return drawMap(); }
     if (!p) { box.innerHTML = ''; drawGraphics(); return; }
     const missing = entries().filter(([, x]) => !x.reference);
     const framings = info?.framings || {}, moves = info?.moves || [];
@@ -407,7 +479,7 @@
     try { const s = await api('/report', undefined, 'GET'); el.querySelector('[data-learn]').textContent = s.shots ? `Intelligence, this format only: ${s.shots} clips recorded, ${s.rated} rated by you, ${s.remakes} remakes, $${s.cost.toFixed(2)} in video.` : ''; } catch {}
   }
 
-  const state = () => (X.draft ? { opts: X.opts, idea: X.idea, draft: X.draft, scriptOk: X.scriptOk, plan: X.plan, data: X.data, approved: X.approved, frames: X.frames } : null);
+  const state = () => (X.draft ? { opts: X.opts, idea: X.idea, draft: X.draft, scriptOk: X.scriptOk, plan: X.plan, data: X.data, approved: X.approved, frames: X.frames, map: X.map } : null);
   function load(saved) { if (!PAGE) return; X = saved ? { ...blank(), ...saved, opts: { ...blank().opts, ...saved.opts } } : { ...blank(), opts: X.opts }; draw(); }
   const reset = () => { if (PAGE) store.set('storyExplainer', ''); }; // "Start a new story"
   // a standard plan replaces whatever this format had loaded
@@ -420,6 +492,7 @@
     $('ttsModel').addEventListener('change', draw);
     draw();
     api('', undefined, 'GET').then((j) => { info = j; draw(); }).catch((e) => note(e.message, true));
+    mapApi('').then((j) => { mapInfo = j; draw(); if (X.map?.id) pollMap(); }).catch(() => {});
   }
   window.explainer = { page: PAGE, init, active, selected: () => PAGE, frame, frameCost, generateBody, stitchBody, showResult, state, load, applied, reset };
 })();

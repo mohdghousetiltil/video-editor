@@ -70,6 +70,10 @@
     <p class="meta" id="note"></p>
   </div>
   <div class="panel">
+    <h2>What to improve</h2>
+    <div id="health"><p class="meta">Nothing recorded yet.</p></div>
+  </div>
+  <div class="panel">
     <h2>AI judge (optional, paid)</h2>
     <p class="meta">Checks unrated shots and says what went wrong. Paid, and it asks first.</p>
     <label class="toggle"><input type="checkbox" data-sw="intelAiJudge" data-off> Allow the AI judge</label>
@@ -270,6 +274,18 @@ async function library() {
   const { items } = await get('/api/intel/successes?q=' + encodeURIComponent($('q').value));
   $('library').innerHTML = items.length ? `<div class="scroll">${table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(items.slice(0, 15)))}</div>` : none($('q').value ? 'Nothing matches.' : 'No shot has been judged successful yet.');
 }
+// how AI calls and test runs went (kept in the database), and what that says to fix
+async function paintHealth() {
+  let h; try { h = await (await fetch('/api/intel/health')).json(); } catch { return; }
+  if (!h || !h.calls || (!h.calls.length && !h.tests)) return;
+  const safe = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const line = (v) => '<p class="meta">' + safe(v) + '</p>';
+  $('health').innerHTML = (h.improve.length ? h.improve.map((x) => '<p>' + safe(x) + '</p>').join('') : '<p>Nothing stands out yet.</p>') +
+    h.calls.map((c) => line(c.task + ' · ' + c.model + ' · ' + c.calls + ' calls · ' + c.success + '% answered' + (c.ms != null ? ' · ' + (c.ms / 1000).toFixed(1) + 's' : ''))).join('') +
+    (h.tests ? line('Last test run: ' + h.tests.passed + ' passed, ' + h.tests.failed + ' failed') : '') + line('Saved in ' + (h.from === 'database' ? 'the database' : 'this computer') + '.');
+}
+paintHealth();
+
 async function load() {
   try {
     const [s, l, e, set] = await Promise.all([get('/api/intel/summary'), get('/api/intel/lessons'), get('/api/intel/experiences?limit=25'), get('/api/settings')]);

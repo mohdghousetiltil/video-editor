@@ -239,6 +239,7 @@ history.put = renderSlot.capture("history.put", history.put); // same for Histor
 // the Intelligence records too (for example the local database as the main one and Railway as the mirror)
 const intelDb = ROLE === "web" ? [["primary", process.env.DATABASE_URL], ["mirror", process.env.DATABASE_URL_MIRROR]].filter(([, u]) => u)
   .map(([name, u]) => ({ name, db: connectDb(u, { name: "video-studio-intelligence", max: 2 }) })) : [];
+require("./lib/outcomes").init({ dir: DATA, database: intelDb[0]?.db || null }); // how every AI call went
 const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb.length ? intelDb : null, space: who, settings: () => settings.get() }));
 // what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
 // render worker it is replayed by the web service. Recording never makes a job fail.
@@ -527,6 +528,7 @@ ctx.intel = intel;
 ctx.intelStill = intelStill;
 const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
+const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
@@ -651,7 +653,7 @@ async function handleRequest(req, res) {
     // owner-only: Settings, the system reset and the spend dashboard (a guest is shown the sign-in instead)
     if (space.isGuest()) {
       if (req.method === "GET" && /^\/settings(\.html)?$/.test(url.pathname)) { res.writeHead(302, { Location: "/login?next=%2Fsettings", "Cache-Control": "no-store" }); return res.end(); }
-      if ((url.pathname === "/api/settings" && req.method !== "GET") || /^\/api\/(settings\/test|system\/reboot|spend)$/.test(url.pathname))
+      if ((url.pathname === "/api/settings" && req.method !== "GET") || /^\/api\/(settings\/test|system\/override|spend)$/.test(url.pathname))
         return send(res, 403, { error: "Only the owner can do this. Sign in with the password.", guest: true });
     }
     if (!UNLOCKED && url.pathname.startsWith("/api/")) return send(res, 503, { error: "This server is public (PUBLIC_URL is set) but PROXY_KEY isn't, so the API is locked to protect your credit. Set PROXY_KEY on the server and in Cloudflare." });
@@ -668,6 +670,7 @@ async function handleRequest(req, res) {
     if (await swapRoutes(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
+    if (await mapdocRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;

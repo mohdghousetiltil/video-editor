@@ -1,6 +1,8 @@
 # Backend image for Railway: Node + ffmpeg (stitching, Shorts editing, captions) + yt-dlp (Shorts from links).
 FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
+# Map documentary frames are drawn in Python (assets/mapdoc)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-numpy python3-opencv python3-pil && rm -rf /var/lib/apt/lists/*
 # yt-dlp standalone build; rebuild the image now and then to pick up site fixes
 ADD https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux /usr/local/bin/yt-dlp
 RUN chmod +x /usr/local/bin/yt-dlp

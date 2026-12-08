@@ -7,6 +7,9 @@
 > ✅ built (137) · 🟡 partly (60) · ⬜ not started (101). Counts leave out the rules in sections 1 and 17.
 > "Built" means the code exists, not that its results are proven on real videos.
 >
+> 0.0.014628 (2026-12-09): Map documentary as a 2.5D look, caps that reset on the 9th and on Wednesday with a short
+> override, and OpenRouter first for text and vision with Gemini as backup.
+>
 > 0.0.014627 (2026-12-08): colour grading and shot matching in Clipper, motion presets everywhere, the new Clipper timeline,
 > and Gemini first for text and vision.
 >

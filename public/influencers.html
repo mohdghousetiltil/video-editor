@@ -882,12 +882,15 @@ function openAnim(p){ $('animMore').open=false; if(animP?.id!==p.id){ $('animPla
   $('animFrame').innerHTML='<option value="">Original picture</option>'+(p.refs||[]).map((r,i)=>`<option value="ref:${r.id}">Your photo ${i+1}: ${r.role.replace(/_/g,' ')}</option>`).join('')
     +VIEWS.filter(([v])=>p.views?.[v]&&p.approval?.[v]==='approved').map(([v,l])=>`<option value="view:${v}">Approved view: ${l}</option>`).join('');
   fillModels(); $('animTitle').textContent='Animate '+p.name; $('animStage').innerHTML=''; $('animGo').disabled=false; fillAnim(); $('animDlg').showModal(); }
-$('animDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')){ clearInterval(animT); $('animDlg').close(); } });
+$('animDlg').addEventListener('click',e=>{ if(e.target.closest('[data-x]')){ clearInterval(animT); $('animDlg').querySelector('.inline-confirm')?._cancel(); $('animDlg').close(); } });
+// closing the card also drops a confirmation that is still waiting
+$('animDlg').addEventListener('close',()=>$('animDlg').querySelector('.inline-confirm')?._cancel());
 $('animGo').onclick=async()=>{
   const x=MM[$('animModel').value], c=S.costLine(x,{res:$('animRes').value,dur:$('animDur').value,audio:speaks()});
-  $('animDlg').close();
+  // the card stays open: the confirmation shows inside it, in place of the Animate button
+  $('animGo').hidden=true;
   const ok=await S.confirmSpend({title:'Animate '+animP.name+'?',total:c.total,rows:[['Model',x.name],['Length',$('animDur').value+' s'],['Resolution',$('animRes').value],['Starts from',$('animFrame').selectedOptions[0].text],['Movement',planLines()?'your plan':$('anBeh').selectedOptions[0].text]]});
-  $('animDlg').showModal(); if(!ok) return;
+  $('animGo').hidden=false; if(!ok||!$('animDlg').open) return;
   $('animGo').disabled=true; $('animStage').innerHTML=S.stageHTML({stage:'queued',msg:'Submitting…'});
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,model:$('animModel').value,

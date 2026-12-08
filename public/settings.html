@@ -101,11 +101,11 @@
   <div class="panel">
     <h2>Spending</h2>
     <div class="grid">
-      <label>Monthly cap in $ ($10 by default, 0 = no cap)<input id="monthlyCap" type="number" min="0" step="1" inputmode="decimal"></label>
-      <div><div class="meta" id="spendNow">This month: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
+      <label>Monthly cap in $ (30 by default, 0 = no cap; resets on the 9th)<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div><div class="meta" id="spendNow">Since the 9th: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
       <label>Daily video limit in $ (1.50 by default, 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Guests' daily limit in $, all guests together (1 by default, 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Weekly video limit in $ (10 by default, 0 = none)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
+      <label>Weekly video limit in $ (10 by default, 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
       <div class="meta" id="videoNote"></div>
       <label>Skip the cost confirmation below<select id="confirmUnder"><option value="0">Never: always ask</option><option value="0.1">$0.10</option><option value="0.25">$0.25</option><option value="0.5">$0.50</option></select></label>
@@ -157,32 +157,12 @@ function paint() {
   for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
-  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once this month reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
+  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once spending since the 9th reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
   $('confirmUnder').value = String(S.confirmUnder || 0);
   document.querySelectorAll('[data-qc]').forEach((el) => { el.checked = !!S[el.dataset.qc]; });
 }
 document.querySelectorAll('[data-qc]').forEach((el) => el.addEventListener('change', () => save({ [el.dataset.qc]: el.checked })));
 let savedT;
-// Hidden: five quick taps in a row on the Monthly cap box title = "system reboot": the monthly cap counts again from zero.
-(function () {
-  let n = 0, t = 0;
-  const lab = document.querySelector('label:has(#monthlyCap)');
-  if (!lab) return;
-  lab.addEventListener('click', (e) => {
-    if (e.target.id === 'monthlyCap') return;
-    n = e.timeStamp - t > 900 ? 1 : n + 1; t = e.timeStamp;
-    if (n < 5) return;
-    n = 0;
-    fetch('/api/system/reboot', { method: 'POST' }).then(() => {
-      try { navigator.vibrate && navigator.vibrate(60); } catch {}
-      const d = document.createElement('div');
-      d.textContent = 'SYSTEM REBOOT';
-      d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:2147483000;background:rgba(5,8,20,.85);color:#00e5ff;font:700 22px/1.4 var(--font-hud,Orbitron,sans-serif);letter-spacing:.2em;text-shadow:0 0 12px #00e5ff,0 0 28px #ff2e93;pointer-events:none';
-      document.documentElement.appendChild(d);
-      setTimeout(() => location.reload(), 1500);
-    });
-  });
-})();
 async function save(patch) {
   const r = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
   const j = await r.json();
@@ -201,8 +181,7 @@ fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
   if (S) $('voice').value = S.voice;
 }).catch(() => {});
 fetch('/api/spend').then((r) => r.json()).then((j) => {
-  const m = j.openrouter && j.openrouter.month != null ? j.openrouter.month : j.local.total;
-  $('spendNow').textContent = 'This month so far: $' + m.toFixed(2);
+  $('spendNow').textContent = 'Since the 9th: $' + (j.capUsed || 0).toFixed(2) + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
   const L = j.limits; if (L) $('videoNote').textContent = 'Video today: $' + (L.today + L.pending).toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '') + ' · this week: $' + (L.week + L.pending).toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');
 }).catch(() => {});
 fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent = `Render queue: ${q.active} running, ${q.waiting} waiting (${q.slots} at a time).`; }).catch(() => {});
@@ -222,7 +201,19 @@ $('voiceTry').onclick = async () => {
   b.disabled = false;
 };
 for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'voice']) $(k).addEventListener('change', () => save({ [k]: $(k).value }));
-for (const k of ['monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
+$('monthlyCap').addEventListener('change', async () => {
+  const v = $('monthlyCap').value.trim();
+  if (v.toLowerCase() === '0verride') {
+    const r = await fetch('/api/system/override', { method: 'POST' });
+    const o = r.ok && (await r.json()).override;
+    $('monthlyCap').value = S.monthlyCap;
+    return o ? toast('Override on: $' + o.left.toFixed(2) + ' past the caps until ' + new Date(o.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) : toast('Could not start the override', 'err');
+  }
+  // anything that is not a number must never read as 0 (= no cap)
+  if (v === '' || !(Number(v) >= 0)) { $('monthlyCap').value = S.monthlyCap; return toast('Enter a number', 'err'); }
+  save({ monthlyCap: Number(v) });
+});
+for (const k of ['dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
 try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}

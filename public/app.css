@@ -881,3 +881,9 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
 .inline-confirm .cf-rows{padding:10px 0 2px;border-top:1px solid var(--line2)}
 .inline-confirm.xp-confirm .cf-act{grid-template-columns:1fr}
 .inline-confirm.xp-confirm h3 .xp-note,.inline-confirm.xp-confirm h3 button{margin-left:auto}
+
+/* a confirmation inside a pop-up card: full width under the buttons, title at the left, the price on one line */
+.inline-confirm h3{justify-content:flex-start}
+.inline-confirm .cf-hero .cf-total{white-space:nowrap}
+.spend-dlg .inline-confirm{margin-top:14px}
+@media (max-width:600px){.spend-dlg .inline-confirm{padding:12px}.spend-dlg .inline-confirm .cf-act{grid-template-columns:1fr}}

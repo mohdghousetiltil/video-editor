@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014627';
+  const VERSION = '0.0.014628';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -352,7 +352,7 @@
         (j.fal ? `<div class="sd-tiles sd-fal">
         <div><span>fal.ai this month</span><b>${money(j.fal.month != null ? j.fal.month : (L.byProvider || {}).fal || 0, 2)}</b></div>
         <div><span>fal.ai credit left</span><b>${money(j.fal.balance, 2)}</b></div>
-        <div><span>All providers this month</span><b>${money(j.capUsed, 2)}</b></div></div>
+        <div><span>All providers since the 9th</span><b>${money(j.capUsed, 2)}</b></div></div>
         <p class="sd-note">fal.ai credit comes straight from fal. ${j.fal.month != null ? 'Its month total is fal\'s own figure (admin key).' : 'Its month total is this app\'s log (fal.ai prices per second); add FAL_ADMIN_KEY for fal\'s own figure.'}</p>` : '') +
         (j.cap > 0 ? `<div class="sd-lim"><div class="sd-lim-t"><span>App monthly cap (all providers)</span><span>${money(j.capUsed, 2)} of ${money(j.cap, 2)} used · ${money(Math.max(0, j.cap - (j.capUsed || 0)), 2)} cap left · <a href="/settings">change</a></span></div><div class="spend-bar${(j.capUsed || 0) / j.cap > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, ((j.capUsed || 0) / j.cap) * 100)}%"></i></div></div>`
           : '<p class="sd-note">No monthly cap set. <a href="/settings">Set one in Settings</a> so paid calls stop at a limit you choose.</p>') +

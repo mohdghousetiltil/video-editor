@@ -1,5 +1,6 @@
 // HTTP for the Intelligence page and the per-shot feedback. Everything here reads or writes the local memory only,
 // except POST judge: the owner's confirmed, paid request to the AI judge. Nothing here starts a generation.
+const outcomes = require("../lib/outcomes");
 const registry = require("../lib/intelligence/model-capabilities");
 
 module.exports = function intelligenceRoutes({ intel, judge, send, readBody, liveModels, isGuest }) {
@@ -20,6 +21,7 @@ module.exports = function intelligenceRoutes({ intel, judge, send, readBody, liv
       if (req.method === "GET" && p === "profile") return done(200, intel.profile(String(q.get("model") || "")));
       // what the AI judge would send and cost; reading it spends nothing
       if (req.method === "GET" && p === "judge") return isGuest() ? done(403, { error: "Only the owner can use the AI judge.", guest: true }) : done(200, await judge.plan());
+      if (req.method === "GET" && p === "health") return isGuest() ? done(403, { error: "Only the owner can see this.", guest: true }) : done(200, await outcomes.summary());
       let m;
       if (req.method === "GET" && (m = p.match(/^shot\/([\w-]+)$/))) {
         const x = intel.get(m[1]);

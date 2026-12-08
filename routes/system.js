@@ -48,10 +48,10 @@ module.exports = function systemRoutes(ctx) {
       const or = current && getKey() ? await spend.openrouter(url.searchParams.has("fresh")) : null;
       const cap = Number(settings.get().monthlyCap) || 0;
       const fal = current && process.env.FAL_KEY ? await falCredit(url.searchParams.has("fresh")) : null;
-      return send(res, 200, { month: m, current, openrouter: or, fal, local: spend.summarise(spend.read(m)), months, cap, capUsed: current ? await spend.capUsed() : null, limits: current ? spend.limits() : null }), true;
+      return send(res, 200, { month: m, current, openrouter: or, fal, local: spend.summarise(spend.read(m)), months, cap, capUsed: current ? await spend.capUsed() : null, override: current ? spend.override() : null, limits: current ? spend.limits() : null }), true;
     }
-    // hidden "system reboot" (five quick taps in Settings): the monthly cap starts counting again from now
-    if (req.method === "POST" && url.pathname === "/api/system/reboot") return send(res, 200, { ok: true, from: +(await spend.reboot()).toFixed(2) }), true;
+    // typing 0verride in the Monthly cap box: $2 past the caps for 10 minutes (owner only)
+    if (req.method === "POST" && url.pathname === "/api/system/override") return send(res, 200, { ok: true, override: spend.startOverride() }), true;
     if (req.method === "GET" && url.pathname === "/api/prices") return send(res, 200, { prices: await prices() }), true;
     // what's running and waiting: render slots (Story stitches, Shorts) plus video generations still in progress
     // render queue health for monitoring: depth, oldest waiting job, live workers, stuck jobs, per-user load
