@@ -148,19 +148,46 @@
   #rsFxCtl output{margin:0;font-variant-numeric:tabular-nums}
   #rsFxCtl input[type=range]{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--acc)}
   #rsFxCtl select{grid-column:1/-1}
-  #rsTlList .rs-row{grid-template-columns:auto 64px minmax(0,1fr);align-items:start;gap:12px;padding:12px}
-  #rsTlList .rs-row:not(:has(.rs-on)){grid-template-columns:minmax(0,1fr)}
-  #rsTlList .rs-on{align-self:center;margin:0}
-  #rsTlList .rs-t{gap:6px}
-  #rsTlList .rs-trim{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  #rsTlList .rs-trim input{width:76px;min-height:36px;padding:4px 8px;margin:0;text-align:center;-moz-appearance:textfield;appearance:textfield}
-  #rsTlList .rs-trim input::-webkit-inner-spin-button{display:none}
-  #rsTlList .rs-bt{grid-column:1/-1;justify-content:flex-end}
+  #rsGr label.rs-rng{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;max-width:none;gap:2px 10px;margin:0}
+  #rsGr label.rs-rng input[type=range]{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--acc)}
+  #rsGrBody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}#rsGrBody.hidden{display:none}
+  .gr-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .gr-chips button{background:none;border:1px solid var(--line);border-radius:999px;min-height:36px;padding:4px 12px;font:600 13px/1.2 var(--font-ui,Inter);color:var(--mute);cursor:pointer}
+  .gr-chips button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--text)}
+  .gr-shot{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+  .gr-shot b{flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr-shot label{display:flex;flex-direction:row;gap:6px;align-items:center;width:auto;margin:0;text-transform:none;letter-spacing:0}.gr-shot input{width:auto;margin:0}.gr-shot small{flex-basis:100%;color:var(--mute)}
+  .gr-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gr-row input[type=text]{flex:1 1 160px;margin:0}
+  .gr-scopes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.gr-scopes figure{margin:0;min-width:0}.gr-scopes img{width:100%;background:#000;border-radius:6px}.gr-scopes figcaption{font-size:12px;color:var(--mute);text-align:center}
+  #rsTlList .rs-row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px 10px;align-items:center;padding:8px;position:relative}
+  #rsTlList .rs-row.bad{grid-template-columns:minmax(0,1fr)}
+  #rsTlList .rs-row.drag{border-color:var(--acc);box-shadow:0 8px 24px rgba(0,0,0,.55);z-index:2;opacity:1}
+  #rsTlList .rs-th{width:44px;position:relative;cursor:pointer}
+  .tl-open{flex:1;min-width:0;display:flex;flex-direction:column;gap:0;background:none;border:0;padding:4px 0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+  .tl-open b,.tl-open small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.tl-open small{font-size:12px;color:var(--mute);margin:0;font-weight:400}
+  .tl-open .ic{display:none}
+  .tl-chev{flex:none;color:var(--mute);transition:transform .15s}.open .tl-chev{transform:rotate(180deg)}
+  .rs-row:not(.open) .tl-more{display:none}
+  .tl-more{grid-column:1/-1;display:flex;flex-direction:column;gap:4px}
+  #rsTlList .rs-th span{position:absolute;top:4px;left:4px;min-width:20px;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font-weight:700;text-align:center}
+  #rsTlList .rs-t{gap:2px}
+  .tl-head{display:flex;align-items:center;gap:8px;min-width:0}.tl-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+  #rsTlList .rs-on{margin:0;width:auto;flex:none;padding:6px}#rsTlList .rs-on input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+  .tl-grip{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--mute);font-size:20px;cursor:grab;touch-action:none;user-select:none}
+  .tl-grip:hover,.tl-grip:focus-visible{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--text)}.drag .tl-grip{cursor:grabbing}
+  .tl-times{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.tl-times output{color:var(--text);font-weight:600;margin:0}
+  .tl-range{position:relative;height:32px}
+  .tl-range i{position:absolute;top:13px;height:6px;border-radius:3px;left:0;right:0;background:var(--line)}
+  .tl-range i.sel{background:var(--acc);left:var(--a);right:calc(100% - var(--b))}
+  #rsTlList .tl-range input{position:absolute;inset:0;width:100%;height:32px;min-height:0;margin:0;padding:0;border:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+  .tl-range input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:28px;border-radius:6px;background:#fff;border:3px solid var(--acc);cursor:ew-resize}
+  .tl-range input::-moz-range-thumb{pointer-events:auto;width:10px;height:22px;border-radius:6px;background:#fff;border:3px solid var(--acc);cursor:ew-resize}
+  .tl-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mute)}.tl-bar.hidden{display:none}
   #rsPv{width:100%;justify-content:center;margin-top:10px}
   #rsGo{margin-top:10px}
   .rs-pv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.rs-pv.hidden{display:none}.rs-pv figure{margin:0;min-width:0}.rs-pv video{width:100%;max-height:420px;background:#000;border-radius:8px}.rs-pv figcaption{font-size:12px;color:var(--mute);text-align:center}
   .rs-rng{flex-direction:column;gap:4px}.rs-rng output{color:var(--text);font-weight:600;margin-left:6px}.rs-rng input[type=range]{padding:0}
   .rs-cost dl{margin:0}.rs-res{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}.rs-res video{width:100%;max-height:70vh;background:#000;border-radius:12px}
+  .rs-sum{display:flex;flex-direction:column;gap:2px;margin:4px 0}.rs-sum b{font-size:18px}.rs-sum .meta{margin:0}
   .rs-qc{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13px;padding:2px 0}.rs-qc.pass{color:var(--ok)}.rs-qc.warning{color:var(--warn)}.rs-qc.fail{color:var(--err)}.rs-qc.info{color:var(--mute)}.rs-qc b{color:var(--text)}
   @media(max-width:700px){.rs-res{grid-template-columns:1fr}.rs-row{grid-template-columns:auto 52px minmax(0,1fr)}.rs-bt{grid-column:1/-1}.rs-th{width:52px}}
   .range{display:flex;flex-direction:column;gap:6px;grid-column:span 2;min-width:0}
@@ -291,6 +318,32 @@
       </div>
     </details>
 
+    <details class="rs-sndbox" id="rsGr">
+      <summary><b>Colour grading</b><span id="rsGrSum">Off</span></summary>
+      <div class="rs-snd">
+        <label class="rs-chk"><input type="checkbox" id="rsGrOn"> <span><b>Grade the colours</b><small>Free. Your original videos are not changed</small></span></label>
+        <div id="rsGrBody" class="hidden">
+          <div class="gr-chips" id="rsGrPresets" role="group" aria-label="Colour preset"></div>
+          <label class="rs-rng">Strength <output>100</output><input type="range" id="rsGrStr" min="0" max="100" step="5" value="100"></label>
+          <label class="rs-chk"><input type="checkbox" id="rsGrMatch" checked> <span><b>Match shots</b><small>Gently evens out light and colour within a scene</small></span></label>
+          <label class="rs-rng" id="rsGrMsWrap">Matching strength <output>60</output><input type="range" id="rsGrMs" min="0" max="100" step="5" value="60"></label>
+          <label>Apply to<select id="rsGrTo"><option value="all">Entire film</option><option value="current">One shot</option><option value="selected">Selected shots</option></select></label>
+          <div id="rsGrShots"></div>
+          <button type="button" class="btn hidden" id="rsGrWhat">Show what matching will do</button>
+          <details><summary>Manual controls</summary><div id="rsGrCtl"></div></details>
+          <details><summary>LUT (.cube)</summary>
+            <label>Use a LUT<select id="rsGrLut"><option value="">None</option></select></label>
+            <div class="gr-row"><button type="button" class="btn" id="rsGrLutPick">Add a .cube file…</button><input type="file" id="rsGrLutFile" accept=".cube" class="hidden"><input type="text" id="rsGrLutLic" placeholder="Its licence, e.g. CC0 or bought from …"></div>
+            <label class="rs-chk"><input type="checkbox" id="rsGrLut709"> <span><b>It is made for normal (Rec.709) video</b><small>Log and HDR LUTs give wrong colours here</small></span></label>
+            <div class="note" id="rsGrLutNote"></div>
+          </details>
+          <div class="gr-row"><input type="text" id="rsGrName" maxlength="40" placeholder="Name for your preset"><button type="button" class="btn" id="rsGrSave">Save preset</button><button type="button" class="btn" id="rsGrReset">Reset</button></div>
+          <div class="note" id="rsGrNote"></div>
+        </div>
+        <label class="rs-chk"><input type="checkbox" id="rsGrHq"> <span><b>Original quality</b><small>Keeps the first video's resolution; bigger file, slower</small></span></label>
+      </div>
+    </details>
+
     <div class="rs-h">Edit</div>
     <div class="rs-mode">
       <label><input type="radio" name="rsMode" value="order" checked><b>Keep my order</b><small>Your order and lengths</small></label>
@@ -319,10 +372,14 @@
 
     <div id="rsTl" class="hidden">
       <div class="rs-h">Proposed timeline <span class="meta" id="rsTlInfo"></span></div>
+      <div class="tl-bar" id="rsTlBar"><span>Drag ⠿ to reorder</span><button type="button" class="btn" id="rsSmart">Smart order</button></div>
       <div class="rs-list" id="rsTlList"></div>
       <div class="note" id="rsTlNote"></div>
-      <button type="button" class="btn" id="rsPv">Preview the look (3 s, free)</button>
+      <button type="button" class="btn" id="rsPv">Preview the look and colour (3 s, free)</button>
       <div class="rs-pv hidden" id="rsPvOut"><figure><video id="rsPvA" muted loop playsinline controls></video><figcaption>Before</figcaption></figure><figure><video id="rsPvB" loop playsinline controls></video><figcaption>After</figcaption></figure></div>
+      <div class="note" id="rsPvNote"></div>
+      <button type="button" class="btn hidden" id="rsScopesBtn">Show scopes (histogram, waveform, parade, vectorscope)</button>
+      <div class="gr-scopes hidden" id="rsScopes"></div>
       <button type="button" class="btn primary makego" id="rsGo"><span class="mk-l"><svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Generate</span><span class="mk-p" title="Estimated cost"><b>$0.00</b></span></button>
     </div>
   </div>
@@ -333,8 +390,10 @@
       <div class="vwrap"><video id="rsVid" controls playsinline loop preload="metadata"></video></div>
       <div class="fields">
         <div class="actions"><a class="btn primary" id="rsDl"><svg class=ic aria-hidden=true><use href=#i-download></use></svg> Video</a><button type="button" class="btn" id="rsRetry" hidden><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Render again (same clips, same settings)</button></div>
-        <div class="rs-h" style="margin-top:6px">What was done</div><div class="meta" id="rsDone"></div>
-        <div class="rs-h">Technical checks <span class="meta">measured, not a quality opinion</span></div><div id="rsQc"></div>
+        <div id="rsSum"></div>
+        <div id="rsWarn"></div>
+        <details class="rs-sndbox" id="rsMore"><summary><b>Details</b><span id="rsMoreSum"></span></summary>
+          <div class="rs-snd"><div class="meta" id="rsDone"></div><div id="rsQc"></div></div></details>
       </div>
     </div>
   </div>
@@ -794,13 +853,14 @@ function rsLook() {
   $('rsLookInfo').innerHTML = ai || !f ? '' : `<div class="rs-does"><b>${esc(f.label)}:</b> ${esc(f.does)}</div>`;
   ['rsAnalyse', 'rsGo'].forEach((k) => ($(k).disabled = ai));
   $('rsFxBox').open = false; // starts closed for every look; only a tap opens it
+  rsSet('rsGr', !ai); rsGrInit();
   rsFx();
 }
 // the chosen look's own settings, remembered per look while the page is open
 const rsFxSet = {};
 function rsFx() {
   const f = RS.kind === 'ai' ? null : RS.info.filters.find((x) => x.id === RS.look);
-  $('rsFxBox').classList.toggle('hidden', !f?.params);
+  $('rsFxBox').classList.toggle('hidden', !f?.params || f.id === 'none');
   if (!f?.params) return;
   const set = rsFxSet[f.id] || {};
   $('rsFxPresets').innerHTML = ['Default', ...Object.keys(f.presets || {})].map((n) => `<button type="button" data-preset="${esc(n)}" title="${n === 'Default' ? 'Reset to defaults' : ''}">${esc(n)}</button>`).join('');
@@ -814,7 +874,7 @@ const rsFxSummary = () => {
   const name = Object.entries({ Default: {}, ...(f?.presets || {}) }).find(([, p]) => JSON.stringify(p) === now)?.[0];
   $('rsFxSum').textContent = name || 'Custom';
   $('rsFxPresets').querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.preset === name));
-  rsSet('rsPvOut', false);
+  rsPvStale();
 };
 $('rsFxCtl').addEventListener('input', (e) => {
   const k = e.target.dataset.fx; if (!k) return;
@@ -827,22 +887,126 @@ $('rsFxPresets').onclick = (e) => {
   rsFxSet[RS.look] = { ...(RS.info.filters.find((x) => x.id === RS.look).presets?.[n] || {}) };
   rsFx();
 };
+// ----- colour grading -----
+const GR = { info: null, preset: '', params: {}, off: new Set(), keep: new Set(), shot: '', key: '' };
+const rsPvStale = () => { rsSet('rsPvOut', false); rsSet('rsScopes', false); rsSet('rsScopesBtn', false); $('rsPvNote').textContent = ''; };
+const grIncluded = () => (RS.plan?.items || []).filter((x) => x.include);
+const grSpec = () => {
+  const to = $('rsGrTo').value, inc = grIncluded();
+  return { on: $('rsGrOn').checked, preset: GR.preset, params: GR.params, strength: +$('rsGrStr').value, lut: $('rsGrLut').value || null,
+    shots: to === 'all' ? 'all' : to === 'current' ? [GR.shot || inc[0]?.id] : inc.filter((x) => !GR.off.has(x.id)).map((x) => x.id),
+    match: { on: $('rsGrMatch').checked, strength: +$('rsGrMs').value }, keep: [...GR.keep] };
+};
+async function rsGrInit() {
+  if (GR.info) return;
+  GR.info = {};
+  try { const r = await fetch('/api/shorts/grade/info'); if (!r.ok) throw 0; GR.info = await r.json(); rsGrDraw(); }
+  catch { GR.info = null; $('rsGrSum').textContent = 'Restart the server to use it'; }
+}
+const grAll = () => [...(GR.info.presets || []), ...(GR.info.saved || [])];
+function rsGrDraw() {
+  const I = GR.info;
+  $('rsGrPresets').innerHTML = [{ id: '', label: 'Natural' }, ...grAll()].map((p) => `<button type="button" data-gr="${esc(p.id)}" aria-pressed="${p.id === GR.preset}">${esc(p.label)}</button>`).join('');
+  const groups = {};
+  for (const [k, p] of Object.entries(I.params)) (groups[p[5]] ||= []).push([k, p]);
+  const open = [...$('rsGrCtl').querySelectorAll('details[open]')].map((d) => d.dataset.g);
+  $('rsGrCtl').innerHTML = Object.entries(groups).map(([g, list]) => `<details data-g="${esc(g)}"${open.includes(g) ? ' open' : ''}><summary>${esc(g)}</summary>${list.map(([k, p]) =>
+    `<label class="rs-rng">${esc(p[0])} <output>${GR.params[k] ?? p[3]}</output><input type="range" data-g="${k}" min="${p[1]}" max="${p[2]}" step="${p[4]}" value="${GR.params[k] ?? p[3]}"></label>`).join('')}</details>`).join('');
+  const lut = $('rsGrLut').value;
+  $('rsGrLut').innerHTML = '<option value="">None</option>' + (I.luts || []).map((l) => `<option value="${l.id}">${esc(l.label)} · ${esc(l.licence)}</option>`).join('');
+  $('rsGrLut').value = lut;
+  $('rsGrNote').textContent = `Your presets and LUTs are kept on ${I.stored}.`;
+  rsGrChanged();
+}
+function rsGrShots() {
+  const to = $('rsGrTo').value, match = $('rsGrMatch').checked, inc = grIncluded();
+  if (!inc.some((x) => x.id === GR.shot)) GR.shot = inc[0]?.id || '';
+  rsSet('rsGrWhat', match && inc.length > 1);
+  if (!inc.length) { $('rsGrShots').innerHTML = to === 'all' ? '' : '<div class="note">Press Preview edit first to pick shots.</div>'; return; }
+  if (to === 'current') { $('rsGrShots').innerHTML = `<label>Shot<select id="rsGrOne">${inc.map((x, i) => `<option value="${x.id}"${x.id === GR.shot ? ' selected' : ''}>${i + 1}. ${esc(x.name)}</option>`).join('')}</select></label>`; return; }
+  if (inc.length < 2) { $('rsGrShots').innerHTML = ''; return; }
+  $('rsGrShots').innerHTML = inc.map((x, i) => `<div class="gr-shot" data-id="${x.id}"><b>${i + 1}. ${esc(x.name)}</b>
+    ${to === 'selected' ? `<label><input type="checkbox" data-gron ${GR.off.has(x.id) ? '' : 'checked'}> Grade</label>` : ''}
+    ${match ? `<label><input type="checkbox" data-grkeep ${GR.keep.has(x.id) ? 'checked' : ''}> Keep its own look</label>` : ''}
+    <label><input type="radio" name="grPv" data-grpv ${x.id === GR.shot ? 'checked' : ''}> Preview</label><small></small></div>`).join('');
+}
+function rsGrChanged() {
+  const on = $('rsGrOn').checked;
+  rsSet('rsGrBody', on); rsSet('rsGrMsWrap', $('rsGrMatch').checked);
+  $('rsGrSum').textContent = !on ? 'Off' : (grAll().find((p) => p.id === GR.preset)?.label || (Object.keys(GR.params).length ? 'Custom' : 'Natural'));
+  rsGrShots(); rsPvStale();
+}
+$('rsGr').addEventListener('input', (e) => {
+  const t = e.target, row = t.closest('.gr-shot');
+  if (t.type === 'range') t.parentElement.querySelector('output').textContent = t.value;
+  if (t.dataset.g) { GR.params[t.dataset.g] = +t.value; GR.preset = ''; $('rsGrPresets').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); $('rsGrSum').textContent = 'Custom'; rsPvStale(); return; }
+  if (t.id === 'rsGrOne') { GR.shot = t.value; rsPvStale(); return; }
+  if (row) { const id = row.dataset.id;
+    if (t.matches('[data-gron]')) GR.off[t.checked ? 'delete' : 'add'](id); else if (t.matches('[data-grkeep]')) GR.keep[t.checked ? 'add' : 'delete'](id); else GR.shot = id;
+    rsPvStale(); return; }
+  if (['rsGrName', 'rsGrLutLic', 'rsGrLut709', 'rsGrLutFile', 'rsGrHq'].includes(t.id)) return;
+  if (t.type === 'range') return rsPvStale();
+  rsGrChanged();
+});
+// grading usually wants the picture itself: if no filter was chosen by hand, switch to No effect
+$('rsGrOn').addEventListener('change', () => { if ($('rsGrOn').checked && !RS.picked && RS.look !== 'none') { RS.look = 'none'; rsLook();
+  const t = $('rsLooks').querySelector('.look-track'), c = t?.querySelector('[data-look=none]'); if (c) { rsQuiet = Date.now() + 800; t.scrollLeft += c.getBoundingClientRect().left - t.getBoundingClientRect().left - (t.clientWidth - c.offsetWidth) / 2; } } });
+$('rsGrPresets').onclick = (e) => {
+  const b = e.target.closest('[data-gr]'); if (!b) return;
+  const p = grAll().find((x) => x.id === b.dataset.gr);
+  GR.preset = b.dataset.gr; GR.params = { ...(p?.params || {}) }; if (p?.lut !== undefined) $('rsGrLut').value = p.lut || '';
+  rsGrDraw();
+};
+$('rsGrReset').onclick = () => { GR.preset = ''; GR.params = {}; GR.off.clear(); GR.keep.clear(); $('rsGrStr').value = 100; $('rsGrMs').value = 60; $('rsGrStr').parentElement.querySelector('output').textContent = 100; $('rsGrMs').parentElement.querySelector('output').textContent = 60; $('rsGrTo').value = 'all'; $('rsGrLut').value = ''; rsGrDraw(); };
+const grPost = async (url, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'That did not work.'); return j; };
+$('rsGrSave').onclick = async () => {
+  try { const p = await grPost('/api/shorts/grade/preset', { name: $('rsGrName').value, params: GR.params, lut: $('rsGrLut').value });
+    GR.info.saved = [...GR.info.saved.filter((x) => x.id !== p.id), p]; GR.preset = p.id; $('rsGrName').value = ''; rsGrDraw(); $('rsGrNote').textContent = `Saved “${p.label}” (version ${p.version}).`;
+  } catch (e) { $('rsGrNote').textContent = e.message; }
+};
+$('rsGrLutPick').onclick = () => $('rsGrLutFile').click();
+$('rsGrLutFile').onchange = async () => {
+  const f = $('rsGrLutFile').files[0]; $('rsGrLutFile').value = ''; if (!f) return;
+  try {
+    const l = await grPost('/api/shorts/grade/lut', { text: await f.text(), name: f.name.replace(/\.cube$/i, ''), source: 'uploaded file ' + f.name, licence: $('rsGrLutLic').value, colourSpace: $('rsGrLut709').checked ? 'rec709' : '' });
+    GR.info.luts = [...GR.info.luts.filter((x) => x.id !== l.id), l]; rsGrDraw(); $('rsGrLut').value = l.id; $('rsGrLutNote').textContent = `Added “${l.label}” (${l.size}³).`;
+  } catch (e) { $('rsGrLutNote').textContent = e.message; }
+};
+$('rsGrWhat').onclick = async () => {
+  $('rsGrWhat').disabled = true; $('rsGrWhat').textContent = 'Looking at the shots…';
+  try {
+    if ($('rsGrTo').value === 'current') { $('rsGrTo').value = 'all'; rsGrShots(); }
+    const j = await grPost(`/api/shorts/${RS.job}/grade/match`, { grade: grSpec(), order: grIncluded().map((x) => x.id) });
+    for (const s of j.shots) { const el = $('rsGrShots').querySelector(`[data-id="${s.id}"] small`); if (el) el.textContent = s.graded ? `Scene ${s.scene + 1}: ${s.note}` : s.note; }
+  } catch (e) { $('rsGrNote').textContent = e.message; }
+  $('rsGrWhat').disabled = false; $('rsGrWhat').textContent = 'Show what matching will do';
+};
+$('rsScopesBtn').onclick = async () => {
+  $('rsScopesBtn').disabled = true;
+  try {
+    const j = await grPost(`/api/shorts/${RS.job}/grade/scopes`, { key: GR.key });
+    $('rsScopes').innerHTML = Object.keys(j.after).map((k) => ['before', 'after'].map((w) => `<figure><img src="${j[w][k]}" alt="${k} ${w}"><figcaption>${k} · ${w}</figcaption></figure>`).join('')).join('');
+    rsSet('rsScopes', true);
+  } catch (e) { $('rsErr').textContent = e.message; }
+  $('rsScopesBtn').disabled = false;
+};
 $('rsPv').onclick = async () => {
-  const it = RS.plan?.items.find((x) => x.include); if (!it) return;
+  const it = grIncluded().find((x) => $('rsGrOn').checked && x.id === GR.shot) || grIncluded()[0]; if (!it) return;
   $('rsErr').textContent = ''; $('rsPv').disabled = true; $('rsPv').textContent = 'Making the preview…';
   try {
-    const r = await fetch(`/api/shorts/${RS.job}/restyle/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ look: RS.look, settings: rsFxSet[RS.look] || {}, clip: it.id, at: it.start }) });
+    const r = await fetch(`/api/shorts/${RS.job}/restyle/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ look: RS.look, settings: rsFxSet[RS.look] || {}, clip: it.id, at: it.start, grade: grSpec() }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The preview could not be made.');
     $('rsPvA').src = j.before; $('rsPvB').src = j.after; rsSet('rsPvOut', true);
+    GR.key = j.after.split('/').at(-2); rsSet('rsScopesBtn', true); rsSet('rsScopes', false); $('rsPvNote').textContent = j.note ? `Shot matching: ${j.note}` : '';
     for (const v of [$('rsPvA'), $('rsPvB')]) { v.muted = true; v.play().catch(() => {}); }
     $('rsPvB').muted = false;
     $('rsPvB').ontimeupdate = () => { if (Math.abs($('rsPvA').currentTime - $('rsPvB').currentTime) > 0.15) $('rsPvA').currentTime = $('rsPvB').currentTime; }; // the two stay on the same moment
   } catch (e) { $('rsErr').textContent = e.message; }
-  $('rsPv').disabled = false; $('rsPv').textContent = 'Preview the look (3 s, free)';
+  $('rsPv').disabled = false; $('rsPv').textContent = 'Preview the look and colour (3 s, free)';
 };
 // the same swipe carousel as the Look picker: the card that lands in the middle is the look. Built once per kind of
 // effect, so choosing a card never jumps the strip.
-const RS_CARD = { pixelate: ['dots', '#00e5ff'], mosaic: ['box', '#7dffb0'], poster: ['pen', '#ff7ad9'], print: ['zap', '#ff4d4d'], grade: ['clapper', '#ffbf69'], vhs: ['camera', '#ffd84d'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#b388ff'],
+const RS_CARD = { none: ['film', '#9fb4c7'], pixelate: ['dots', '#00e5ff'], mosaic: ['box', '#7dffb0'], poster: ['pen', '#ff7ad9'], print: ['zap', '#ff4d4d'], grade: ['clapper', '#ffbf69'], vhs: ['camera', '#ffd84d'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#b388ff'],
   'pixel-art': ['dots', '#00e5ff'], voxel: ['box', '#7dffb0'], anime: ['sparkles', '#ff7ad9'], 'game-cinematic': ['clapper', '#ffbf69'], comic: ['zap', '#ff4d4d'] };
 let rsQuiet = 0;
 function rsCarousel(list, ai) {
@@ -855,7 +1019,7 @@ function rsCarousel(list, ai) {
     const track = box.querySelector('.look-track');
     const mid = () => { const m = track.scrollLeft + track.clientWidth / 2; return cards().reduce((b, c) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - m) < Math.abs(b.offsetLeft + b.offsetWidth / 2 - m) ? c : b)); };
     const centre = (c, smooth) => { rsQuiet = Date.now() + (smooth ? 700 : 350); track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' }); near(c); };
-    const pick = (c) => { if (RS.kind === 'ai' || c.dataset.look === RS.look) return; RS.look = c.dataset.look; rsLook(); rsStale(); };
+    const pick = (c) => { if (RS.kind === 'ai' || c.dataset.look === RS.look) return; RS.picked = true; RS.look = c.dataset.look; rsLook(); rsStale(); };
     const step = (d) => { const cs = cards(), c = cs[Math.max(0, Math.min(cs.length - 1, cs.indexOf(mid()) + d))]; centre(c, true); pick(c); };
     track.onclick = (e) => { const c = e.target.closest('.look-card'); if (c) { centre(c, true); pick(c); } };
     let tm; track.addEventListener('scroll', () => { near(mid()); clearTimeout(tm); tm = setTimeout(() => { if (Date.now() > rsQuiet) pick(mid()); }, 170); }, { passive: true });
@@ -964,30 +1128,96 @@ function rsShowPlan(j) {
 }
 function rsTimeline() {
   const P = RS.plan, bad = RS.clips.filter((c) => c.error);
-  const joinTxt = (it) => `${it.join.type} ${it.join.duration}s · ${esc(it.join.note || '')}${it.join.similarity != null ? ` (${it.join.similarity}% alike)` : ''}`;
-  $('rsTlList').innerHTML = P.items.map((it, i) => { const c = RS.clips.find((k) => k.id === it.id);
-    return `<div class="rs-row ${it.include ? '' : 'off'}" data-i="${i}"><label class="rs-on"><input type="checkbox" data-inc ${it.include ? 'checked' : ''} aria-label="Include"></label>
+  const many = P.items.length > 1;
+  rsSet('rsTlBar', many);
+  $('rsTlList').innerHTML = P.items.map((it, i) => { const c = RS.clips.find((k) => k.id === it.id), j = it.join;
+    const notes = [!it.include ? '<span class="meta rs-join">Left out</span>' : i && j ? `<span class="meta rs-join" title="${esc(j.note || '')}">Comes in with a ${j.duration}s ${esc(j.type)}</span>` : '', ...(it.why || []).map((w) => `<span class="meta rs-why">${esc(w)}</span>`)].join('');
+    return `<div class="rs-row ${it.include ? '' : 'off'}${tlOpen.has(it.id) ? ' open' : ''}" data-i="${i}">
     <div class="rs-th" style="background-image:url('${esc(c.thumb || '')}')"><span>${i + 1}</span></div>
-    <div class="rs-t"><b>${esc(it.name)}</b><span class="meta">${fmt(c.duration)} · ${c.w}×${c.h}${c.audio ? '' : ' · no sound'}${c.black ? ` · ${c.black}s black` : ''}${c.frozen ? ` · ${c.frozen}s frozen` : ''}${c.peak != null && c.peak >= -0.5 ? ' · loud peaks' : ''}</span>
-      <span class="rs-trim">Use <input type="number" data-st min="0" max="${c.duration}" step="0.1" value="${it.start}"> → <input type="number" data-en min="0" max="${c.duration}" step="0.1" value="${it.end}"> s</span>
-      ${!it.include ? '<span class="meta rs-join">Left out</span>' : it.join ? `<span class="meta rs-join">Join: ${joinTxt(it)}</span>` : ''}${(it.why || []).map((w) => `<span class="meta rs-why">${esc(w)}</span>`).join('')}</div>
-    ${P.items.length > 1 ? `<div class="rs-bt"><button type="button" class="btn" data-up ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn" data-dn ${i < P.items.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button></div>` : ''}</div>`; }).join('') +
+    <div class="rs-t"><div class="tl-head"><label class="rs-on"><input type="checkbox" data-inc ${it.include ? 'checked' : ''} aria-label="Include ${esc(it.name)}"></label><button type="button" class="tl-open" aria-expanded="${tlOpen.has(it.id)}"><b>${esc(it.name)}</b><small data-sum></small></button><span class="tl-chev" aria-hidden="true">▾</span>${many ? `<button type="button" class="tl-grip" aria-label="Move ${esc(it.name)}: drag, or use the arrow keys">⠿</button>` : ''}</div>
+      </div>
+    <div class="tl-more"><span class="meta">${fmt(c.duration)} · ${c.w}×${c.h}${c.audio ? '' : ' · no sound'}${c.black ? ` · ${c.black}s black` : ''}${c.frozen ? ` · ${c.frozen}s frozen` : ''}${c.peak != null && c.peak >= -0.5 ? ' · loud peaks' : ''}</span>${notes}
+      <div class="tl-times"><span>Start <output data-ost></output></span><span>Uses <output data-odur></output></span><span>End <output data-oen></output></span></div>
+      <div class="tl-range"><i></i><i class="sel"></i><input type="range" data-st min="0" max="${c.duration}" step="0.1" value="${it.start}" aria-label="Start of ${esc(it.name)}, seconds"><input type="range" data-en min="0" max="${c.duration}" step="0.1" value="${it.end}" aria-label="End of ${esc(it.name)}, seconds"></div></div></div>`; }).join('') +
     bad.map((c) => `<div class="rs-row bad"><div class="rs-t"><b>${esc(c.name || c.link || 'Video')}</b><span class="rs-st bad">${esc(c.error)}</span></div></div>`).join('');
+  $('rsTlList').querySelectorAll('.rs-row[data-i]').forEach(tlTrim);
+  if (GR.info) rsGrShots();
   $('rsTlInfo').textContent = `${P.included} clip${P.included > 1 ? 's' : ''} · about ${fmt(P.seconds)} · order by ${P.order}`;
   $('rsTlNote').textContent = P.mode === 'intelligent' ? 'Nothing with speech is cut: only black ends where the sound is also silent are trimmed. Switch a clip back on if you want it. Joins are recalculated from the final order when you generate.' : 'Your order and your lengths. Joins are chosen from the sound and pictures at each edge.';
 }
-$('rsTlList').addEventListener('input', (e) => { const r = e.target.closest('.rs-row'); if (!r) return; const it = RS.plan.items[+r.dataset.i];
-  if (e.target.matches('[data-inc]')) it.include = e.target.checked; else if (e.target.matches('[data-st]')) it.start = +e.target.value; else if (e.target.matches('[data-en]')) it.end = +e.target.value;
-  it.duration = +(it.end - it.start).toFixed(2); if (!e.target.matches('[data-st],[data-en]')) rsTimeline(); });
-$('rsTlList').onclick = (e) => { const r = e.target.closest('.rs-row'); if (!r || !r.dataset.i) return; const i = +r.dataset.i, a = RS.plan.items;
-  if (e.target.closest('[data-up]') && i) [a[i - 1], a[i]] = [a[i], a[i - 1]]; else if (e.target.closest('[data-dn]') && i < a.length - 1) [a[i + 1], a[i]] = [a[i], a[i + 1]]; else return; rsTimeline(); };
+// the trim bar: two handles on one track, never closer than half a second
+function tlTrim(row) {
+  const it = RS.plan.items[+row.dataset.i], a = row.querySelector('[data-st]'), max = +a.max || 1, box = row.querySelector('.tl-range');
+  box.style.setProperty('--a', (it.start / max) * 100 + '%'); box.style.setProperty('--b', (it.end / max) * 100 + '%');
+  row.querySelector('[data-ost]').textContent = (+it.start).toFixed(1) + 's';
+  row.querySelector('[data-oen]').textContent = (+it.end).toFixed(1) + 's';
+  row.querySelector('[data-odur]').textContent = (it.end - it.start).toFixed(1) + 's';
+  row.querySelector('[data-sum]').textContent = (it.include ? (it.end - it.start).toFixed(1) + 's' : 'Left out') + (it.why?.length ? ' · has a note' : '');
+}
+$('rsTlList').addEventListener('input', (e) => {
+  const r = e.target.closest('.rs-row'); if (!r) return; const it = RS.plan.items[+r.dataset.i];
+  if (e.target.matches('[data-inc]')) { it.include = e.target.checked; return rsTimeline(); }
+  const max = +e.target.max, gap = Math.min(0.5, max);
+  if (e.target.matches('[data-st]')) it.start = e.target.value = Math.max(0, Math.min(+e.target.value, +(it.end - gap).toFixed(1)));
+  else it.end = e.target.value = Math.min(max, Math.max(+e.target.value, +(+it.start + gap).toFixed(1)));
+  it.start = +it.start; it.end = +it.end; it.duration = +(it.end - it.start).toFixed(2); tlTrim(r); rsPvStale();
+});
+// cards start closed; tapping the picture or the name opens the trim
+const tlOpen = new Set();
+$('rsTlList').addEventListener('click', (e) => {
+  if (!e.target.closest('.tl-open, .rs-th, .tl-chev')) return;
+  const row = e.target.closest('.rs-row[data-i]'); if (!row) return;
+  const id = RS.plan.items[+row.dataset.i].id, open = !tlOpen.has(id);
+  tlOpen[open ? 'add' : 'delete'](id); row.classList.toggle('open', open); row.querySelector('.tl-open').setAttribute('aria-expanded', open);
+});
+// a new order: the joins were chosen for the old neighbours, so they are chosen again when generating
+function tlOrder(items) {
+  if (items.every((x, i) => x === RS.plan.items[i])) return rsTimeline();
+  RS.plan.items = items.map((x) => ({ ...x, join: null })); RS.plan.order = 'your order'; rsTimeline();
+}
+$('rsTlList').addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.tl-grip'); if (!grip) return;
+  e.preventDefault();
+  const list = $('rsTlList'), row = grip.closest('.rs-row');
+  row.classList.add('drag'); grip.setPointerCapture?.(e.pointerId);
+  const move = (ev) => {
+    if (ev.pointerType === 'mouse' && !ev.buttons) return end(); // the button was let go somewhere we did not hear it
+    const others = [...list.querySelectorAll('.rs-row[data-i]')].filter((x) => x !== row);
+    const next = others.find((x) => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+    const ref = next || others.at(-1)?.nextSibling || null;
+    if (ref !== row && row.nextSibling !== ref) { list.insertBefore(row, ref); grip.setPointerCapture?.(ev.pointerId); }
+    if (ev.clientY < 80) scrollBy(0, -14); else if (ev.clientY > innerHeight - 110) scrollBy(0, 14);
+  };
+  const end = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    tlOrder([...list.querySelectorAll('.rs-row[data-i]')].map((x) => RS.plan.items[+x.dataset.i]));
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+$('rsTlList').addEventListener('keydown', (e) => {
+  const grip = e.target.closest('.tl-grip'); if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const i = +grip.closest('.rs-row').dataset.i, k = i + (e.key === 'ArrowUp' ? -1 : 1), a = [...RS.plan.items]; if (k < 0 || k >= a.length) return;
+  [a[i], a[k]] = [a[k], a[i]]; tlOrder(a); $('rsTlList').querySelectorAll('.tl-grip')[k]?.focus();
+});
+$('rsSmart').onclick = async () => {
+  $('rsSmart').disabled = true; $('rsErr').textContent = '';
+  try {
+    const j = await grPost(`/api/shorts/${RS.job}/restyle/order`, { ids: RS.plan.items.map((x) => x.id) });
+    const next = j.ids.map((id) => RS.plan.items.find((x) => x.id === id)).filter(Boolean);
+    const same = next.every((x, i) => x === RS.plan.items[i]);
+    tlOrder(next); if (!same) RS.plan.order = j.how; rsTimeline();
+    $('rsTlNote').textContent = same ? `Already in the best order found (by ${j.how}).` : `Reordered by ${j.how}. It does not understand the story, so check it.`;
+  } catch (e) { $('rsErr').textContent = e.message; }
+  $('rsSmart').disabled = false;
+};
 
 // ----- generate -----
 $('rsGo').onclick = async () => {
   $('rsErr').textContent = ''; $('rsGo').disabled = true; showProg('Starting…', 2);
   try {
     const r = await fetch(`/api/shorts/${RS.job}/restyle`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      look: RS.look, settings: rsFxSet[RS.look] || {}, engine: 'local', mode: document.querySelector('input[name=rsMode]:checked').value, timeline: RS.plan.items.map((x) => ({ id: x.id, start: x.start, end: x.end, include: x.include })),
+      look: RS.look, settings: rsFxSet[RS.look] || {}, grade: grSpec(), quality: $('rsGrHq').checked ? 'source' : 'standard', engine: 'local', mode: document.querySelector('input[name=rsMode]:checked').value, timeline: RS.plan.items.map((x) => ({ id: x.id, start: x.start, end: x.end, include: x.include })),
       music: { style: $('rsMusic').value, id: rsMusicId }, level: $('rsLv').value / 100, keepOriginal: $('rsKeep').checked, origVolume: $('rsOv').value / 100, matchLevels: $('rsMatch').checked, duck: $('rsDuck').checked, finalGainDb: +$('rsFg').value }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Request failed');
     const done = await rsPoll(RS.job, (k) => showProg(k.step + '…', k.pct || 5));
@@ -1013,9 +1243,16 @@ function rsShowResult(j) {
     jn ? 'Joins: ' + esc(jn) : '',
     R.keepOriginal ? `Original sound kept${R.origVolume !== 1 ? ' at ' + Math.round(R.origVolume * 100) + '% (you changed it)' : ' unchanged'}${R.matched && R.matched.length ? '; level-matched: ' + R.matched.map((x) => esc(x.name) + ' ' + (x.gainDb > 0 ? '+' : '') + x.gainDb + ' dB').join(', ') : ''}` : 'Original sound removed',
     m ? `Music: ${esc(m.style)} · target ${Math.round(m.level * 100)}% of the original sound${m.ducking ? `, up to ${Math.round(m.gapLevel * 100)}% in quiet gaps (${m.gapSeconds}s of gaps)` : ', steady (no ducking)'}${m.continuous ? '; the source already has continuous sound/music, so much less was added' : ''}${m.silentSource ? '; the source had no usable sound, so the music is the only sound' : ''}${R.finalGainDb ? `; final ${R.finalGainDb > 0 ? '+' : ''}${R.finalGainDb} dB` : ''}<br>Licence: ${esc(m.licence.licence)}. Attribution: ${esc(m.licence.attribution)}.${(m.licence.credits || []).length ? ' Tracks: ' + m.licence.credits.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> by ${esc(c.by)} (${esc(c.licence)})`).join('; ') : ''}` : 'No background music',
+    R.grade ? `Colour grade: ${esc((GR.info?.presets ? grAll() : []).find((p) => p.id === R.grade.spec.preset)?.label || 'custom or natural')} at ${R.grade.spec.strength}% · ${esc(R.grade.input)} in, ${esc(R.grade.output)} out<br>${R.grade.shots.map((s) => `${esc(s.name)}: ${esc(s.note || 'graded')}`).join('<br>')}` : '',
     `Cost: estimated $${R.costs.estimated.toFixed(2)}, actual $${R.costs.actual.toFixed(2)}. ${esc(R.costs.note)}`, `Rendered in ${R.renderSeconds}s. Saved to History.`,
     ...(R.notes || []).map(esc)].filter(Boolean).join('<br>');
-  $('rsQc').innerHTML = R.qc.checks.map((c) => `<div class="rs-qc ${c.level}">${rsIc(c.level)} <b>${esc(c.label)}</b> <span class="meta">${esc(c.detail)}</span></div>`).join('');
+  const line = (c) => `<div class="rs-qc ${c.level}">${c.level === 'info' ? '' : rsIc(c.level)} <b>${esc(c.label)}</b> <span class="meta">${esc(c.detail)}</span></div>`;
+  const bad = R.qc.checks.filter((c) => c.level === 'warning' || c.level === 'fail');
+  const preset = R.grade && ((GR.info?.presets ? grAll() : []).find((p) => p.id === R.grade.spec.preset)?.label || 'Colour graded');
+  $('rsSum').innerHTML = `<div class="rs-sum"><b>${R.timeline.length} clip${R.timeline.length > 1 ? 's' : ''} · ${fmt(j.length)}</b> <span class="meta">${[R.look === 'none' ? '' : R.lookLabel, preset, m ? m.style : '', `${R.width}×${R.height}`, 'free'].filter(Boolean).map(esc).join(' · ')}</span></div>`;
+  $('rsWarn').innerHTML = bad.length ? bad.map(line).join('') : `<div class="rs-qc pass">${rsIc('pass')} <b>All checks passed</b></div>`;
+  $('rsQc').innerHTML = R.qc.checks.filter((c) => !bad.includes(c)).map(line).join('');
+  $('rsMore').open = false; $('rsMoreSum').textContent = 'What was done and checked';
   $('rsOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 // a finished or ready restyle opened from History / the address bar

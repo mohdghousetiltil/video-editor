@@ -59,8 +59,8 @@
 <div class="wrap">
   <div class="panel">
     <div class="hero">
-      <div><span>Intelligence score</span><b id="score">0</b><i><u id="scoreBar"></u></i><small>From rules, rated shots and nights</small></div>
-      <div><span>Experience</span><b id="xp">0</b><small id="xpNote">+1 for each night it learns</small></div>
+      <div><span>Intelligence score</span><b id="score">0</b><i><u id="scoreBar"></u></i></div>
+      <div><span>Experience</span><b id="xp">0</b></div>
     </div>
   </div>
   <div class="panel">
@@ -155,7 +155,6 @@ function paintSummary(s) {
   $('chips').innerHTML = [['success', 'Good', t.success], ['failed', 'Failed', t.failed], ['flagged', 'Flagged', t.flagged], ['', 'Lessons waiting', s.lessons.pending], ['verified', 'Rules in use', s.lessons.verified]]
     .map(([c, l, v]) => `<span class="tag ${c}">${l} ${v}</span>`).join('');
   $('score').textContent = s.score || 0; Object.assign($('scoreBar').style || {}, { width: (s.score || 0) + '%' }); $('xp').textContent = s.experience || 0;
-  $('xpNote').textContent = s.experience ? 'nights of learning' : 'No night run yet';
   const judged = t.success + t.failed;
   $('note').textContent = (judged < s.minJudged ? `Rate shots in Story or History so it can learn (${judged} of ${s.minJudged} rated).` : 'Learning from your ratings and checks. Free.') +
     (s.spend.paidCalls ? ` AI judge: ${s.spend.paidCalls} shot${s.spend.paidCalls > 1 ? 's' : ''}, ${money(s.spend.cost)}.` : '') +

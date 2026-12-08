@@ -61,7 +61,7 @@ test("motion behaviours: a timed plan, no gripping something large, nothing when
   assert.match(motionPlan({ behaviour: "product", place: "vehicle" }), /without lifting or moving it/);
   assert.equal(motionPlan({ behaviour: "" }), "");
   assert.equal(motionPlan({ behaviour: "constructor" }), "");
-  assert.ok(motionPlan({ behaviour: "talk" }).length < 900);
+  assert.ok(motionPlan({ behaviour: "talk" }).length < 1100);
 });
 
 test("identity package: the original is the anchor, analysis marks what it can't see", () => {
@@ -101,4 +101,24 @@ test("UGC: something too big to hold is never unboxed or held, and the creator s
   const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public/ugc.html"), "utf8");
   assert.match(page, /await findPlace\(\)/);
   assert.match(page, /SPEECH LOCK: the person on screen says the quoted words/);
+});
+
+test("motion director: a pose keeps its own action and only gets how to move", () => {
+  const { motionPlan } = require("../lib/motion-behaviours");
+  const t = motionPlan({ behaviour: "pose", intensity: "low", camera: "fixed", seconds: 4 });
+  assert.match(t, /MOTION PLAN \(Pose\).*action described above.*Low intensity.*tripod/);
+  assert.doesNotMatch(t, /talks to the camera|walks/);
+});
+
+test("motion director: every preset and camera, custom words, photo styles, and nothing photoreal when Off", () => {
+  const M = require("../lib/motion-behaviours");
+  for (const behaviour of ["natural", "talk", "product", "walk", "lifestyle", "fashion", "action", "custom"]) for (const camera of Object.keys(M.CAMERA)) {
+    const t = M.motionPlan({ behaviour, camera, seconds: 6, photo: "editorial" });
+    assert.ok(t.includes(M.CAMERA[camera]) && /PHOTOREAL/.test(t) && t.length < 1900, `${behaviour} ${camera} ${t.length}`);
+  }
+  assert.match(M.motionPlan({ behaviour: "custom", custom: "sits down and waves." }), /sits down and waves; /);
+  assert.match(M.motionPlan({ behaviour: "walk" }), /heel-to-toe/);
+  assert.doesNotMatch(M.motionPlan({ behaviour: "product", place: "vehicle" }), /fingers wrapping/);
+  assert.match(M.motionPlan({ behaviour: "", photo: "natural" }), /^ Natural phone-camera/);
+  assert.equal(M.motionPlan({ behaviour: "", photo: "" }), "");
 });

@@ -55,6 +55,16 @@ v1.0 is kept for the first public release.
   render (motion in the beginning, middle and end of each shot) and the plan. Free, kept apart from the technical score,
   the AI review and your ratings. It never remakes anything by itself.
 
+## 0.0.014627
+
+- Text and vision calls go to Google Gemini first when `GEMINI_API_KEY` is set, with OpenRouter as the fallback.
+- Intelligence page: two captions removed.
+- Clipper results are a short summary with warnings; everything else is under Details.
+- Clipper timeline: compact cards that open on tap, drag to reorder, a Smart order button, and a two-handle trim bar instead of number boxes.
+- Clipper, Keep everything: new **Colour grading** section (free, on this server): 20 editable presets, manual controls, gentle shot matching, .cube LUTs, your own presets, before/after preview with real scopes, per-shot or whole-film, and an Original quality export. New **No effect** look. HDR clips are refused for grading.
+- All motion presets (Natural presence, Fashion movement, Full-body action, Custom and the rest), eight camera moves, and a Photo style (Natural, Professional creator, Editorial) on Influencers, UGC and Poses.
+- Movement controls beyond Influencers: UGC can plan and edit the movement, Poses has Movement and Camera, and the talking influencer clips in Clipper Pictures use calm talking movement.
+
 ## 0.0.014626
 
 - Clipper looks, version 2: all ten filters reworked (palette Pixelate, halftone Print, highlight-only bloom, VHS jitter and date stamp, and more), each with its own settings, presets and a free 3-second before/after preview. The video keeps its own frame rate. Glitch can follow the beat.

@@ -357,17 +357,36 @@
   <div class="meet-strip" id="meetStrip"></div>
 </dialog>
 <dialog class="spend-dlg" id="animDlg" aria-label="Animate influencer">
+  <style>
+    #animDlg label{margin:0 0 12px}
+    #animDlg textarea,#animDlg select,#animDlg input{width:100%}
+    #animDlg .an-2{display:flex;flex-wrap:wrap;gap:0 10px}
+    #animDlg .an-2 label:first-child{flex:3 1 200px}#animDlg .an-2 label:last-child{flex:1 1 90px}
+    #animDlg select{padding-left:10px;padding-right:30px;text-overflow:ellipsis}
+    #animDlg .cf-act>*{flex:1}
+    #animDlg .an-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 10px}
+    #animDlg .an-more{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 12px}
+    #animDlg .an-more summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-weight:600;font-size:14px}
+    #animDlg .an-more summary::-webkit-details-marker{display:none}
+    #animDlg .an-more summary::after{content:"";width:7px;height:7px;border:solid var(--acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+    #animDlg .an-more[open] summary::after{transform:rotate(225deg)}
+    #animDlg #animPlanBtn{width:100%;justify-content:center;margin:0 0 12px}
+    #animDlg #animGo{width:100%;justify-content:center;min-height:48px}
+    #animDlg #animCost{text-align:center;margin:0 0 8px}
+    #animDlg .model-notes:empty{display:none}
+  </style>
   <div class="sd-head"><h2 id="animTitle">Animate</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
-  <label>What should they do?<textarea id="animPrompt" style="min-height:80px">smiles, waves at the camera and says hi, natural handheld selfie video</textarea></label>
-  <label>Start picture<select id="animFrame"></select></label>
-  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:10px 0">
+  <label>What should they do?<textarea id="animPrompt" rows="3">smiles, waves at the camera and says hi, natural handheld selfie video</textarea></label>
+  <div class="an-2"><label>Movement<select id="anBeh"><option value="natural">Natural presence</option><option value="talk" selected>Creator talking</option><option value="product">Product demonstration</option><option value="walk">Walking</option><option value="lifestyle">Lifestyle interaction</option><option value="fashion">Fashion movement</option><option value="action">Full-body action</option><option value="custom">Custom motion</option><option value="">Off</option></select></label><label>Length<select id="animDur"></select></label></div>
+  <label id="anCustomWrap" hidden>Describe the movement<input type="text" id="anCustom" maxlength="300" placeholder="e.g. turns round, sits on the sofa and waves"></label>
+  <details class="an-more" id="animMore">
+    <summary>More options</summary>
+    <label>Start picture<select id="animFrame"></select></label>
     <label>Model<select id="animModel"><option value="x-ai/grok-imagine-video-1.5-lite">Grok Imagine 1.5 Lite</option><option value="bytedance/seedance-2.0-mini">Seedance 2.0 Mini (stylized only)</option><option value="google/veo-3.1-lite">Veo 3.1 Lite</option></select></label>
-    <label>Length<select id="animDur"></select></label>
-    <label>Resolution<select id="animRes"></select></label>
-  </div>
-  <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 10px"><label>Motion<select id="anBeh"><option value="talk">Creator talk</option><option value="walk">Natural walking</option><option value="product">Product interaction</option><option value="lifestyle">Lifestyle motion</option><option value="">Off</option></select></label><label>Intensity<select id="anInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="anCam"><option value="controlled">Controlled</option><option value="fixed">Fixed</option><option value="handheld">Handheld</option></select></label></div>
-  <button class="btn" id="animPlanBtn" type="button" style="margin-bottom:8px">Plan the movement</button>
-  <label id="animPlanWrap" hidden>Movement plan (edit freely, one step per line)<textarea id="animPlan" style="min-height:120px"></textarea></label>
+    <div class="an-g"><label>Resolution<select id="animRes"></select></label><label>Intensity<select id="anInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="anCam"><option value="controlled" selected>Controlled</option><option value="fixed">Locked</option><option value="handheld">Handheld</option><option value="tracking">Tracking</option><option value="pan">Pan</option><option value="tilt">Tilt</option><option value="pushin">Push in</option><option value="pullback">Pull back</option></select></label><label>Photo style<select id="anPhoto"><option value="natural" selected>Natural</option><option value="creator">Professional creator</option><option value="editorial">Editorial</option><option value="">Off (drawn character)</option></select></label></div>
+    <button class="btn" id="animPlanBtn" type="button">Plan the movement</button>
+    <label id="animPlanWrap" hidden>Movement plan (edit freely, one step per line)<textarea id="animPlan" style="min-height:120px"></textarea></label>
+  </details>
   <div class="model-notes" id="animNote"></div>
   <div class="model-notes" id="animCost"></div>
   <div id="animStage"></div>
@@ -844,20 +863,22 @@ function fillModels(){
   fillAnim();
 }
 $('animPrompt').addEventListener('change',fillModels);
+const anMove=()=>{ const v=$('anBeh').value; $('anCustomWrap').hidden=v!=='custom'; $('animNote').textContent=['walk','fashion','action'].includes(v)?'Works best from a full-body start picture.':''; };
+$('anBeh').addEventListener('change',anMove); anMove();
 $('animDur').addEventListener('change',()=>{ if(!$('animPlanWrap').hidden) $('animNote').textContent='Length changed: plan again so the timing fits.'; });
 // the plan is "from-to: what" lines; anything the user types without times is timed evenly
 const planLines=()=>$('animPlanWrap').hidden?null:$('animPlan').value.split('\n').map(l=>{ const m=l.match(/^\s*[\d.]+\s*-\s*([\d.]+)\s*s?\s*:?\s*(.*)$/); return m?{to:+m[1],what:m[2]}:{what:l.trim()}; }).filter(p=>p.what);
 $('animPlanBtn').onclick=async()=>{
   const b=$('animPlanBtn'); b.disabled=true; b.textContent='Planning…';
   try{
-    const r=await fetch('/api/influencers/'+animP.id+'/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:$('animPrompt').value,seconds:+$('animDur').value,behaviour:$('anBeh').value,intensity:$('anInt').value})});
+    const r=await fetch('/api/influencers/'+animP.id+'/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:$('animPrompt').value+($('anBeh').value==='custom'&&$('anCustom').value?'. Movement: '+$('anCustom').value:''),seconds:+$('animDur').value,behaviour:$('anBeh').value,intensity:$('anInt').value})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
     $('animPlan').value=j.phases.map(p=>p.from+'-'+p.to+'s: '+p.what).join('\n'); $('animPlanWrap').hidden=false;
     $('animNote').textContent=(j.note?j.note+' ':'')+'Plan cost $'+(j.cost||0).toFixed(4)+'.';
   }catch(e){ $('animNote').textContent=e.message; }
   b.disabled=false; b.textContent='Plan the movement';
 };
-function openAnim(p){ if(animP?.id!==p.id){ $('animPlan').value=''; $('animPlanWrap').hidden=true; } animP=p;
+function openAnim(p){ $('animMore').open=false; if(animP?.id!==p.id){ $('animPlan').value=''; $('animPlanWrap').hidden=true; } animP=p;
   $('animFrame').innerHTML='<option value="">Original picture</option>'+(p.refs||[]).map((r,i)=>`<option value="ref:${r.id}">Your photo ${i+1}: ${r.role.replace(/_/g,' ')}</option>`).join('')
     +VIEWS.filter(([v])=>p.views?.[v]&&p.approval?.[v]==='approved').map(([v,l])=>`<option value="view:${v}">Approved view: ${l}</option>`).join('');
   fillModels(); $('animTitle').textContent='Animate '+p.name; $('animStage').innerHTML=''; $('animGo').disabled=false; fillAnim(); $('animDlg').showModal(); }
@@ -871,7 +892,7 @@ $('animGo').onclick=async()=>{
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,model:$('animModel').value,
       prompt:(animP.desc?animP.desc+' ':'')+'The person '+$('animPrompt').value.trim()+'. Same face, hair and clothes as the first frame.',title:'Animate '+animP.name,
-      duration:+$('animDur').value,resolution:$('animRes').value,aspect_ratio:'9:16',motion:{behaviour:$('anBeh').value,intensity:$('anInt').value,camera:$('anCam').value,phases:planLines()},frame_ref:$('animFrame').value||undefined,generate_audio:speaks(),seed:animP.seed,influencer_id:animP.id,use_frame:true})});
+      duration:+$('animDur').value,resolution:$('animRes').value,aspect_ratio:'9:16',motion:{behaviour:$('anBeh').value,intensity:$('anInt').value,camera:$('anCam').value,photo:$('anPhoto').value,custom:$('anCustom').value,phases:planLines()},frame_ref:$('animFrame').value||undefined,generate_audio:speaks(),seed:animP.seed,influencer_id:animP.id,use_frame:true})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     const poll=async()=>{ const d=await (await fetch('/api/jobs/'+j.id)).json();
       if(d.status==='failed'){ clearInterval(animT); $('animStage').innerHTML='<p class="err"><svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+S.esc(d.error||'failed')+'</p>'; $('animGo').disabled=false; return; }

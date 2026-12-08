@@ -135,12 +135,16 @@
             <option value="bytedance/seedance-2.0">Seedance 2.0 (~$0.07/s)</option>
           </select></label>
           <label>Duration<select id="duration"><option value="6">6 s</option></select></label>
-          <label>Motion<select id="moBeh"><option value="talk">Creator talk</option><option value="walk">Natural walking</option><option value="product">Product interaction</option><option value="lifestyle">Lifestyle motion</option><option value="">Off</option></select></label><label>Intensity<select id="moInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="moCam"><option value="controlled">Controlled</option><option value="fixed">Fixed</option><option value="handheld">Handheld</option></select></label>
+          <label>Motion<select id="moBeh"><option value="natural">Natural presence</option><option value="talk" selected>Creator talking</option><option value="product">Product demonstration</option><option value="walk">Walking</option><option value="lifestyle">Lifestyle interaction</option><option value="fashion">Fashion movement</option><option value="action">Full-body action</option><option value="custom">Custom motion</option><option value="">Off</option></select></label><label>Intensity<select id="moInt"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label><label>Camera<select id="moCam"><option value="controlled" selected>Controlled</option><option value="fixed">Locked</option><option value="handheld">Handheld</option><option value="tracking">Tracking</option><option value="pan">Pan</option><option value="tilt">Tilt</option><option value="pushin">Push in</option><option value="pullback">Pull back</option></select></label><label>Photo style<select id="moPhoto"><option value="natural" selected>Natural</option><option value="creator">Professional creator</option><option value="editorial">Editorial</option><option value="">Off (drawn character)</option></select></label>
           <label>Resolution<select id="res"><option>480p</option><option selected>720p</option></select></label>
           <label>Aspect<select id="aspect"><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
           <label>Audio (voice)<select id="audio"><option value="true">On</option><option value="false">Off</option></select></label>
         </div>
         <div class="model-notes" id="modelNotes" aria-live="polite"></div>
+        <label id="moCustomWrap" hidden>Describe the movement<input type="text" id="moCustom" maxlength="300" placeholder="e.g. turns round, sits on the sofa and waves"></label>
+        <button class="btn" id="planBtn" type="button">Plan the movement</button>
+        <label id="planWrap" hidden>Movement plan (edit freely, one step per line)<textarea id="planText" style="min-height:120px"></textarea></label>
+        <div class="model-notes" id="planNote" aria-live="polite"></div>
         <div class="cost"><span class="meta">Cost</span><b id="cost">—</b></div>
         <button class="btn primary" id="go" type="button">Generate UGC video</button>
         <div class="err" id="err"></div>
@@ -271,7 +275,7 @@ function ugcRules(){
    : 'This is a UGC product review. Two reference images are supplied: the FIRST is the influencer (keep face, hair, skin tone and outfit exactly the same), the SECOND is the product (keep shape, size, colors, label and packaging exactly the same). Refer to them as "the person from the first reference image" and "the product from the second reference image". IMPORTANT: do NOT describe the face of the person, hair, skin tone, age, ethnicity, body or clothing, and do NOT describe the look of the product, label or colors. The reference images define all of that; only describe actions, setting, camera and speech. ';
   const size=where==='vehicle'?'THE PRODUCT IS A VEHICLE: full size, parked, with the person standing beside it, filmed by a friend a few steps back (not a selfie). '
     :put?'THE PRODUCT IS LARGE: it stays where it stands and the person is beside it; nobody holds, lifts or unboxes it. ':'';
-  const moves=$('moBeh').value?`The person's movement style is "${$('moBeh').selectedOptions[0].text}", ${$('moInt').value} intensity, ${$('moCam').value} camera; write actions that fit it. `:'';
+  const moves=$('moBeh').value?`The person's movement style is "${$('moBeh').selectedOptions[0].text}", ${$('moInt').value} intensity, ${$('moCam').value} camera; write actions that fit it. `+($('moBeh').value==='custom'&&$('moCustom').value.trim()?`The movement they asked for: ${$('moCustom').value.trim().slice(0,300)}. `:''):'';
   return intro+size+moves+'Show only what a real person would do with this product. Never invent a box, a package or another object. '+
   'REALISM RULES: it must look like a real vertical smartphone video, one continuous take with no cuts. Handheld with slight natural micro-shake, imperfect casual framing, natural window or room light, normal phone-camera color (no cinematic grading, no film look). '+
   'The person has real skin texture with visible pores and small imperfections, no beauty filter, no plastic or airbrushed skin; natural blinking, relaxed eye contact with the lens, small natural head and hand movements, a genuine expression. '+
@@ -280,6 +284,26 @@ function ugcRules(){
   `SPEECH: the person on screen talks to the camera with lips moving, never a voiceover. Write the line the way people really talk, with contractions and loose short sentences, and one "hmm", "okay so" or "..." where they would stop to think (not in every sentence). Not an announcer voice. HARD LIMIT: no more than ${words} spoken words in TOTAL for the whole ${d}-second clip (about 2 words per second, leaving room for pauses); fewer is better. Write the spoken words ONLY ONCE, inside quotes in the Sound line; in the action text just say 'speaks' or 'says the line', never repeat the words. Quiet room ambience, no background music. Do not pack in more action than ${d} seconds can show. `+
   'End the prompt with an Avoid line: Avoid: extra people, text overlays or captions, subtitles, logos changing, distorted hands or fingers, uncanny eyes, over-smooth skin, dramatic cinematic lighting, camera zooms, scene cuts, music.';
 }
+// the Motion Director: the same editable plan as on Influencers. Only the beats and the spoken line are sent, not the rule blocks
+const planLines=()=>$('planWrap').hidden?null:$('planText').value.split('\n').map(l=>{ const m=l.match(/^\s*[\d.]+\s*-\s*([\d.]+)\s*s?\s*:?\s*(.*)$/); return m?{to:+m[1],what:m[2]}:{what:l.trim()}; }).filter(p=>p.what);
+const planDrop=(why)=>{ if($('planWrap').hidden) return; $('planWrap').hidden=true; $('planText').value=''; $('planNote').textContent=why; };
+['duration','moBeh','moCustom'].forEach(id=>$(id).addEventListener('change',()=>planDrop('Plan removed because the length or motion changed. Plan again if you want one.')));
+$('prompt').addEventListener('input',()=>planDrop('Plan removed because the prompt changed. Plan again if you want one.'));
+$('planBtn').onclick=async()=>{
+  const p=$('prompt').value.split(/\n\s*(?:PRODUCT|SPEECH) LOCK|\n\s*Avoid:/)[0].trim();
+  if(!p) return $('planNote').textContent='Write or generate a prompt first.';
+  const said=[...p.matchAll(/["“]([^"“”]{12,})["”]/g)].map(m=>m[1]).pop();
+  const big=['table','floor','vehicle'].includes(place())?' The product is too big to hold: it is never lifted or moved.':'';
+  const action=($('moBeh').value==='custom'&&$('moCustom').value?'Movement: '+$('moCustom').value.slice(0,200)+'. ':'')+(said?'Says "'+said.slice(0,300)+'" to the camera. ':'')+p.replace(/["“][^"“”]*["”]/g,'').slice(0,430)+big;
+  const b=$('planBtn'); b.disabled=true; b.textContent='Planning…';
+  try{
+    const r=await fetch('/api/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,seconds:+$('duration').value,behaviour:$('moBeh').value,intensity:$('moInt').value})});
+    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
+    $('planText').value=j.phases.map(x=>x.from+'-'+x.to+'s: '+x.what).join('\n'); $('planWrap').hidden=false;
+    $('planNote').textContent=(j.note?j.note+' ':'')+'Plan cost $'+(j.cost||0).toFixed(4)+'.';
+  }catch(e){ $('planNote').textContent=e.message; }
+  b.disabled=false; b.textContent='Plan the movement';
+};
 function maxWords(){const d=+$('duration').value||8;return d<=6?110:d<=10?160:220}
 let timer=null;
 
@@ -335,7 +359,8 @@ window.studio.addAutoOption($('model'));
 window.studio.models().then(({map})=>{ MODELS=map;
   [...$('model').options].forEach(o=>{const x=map[o.value]; if(x) o.textContent=`${x.name} (${window.studio.money(window.studio.rate(x,'720p',true),3)}/s @720p · ${window.studio.tierLabel(x.tier)})`+(o.value.includes('grok')?' - works with a saved picture':'');});
   applyModel(); });
-window.studio.persistForm('ugc',['pname','notes','prompt','model','res','aspect','audio','duration','moBeh','moInt','moCam']);
+window.studio.persistForm('ugc',['pname','notes','prompt','model','res','aspect','audio','duration','moBeh','moInt','moCam','moPhoto','moCustom']);
+const moMove=()=>{ $('moCustomWrap').hidden=$('moBeh').value!=='custom'; }; $('moBeh').addEventListener('change',moMove); setTimeout(moMove);
 window.studio.templatePicker($('tplBox'),'ugc',t=>{ $('prompt').value=t.prompt; $('prompt').dispatchEvent(new Event('input')); });
 
 $('write').onclick=async()=>{
@@ -349,7 +374,7 @@ $('write').onclick=async()=>{
       style:'Authentic UGC smartphone selfie video, natural window light, handheld, casual home setting, not overly polished.',
       extra:ugcRules(),max_words:maxWords()})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
-    $('prompt').value=j.prompt;
+    $('prompt').value=j.prompt; planDrop('New prompt: plan the movement again if you want one.');
   }catch(e){$('err').textContent=e.message}
   b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Write UGC prompt';
 };
@@ -363,7 +388,7 @@ $('real').onclick=async()=>{
       ugc:true,prompt:'Rewrite this UGC video prompt so it looks as real and flawless as possible, keeping the same product, person and idea:\n\n'+cur,
       duration:+$('duration').value,aspect_ratio:$('aspect').value,style:'Authentic UGC smartphone selfie video.',extra:ugcRules(),max_words:maxWords()})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
-    $('prompt').value=j.prompt;
+    $('prompt').value=j.prompt; planDrop('New prompt: plan the movement again if you want one.');
   }catch(e){$('err').textContent=e.message}
   b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-target></use></svg> Make it realistic';
 };
@@ -412,7 +437,7 @@ $('go').onclick=async()=>{
         if(persona&&!fm&&d&&!p.includes(d.slice(0,25))) p=d+' '+p;
         if($('audio').value==='true'&&!p.includes('SPEECH LOCK')) p+='\n\n'+SPEECH_LOCK;
         return p.includes('PRODUCT LOCK')?p:p+'\n\n'+productLock()})(),
-      motion:{behaviour:$('moBeh').value,intensity:$('moInt').value,camera:$('moCam').value,place:place()},
+      motion:{behaviour:$('moBeh').value,intensity:$('moInt').value,camera:$('moCam').value,photo:$('moPhoto').value,custom:$('moCustom').value,place:place(),phases:planLines()},
       aspect_ratio:$('aspect').value,generate_audio:$('audio').value==='true',title:'UGC: '+($('pname').value.trim()||'product review'),
       ...(persona?{seed}:{}),
       ...(fm?{frame_image:startFrameData}:{input_references:(persona?[imgs.d2]:[imgs.d1,imgs.d2]).map(u=>({type:'image_url',image_url:{url:u}}))})})});

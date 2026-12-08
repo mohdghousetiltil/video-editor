@@ -186,6 +186,11 @@
           <label>Seconds per pose<select id="pDur"><option value="2">2 s</option><option value="3">3 s</option><option value="4" selected>4 s</option><option value="5">5 s</option><option value="6">6 s</option><option value="8">8 s</option></select></label>
           <label>Resolution<select id="pRes"><option>480p</option><option selected>720p</option></select></label>
         </div>
+        <div class="grid">
+          <label>Movement<select id="pInt"><option value="low">Gentle</option><option value="medium" selected>Natural</option><option value="high">Lively</option><option value="">Off</option></select></label>
+          <label>Camera<select id="pCam"><option value="controlled" selected>Controlled</option><option value="fixed">Locked</option><option value="handheld">Handheld</option><option value="tracking">Tracking</option><option value="pan">Pan</option><option value="tilt">Tilt</option><option value="pushin">Push in</option><option value="pullback">Pull back</option></select></label>
+          <label>Photo style<select id="pPhoto"><option value="natural" selected>Natural</option><option value="creator">Professional creator</option><option value="editorial">Editorial</option><option value="">Off (drawn character)</option></select></label>
+        </div>
         <label>Extra direction (optional)<input type="text" id="pExtra" placeholder="e.g. cheerful, soft smile, looking at the lens"></label>
         <div class="cost"><span class="meta" id="pCostLbl">Estimated cost</span><b id="pCost">-</b></div>
         <button class="btn primary" id="pGo" type="button">Generate pose pack</button>
@@ -514,7 +519,7 @@ async function runPose(c,p){
   c.failed=false; c.done=false;
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,
-      model:$('pModel').value,prompt,title:'Pose: '+c.label,pose_of:p.id,duration:+$('pDur').value,resolution:$('pRes').value,aspect_ratio:'9:16',...(lookFrame?{frame_image:lookFrame}:{influencer_id:p.id,use_frame:true})})});
+      model:$('pModel').value,prompt,title:'Pose: '+c.label,pose_of:p.id,duration:+$('pDur').value,motion:{behaviour:$('pInt').value?'pose':'',intensity:$('pInt').value,camera:$('pCam').value,photo:$('pPhoto').value},resolution:$('pRes').value,aspect_ratio:'9:16',...(lookFrame?{frame_image:lookFrame}:{influencer_id:p.id,use_frame:true})})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
     c.id=j.id; if(j.note&&!/saved influencer picture/.test(j.note)) $('s'+c.k).textContent=j.note;
   }catch(e){ c.failed=true; c.done=true; $('s'+c.k).innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); retryBtn(c,p); return; }
@@ -820,7 +825,7 @@ swCost();
 
 renderPoses(); loadInfs().then(()=>{ $('swInf').innerHTML=infs.filter(i=>i.image).map(i=>'<option value="'+i.id+'">'+i.name.replace(/</g,'&lt;')+'</option>').join(''); swInfo(); }); lookUi();
 S.addAutoOption($('pModel')); S.addAutoOption($('mModel'));
-S.persistForm('motion',['pModel','pDur','pRes','pExtra','mModel','mDur','mRes','drvUrl']);
+S.persistForm('motion',['pModel','pDur','pRes','pInt','pCam','pPhoto','pExtra','mModel','mDur','mRes','drvUrl']);
 </script>
 <script src="/people.js"></script>
 <script src="/app.js"></script>

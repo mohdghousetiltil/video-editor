@@ -4,10 +4,11 @@
 **Status note:** This is a planning document, not a statement that every feature has been implemented or committed to the product roadmap. Existing capabilities and reported implementation status are distinguished from future work.
 
 > **Status marked 2026-12-08** against the code in this folder.
-> ✅ built (109) · 🟡 partly (68) · ⬜ not started (83). Counts leave out the rules in sections 1 and 17.
+> ✅ built (137) · 🟡 partly (60) · ⬜ not started (101). Counts leave out the rules in sections 1 and 17.
 > "Built" means the code exists, not that its results are proven on real videos.
 >
-> Not committed or pushed yet: UGC size and speech fixes, motion presets, the Identity panel and the movement planner.
+> 0.0.014627 (2026-12-08): colour grading and shot matching in Clipper, motion presets everywhere, the new Clipper timeline,
+> and Gemini first for text and vision.
 >
 > **Decided 2026-12-08:** nightly lesson approval (`intelNightly`) stays on. Lessons seen at least twice are applied
 > without asking and can be rolled back; this is an accepted exception to the approval rule in section 9.
@@ -43,27 +44,29 @@ Core principles:
 - ⬜ Compare generated outputs against approved identity references.
 
 ### 2.2 Photorealism generation standard
-- 🟡 Natural skin texture, pores, tonal variation and realistic highlights.
-- 🟡 Believable eyes, pupils, eyelids, reflections and gaze.
-- 🟡 Natural hair strands, hairlines, eyebrows and eyelashes.
-- 🟡 Realistic facial asymmetry and expressions.
-- 🟡 Accurate anatomy, hands, fingers, ears, body proportions and posture.
-- 🟡 Physically plausible lighting, shadows, reflections, lens perspective and depth of field.
-- 🟡 Avoid plastic skin, beauty-filter smoothing, generic AI faces, over-sharpening and synthetic rendering.
-- 🟡 Offer photographic directions such as Natural, Professional Creator and Editorial while preserving identity.
+- ✅ Natural skin texture, pores, tonal variation and realistic highlights.
+- ✅ Believable eyes, pupils, eyelids, reflections and gaze.
+- ✅ Natural hair strands, hairlines, eyebrows and eyelashes.
+- ✅ Realistic facial asymmetry and expressions.
+- ✅ Accurate anatomy, hands, fingers, ears, body proportions and posture.
+- ✅ Physically plausible lighting, shadows, reflections, lens perspective and depth of field.
+- ✅ Avoid plastic skin, beauty-filter smoothing, generic AI faces, over-sharpening and synthetic rendering.
+- ✅ Offer photographic directions such as Natural, Professional Creator and Editorial while preserving identity.
 - ✅ Do not claim that any prompt or model can guarantee an undetectable synthetic image.
 
 ### 2.3 Stable dynamic human motion
-- 🟡 Natural breathing, blinking, eye movement and posture adjustments.
-- 🟡 Conversational movement, facial expressions, listening reactions and hand gestures.
-- 🟡 Walking, turning, sitting, standing, reaching and product interaction.
-- 🟡 Full-body movement with believable balance, weight transfer, gait and joint articulation.
-- 🟡 Realistic hand-object contact, gripping, lifting and release.
-- 🟡 Consistent face, hair, clothing, accessories and body proportions throughout a clip.
-- 🟡 Camera behaviours: locked, controlled handheld, tracking, pan, tilt, push-in and pull-back where supported.
+- ✅ Natural breathing, blinking, eye movement and posture adjustments.
+- ✅ Conversational movement, facial expressions, listening reactions and hand gestures.
+- ✅ Walking, turning, sitting, standing, reaching and product interaction.
+- ✅ Full-body movement with believable balance, weight transfer, gait and joint articulation.
+- ✅ Realistic hand-object contact, gripping, lifting and release.
+- ✅ Consistent face, hair, clothing, accessories and body proportions throughout a clip.
+- ✅ Camera behaviours: locked, controlled handheld, tracking, pan, tilt, push-in and pull-back where supported.
 - ✅ Motion intensity controls: Low, Medium and High.
-- 🟡 Motion presets: Natural Presence, Creator Talking, Product Demonstration, Walking, Lifestyle Interaction, Fashion Movement, Full-Body Action and Custom Motion.
+- ✅ Motion presets: Natural Presence, Creator Talking, Product Demonstration, Walking, Lifestyle Interaction, Fashion Movement, Full-Body Action and Custom Motion.
 - ✅ Prefer a simpler stable action over several simultaneous actions that compromise realism.
+
+> 2.2 and 2.3 are built as prompt instructions and controls. How well each video model follows them is not yet proven on real clips.
 
 ### 2.4 Multi-model influencer pipeline
 A coordinated workflow in which each model has a defined responsibility:
@@ -416,6 +419,11 @@ This is a proposed sequencing strategy, not a committed schedule.
 16. ⬜ Live Worlds and supported real-time experiences.
 17. ⬜ Further model/provider integrations as capability and quality improve.
 
+### Post-production (sections 19 and 20)
+18. ✅ Colour Grading Studio (in Clipper, Keep everything).
+19. ⬜ VFX engine and Creative Library.
+20. 🟡 Automatic shot matching (built; judges light and colour, not content).
+
 ---
 
 ## 17. Non-negotiable product rules
@@ -441,3 +449,92 @@ This is a proposed sequencing strategy, not a committed schedule.
 This document consolidates features discussed across VD0 planning conversations. Some items are existing or previously reported as implemented, some are improvements to existing workflows, and others are future proposals or exploratory concepts.
 
 The roadmap does not imply that every feature is currently available, technically validated, funded or scheduled. Before implementation, audit the current codebase, verify provider documentation and capabilities, estimate cost, define acceptance tests and obtain approval for any consequential changes.
+
+---
+
+## 19. Post-production: Colour Grading Studio (build first)
+
+Better-looking, more consistent films with FFmpeg only: no paid AI calls, no OpenRouter, no regeneration.
+**Build order (decided 2026-12-08):** 1. Colour grading · 2. VFX engine and Creative Library (section 20) · 3. Automatic shot
+matching (19.4). One post-production system, not two disconnected ones.
+
+**Film pipeline:** generate shots → clip checks → stitch → colour correction and shot matching → creative look → VFX and
+graphics → final audio mix → final QC → export.
+
+Built in lib/grade.js and shown in Clipper (Keep everything). A Story film is graded by adding it there as a video.
+Shot matching was built together with grading, ahead of the VFX work.
+
+Earlier audit list: lib/enhance.js (six free grades already), lib/filters.js, lib/restyle-profiles.js, lib/stitch.js and
+the export settings. Keep the working filters.
+
+### 19.1 Looks
+- ✅ Editable presets as parameters, never changes to the source file.
+- ✅ Twenty presets: Cinematic Teal & Orange, Film Print, Analog Film, Dark & Moody, Luxury Commercial, Documentary Natural, Vintage, Horror, Neon Cyberpunk, Travel & Lifestyle, Soft Pastel, Bleach Bypass, Noir, Warm Sunset, Cool Winter, Music Video, Clean Social, Beauty & Skincare, Food Commercial, Sports & Action.
+- 🟡 3D .cube LUTs with source, version, licence and colour space, copied to R2 when set up. Rec.709 only; not yet tried in a real render or against a real bucket.
+
+### 19.2 Controls and scopes
+- ✅ Exposure, contrast, temperature, tint, saturation, vibrance.
+- ✅ Highlights, shadows, whites, blacks, three-point RGB curves, HSL.
+- 🟡 Lift, gamma, gain and offset. Today: sliders per channel, not colour wheels.
+- ✅ Vignette, bloom, sharpening, film grain.
+- ✅ Histogram, waveform, RGB parade and vectorscope of a preview frame.
+
+### 19.3 Interface
+- ✅ Colour Grading section with preset browser, before/after preview and strength slider.
+- ✅ Apply to one shot, selected shots or the whole film; reset; save own preset; switch off.
+- ✅ Original footage is always kept.
+
+### 19.4 Automatic shot matching
+- ✅ Measure exposure, white balance, luminance, saturation, colour spread, clipping and skin tone per shot.
+- ✅ Restrained corrections within a scene, with a strength control.
+- 🟡 Keep intended differences. Big jumps in light or colour are left alone and any shot can keep its own look; it does not understand the picture.
+
+### 19.5 Technical rules, QC and proof
+- Keep frame rate, aspect ratio, resolution and audio sync; handle portrait, landscape, square and variable frame rate.
+- Avoid extra encodes and export colour shifts; cache by source hash, settings and processing version.
+- Treat HDR and SDR explicitly; never apply a LUT that does not match the footage.
+- Do not claim exact film-stock emulation, or that shot matching works, without checking real renders.
+- 🟡 QC for clipping, crushed shadows, strong colour, uneven exposure and sync. Unexpected colour shifts are not checked.
+- 🟡 Before/after render tests on faces, warm and cool light, outdoor, night, product and separate generations (work/grade). No real food footage.
+
+---
+
+## 20. Post-production: Creative Library and VFX Engine (second)
+
+A licensed asset library on Cloudflare R2 that guides planning and finishes films. It is not model training.
+Three uses, kept separate: **creative reference** (improves prompts), **generation reference** (sent to a model only when
+its documented abilities allow) and **production asset** (composited in editing).
+
+### 20.1 Storage
+- 🟡 R2 storage. Today: lib/objstore.js shares render files; there is no asset library.
+- ⬜ Private bucket, signed upload and download links, large multipart uploads, versions, delete, integrity and type checks.
+- ⬜ Folders for VFX, transitions, motion references, footage, motion graphics, audio and metadata.
+- ⬜ Thumbnails, previews and storage usage.
+
+### 20.2 Assets
+- ⬜ VFX overlays: smoke, fire, explosions, sparks, particles, dust, rain, snow, fog, light leaks, lens flares, grain, textures.
+- ⬜ Transitions: film burn, camera flash, whip, glitch, zoom, cinematic wipe.
+- ⬜ Motion references (camera, human, product, environment), environment footage, titles, typography, HUD, lower thirds.
+- ⬜ Sound effects and ambience; own categories and tags.
+
+### 20.3 Asset intelligence and licences
+- ⬜ Technical metadata with FFprobe: duration, size, frame rate, codec, audio, alpha, colour profile.
+- ⬜ Descriptions and tags; a vision model only on sampled frames when needed, cached by file hash.
+- ⬜ Plain search free; meaning-based search only if an embedding provider is configured.
+- ⬜ Licence, commercial use, attribution, modification, redistribution, evidence, source and import date per asset.
+- ⬜ Unverified assets are never used automatically in commercial work.
+
+### 20.4 VFX engine
+- 🟡 Transitions between shots. Today: FFmpeg xfade transitions chosen by the orchestrator.
+- ⬜ Alpha compositing, position, scale, crop, opacity, blend modes, timing, masks and layer order.
+- ⬜ Motion graphics and sound effects from the library.
+
+### 20.5 Director and interface
+- ⬜ Shot plan may suggest asset IDs, purpose, timing, position, blend and opacity; the user previews and accepts or rejects.
+- ⬜ Effects that can be composited are not asked of the video model.
+- ⬜ Creative Library page: browse, search, filter, preview, upload, bulk import, licence details, collections, usage, replace and delete.
+
+### 20.6 Rules
+- Do not replace the generation pipeline, enable AI restyling, train models automatically or regenerate videos.
+- Do not expose private assets or R2 keys. No OpenRouter calls for routine library work.
+- Any LoRA or fine-tuning is a separate, benchmarked, licence-checked project.

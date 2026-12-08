@@ -329,7 +329,23 @@ async function lookSize(product) {
   } catch {}
   return { size: null, cost: 0 };
 }
-const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
+// an influencer described as a drawing or animation is not asked to look photographed
+const DRAWN = /\b(cartoon|anime|claymation|plasticine|illustrat\w*|3d animated|animated character|comic|pixar|ghibli)\b/i;
+// the Motion Director: plans one clip's movement as timed steps the user can edit. p: the saved influencer, if any
+async function planMotion(req, res, b, p, page) {
+  if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+  const action = String(b.action || "").trim().slice(0, 800), secs = Math.max(2, Math.min(15, Number(b.seconds) || 6));
+  if (!action) return send(res, 400, { error: "Say what they should do first." });
+  const seen = p?.analysis?.data ? ["pose", "body", "clothing", "background", "missing"].map((k) => `${k}: ${p.analysis.data[k]}`).join("; ") : "";
+  const ask = `Clip length: ${secs} seconds. Movement style: ${motions.BEHAVIOURS[b.behaviour]?.label || "as the action needs"}, ${b.intensity || "medium"} intensity.` + (seen ? ` The starting photograph: ${seen}.` : "") + motions.speechRule(action, secs) + `\nWhat they should do: ${action}`;
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: textModel(), max_tokens: 1200, reasoning: reasoningFor(req), messages: [{ role: "system", content: motions.PLAN_PROMPT }, { role: "user", content: ask }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return send(res, r.status, { error: j.error?.message || "Planning failed" });
+  logSpend(page, j.usage?.cost, "motion plan");
+  const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
+  return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
+}
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -735,7 +751,8 @@ async function handleRequest(req, res) {
       if (hingSpeech && !hing.hindiSpeech(model)) return send(res, 400, { error: `${live.name || model} can't speak Hindi / Hinglish. Pick a Google Veo model, or turn the sound off.` });
       const learnt = (!storyShot || explainer) && smart?.notes ? " " + smart.notes : ""; // a story shot already carries them
       // the chosen motion behaviour; added after the length cut above, so it never pushes the locks off the end
-      const moving = !MODELS[model]?.bare && b.motion && typeof b.motion === "object" ? motionPlan({ ...b.motion, seconds: b.duration }) : "";
+      const drawn = DRAWN.test(readInf().find((x) => x.id === (b.influencer_id || b.pose_of))?.desc || "");
+      const moving = !MODELS[model]?.bare && b.motion && typeof b.motion === "object" ? motionPlan({ ...b.motion, photo: drawn ? "" : b.motion.photo, seconds: b.duration }) : "";
       const body = { model, prompt: (directed || b.prompt.trim()) + moving + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
@@ -797,7 +814,7 @@ async function handleRequest(req, res) {
           delete body.input_references; // frame_images takes precedence anyway
           note = "Started from the saved influencer picture.";
           const lock = house.videoLock(); // keep it the same person for the whole clip (skipped when the prompt is already very long)
-          if (String(body.prompt).length + lock.length < 2400) body.prompt += " " + lock;
+          if (String(body.prompt).length - moving.length + lock.length < 2400) body.prompt += " " + lock;
         }
       }
       // cheapest configured provider for this model (fal.ai / BytePlus when their keys are set, else OpenRouter)
@@ -1299,6 +1316,8 @@ async function handleRequest(req, res) {
     }
     // ---- identity package: analysis of the pictures, the user's extra photos, and which views are approved ----
     let ident;
+    // the movement plan for a clip made on a page with no saved influencer chosen (UGC with an uploaded photo)
+    if (req.method === "POST" && url.pathname === "/api/motionplan") return planMotion(req, res, await readBody(req), null, "UGC");
     if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|approve|refs|motionplan)(?:\/([a-f0-9]{8}))?$/))) {
       const [, id, what, rid] = ident;
       let all = readInf(), p = all.find((x) => x.id === id);
@@ -1335,19 +1354,7 @@ async function handleRequest(req, res) {
         if (b.status === "unreviewed") delete p.approval[b.view];
         writeInf(all); return send(res, 200, pub(p));
       }
-      if (what === "motionplan") {
-        if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
-        const action = String(b.action || "").trim().slice(0, 800), secs = Math.max(2, Math.min(15, Number(b.seconds) || 6));
-        if (!action) return send(res, 400, { error: "Say what they should do first." });
-        const seen = p.analysis?.data ? ["pose", "body", "clothing", "background", "missing"].map((k) => `${k}: ${p.analysis.data[k]}`).join("; ") : "";
-        const ask = `Clip length: ${secs} seconds. Movement style: ${motions.BEHAVIOURS[b.behaviour]?.label || "as the action needs"}, ${b.intensity || "medium"} intensity.` + (seen ? ` The starting photograph: ${seen}.` : "") + motions.speechRule(action, secs) + `\nWhat they should do: ${action}`;
-        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: textModel(), max_tokens: 1200, reasoning: reasoningFor(req), messages: [{ role: "system", content: motions.PLAN_PROMPT }, { role: "user", content: ask }] }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Planning failed" });
-        logSpend("Influencers", j.usage?.cost, "motion plan");
-        const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
-        return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
-      }
+      if (what === "motionplan") return planMotion(req, res, b, p, "Influencers");
       if (what === "analyse") {
         if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
         // only real photos are analysed: never the generated views

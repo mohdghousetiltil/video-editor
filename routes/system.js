@@ -36,8 +36,9 @@ module.exports = function systemRoutes(ctx) {
           body: JSON.stringify({ model, max_tokens: 400, messages: [{ role: "user", content: "Reply with exactly: ONLINE" }] }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) return send(res, 200, { ok: false, model, error: j.error?.message || `HTTP ${r.status}` }), true;
-        spend.log("Settings test", j.usage?.cost, model);
-        return send(res, 200, { ok: true, model, ms: Date.now() - t, reply: String(j.choices?.[0]?.message?.content || "").trim().slice(0, 40), cost: j.usage?.cost || 0 }), true;
+        const answered = j.provider === "Google Gemini" ? j.model : model; // name who really answered
+        spend.log("Settings test", j.usage?.cost, answered);
+        return send(res, 200, { ok: true, model: answered, ms: Date.now() - t, reply: String(j.choices?.[0]?.message?.content || "").trim().slice(0, 40), cost: j.usage?.cost || 0 }), true;
       } catch (e) { return send(res, 200, { ok: false, model, error: e.message }), true; }
     }
     if (req.method === "GET" && url.pathname === "/api/spend") {
