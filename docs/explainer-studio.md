@@ -4,17 +4,17 @@ A production format that turns structured content (a topic, script, article, URL
 Canvas in headless Chrome, joined by FFmpeg. **No video or image model is used and the engine makes no AI or network call.**
 Not to be confused with the "2.5D Story Explainer" (`docs/explainer.md`), which uses generative video.
 
-Status: **phase 3 of 8 (more scenes and styles)**. Not wired into the server or the pages yet.
+Status: **phase 7 of 8 (quality control and Intelligence)**. The page and routes are wired into the app. Not wired into the server or the pages yet.
 
 | Phase | What | State |
 |---|---|---|
 | 1 | Audit | done (side-session notes, `explainer-studio-audit.md`) |
 | 2 | Deterministic scene engine, 1080p, chart / money / timeline | done |
 | 3 | Four themes; isometric architecture scene; route map | **done** |
-| 4 | Director (Gemini JSON, validated) and editable manifest | |
-| 5 | Studio page and navigation | |
-| 6 | Voice, captions, music, export through VD0's services | |
-| 7 | QC and Intelligence (task `estudio`) | |
+| 4 | Director (Gemini JSON, validated) and editable manifest | **done** |
+| 5 | Studio page and navigation | **done** |
+| 6 | Voice, captions, music, export through VD0's services | **done** |
+| 7 | QC and Intelligence (task `estudio`) | **done** |
 | 8 | GitHub quick-project mode | |
 
 ## The manifest
@@ -97,3 +97,56 @@ yuv420p), cache hits, and cancel.
 ## Credit
 
 The idea of a seekable, seeded, code-drawn explainer and of a text-collision check comes from kaomei/explainer-video (MIT). No code was copied.
+
+
+## Director and edits (phase 4)
+
+`lib/estudio/director.js` — `plan({brief, aspect?, theme?, seconds?, locale?, complete?, signal?})` → `{ok, manifest, errors, warnings, attempts, provider, model}`.
+
+- **One provider.** Google Gemini directly (`GEMINI_API_KEY`, models from `GEMINI_MODELS`), free tier, cost 0. No OpenRouter, no fallback of any kind: with no key, or if Gemini fails, the caller gets a plain error (`NO_KEY`, `GEMINI_FAILED`). A test greps the file to keep it that way.
+- **The brief is data.** It is fenced in the prompt and the system prompt says to ignore instructions inside it. The only thing that comes back is JSON, and that goes through `normalise()`, so nothing the model (or a hostile README) says can draw outside the schema. Cleaning also strips `<` and `>` from every string.
+- **Repair loop.** If the answer is not valid, the exact complaints are sent back, at most twice more (3 calls total), then it stops with the errors.
+- **Facts.** The prompt allows only numbers from the brief; afterwards every chart/money value and map coordinate that the brief does not contain is returned as a warning ("the number 99.5 is not in the brief").
+- **Timing.** Narration decides scene length (2.5 words a second + 0.8 s), never shorter than the scene's own animation.
+- The model call is injectable (`complete`), so tests and the Studio's dry runs make no live call.
+
+`lib/estudio/edit.js` — `apply(manifest, op)`, `applyAll(manifest, ops)` (all or nothing), `changed(prev, next)` (ids of scenes that would redraw). Ops: `setScene` (merge data, dur, narration), `replaceScene`, `addScene`, `removeScene`, `moveScene`, `duplicateScene`, `setFilm`. Each result is re-validated; the input manifest is never modified. Moving a scene or changing only its narration redraws nothing.
+
+Cost per planned film: 1 Gemini call (about 2–4 K tokens in, 1–3 K out), free tier. Not yet measured live (no key used in testing).
+
+
+## Studio page and render job (phase 5)
+
+Page `/estudio` (`public/estudio.html`, nav entry "Explainer Studio"); HTTP in `routes/estudio.js`, mounted in `server.js` next to Ink Motion.
+
+| Route | What |
+|---|---|
+| `GET /api/estudio` | what this server can do: Chrome present, Gemini key present, aspects, themes, types, limits |
+| `GET /api/estudio/sample` | the example manifest |
+| `POST /validate`, `POST /edit` | normalise a manifest; apply one `op` or a list `ops` (returns `redraw`: ids that would be drawn again) |
+| `POST /plan` | the Director (Gemini direct; 400 with a clear message when `GEMINI_API_KEY` is missing) |
+| `POST /preview` | up to 3 still frames of a scene as PNG plus the layout check's findings |
+| `POST /render` | starts a film in the background, returns `{id}`; 409 if one is already running; 400 above `ESTUDIO_MAX_SEC` |
+| `GET /:id`, `/:id/final.mp4`, `/:id/thumb.jpg`, `POST /:id/cancel` | progress, the film, cancel |
+
+Rendering runs in a separate headless Chrome and FFmpeg processes behind the app's `renderSlot`, never in the request handler. Settings: `ESTUDIO_WORKERS` (default 2, 1 on a public server), `ESTUDIO_MAX_SEC` (240), `ESTUDIO_CACHE_MB` (1500; oldest scene clips are deleted first), `ESTUDIO_CHROME` (else `HYPERFRAMES_BROWSER_PATH`, which the Dockerfile already sets to the installed Chromium). The film shows in History.
+The manifest lives in the browser; every change goes through the server's `edit`, so the same validation applies as for the Director.
+
+
+## Sound, captions and export (phase 6)
+
+`lib/estudio/audio.js` plus options on `POST /api/estudio/render` (`audio: {narrate, voice, music, captions, accept}`) and `POST /estimate`.
+
+- **Narration** is bought through the app's own voice call (`ctx.tts`: `/audio/speech`, cached on disk, recorded in the spend ledger, stopped by the spending cap). Default voice: ElevenLabs George (the house choice for documentaries); every voice in `lib/voices.js` is offered. It is the only paid step, and the route refuses to buy it unless the request carries `accept: true`, which the page sends only from the button that shows the price. `estimate()` uses the same formula as `server.js`: characters / 15 x the model's price per second (ElevenLabs turbo about $0.0005 a second, so a 60-second film is about $0.03).
+- **The voice sets the timing.** Each scene lasts at least its narration plus a beat (`fitToAudio`), so nothing is cut off; only scenes whose length changes are drawn again.
+- **Captions** are cut from the narration and timed across each scene's voice by word count; delivered as SRT and, if chosen, burned in with FFmpeg's libass (Inter, white with a dark outline, inside the zone each shape keeps free). If burning fails, the SRT is still given and a warning shows.
+- **Music** is the app's own `lib/music.js` beds (made from maths, or CC0 recordings), ducked under the voice with a sidechain compressor, faded in and out; the whole mix is loudness-normalised to -16 LUFS. No rights issues, no cost.
+- Without voice or music the film stays silent (a copy of the drawn film). Cancel works during narration too; scenes already voiced stay in the voice cache, so trying again is not charged twice.
+- Not yet done here: per-scene voice or language choice, Hinglish handling, custom music upload, other export sizes (the film is made in its chosen shape; re-render for another).
+
+
+## Quality control and Intelligence (phase 7)
+
+- `lib/estudio/qc.js` builds the report in **QC V2's own format** (`lib/qcreport.js`: same score out of 100, same severities, same "critical caps the score at 59"), so the page shows it the same way. Measured and free: every scene's layout findings (cut-off, overlap, margins, too small, caption area, frozen scene), the finished file decoded with `stitch.checkFinal` and `clipcheck.measureCached` (size, length, black picture, sound), the narration, and the Director's "number not in the brief" flags. A silent film by choice is not faulted for silence; a chart that holds its last frame is information, not a warning; the 24 fps rule of Story films is dropped (Studio films are 30). It reports only: nothing is remade because of it.
+- The report is saved with the film (`qc.json`), returned by `GET /api/estudio/:id` as `qc`, and shown under the film on the page. The History record carries its score and status.
+- **Intelligence**: every film (finished or failed, not cancelled) is captured with `kind: "estudio"`, `task: "estudio"`, feature "Explainer Studio", provider `code`, model `estudio-engine-<version>`; settings are the shape of the film (aspect, theme, number and types of scenes, length, voice id, music, captions) plus the QC summary; cost is the voice's cost (0 when silent). No brief text beyond the film's title, no keys. The kind is new in `lib/intelligence/taxonomy.js` (one word and one label), so Studio films are reported on their own and never mixed into video-model rankings.

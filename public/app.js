@@ -34,6 +34,8 @@
     try { const sh = window.parent !== window && window.parent.__shell; return !!(sh && sh.active && sh.active() !== window); } catch { return false; }
   };
 
+  // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
+  const FOLD = { '/ugc-studio': '/ugc', '/estudio': '/story', '/ink': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
   const items = [
     ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
@@ -41,6 +43,7 @@
     ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Full creator ad production'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
     ['/ink', 'Ink Motion', ICON.motion, 'Stickman films drawn in code, free'],
+    ['/estudio', 'Explainer Studio', ICON.story, 'Charts, maps, diagrams drawn in code, free'],
     ['/shorts', 'Clipper', ICON.shorts, 'Long video → ready-to-post clips'],
     ['/influencers', 'Influencers', ICON.people, 'Your AI influencer library'],
     ['/scripts', 'Scripts', ICON.pen, 'Story script writer (chat)'],
@@ -50,13 +53,14 @@
   ];
   // clean URLs (/shorts) and old ones (/shorts.html, /index.html) both count as the same page
   const here = location.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/') || '/';
+  const navHere = FOLD_OF(here);
 
   const side = document.createElement('aside');
   side.className = 'sb';
   side.innerHTML =
-    '<a class="sb-brand" href="/story"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
+    '<a class="sb-brand" href="/story?format=2.5d"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
     '<div class="sb-nav">' +
-    items.map((i) => `<a href="${i[0]}" class="${i[0] === here ? 'on' : ''}" title="${i[1]}: ${i[3]}"${i[0] === here ? ' aria-current="page"' : ''}><span class="ic">${i[2]}</span><span class="tx"><b>${i[1]}</b><small>${i[3]}</small></span></a>`).join('') +
+    items.filter((i) => !FOLD[i[0]]).map((i) => `<a href="${i[0] === '/story' ? '/story?format=2.5d' : i[0]}" class="${i[0] === navHere ? 'on' : ''}" title="${i[1]}: ${i[3]}"${i[0] === navHere ? ' aria-current="page"' : ''}><span class="ic">${i[2]}</span><span class="tx"><b>${i[1]}</b><small>${i[3]}</small></span></a>`).join('') +
     '</div><a class="sb-queue" id="sbQueue" href="/history?status=running" hidden><span class="dot ok"></span><span id="sbQueueTxt"></span></a>' +
     '<div class="sb-foot"><span class="dot" id="sbDot"></span><span id="sbTxt">LINKING…</span><button type="button" class="sb-help" id="sbHelp" aria-label="Help">?</button></div>';
   document.body.prepend(side);
@@ -65,9 +69,10 @@
   // pages out on an arc (Single clip lives there for now). The order of PRIMARY is the order on the bar.
   const PRIMARY = ['/story', '/shorts', '/motion', '/influencers'];
   const prim = PRIMARY.map((p) => items.find((i) => i[0] === p));
-  const more = items.filter((i) => !PRIMARY.includes(i[0]));
-  const inMore = more.find((i) => i[0] === here);
-  const tab = (i) => `<a href="${i[0]}" class="${i[0] === here ? 'on' : ''}"${i[0] === here ? ' aria-current="page"' : ''}><span>${i[2]}</span>${i[1].split(' ')[0]}</a>`;
+  const more = items.filter((i) => !PRIMARY.includes(i[0]) && !FOLD[i[0]]);
+  const inMore = more.find((i) => i[0] === navHere);
+  const goTo = (p) => (p === '/story' ? '/story?format=2.5d' : p); // Story opens on the 2.5D look
+  const tab = (i) => `<a href="${goTo(i[0])}" class="${i[0] === navHere ? 'on' : ''}"${i[0] === navHere ? ' aria-current="page"' : ''}><span>${i[2]}</span>${i[1].split(' ')[0]}</a>`;
   const tabs = document.createElement('nav');
   tabs.className = 'tabbar';
   tabs.setAttribute('aria-label', 'Pages');
@@ -93,7 +98,7 @@
   radial.innerHTML = `<span class="radial-ring" aria-hidden="true"></span>` +
     `<button type="button" class="radial-x" aria-label="Close menu">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` + more.map((i, k) => {
     const a = (-90 + (360 * k) / n) * Math.PI / 180;
-    return `<a role="menuitem" href="${i[0]}" draggable="false" class="${i[0] === here ? 'on' : ''}" style="--x:${(Math.cos(a) * R).toFixed(1)}px;--y:${(Math.sin(a) * R).toFixed(1)}px;--d:${k * 40}ms">` +
+    return `<a role="menuitem" href="${i[0]}" draggable="false" class="${i[0] === navHere ? 'on' : ''}" style="--x:${(Math.cos(a) * R).toFixed(1)}px;--y:${(Math.sin(a) * R).toFixed(1)}px;--d:${k * 40}ms">` +
       `<span class="ro">${i[2]}</span><b>${i[1]}</b></a>`;
   }).join('');
   radial.style.setProperty('--r', R + 'px');
@@ -258,6 +263,19 @@
     h.innerHTML = `<h1 data-text="${title}">${title}</h1><p>${document.body.dataset.sub || ''}</p>`;
     h.dataset.sys = (here.replace(/\W/g, '') || 'core').toUpperCase().slice(0, 8) + '.0x' + ((title.length * 2654435761) >>> 0).toString(16).slice(0, 4).toUpperCase();
     wrap.prepend(h);
+  }
+  // pages that are modes of one another get a switch under the title (the Story page has its own look cards)
+  {
+    const UGC = [['/ugc', 'UGC Review'], ['/ugc-studio', 'UGC Studio']];
+    const STORY = [['/story?format=2.5d', '2.5D clips'], ['/story', 'AI film'], ['/estudio', 'Explainer Studio']];
+    const MODES = { '/ugc': UGC, '/ugc-studio': UGC, '/estudio': STORY, '/ink': STORY }[here];
+    const head = document.querySelector('.pagehead');
+    if (MODES && head) {
+      const bar = document.createElement('nav');
+      bar.className = 'modebar'; bar.setAttribute('aria-label', 'Mode');
+      bar.innerHTML = MODES.map(([href, name]) => `<a href="${href}"${href === here ? ' class="on" aria-current="page"' : ''}>${name}</a>`).join('');
+      head.after(bar);
+    }
   }
 
   // ---------- Spend tracker: this month's AI spend (OpenRouter's own figure) + where it went (local log) ----------
@@ -570,7 +588,7 @@
         // a different crew each boot
         const CREWS = ['NETRUNNER', 'FIXER', 'TECHIE', 'NOMAD', 'SOLO', 'ROCKERBOY', 'MEDTECH', 'MEDIA'];
         const crew = new Date().getHours() < 4 ? 'NETRUNNER' : CREWS[Math.floor(Math.random() * CREWS.length)];
-        const lines = [`VD0 OS v${VERSION}`, 'LINKING NEURAL RENDER CORE ......... OK', `JACKING IN ${crew} CREW .............. OK`, 'CALIBRATING LOOKS ...................... OK', `WELCOME BACK, ${crew}`];
+        const lines = [`VD0 APPLICATION v${VERSION}`, 'LINKING NEURAL RENDER CORE ......... OK', `JACKING IN ${crew} CREW .............. OK`, 'CALIBRATING LOOKS ...................... OK', `WELCOME BACK, ${crew}`];
         // on screen for 3.756 s: the lines type in over the first ~2.4 s, then it holds and fades
         boot.innerHTML = lines.map((l, i) => `<div style="--d:${i * 600}ms">${l}</div>`).join('');
         const end = () => { boot.classList.add('out'); setTimeout(() => boot.remove(), 300); };

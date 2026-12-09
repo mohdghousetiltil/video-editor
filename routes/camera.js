@@ -1,5 +1,6 @@
 // HTTP for Camera Direction. Everything here is a lookup or a calculation (lib/camera.js): no AI call, no cost, nothing is generated.
 const camera = require("../lib/camera");
+const cinematic = require("../lib/cinematic");
 
 const fs = require("fs");
 
@@ -12,6 +13,7 @@ module.exports = function cameraRoutes({ send, readBody, refs }) {
         return send(res, 200, {
           moves: Object.entries(camera.MOVES).map(([id, m]) => ({ id, label: m.label, axes: m.axes })),
           speeds: camera.SPEEDS, purposes: camera.PURPOSES,
+          cinematic: { defaults: cinematic.DEFAULTS, choices: cinematic.CHOICES },
           intensity: ["subtle", "moderate", "strong"], distance: ["extreme close", "close", "medium", "wide", "extreme wide"],
           // a reference clip is offered only for a model whose support has been shown (none has yet)
           reference: { available: false, library: !!refs, why: "No model has been shown to follow a camera-only reference clip yet, so the written camera direction is used." },
@@ -27,6 +29,12 @@ module.exports = function cameraRoutes({ send, readBody, refs }) {
       if (req.method !== "POST") return send(res, 404, { error: "Not found." }), true;
       const b = await readBody(req, 20000);
       if (refs && p === "refs/make") { const rec = await refs.make(String(b.move || "")); return send(res, 200, { ref: rec }), true; }
+      if (p === "cinematic") {
+        // a story-wide camera plan from the shots (Zelva Cinematic). Free: plain code, nothing is generated and nothing is changed until the page applies it
+        if (!Array.isArray(b.shots) || !b.shots.length) return send(res, 400, { error: "No shots to plan." }), true;
+        const shots = b.shots.slice(0, 60).map((s) => ({ seconds: Number(s.seconds) || 5, beat: String(s.beat || "").slice(0, 20), speaking: !!s.speaking, continues: !!s.continues, tight: !!s.tight, hasStartFrame: !!s.hasStartFrame }));
+        return send(res, 200, cinematic.plan(shots, b.settings || {})), true;
+      }
       if (p === "recommend") return send(res, 200, camera.recommend({ purpose: String(b.purpose || ""), seconds: Number(b.seconds) || undefined })), true;
       if (p === "prompt") {
         const { camera: c, error } = camera.parse(b.camera);

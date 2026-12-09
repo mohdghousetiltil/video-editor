@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#05060d">
+<title>Explainer Studio</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 90px}
+  .panel{padding:16px;margin-bottom:16px}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute);min-width:0}
+  textarea,select,input[type=text],input[type=number]{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px;font:inherit}
+  textarea.json{font-family:ui-monospace,Consolas,monospace;font-size:12px;min-height:130px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .meta{color:var(--mute);font-size:13px;margin:6px 0}
+  .btn{padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+  .btn.small{min-height:34px;padding:5px 10px;font-size:12px}
+  .card{border:1px solid var(--line);background:rgba(16,20,42,.55);padding:12px;margin-bottom:10px;min-width:0}
+  .card header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;padding:0}
+  .card.bad{border-color:var(--err)}
+  .flag{font-size:12.5px;margin:4px 0;padding:6px 9px;border-left:3px solid var(--warn);background:rgba(255,210,63,.07);overflow-wrap:anywhere}
+  .flag.fail{border-color:var(--err);background:rgba(255,77,109,.09)}
+  .err{color:var(--err);font-size:13px;margin:8px 0;overflow-wrap:anywhere}
+  .prog{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:10px 0}
+  .prog i{display:block;height:100%;background:var(--acc);width:2%}
+  video.out{width:100%;max-width:720px;display:block;background:#000;margin:8px auto}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
+  .shots img{width:100%;display:block;border:1px solid var(--line)}
+  summary{cursor:pointer;font-size:13px;color:var(--acc2);padding:6px 0}
+</style>
+<link rel="stylesheet" href="/app.css">
+<script src="/studio.js"></script>
+<script src="/icons.js"></script>
+<script src="/theme.js"></script>
+</head>
+<body data-title="Explainer Studio" data-sub="Charts, maps, timelines and system diagrams drawn in code. No video model, no picture model.">
+<div class="wrap">
+  <div class="panel" id="unavail" hidden><div class="err">This server cannot draw films yet: no Chrome was found. You can still plan and edit; rendering is off.</div></div>
+
+  <div class="panel">
+    <h2>1 · The idea</h2>
+    <label>Brief (a topic, a script, an article or notes with the numbers you want shown)<textarea id="brief" rows="5" maxlength="24000" placeholder="e.g. A parcel goes from Chennai to Delhi via Hyderabad and Nagpur. Show how far each leg is."></textarea></label>
+    <div class="grid">
+      <label>Shape<select id="aspect"></select></label>
+      <label>Look<select id="theme"></select></label>
+      <label>About how long (seconds)<input type="number" id="secs" min="15" max="240" value="60"></label>
+    </div>
+    <div class="row"><button class="btn primary" type="button" id="plan">Plan the film for me</button><button class="btn" type="button" id="sample">Start from the example</button><span class="meta" id="planNote">One free Google Gemini request. Numbers that are not in your brief are flagged.</span></div>
+    <div class="err" id="planErr" role="alert"></div>
+    <div id="warn"></div>
+  </div>
+
+  <div class="panel" id="editor" hidden>
+    <h2>2 · The scenes</h2>
+    <div class="grid">
+      <label>Film title<input type="text" id="title" maxlength="90"></label>
+    </div>
+    <p class="meta" id="total"></p>
+    <div id="scenes"></div>
+    <div class="row"><label style="flex-direction:row;align-items:center;gap:8px"><select id="addType"></select></label><button class="btn small" type="button" id="add">Add a scene</button></div>
+    <div class="err" id="err" role="alert"></div>
+  </div>
+
+  <div class="panel" id="maker" hidden>
+    <h2>3 · The film</h2>
+    <div class="grid">
+      <label>Voice<select id="voice"><option value="">No voice (silent)</option></select></label>
+      <label>Music under the voice<select id="music"><option value="">None</option></select></label>
+      <label>Captions<select id="caps"><option value="burn">Burned into the video</option><option value="srt">Separate SRT file</option><option value="none">None</option></select></label>
+    </div>
+    <p class="meta" id="price"></p>
+    <div class="row"><button class="btn primary" type="button" id="make">Make the film (free)</button><button class="btn" type="button" id="cancel" hidden>Cancel</button></div>
+    <p class="meta">1080p, 30 frames a second. Scenes you have not changed come from the cache, so a small edit renders quickly. The voice is the only paid part, and it is bought only after you press the button with the price showing. Music is made on the server and costs nothing.</p>
+    <div class="err" id="mkErr" role="alert"></div>
+    <div id="out"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var info = null, M = null, timer = null, job = null, facts = [];
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function api(path, body) {
+    return fetch('/api/estudio' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok && !j.manifest) throw new Error(j.error || (j.errors && j.errors[0]) || 'Something went wrong'); j._status = r.status; return j; }); });
+  }
+  function opts(sel, list) { sel.innerHTML = list.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join(''); }
+  var TEMPLATES = {
+    chart: { type: 'chart', dur: 6, narration: '', data: { kind: 'bar', title: 'New chart', items: [{ label: 'A', value: 3 }, { label: 'B', value: 2 }] } },
+    money: { type: 'money', dur: 6, narration: '', data: { mode: 'versus', title: 'New comparison', items: [{ label: 'A', value: 100 }, { label: 'B', value: 60 }] } },
+    timeline: { type: 'timeline', dur: 8, narration: '', data: { title: 'New timeline', events: [{ date: '2020', label: 'Start' }, { date: '2024', label: 'Now' }] } },
+    map: { type: 'map', dur: 8, narration: '', data: { title: 'New route', places: [{ name: 'Mumbai', lat: 19.07, lon: 72.88 }, { name: 'Delhi', lat: 28.61, lon: 77.21 }] } },
+    arch: { type: 'arch', dur: 8, narration: '', data: { title: 'New diagram', nodes: [{ id: 'a', label: 'App', kind: 'client' }, { id: 'b', label: 'Server', kind: 'service' }], links: [{ from: 'a', to: 'b' }] } }
+  };
+  function err(m) { $('err').textContent = m || ''; }
+  function seconds() { return M.scenes.reduce(function (a, s) { return a + s.dur; }, 0); }
+
+  function draw() {
+    if (info) price();
+    $('editor').hidden = $('maker').hidden = !M;
+    if (!M) return;
+    $('title').value = M.title || '';
+    $('total').textContent = M.scenes.length + ' scenes, ' + Math.round(seconds()) + ' s, ' + M.aspect + ', ' + M.theme + '.';
+    $('make').disabled = !info.available;
+    $('scenes').innerHTML = M.scenes.map(function (s, i) {
+      return '<div class="card" data-i="' + i + '"><header><b>' + (i + 1) + ' · ' + esc(s.type) + ' · ' + s.dur.toFixed(1) + ' s</b><span class="row" style="margin:0">' +
+        '<button class="btn small" data-a="up"' + (i ? '' : ' disabled') + '>↑</button><button class="btn small" data-a="down"' + (i < M.scenes.length - 1 ? '' : ' disabled') + '>↓</button>' +
+        '<button class="btn small" data-a="dup">Copy</button><button class="btn small" data-a="del"' + (M.scenes.length > 1 ? '' : ' disabled') + '>Delete</button><button class="btn small" data-a="look"' + (info.available ? '' : ' disabled') + '>Look</button></span></header>' +
+        '<label>What the narrator says<textarea data-f="narration" rows="2" maxlength="600">' + esc(s.narration) + '</textarea></label>' +
+        '<details><summary>Scene data (' + esc(s.type) + ')</summary><textarea class="json" data-f="data" spellcheck="false">' + esc(JSON.stringify(s.data, null, 1)) + '</textarea>' +
+        '<label style="margin-top:8px">Seconds<input type="number" data-f="dur" min="2" max="40" step="0.5" value="' + s.dur + '"></label></details><div class="msg"></div><div class="shots"></div></div>';
+    }).join('');
+  }
+  function apply(op, card) {
+    err('');
+    return api('/edit', { manifest: M, op: op }).then(function (j) {
+      if (!j.ok) { var m = j.errors && j.errors[0] || 'That change is not allowed.'; if (card) { card.classList.add('bad'); card.querySelector('.msg').innerHTML = '<div class="flag fail">' + esc(m) + '</div>'; } else err(m); return false; }
+      M = j.manifest; draw(); return true;
+    }).catch(function (e) { err(e.message); return false; });
+  }
+  $('scenes').onclick = function (ev) {
+    var b = ev.target.closest('button[data-a]'); if (!b) return;
+    var card = b.closest('.card'), i = +card.dataset.i, s = M.scenes[i], a = b.dataset.a;
+    if (a === 'up') apply({ op: 'moveScene', id: s.id, to: i - 1 });
+    else if (a === 'down') apply({ op: 'moveScene', id: s.id, to: i + 1 });
+    else if (a === 'dup') apply({ op: 'duplicateScene', id: s.id });
+    else if (a === 'del') apply({ op: 'removeScene', id: s.id });
+    else if (a === 'look') {
+      b.disabled = true; card.querySelector('.msg').innerHTML = '<p class="meta">Drawing…</p>';
+      api('/preview', { manifest: M, frames: [{ scene: i, t: 0.5 }, { scene: i, t: s.dur * 0.6 }, { scene: i, t: s.dur - 0.05 }] }).then(function (j) {
+        card.querySelector('.shots').innerHTML = j.frames.map(function (f) { return '<img alt="Frame at ' + f.t.toFixed(1) + ' s" src="' + f.image + '">'; }).join('');
+        var iss = j.frames.reduce(function (a, f) { return a.concat(f.issues); }, []);
+        card.querySelector('.msg').innerHTML = iss.length ? iss.slice(0, 4).map(function (x) { return '<div class="flag ' + (x.severity === 'fail' ? 'fail' : '') + '">' + esc(x.msg) + '</div>'; }).join('') : '<p class="meta">Layout check: nothing wrong.</p>';
+      }).catch(function (e) { card.querySelector('.msg').innerHTML = '<div class="flag fail">' + esc(e.message) + '</div>'; }).then(function () { b.disabled = false; });
+    }
+  };
+  $('scenes').onchange = function (ev) {
+    var f = ev.target.dataset.f; if (!f) return;
+    var card = ev.target.closest('.card'), s = M.scenes[+card.dataset.i], op = { op: 'setScene', id: s.id };
+    card.classList.remove('bad');
+    if (f === 'data') { try { op.data = JSON.parse(ev.target.value); } catch (e) { card.classList.add('bad'); card.querySelector('.msg').innerHTML = '<div class="flag fail">That is not valid JSON: ' + esc(e.message) + '</div>'; return; } op.replace = true; }
+    else op[f] = f === 'dur' ? Number(ev.target.value) : ev.target.value;
+    if (op.replace) { apply({ op: 'replaceScene', id: s.id, scene: { type: s.type, dur: s.dur, narration: s.narration, data: op.data } }, card); } else apply(op, card);
+  };
+  $('title').onchange = function () { apply({ op: 'setFilm', title: $('title').value }); };
+  $('add').onclick = function () { var t = TEMPLATES[$('addType').value]; apply({ op: 'addScene', scene: JSON.parse(JSON.stringify(t)) }); };
+  function load(m) { M = m; if (!arguments[1]) facts = []; $('aspect').value = m.aspect; $('theme').value = m.theme; draw(); }
+  $('aspect').onchange = $('theme').onchange = function () { if (M) apply({ op: 'setFilm', aspect: $('aspect').value, theme: $('theme').value }); };
+  $('sample').onclick = function () { api('/sample?aspect=' + $('aspect').value + '&theme=' + $('theme').value).then(function (j) { $('warn').innerHTML = ''; load(j.manifest); }).catch(function (e) { $('planErr').textContent = e.message; }); };
+  $('plan').onclick = function () {
+    $('planErr').textContent = ''; $('warn').innerHTML = ''; var b = $('plan'); b.disabled = true; $('planNote').textContent = 'Planning… this takes up to a minute.';
+    api('/plan', { brief: $('brief').value, aspect: $('aspect').value, theme: $('theme').value, seconds: Number($('secs').value) || 60 }).then(function (j) {
+      if (!j.ok) { $('planErr').textContent = (j.errors || [j.error]).slice(0, 3).join(' '); return; }
+      load(j.manifest, true);
+      facts = j.warnings || [];
+      $('warn').innerHTML = (j.warnings || []).map(function (w) { return '<div class="flag">' + esc(w) + '</div>'; }).join('');
+    }).catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; $('planNote').textContent = 'One free Google Gemini request. Numbers that are not in your brief are flagged.'; });
+  };
+  function poll() {
+    api('/' + job).then(function (s) {
+      if (s.status === 'done') { $('out').innerHTML = '<video class="out" controls playsinline src="/api/estudio/' + job + '/final.mp4" poster="/api/estudio/' + job + '/thumb.jpg"></video><div class="row"><a class="btn" href="/api/estudio/' + job + '/final.mp4?download=1" download>Download</a>' + (s.captions ? '<a class="btn" href="/api/estudio/' + job + '/captions.srt" download>Captions (SRT)</a>' : '') + '</div>' + (s.warnings || []).map(function (w) { return '<div class="flag">' + esc(w) + '</div>'; }).join('');
+          qcBox(s.qc, s.issues); end(); return; }
+      if (s.status === 'failed' || s.status === 'cancelled') { $('mkErr').textContent = s.error || 'The film failed.'; $('out').innerHTML = ''; end(); return; }
+      $('out').innerHTML = '<div class="prog"><i style="width:' + Math.max(2, Math.round((s.progress || 0) * 100)) + '%"></i></div><p class="meta">' + esc(s.step || 'Working') + '…</p>';
+      timer = setTimeout(poll, 1500);
+    }).catch(function () { timer = setTimeout(poll, 4000); });
+  }
+  function qcBox(q, issues) {
+    var h = '<h2>Quality check</h2>';
+    if (!q) { h += (issues || []).length ? issues.slice(0, 8).map(function (x) { return '<div class="flag ' + (x.severity === 'fail' ? 'fail' : '') + '">' + esc(x.msg) + '</div>'; }).join('') : '<p class="meta">Layout check: nothing wrong.</p>'; }
+    else {
+      h += '<p class="meta"><b>' + (q.status === 'pass' ? 'Passed' : q.status === 'fail' ? 'Needs fixing' : 'Check these') + '</b>' + (q.score != null ? ' · technical score ' + q.score + '/100' : '') + ' · measured, free</p>';
+      h += q.critical.concat(q.warnings).slice(0, 10).map(function (x) { return '<div class="flag ' + (x.severity === 'fail' ? 'fail' : '') + '">' + (x.shot ? 'Scene ' + x.shot + ': ' : '') + esc(x.problem) + '</div>'; }).join('');
+      if (!q.critical.length && !q.warnings.length) h += '<p class="meta">Nothing wrong was found.</p>';
+      h += '<details><summary>What was checked</summary><ul>' + (q.checks || []).map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></details>';
+    }
+    $('out').insertAdjacentHTML('beforeend', h);
+  }
+  function end() { $('make').disabled = !info.available; $('cancel').hidden = true; job = null; }
+  function voiceOn() { return !!$('voice').value; }
+  function price() {
+    if (!M) return; if (!voiceOn()) { $('price').textContent = $('music').value || $('caps').value !== 'none' ? 'No voice: free.' : ''; $('make').textContent = 'Make the film (free)'; return; }
+    api('/estimate', { manifest: M, voice: $('voice').value }).then(function (e) {
+      if (!e.scenes) { $('price').textContent = 'No scene has narration yet. Write what the narrator says in a scene, or turn the voice off.'; $('make').textContent = 'Make the film (free)'; return; }
+      $('price').textContent = e.scenes + ' narrated scene(s), ' + e.chars + ' characters: about $' + e.cost.toFixed(3) + ' with this voice.'; $('make').textContent = 'Make the film with voice (about $' + e.cost.toFixed(3) + ')';
+    }).catch(function () {});
+  }
+  $('voice').onchange = $('music').onchange = $('caps').onchange = price;
+  $('make').onclick = function () {
+    $('mkErr').textContent = ''; $('make').disabled = true; $('out').innerHTML = '<p class="meta">Starting…</p>';
+    api('/render', { manifest: M, facts: facts, planned: facts !== null, audio: { narrate: voiceOn(), voice: $('voice').value, music: $('music').value || null, captions: $('caps').value, accept: voiceOn() } }).then(function (j) { job = j.id; $('cancel').hidden = false; poll(); }).catch(function (e) { $('mkErr').textContent = e.message; $('out').innerHTML = ''; $('make').disabled = !info.available; });
+  };
+  $('cancel').onclick = function () { if (job) api('/' + job + '/cancel', {}); };
+  api('').then(function (j) {
+    info = j; opts($('aspect'), j.aspects); opts($('theme'), j.themes); opts($('addType'), j.types);
+    j.voices.forEach(function (v) { var o = document.createElement('option'); o.value = v.model + '|' + v.voice; o.textContent = v.label; $('voice').appendChild(o); });
+    j.moods.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; $('music').appendChild(o); });
+    $('unavail').hidden = j.available; $('plan').title = j.gemini ? '' : 'GEMINI_API_KEY is not set on this server';
+    if (!j.gemini) $('planNote').textContent = 'The Director needs GEMINI_API_KEY (free). You can still start from the example and edit it.';
+  }).catch(function (e) { $('planErr').textContent = e.message; });
+})();
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

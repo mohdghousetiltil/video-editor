@@ -2,6 +2,7 @@
 // stitch clips into one video, and keep story history on the server.
 const fs = require("fs");
 const camera = require("../lib/camera");
+const captions = require("../lib/captions");
 const path = require("path");
 const crypto = require("crypto");
 const { mixStory, AMBIENCES, EFFECTS, EFFECT_HELP } = require("../lib/sound");
@@ -358,6 +359,27 @@ module.exports = function storyRoutes(ctx) {
           console.error("narration graphics:", e.message.slice(0, 300));
         }
       }
+      // Zelva Yellow Kinetic Captions (opt-in, free): the spoken words, 1 to 4 at a time, the spoken one in yellow. Timed from where each line is heard;
+      // exact word times are used when a cue carries them, otherwise the words are spread over the line and the film's report says "estimated"
+      if (!xp && b.captionStyle === "zelva") {
+        const cues = [];
+        at.forEach((start, i) => { for (const part of said[i] || []) if (part && part.text && (part.kind === "narration" || part.kind === "dialogue")) cues.push({ text: part.text, start: start + part.start, end: Math.min(start + part.end, start + frames[i] / RATE), ...(Array.isArray(part.words) ? { words: part.words.map((x) => ({ w: x.w, start: start + x.start, end: start + x.end })) } : {}) }); });
+        if (cues.length) {
+          step("Adding the captions");
+          try {
+            const made = await captions.draw({ cues, W, H, aspect: ["9:16", "16:9", "1:1"].includes(b.aspect) ? b.aspect : W < H ? "9:16" : "16:9", run, dir, input: "joined.mp4", output: "captioned.mp4" });
+            const chk = await stitch.checkFinal(path.join(dir, "captioned.mp4"), { FFMPEG: ctx.FFMPEG, width: W, height: H, duration: planned.total, allow: allowed(planned) });
+            if (!chk.ok) throw new Error(chk.problems.join("; "));
+            fs.renameSync(path.join(dir, "captioned.mp4"), path.join(dir, "joined.mp4"));
+            st.captions = { style: "zelva", groups: made.groups, timing: made.timing };
+            if (made.timing === "estimated") st.warnings.push("The captions were timed by spreading each line's words over the time it is heard (no word-level timing was available), so a word can be a little early or late.");
+          } catch (e) {
+            fs.rmSync(path.join(dir, "captioned.mp4"), { force: true });
+            st.warnings.push("The captions could not be added, so the film was made without them.");
+            console.error("captions:", e.message.slice(0, 300));
+          }
+        }
+      }
       if (b.look === "glitch") { // neon-glitch look over the whole video (needs one re-encode)
         step("Adding the glitch look");
         const total = await mediaDuration(path.join(dir, "joined.mp4"));
@@ -484,7 +506,7 @@ module.exports = function storyRoutes(ctx) {
           sound: soundDesign && { label: soundDesign.label, music: soundDesign.music.label, ambience: soundDesign.ambience.kind, levels: soundDesign.levels, leftOut: soundDesign.events.filter((e) => e.type === "sfx" && !e.used).map((e) => ({ t: e.t, fx: e.fx, why: e.why })) } };
       } catch (e) { console.error("explainer review:", e.message); st.warnings.push("The review sheets could not be made (" + e.message.slice(0, 120) + "). The film itself is fine."); }
       // keep only what's needed to replay / re-stitch
-      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|txt\d+\.txt|font\.ttf|voice\d+\.m4a|narration\.m4a|sp\d+_\d+\.mp3|spt\d+_\d+\.mp3|hear\d+\.mp3)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
+      for (const f of fs.readdirSync(dir)) if (/^(n\d+\.mp4|joined\.mp4|captioned\.mp4|txt\d+\.txt|font\.ttf|voice\d+\.m4a|narration\.m4a|sp\d+_\d+\.mp3|spt\d+_\d+\.mp3|hear\d+\.mp3)$/.test(f)) fs.rm(path.join(dir, f), { force: true }, () => {});
       st.status = "completed"; st.step = "Done"; saveStatus(sid, st);
       hist({ status: "completed", duration: Math.round(await mediaDuration(path.join(dir, "final.mp4"))), cost: clipCost || undefined, qc: st.qc });
     } catch (e) { stitchFailed({ sid }, e); }

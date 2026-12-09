@@ -23,6 +23,7 @@ const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
 const productSize = require("./lib/product-size");
 const cameraLib = require("./lib/camera");
+const refsLib = require("./lib/references");
 const motions = require("./lib/motion-behaviours"), { motionPlan } = motions;
 const identity = require("./lib/identity-package");
 const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib/photo-master");
@@ -544,6 +545,8 @@ const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Ex
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
+const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
+const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
@@ -693,6 +696,8 @@ async function handleRequest(req, res) {
     if (await mapdocRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;
     if (await inkRoutes(req, res, url)) return;
+    if (await estudioRoutes(req, res, url)) return;
+    if (await motionStudioRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
@@ -790,11 +795,12 @@ async function handleRequest(req, res) {
         const hasStart = !!(b.still_id || b.frame_image || b.frame_from_job || (b.influencer_id && b.use_frame));
         const ref = typeof b.camera_ref === "string" ? cameraRefs.get(b.camera_ref) : null;
         const caps = capability.describe(live || { id: model }, capability.read(DATA));
-        const can = ref && !hasStart && PUBLIC_URL && cameraLib.referenceUsable(caps).ok;
-        const built = cameraLib.prompt(camPick, { hasStartFrame: hasStart, replaces: true, referenceClip: !!ref, caps: can ? caps : { name: caps.name } });
+        // the written direction is always in the prompt; the clip travels only for a model proven to follow it (or one test the owner approved), and, with a start frame, only past the combined-input gate below
+        const can = ref && PUBLIC_URL && (cameraLib.referenceUsable(caps).ok || b.allow_combined_refs === true);
+        const built = cameraLib.prompt(camPick, { hasStartFrame: hasStart, replaces: true });
         body.prompt += " " + built.text;
-        if (can) body.input_references = [...(body.input_references || []), { type: "video_url", video_url: { url: PUBLIC_URL + "/api/camera/refs/" + ref.id + ".mp4" } }].slice(0, 4);
-        camRefNotes = ref && !can ? [...built.notes, ...(hasStart ? ["a start frame is set, so a reference clip cannot be sent with it"] : []), ...(!PUBLIC_URL ? ["the server has no public address for the clip (PUBLIC_URL)"] : [])] : built.notes;
+        if (can) { const item = { type: "video_url", video_url: { url: PUBLIC_URL + "/api/camera/refs/" + ref.id + ".mp4" } }; Object.defineProperty(item, "_ref", { value: { id: ref.id, role: "camera_motion" } }); body.input_references = [...(body.input_references || []), item]; }
+        camRefNotes = ref && !can ? [...built.notes, cameraLib.referenceUsable(caps).why, ...(!PUBLIC_URL ? ["the server has no public address for the clip (PUBLIC_URL)"] : [])].filter(Boolean) : built.notes;
       }
       if (b.duration) body.duration = Number(b.duration);
       if (b.resolution) body.resolution = b.resolution;
@@ -835,12 +841,11 @@ async function handleRequest(req, res) {
       }
       // Storyboard stills: the approved picture is the first frame; the next scene's picture can be the last frame
       const sf = stillFile(b.still_id), lf = stillFile(b.last_still_id);
-      if (sf && !body.frame_images) { body.frame_images = [{ type: "image_url", image_url: { url: fileDataUrl(sf) }, frame_type: "first_frame" }]; delete body.input_references; }
+      if (sf && !body.frame_images) { body.frame_images = [{ type: "image_url", image_url: { url: fileDataUrl(sf) }, frame_type: "first_frame" }]; }
       if (lf && (live.frames || []).includes("last_frame")) body.frame_images = [...(body.frame_images || []), { type: "image_url", image_url: { url: fileDataUrl(lf) }, frame_type: "last_frame" }];
       // A start frame composed on the UGC page (influencer + product)
       if (typeof b.frame_image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.frame_image) && !body.frame_images) {
         body.frame_images = [{ type: "image_url", image_url: { url: b.frame_image }, frame_type: "first_frame" }];
-        delete body.input_references;
         note = typeof b.frame_note === "string" ? b.frame_note.slice(0, 200) : "Started from your start frame (influencer holding the product).";
       }
       // Saved influencer picture as the first frame (keeps the same face)
@@ -851,7 +856,6 @@ async function handleRequest(req, res) {
         if (f) {
           const mime = "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
           body.frame_images = [{ type: "image_url", image_url: { url: `data:${mime};base64,` + fs.readFileSync(f).toString("base64") }, frame_type: "first_frame" }];
-          delete body.input_references; // frame_images takes precedence anyway
           note = "Started from the saved influencer picture.";
           const lock = house.videoLock(); // keep it the same person for the whole clip (skipped when the prompt is already very long)
           if (String(body.prompt).length - moving.length + lock.length < 2400) body.prompt += " " + lock;
@@ -861,6 +865,18 @@ async function handleRequest(req, res) {
       // end frame (Kling, Seedance, Veo, Wan…): the clip ends on this picture, so the next scene can start from it
       if (typeof b.last_frame_image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.last_frame_image) && (live.frames || []).includes("last_frame"))
         body.frame_images = [...(body.frame_images || []), { type: "image_url", image_url: { url: b.last_frame_image }, frame_type: "last_frame" }];
+      // a start frame together with references: what may travel is decided by lib/references.js, and whatever is held back is reported, never dropped silently.
+      // (Before, three deletes above removed every reference whenever a start frame was set: an old assumption, not a provider rule. See docs/zelva-audit.md.)
+      let refReport = null;
+      if ((body.frame_images || []).some((f) => f.frame_type === "first_frame") && (body.input_references || []).length) {
+        const legacy = body.input_references.map((it, i) => ({ id: it._ref?.id || "ref" + (i + 1), role: it._ref?.role || "unlabelled", type: it.type === "video_url" ? "video" : "image", item: it }));
+        const g = refsLib.gate({ model: live || { id: model }, observed: capability.read(DATA), frames: [{ role: "starting_frame", id: "start" }], inputs: legacy, allowCombined: b.allow_combined_refs === true });
+        body.input_references = g.send.map((r) => r.item); if (!body.input_references.length) delete body.input_references;
+        const tagged = g.send.filter((r) => r.role !== "unlabelled");
+        if (tagged.length) body.prompt += " " + refsLib.instructions(tagged);
+        refReport = { combined: g.combined.state, sent: g.send.map((r) => ({ id: r.id, role: r.role })), dropped: g.dropped, unverifiedTest: g.tried };
+        if (g.notes.length) { note = [note, ...g.notes].filter(Boolean).join(" "); camRefNotes = [...camRefNotes, ...g.notes]; }
+      } else if (camPick && (body.input_references || []).some((it) => it._ref?.role === "camera_motion")) body.prompt += " " + refsLib.instructions([{ role: "camera_motion" }]);
       // every picture handed to the video model is JPEG or PNG
       for (const list of [body.frame_images, body.input_references]) for (const it of list || []) {
         const u = it && it.image_url && it.image_url.url;
@@ -917,6 +933,7 @@ async function handleRequest(req, res) {
             format: explainer ? "explainer" : null, formatData: explainer && b.format_data && typeof b.format_data === "object" ? b.format_data : null,
             look: b.no_theme || explainer ? null : (themes.get(typeof b.theme_id === "string" ? b.theme_id : settings.get().themeId) || {}).name,
             camera: { mode: cameraMode(b), type: smart?.motion?.camera?.type || null, instruction: cameraRule(cameraMode(b), strictCamera).trim(), ...(camPick ? { direction: camPick, referenceNotes: camRefNotes } : {}) },
+            ...(refReport ? { references: refReport } : {}),
             motion: smart?.motion && { mode: smart.motion.mode, subject: smart.motion.subject, mechanics: smart.motion.mechanics, timeline: smart.motion.timeline },
             characterRefs: [b.influencer_id, b.ref_influencer_id].filter(Boolean), sceneRefs: [b.still_id, b.last_still_id, b.frame_from_job].filter(Boolean),
             refImages: (body.input_references || []).filter((x) => x.type === "image_url").length, refVideos: (body.input_references || []).filter((x) => x.type === "video_url").length,
@@ -950,7 +967,7 @@ async function handleRequest(req, res) {
         if (p) { p.clips = [...(p.clips || []), { id: j.id, name: String(b.title || "Pose").replace(/<[^>]*>/g, "").replace(/^Pose:\s*/, "").trim().slice(0, 60) || "Pose" }].slice(-40); writeInf(all); }
       }
       experienceOf({ id: j.id, jobId: j.id, estimate: rate * (body.duration || 0) });
-      return send(res, 202, { id: j.id, note, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed, ownVoice });
+      return send(res, 202, { id: j.id, note, references: refReport, provider: route.provider, seed: body.seed ?? null, theme: theme ? theme.name : null, directed, ownVoice });
     }
 
     // ---- Motion page: upload a driving video, prepare it, and manage the public link ----

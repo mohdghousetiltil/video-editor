@@ -128,15 +128,9 @@
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
 <div class="wrap">
-  <div class="cont-bar" id="contBar" hidden>
-    <span class="cb-t"><small>Continue where you left off</small><b id="contTitle"></b><span class="meta" id="contMeta"></span></span>
-    <button class="btn primary" id="contGo" type="button"><svg class=ic aria-hidden=true><use href=#i-film></use></svg> Continue</button>
-    <button class="cb-x" id="contX" type="button" aria-label="Hide"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button>
-  </div>
   <div class="panel" id="scriptPanel">
     <div class="scr-head"><h2>1 · Script</h2><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
-    <textarea id="script" aria-label="Story script" placeholder="Paste your full script / story here…"></textarea>
-    <div id="analysis" class="dreview" style="margin-bottom:12px" hidden></div>
+    <div class="xp st-box">
     <div class="quick">
       <label>Quality<select id="preset">
         <option value="auto" selected>Auto (Recommended): the Director picks every scene's model</option>
@@ -153,6 +147,10 @@
       <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
     </div>
     <div class="story-look"><span class="sl-lbl"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Look</span><div id="lookHost"></div></div>
+    <label class="st-scriptbox"><small>Script · written for you, or paste your own, then edit</small>
+      <textarea id="script" aria-label="Story script" placeholder="Paste your full script / story here…"></textarea>
+    </label>
+    <div id="analysis" class="dreview" style="margin-bottom:12px" hidden></div>
     <div class="warnbox" id="budgetWarn" hidden></div>
     <div class="dir-note" id="dirNote" hidden aria-live="polite"></div>
     <div class="meta" id="presetNote" style="margin:8px 0 12px"></div>
@@ -163,6 +161,7 @@
       <div class="meta" id="autoNote" hidden></div>
     </div>
     <div class="err" id="err"></div>
+    </div>
     <details id="adv" style="margin-top:14px"><summary>Advanced settings</summary>
     <div class="advrows">
     <label class="lockrow"><input type="checkbox" id="lock" checked> <span><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> <b>Keep characters consistent</b> <span class="meta">(+$0.02 a scene)</span></span></label>
@@ -231,6 +230,7 @@
     <details class="fb checks" id="sceneChecks"><summary>Scene breakdown and story checks <b id="checkN"></b></summary><div class="fb-body" id="checkBody"></div></details>
     <div id="narSample" class="narsample" hidden></div>
     <div class="warnbox short" id="capWarn" hidden></div>
+    <div id="cinePanel" style="margin-top:12px"></div>
     <div id="scenes" style="margin-top:12px"></div>
     <div class="meta hidden" id="budgetNote" style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>
     <div class="sum" style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px"><span style="font-weight:600">Estimated cost <span class="meta" id="secs"></span></span><b id="total$" style="font-size:22px">—</b></div>
@@ -306,14 +306,14 @@
       .xp-star .ic{width:30px;height:30px;stroke-width:1.6;transition:transform .25s}.xp-star:active .ic{transform:scale(.85) rotate(-12deg)}.xp-star:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
       .xp-star.on{color:#ffd54a}.xp-star.on .ic{filter:drop-shadow(0 0 4px #ffd54a) drop-shadow(0 0 12px rgba(255,213,74,.7))}
       @media(min-width:901px){.xp-star{top:24px}}
-      .xp{margin:12px 0;padding:12px;border:1px solid rgba(255,213,74,.45);border-left:3px solid #ffd54a;background:rgba(255,213,74,.04)}.xp .actions{margin:10px 0 0}
+      .xp{margin:12px 0;padding:12px;border:1px solid #ffd54a;border-left:3px solid #ffd54a;background:rgba(255,213,74,.04);box-shadow:0 0 14px -6px rgba(255,213,74,.55)}.xp .actions{margin:10px 0 0}
       .xp-idea{display:flex;gap:8px;margin-bottom:10px}.xp-idea[hidden]{display:none}.xp-idea button{border:1px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;cursor:pointer}
       #xpIdea{flex:1;min-width:0;padding:10px 12px;font-size:14px;line-height:1.35;text-align:left}#xpIdea small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}
-      #xpDice{flex:none;display:grid;place-items:center;width:56px;min-height:56px}#xpDice .ic{width:26px;height:26px;color:#ffd54a;transition:transform .3s}#xpDice:active .ic{transform:rotate(180deg)}#xpDice.rolling .ic{animation:xp-roll .7s cubic-bezier(.45,.05,.55,.95) infinite}@keyframes xp-roll{0%{transform:rotate(0) scale(1)}25%{transform:rotate(100deg) scale(1.2) translateY(-3px)}50%{transform:rotate(200deg) scale(1)}75%{transform:rotate(290deg) scale(1.2) translateY(-3px)}100%{transform:rotate(360deg) scale(1)}}@media(prefers-reduced-motion:reduce){#xpDice.rolling .ic{animation:none;opacity:.6}}
-      #xpText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}
-      .st-idea label{flex:1;min-width:0}.st-idea textarea{width:100%}#script.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}
-      #scriptPanel{border-left:3px solid #ffd54a}#stWrite{width:100%}
-      @media(max-width:520px){#scriptPanel>.quick{grid-template-columns:1fr 1fr;gap:8px}#scriptPanel>.quick>label{min-width:0}}.xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 8px)/2);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
+      #xpDice{flex:none;display:grid;place-items:center;width:56px;min-height:56px}#xpDice .ic{width:26px;height:26px;color:#ffd54a;transition:transform .3s}#xpDice:active .ic{transform:rotate(180deg)}#xpDice .die{transform-origin:50% 60%;will-change:transform}#xpDice.rolling .die{animation:die-tumble .66s cubic-bezier(.3,.1,.4,1) infinite}#xpDice.landed .die{animation:die-land .32s cubic-bezier(.3,1.5,.5,1)}@keyframes die-tumble{0%{transform:translateY(0) rotate(0)}28%{transform:translateY(-7px) rotate(130deg)}58%{transform:translateY(-3px) rotate(290deg)}80%{transform:translateY(0) rotate(360deg)}100%{transform:translateY(0) rotate(360deg)}}@keyframes die-land{0%{transform:translateY(2px)}55%{transform:translateY(-2px)}100%{transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#xpDice.rolling .die{animation:none;opacity:.55}#xpDice.landed .die{animation:none}}
+      #xpText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}.xp-scenes{display:grid;gap:10px;margin:10px 0}.xp-scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--line2)}.xp-sthumb{display:block;width:160px;height:90px;object-fit:contain;background:#05070f}.xp-sbody p{margin:0 0 4px;overflow-wrap:anywhere}.xp-sbody .quick{margin:6px 0}.xp-sbody textarea{width:100%;box-sizing:border-box}.xp-templates{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.xp-templates .btn{flex:1 1 30%;min-height:44px;font-size:12px}.xp-templates .btn.on{border-color:#ffd54a;color:#fff}.xp-level{margin-top:-6px}.xp-start-h{margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#ffd54a}@media(max-width:520px){.xp-scene{grid-template-columns:1fr}.xp-sthumb{width:100%;height:auto;aspect-ratio:16/9}}.xp-sub{margin:0 0 14px}.xp-sub button{cursor:pointer;font:inherit;border-radius:0;flex:1 1 40%;min-height:44px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.xp-sub button.on{border-color:#ffd54a;color:#fff;background:rgba(255,213,74,.08);box-shadow:0 0 14px -6px rgba(255,213,74,.6)}.xp-sub button:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}.xp [hidden]{display:none !important}
+      .st-idea{position:relative;display:block}.xp-idea #xpMsg,.xp-idea #stMsg{position:absolute;left:1px;right:44px;bottom:1px;margin:0;padding:6px 12px;background:rgba(5,7,16,.94);font-size:12px;line-height:1.3;pointer-events:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.xp-idea #xpMsg:empty,.xp-idea #stMsg:empty{display:none}.st-idea label{display:flex;flex-direction:column;gap:3px;width:100%}.st-idea label small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}#stIdeaText{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:96px;border-radius:0}.st-idea #xpDice{border:0;background:transparent;box-shadow:none;position:absolute;right:2px;bottom:2px;width:34px;height:34px;min-height:0;box-sizing:border-box;border-radius:0;display:grid;place-items:center}.st-idea #xpDice .ic{width:22px;height:22px}#script.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}
+      .st-scriptbox{display:block;margin:12px 0}.st-scriptbox small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}.st-scriptbox textarea{width:100%}body.fmt-explainer .st-scriptbox{display:none !important}body.fmt-explainer .st-box{display:contents}.st-actions{display:flex;gap:8px;align-items:stretch}.st-actions .btn{flex:1 1 0;width:auto !important;min-width:0;justify-content:center;white-space:nowrap}.st-actions #analyse{flex:0 1 44%}
+      .xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 8px)/2);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
       .xp-thumb{display:block;width:100%;aspect-ratio:16/9;margin-bottom:7px;opacity:.5;filter:saturate(.5);transition:opacity .15s,filter .15s}.xp-looks b,.xp-looks small{display:block;padding:0 9px;line-height:1.3}.xp-looks b{font-size:13px}.xp-looks small{font-size:11.5px}
       .xp-tick{position:absolute;top:6px;right:6px;display:none;place-items:center;width:22px;height:22px;border-radius:50%;background:#0b0e1a;color:#ffd54a}.xp-looks .xp-tick .ic{width:20px;height:20px}
       .xp-looks button[aria-checked=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a,0 0 14px rgba(255,213,74,.25)}.xp-looks button[aria-checked=true] .xp-thumb{opacity:1;filter:none}.xp-looks button[aria-checked=true] .xp-tick{display:grid}
@@ -343,6 +343,11 @@
   <div class="panel hidden" id="outPanel">
     <h2>3 · Final video</h2>
     <div id="final" class="meta"></div>
+  </div>
+  <div class="cont-bar" id="contBar" hidden>
+    <span class="cb-t"><small>Continue where you left off</small><b id="contTitle"></b><span class="meta" id="contMeta"></span></span>
+    <button class="btn primary" id="contGo" type="button"><svg class=ic aria-hidden=true><use href=#i-film></use></svg> Continue</button>
+    <button class="cb-x" id="contX" type="button" aria-label="Hide"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button>
   </div>
   <div class="panel hidden" id="histPanel">
     <details id="histBox"><summary class="sh-head"><h2>History</h2><a class="sh-all" href="/history?kind=story">See all <svg class=ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></summary>
@@ -413,7 +418,7 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 // the cheap / quality lists, plus any model the Director chose for a scene
 function models(){const set=new Set([...$('cheap').options,...$('good').options].map(o=>o.value).concat(scenes.map(s=>s.model)));return [...set]}
 
-const TRANS={cut:'Cut',fade:'Fade',dissolve:'Dissolve',whip:'Whip pan',zoom:'Zoom in',flash:'White flash',dip:'Dip to black',glitch:'Glitch'};
+const TRANS={cut:'Cut',fade:'Fade',dissolve:'Dissolve',whip:'Whip pan',whip_right:'Whip right',whip_left:'Whip left',whip_up:'Whip up',whip_down:'Whip down',zoom:'Zoom in',flash:'White flash',dip:'Dip to black',glitch:'Glitch'};
 let processOn=false; // the character sheet and the scenes' process show once something has been confirmed (or already exists)
 function syncProcess(){
   processOn=processOn||scenes.some(s=>s.still)||(typeof jobs!=='undefined'&&jobs.some(j=>j&&(j.id||j.done)));
@@ -460,7 +465,31 @@ function camBox(s,i){
       <button type="button" class="btn" data-camshow>Show the camera prompt</button><pre class="meta" data-camout style="white-space:pre-wrap"></pre></details>`:''}
   </div>`;
 }
+// Director style: Standard leaves every shot alone; Zelva Cinematic plans the camera for the whole story (/api/camera/cinematic, free), shows the plan, and applies it only when you press Apply
+let CINE={style:'standard',set:{},plan:null,adv:false};
+const CINE_LABEL={intensity:'Camera intensity',rhythm:'Visual rhythm',tracking:'Tracking preference',whip:'Whip transitions',framing:'Character framing',opening:'Opening',ending:'Ending'};
+function cinePanel(){
+  const box=$('cinePanel'); if(!box) return;
+  if(!scenes.length||!CAMOPT||!CAMOPT.cinematic){ box.innerHTML=''; return; }
+  const ch=CAMOPT.cinematic.choices, def=CAMOPT.cinematic.defaults, cur={...def,...CINE.set};
+  const sel=(k)=>`<label>${CINE_LABEL[k]}<select data-cine="${k}">${ch[k].map(v=>`<option ${v===cur[k]?'selected':''}>${v.replace('_',' ')}</option>`).join('')}</select></label>`;
+  const p=CINE.plan;
+  box.innerHTML=`<div class="camdir"><label>Director style<select id="cineStyle"><option value="standard" ${CINE.style==='standard'?'selected':''}>Standard</option><option value="zelva" ${CINE.style==='zelva'?'selected':''}>Zelva Cinematic</option></select></label>
+  ${CINE.style==='zelva'?`<div class="meta">Plans a camera move for every shot from the story: tracking, cranes, push-ins, a few whips, a still shot where the story wants one. Free, nothing is generated. Based on one study of 14 videos: starting points, not rules.</div>
+    <div class="edit-row">${sel('intensity')}${sel('rhythm')}</div>
+    <details><summary>Advanced</summary><div class="edit-row">${sel('tracking')}${sel('whip')}${sel('framing')}</div><div class="edit-row">${sel('opening')}${sel('ending')}<label>Push-in limit (x)<input type="number" min="1.2" max="3" step="0.1" value="${cur.pushInLimit}" data-cine="pushInLimit"></label></div></details>
+    <label>Captions<select data-cine="captions"><option value="off" ${cur.captions!=='zelva'?'selected':''}>Off</option><option value="zelva" ${cur.captions==='zelva'?'selected':''}>Yellow word-by-word</option></select></label>
+    <div class="actions"><button type="button" class="btn" id="cinePlan">Plan the camera</button>${p?'<button type="button" class="btn primary" id="cineApply">Apply to all shots</button>':''}</div>
+    ${p?`<div class="meta">${p.summary.shots} shots: ${p.summary.moving} moving, ${p.summary.still} still, ${p.summary.whips} whip${p.summary.whips===1?'':'s'} suggested.</div><ol class="meta">${p.shots.map((x,i)=>`<li>Shot ${i+1}: ${esc(x.why)}${x.whipAfter?' · whip '+x.whipAfter.direction+' into the next shot (set as the transition of the next shot)':''}</li>`).join('')}</ol>${p.notes.map(n=>`<div class="meta">${n.level==='warning'?'Warning: ':''}${n.shot?'Shot '+n.shot+': ':''}${esc(n.text)}</div>`).join('')}`:''}`:''}</div>`;
+  $('cineStyle').onchange=e=>{ CINE.style=e.target.value; CINE.plan=null; cinePanel(); };
+  box.querySelectorAll('[data-cine]').forEach(el=>el.onchange=()=>{ CINE.set[el.dataset.cine]=el.type==='number'?+el.value:el.value.replace(' ','_'); if(el.dataset.cine!=='captions') CINE.plan=null; cinePanel(); });
+  const pl=$('cinePlan'); if(pl) pl.onclick=async()=>{ pl.disabled=true; pl.textContent='Planning…';
+    try{ const r=await fetch('/api/camera/cinematic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:CINE.set,shots:scenes.map((s,i)=>({seconds:dur(s),beat:(projBeats[(s.beat||0)-1]||{}).purpose||'',speaking:!!(s.lines&&s.lines.length),continues:!!s.continues,tight:['closeup','extreme_closeup','ecu'].includes(s.shot),hasStartFrame:!!(s.still||s._frame)}))})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed'); CINE.plan=j; }catch(e){ CINE.plan=null; alert('Could not plan: '+e.message); }
+    cinePanel(); };
+  const ap=$('cineApply'); if(ap) ap.onclick=()=>{ CINE.plan.shots.forEach((x,i)=>{ if(scenes[i]) scenes[i].cam={...x.camera}; if(scenes[i+1]&&x.whipAfter&&!scenes[i+1].continues) scenes[i+1].transition='whip_'+x.whipAfter.direction; }); save(); render(); };
+}
 function render(){
+  cinePanel();
   $('scenes').innerHTML=scenes.map((s,i)=>`
     <div class="scene ${s.key?'key':''}" data-i="${i}">
       <div class="top"><span class="tag ${s.key?'key':''}">${s.key?'KEY':'filler'}</span><span class="tag">Scene ${s.scene||1}</span><b title="${esc(s.title||'Shot')}">${i+1}. ${esc(plainTitle(s.title))}</b>
@@ -1314,7 +1343,7 @@ function showReview(rv){
 function stitchAsked(ids){
   const asked={ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('quickLook').value,sound:soundPlan(),
     prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), beats:projBeats||[], design:projDesign, meta:scenes.map(s=>({title:s.title,scene:s.scene,shot:s.shot,beat:s.beat,also:s.also,cam:s.cam&&s.cam.move?s.cam:undefined,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
-    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,pitch:projPitch,keepSound:projVoiceMode==='clip',
+    dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,captionStyle:CINE.style==='zelva'&&CINE.set.captions==='zelva'?'zelva':undefined,pitch:projPitch,keepSound:projVoiceMode==='clip',
     edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined};
   return xpOn()?window.explainer.stitchBody(asked):asked;
 }
@@ -1665,9 +1694,10 @@ S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','b
 if(!XP_PAGE){ (()=>{
   const ta=$('script'), ic=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"></use></svg>';
   const w=document.createElement('div');
-  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea · type your own or tap the dice</small><textarea id="stIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+ic('dice')+'</button></div>'
-    +'<div class="actions" style="margin:0 0 10px"><button type="button" class="btn primary" id="stWrite">'+ic('pen')+' Write the script</button></div><div class="meta" id="stMsg" role="status" style="margin:0 0 10px"></div>';
-  ta.parentNode.insertBefore(w,ta);
+  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea · type your own or tap the dice</small><textarea id="stIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
+    +'<div class="actions" style="margin:0 0 10px"><button type="button" class="btn primary" id="stWrite">'+ic('pen')+' Write</button></div>';
+  $('scriptPanel').querySelector('.quick').before(w);
+  const row=w.querySelector('.actions'); row.classList.add('st-actions'); row.append($('analyse')); // Write and Analyse side by side
   ta.id='script'; ta.setAttribute('rows','9');
   const idea=$('stIdeaText'), dice=$('xpDice'), wr=$('stWrite'), msg=$('stMsg');
   let ideas=[], shown=[], typing=false;
@@ -1676,12 +1706,12 @@ if(!XP_PAGE){ (()=>{
   idea.value=ta.value.length<600?ta.value:''; // a pasted story stays in the script box; short ideas show in both
   idea.oninput=()=>{ if(!typing) { ta.value=idea.value; ta.dispatchEvent(new Event('input')); } };
   dice.onclick=async()=>{
-    if(dice.disabled) return; dice.classList.add('rolling'); const t0=Date.now();
+    if(dice.disabled) return; window.dice.start(dice); const t0=Date.now();
     try{
       if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…'); const j=await post('/idea',{avoid:shown}); ideas=j.ideas; note(''); }
       const t=ideas.shift(); shown=[...shown,t].slice(-12); idea.value=t; ta.value=t; ta.dispatchEvent(new Event('input'));
     }catch(e){ note(e.message,true); }
-    finally{ dice.disabled=false; setTimeout(()=>dice.classList.remove('rolling'),Math.max(0,700-(Date.now()-t0))); }
+    finally{ dice.disabled=false; setTimeout(()=>window.dice.stop(dice),Math.max(0,700-(Date.now()-t0))); }
   };
   const typeIn=full=>{
     ta.value=''; if(matchMedia('(prefers-reduced-motion: reduce)').matches||!full){ ta.value=full; ta.dispatchEvent(new Event('input')); return; }
