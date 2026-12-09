@@ -77,7 +77,7 @@ const lookFile = (id, l) => /^[a-f0-9]{8}$/.test(l) ? ["jpg", "png", "webp"].map
 const pageFeature = (req) => {
   let p = "";
   try { p = new URL(req.headers.referer || "").pathname.replace(/\.html$/, ""); } catch {}
-  return ({ "/story": "Story", "/ugc": "UGC", "/motion": "Poses & motion", "/influencers": "Influencers" })[p] || "Single clips";
+  return ({ "/story": "Story", "/ugc": "UGC", "/ugc-studio": "UGC", "/motion": "Poses & motion", "/influencers": "Influencers" })[p] || "Single clips";
 };
 const FEATURE_KIND = { "Story": "scene", "UGC": "ugc", "Poses & motion": "motion", "Face swap": "swap", "Influencers": "influencer", "Single clips": "clip" };
 // the request as it can be sent again from History: large pictures are dropped (a saved influencer id still works)
@@ -265,6 +265,18 @@ const fileDataUrl = (f) => `data:image/${path.extname(f).slice(1).replace("jpg",
 // every video model with live capabilities and prices merged in (see lib/models.js)
 const liveModels = async () => modelsLib.merge(await prices.live().catch(() => null), await prices().catch(() => ({})));
 const textModel = () => settings.get().textModel || ENHANCE_MODEL;
+// every offered video model as the pages show it: the provider it would go to and that provider's price
+async function routedModels() {
+  const all = await liveModels();
+  return Object.values(all).filter((x) => !x.hidden).map((x) => {
+    const rt = providers.pickRoute(x.id, { orAvailable: x.live !== false, orPerSec: (x.price && x.price[(x.res || [])[0]] || [])[0] || null });
+    // a flat provider price only replaces OpenRouter's where it is lower (sound on / sound off are priced separately)
+    const price = rt.price != null ? Object.fromEntries(x.res.map((r) => [r, (x.price[r] || [rt.price, rt.price]).map((v) => (x.live === false ? rt.price : Math.min(v, rt.price)))])) : rt.factor !== 1 ? Object.fromEntries(Object.entries(x.price).map(([r, p]) => [r, p.map((v) => +(v * rt.factor).toFixed(4))])) : x.price;
+    return { ...x, price, defaultDur: modelsLib.defaultDur(x), notes: modelsLib.notes(x), route: rt.provider, hindi: hing.hindiSpeech(x.id) };
+  })
+    // a model OpenRouter no longer lists (and no other provider has a key for) can't be generated: leave it out
+    .filter((x) => x.live !== false || x.route !== "openrouter");
+}
 // Gemini (the Hinglish writer) will not run with reasoning switched off, so it gets a little, and room to think
 const reasoningFor = (req) => (hing.isHinglish(req) ? { effort: "low" } : { enabled: false });
 const textModelFor = (req) => (hing.isHinglish(req) ? settings.get().directorModel || "google/gemini-3.5-flash" : textModel());
@@ -582,6 +594,7 @@ function watchClip(id, who, label) {
 }
 const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
+const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
 if (ROLE === "web") startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id));
@@ -667,6 +680,7 @@ async function handleRequest(req, res) {
     if (await intelRoutes(req, res, url)) return;
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
+    if (await studioRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
@@ -852,7 +866,7 @@ async function handleRequest(req, res) {
           } catch (e) {
             // refused at submit (no balance, model not activated, bad key): nothing was charged, so fall back to
             // OpenRouter when it still has the model
-            if (live.live === false) return { r: { ok: false, status: e.status || 502 }, j: { error: { message: `${route.provider}: ${e.message}` } } };
+            if (live.live === false || b.strict) return { r: { ok: false, status: e.status || 502 }, j: { error: { message: `${route.provider}: ${e.message}` } } };
             note = `${route.provider === "byteplus" ? "BytePlus" : "fal.ai"} refused this job (${String(e.message).slice(0, 120)}), so it was made through OpenRouter instead.`;
             console.error("provider fallback:", route.provider, e.message);
             route.provider = "openrouter"; route.factor = 1; route.price = null; extJob = null;
@@ -862,12 +876,12 @@ async function handleRequest(req, res) {
         return { r, j: await r.json().catch(() => ({})) };
       };
       let { r, j } = await submit();
-      if (!r.ok && body.frame_images && !explainer && /real person|sensitive/i.test(JSON.stringify(j))) {
+      if (!r.ok && body.frame_images && !explainer && !b.strict && /real person|sensitive/i.test(JSON.stringify(j))) {
         delete body.frame_images; // provider rejected the start frame, retry as plain text-to-video
         note = "Start frame was rejected by the provider (looks like a real person), generated without it. The look may change.";
         ({ r, j } = await submit());
       }
-      if (!r.ok && refImageAdded && /real person|sensitive/i.test(JSON.stringify(j))) {
+      if (!r.ok && refImageAdded && !b.strict && /real person|sensitive/i.test(JSON.stringify(j))) {
         body.input_references = body.input_references.filter((x) => x.type !== "image_url");
         note = "A reference picture was rejected by the provider (it looks like a real person), so this was made without it.";
         ({ r, j } = await submit());
@@ -1667,15 +1681,7 @@ async function handleRequest(req, res) {
       }
     }
     if (req.method === "GET" && url.pathname === "/api/models") {
-      const all = await liveModels();
-      const out = Object.values(all).filter((x) => !x.hidden).map((x) => {
-        const rt = providers.pickRoute(x.id, { orAvailable: x.live !== false, orPerSec: (x.price && x.price[(x.res || [])[0]] || [])[0] || null });
-        // a flat provider price only replaces OpenRouter's where it is lower (sound on / sound off are priced separately)
-        const price = rt.price != null ? Object.fromEntries(x.res.map((r) => [r, (x.price[r] || [rt.price, rt.price]).map((v) => (x.live === false ? rt.price : Math.min(v, rt.price)))])) : rt.factor !== 1 ? Object.fromEntries(Object.entries(x.price).map(([r, p]) => [r, p.map((v) => +(v * rt.factor).toFixed(4))])) : x.price;
-        return { ...x, price, defaultDur: modelsLib.defaultDur(x), notes: modelsLib.notes(x), route: rt.provider, hindi: hing.hindiSpeech(x.id) };
-      })
-        // a model OpenRouter no longer lists (and no other provider has a key for) can't be generated: leave it out
-        .filter((x) => x.live !== false || x.route !== "openrouter")
+      const out = (await routedModels())
         .filter((x) => !(hing.isHinglish(req) && url.searchParams.has("speech")) || !x.audio || x.hindi); // Hindi mode + a talking clip: silent models stay, sound models must be Hindi-capable
       return send(res, 200, { models: out, default: modelsLib.DEFAULT_MODEL, providers: providers.configured() });
     }

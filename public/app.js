@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014628';
+  const VERSION = '0.0.014629';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -38,6 +38,7 @@
     ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
     ['/ugc', 'UGC review', ICON.ugc, 'Influencer reviews a product'],
+    ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Full creator ad production'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
     ['/shorts', 'Clipper', ICON.shorts, 'Long video → ready-to-post clips'],
     ['/influencers', 'Influencers', ICON.people, 'Your AI influencer library'],
@@ -583,7 +584,7 @@
   const S = window.studio;
   // ---------- "tell me when my video is ready": on by default, no button. The first time a video is started, the browser's own
   // permission question appears; once allowed, the server sends a notification whenever a film, Short or clip is ready (even with the app in the background) ----------
-  if (['/story', '/shorts', '/influencers', '/single', '/ugc', '/motion'].includes(here) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
+  if (['/story', '/shorts', '/influencers', '/single', '/ugc', '/ugc-studio', '/motion'].includes(here) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
     let tried = false;
     const enable = async () => {

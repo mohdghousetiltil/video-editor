@@ -1,0 +1,416 @@
+// UGC Studio page. Everything is saved on the server as you go, so a project can be closed and resumed.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const money = (n) => window.studio.money(n);
+  const STAGES = [['creator', 'Creator'], ['product', 'Product'], ['director', 'Creative Director'], ['production', 'Production'], ['post', 'Post-production'], ['review', 'Review and export']];
+  let meta, creators = [], products = [], list = [], p = null, stage = 'creator', busy = 0, timer = null, editingProduct = false;
+
+  async function api(url, body, method) {
+    const raw = body instanceof Blob;
+    const r = await fetch('/api/studio/' + url, { method: method || (body ? 'POST' : 'GET'), headers: body && !raw ? { 'Content-Type': 'application/json' } : {}, body: raw ? body : body && JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || `Request failed (${r.status}). Restart the server if it was just updated.`), j);
+    return j;
+  }
+  const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'nearest' }); };
+  async function act(fn, btn) {
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    busy++; say('');
+    try { await fn(); } catch (e) { say(e.message); }
+    busy--;
+    if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  }
+  const shrink = (file, max = 1600) => new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .9)); };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('Could not read that picture.')); };
+    im.src = url;
+  });
+
+  // ---------- loading ----------
+  async function loadList() { list = (await api('projects')).projects; $('project').innerHTML = list.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('') || '<option value="">No projects yet</option>'; if (p) $('project').value = p.id; }
+  async function open(id) {
+    p = await api('projects/' + id);
+    try { localStorage.setItem('ugcStudio', id); } catch {}
+    editingProduct = false; $('project').value = id; paint();
+  }
+  const set = (v) => { p = v; paint(); };
+  // keep the findings and decisions, which only the full view carries
+  const post = async (path, body) => { await api(`projects/${p.id}/${path}`, body || {}); set(await api('projects/' + p.id)); };
+  const patch = async (body) => { await api('projects/' + p.id, body); set(await api('projects/' + p.id)); };
+
+  async function start() {
+    [meta, creators, products] = await Promise.all([api('meta'), api('creators').then((x) => x.creators), api('products').then((x) => x.products)]);
+    await loadList();
+    let id; try { id = localStorage.getItem('ugcStudio'); } catch {}
+    if (!list.some((x) => x.id === id)) id = list[0]?.id;
+    if (!id) { p = await api('projects', {}); await loadList(); id = p.id; }
+    await open(id);
+  }
+
+  // ---------- small builders ----------
+  const opt = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const field = (label, name, value, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(value)}" ${extra}></label>`;
+  const area = (label, name, value, ph = '') => `<label class="wide">${label}<textarea name="${name}" placeholder="${esc(ph)}">${esc(Array.isArray(value) ? value.join('\n') : value)}</textarea></label>`;
+  const pick = (label, name, map, cur, extra = '') => `<label>${label}<select name="${name}" ${extra}>${opt(map, cur)}</select></label>`;
+  const tick = (label, name, on) => `<label class="check wide"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> <span>${label}</span></label>`;
+  const status = (s) => `<span class="st ${s.split(' ')[0]}">${esc(s)}</span>`;
+  const values = (root) => Object.fromEntries([...root.querySelectorAll('[name]')].map((el) => [el.name, el.type === 'checkbox' ? el.checked : el.value]));
+  const adv = () => p.mode === 'advanced';
+  const claimFlags = (claims) => claims.filter((c) => c.severity !== 'info').map((c) => `<div class="flag ${c.severity === 'fail' ? 'fail' : ''}">“${esc(c.sentence)}” — ${esc(c.why)}</div>`).join('');
+  const modelMap = () => Object.fromEntries(meta.models.map((m) => [m.id, `${m.name} (${m.route})${m.startPicture ? '' : ' · no start picture'}${m.speaks ? '' : ' · silent'}`]));
+  const next = (to, label) => `<div class="row" style="justify-content:flex-end"><button class="btn primary" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
+
+  // ---------- stage 1: creator ----------
+  function creatorStage() {
+    const c = p.creator;
+    let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No creators yet.</p>'}</div>
+      <details${creators.length ? '' : ' open'}><summary>Add a creator from a picture</summary><div class="grid" data-form="newCreator">${field('Name', 'name', '', 'maxlength="60"')}<label>Picture<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label></div>
+      <div class="row"><button class="btn" type="button" data-act="addCreator">Save creator</button><a class="btn" href="/influencers">Generate one in Influencers</a></div></details></div>`;
+    if (!c) return h;
+    const state = { approved: '<span class="st Completed">Approved</span>', unapproved: '<span class="st Waiting">Waiting for approval</span>', changed: '<span class="st Requires">Picture changed since approval</span>', 'no-picture': '<span class="st Requires">No picture</span>' }[c.state];
+    h += `<div class="panel"><h2>${esc(c.name)}</h2>${state}
+      <p class="meta">A creator here is an AI character. Approving fixes this exact picture as the identity; if it changes, you are asked again.</p>
+      ${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve this creator</button>' : ''}
+      <h3>Reference pictures</h3><div class="tiles">${c.references.map((r) => `<div class="tile"><img src="${r.image}" alt="${esc(meta.slots[r.slot])}" loading="lazy"><span>${esc(meta.slots[r.slot])}</span>${r.id.startsWith('studio:') ? `<button type="button" class="x" data-act="dropRef" data-id="${r.id.slice(7)}" aria-label="Remove picture">×</button>` : ''}</div>`).join('')}</div>
+      ${c.missing.length ? `<p class="meta">Not covered yet: ${c.missing.map((s) => esc(meta.slots[s])).join(', ')}. Add photos below, or make body views on the <a href="/influencers">Influencers</a> page.</p>` : ''}`;
+    if (adv()) {
+      const pr = c.profile, v = pr.voice;
+      h += `<div class="grid" data-form="newRef">${pick('Shows', 'slot', meta.slots, 'holding_product')}<label>Add a reference photo<input type="file" name="file" accept="image/*" data-change="addRef"></label></div>
+      <h3>Profile</h3><div data-form="profile"><div class="grid">${['face', 'body', 'wardrobe', 'makeup', 'environments', 'lighting', 'personality', 'gestures'].map((k) => field(k[0].toUpperCase() + k.slice(1), k, pr[k], 'maxlength="400"')).join('')}
+      ${pick('Identity lock', 'lock', meta.locks, pr.lock)}
+      ${pick('Voice (voiceover shots)', 'voice', { '': 'App default', ...Object.fromEntries(meta.voices.map((x) => [x.voice, x.label])) }, v.voice)}
+      ${field('Language', 'language', v.language)}${field('Accent', 'accent', v.accent)}
+      <label>Pace (0.8 to 1.25)<input type="number" name="pace" min="0.8" max="1.25" step="0.05" value="${v.pace}"></label>
+      ${area('Pronunciation, one per line: word = how to say it', 'pron', v.pronunciation.map((x) => `${x.word} = ${x.say}`), 'Vero = Veh-roh')}</div></div>
+      <p class="meta">Identity lock only changes which pictures and instructions are sent. It cannot guarantee an identical face.</p>
+      <div class="row"><button class="btn" type="button" data-act="saveProfile">Save profile</button><button class="btn" type="button" data-act="hearVoice">Hear the voice</button></div><div id="voiceOut"></div>`;
+    }
+    return h + '</div>' + next('product', 'Next: product');
+  }
+
+  // ---------- stage 2: product ----------
+  function productStage() {
+    const pr = editingProduct ? null : p.product;
+    const choose = `<div class="grid">${pick('Product', 'productPick', { '': '+ New product', ...Object.fromEntries(products.map((x) => [x.id, x.name])) }, pr?.id || '', 'data-change="pickProduct"')}</div>`;
+    const v = pr || { name: '', category: '', description: '', packaging: '', price: '', audience: '', cta: '', place: '', features: [], specs: [], approvedClaims: [], prohibitedClaims: [], unverified: [], links: [], brand: {} };
+    let h = `<div class="panel"><h2>Product</h2>${choose}<div data-form="product"><div class="grid">${field('Name', 'name', v.name, 'maxlength="80"')}${adv() ? field('Category', 'category', v.category) : ''}
+      ${area('Description', 'description', v.description, 'What it is and what it does')}
+      ${adv() ? '' : tick('The description is accurate and I can back it up (it may then be stated as fact)', 'descTrue', !!v.description && v.features.length > 0)}`;
+    if (adv()) h += `${area('Verified facts and features, one per line (may be stated)', 'features', v.features, '30 hour battery')}
+      ${area('Specifications, verified, one per line', 'specs', v.specs)}
+      ${area('Your marketing claims you approve, one per line', 'approvedClaims', v.approvedClaims)}
+      ${area('Unverified information, one per line (never stated as fact)', 'unverified', v.unverified)}
+      ${area('Prohibited claims, one per line', 'prohibitedClaims', v.prohibitedClaims, 'cures acne')}
+      ${field('Packaging', 'packaging', v.packaging)}${field('Price', 'price', v.price)}${field('Audience', 'audience', v.audience)}${field('Call to action', 'cta', v.cta)}
+      ${pick('Real size', 'place', { '': 'Not set', one_hand: 'Fits in one hand', two_hands: 'Needs both hands', table: 'Stands on a table', floor: 'Stands on the floor', vehicle: 'A vehicle' }, v.place)}
+      <label>Brand colour (caption outline)<input type="color" name="color" value="${v.brand?.color || '#000000'}"></label>
+      ${area('Brand guidelines', 'guidelines', v.brand?.guidelines || '')}${area('Links, one per line (kept for reference, not opened)', 'links', v.links)}`;
+    h += `</div></div><div class="row"><button class="btn primary" type="button" data-act="saveProduct">Save product</button></div>`;
+    if (pr) {
+      h += `<h3>Real product pictures</h3><p class="meta">These are the truth for packaging. Product close-ups can use them directly, free.</p>
+        <div class="tiles">${pr.images.map((i) => `<div class="tile"><img src="${i.url}" alt="" loading="lazy"><span>${esc(meta.imageKinds[i.kind])}</span><button type="button" class="x" data-act="dropFile" data-id="${i.id}" aria-label="Remove picture">×</button></div>`).join('') || '<p class="meta">None yet.</p>'}</div>
+        <div class="grid" data-form="productFile">${pick('Shows', 'kind', meta.imageKinds, pr.images.length ? 'angle' : 'front')}<label>Add pictures<input type="file" accept="image/*" multiple data-change="addImages"></label>
+        ${adv() ? '<label>Add a product video (kept for reference)<input type="file" accept="video/*" data-change="addVideo"></label>' : ''}</div>
+        ${pr.videos.length ? `<div class="tiles">${pr.videos.map((x) => `<div class="tile"><video src="${x.url}" muted preload="metadata"></video><button type="button" class="x" data-act="dropFile" data-id="${x.id}" aria-label="Remove video">×</button></div>`).join('')}</div>` : ''}`;
+    }
+    return h + '</div>' + next('director', 'Next: Creative Director');
+  }
+
+  // ---------- stage 3: director ----------
+  function directorStage() {
+    const b = p.brief, w = p.writing;
+    let h = `<div class="panel"><h2>Brief</h2><div data-form="brief"><div class="grid">${pick('Format', 'format', meta.formats, b.format)}${pick('Visual look', 'look', meta.looks, b.look)}
+      ${pick('Length', 'duration', Object.fromEntries(meta.durations.map((d) => [d, d + ' s'])), b.duration)}
+      ${pick('Who is speaking', 'speaker', { fictional: 'Fictional AI creator', spokesperson: 'Authorised spokesperson' }, b.speaker)}`;
+    if (b.format === 'testimonial' || b.experience || adv()) h += area('Authorised experience (real, supplied by you; the only personal experience that may be spoken)', 'experience', b.experience);
+    if (adv()) h += `<label>Speaking rate, words a second<input type="number" name="wps" min="1.5" max="3.5" step="0.1" value="${b.wps}"></label>
+      ${field('Language', 'language', b.language)}${field('Setting', 'environment', b.environment, 'placeholder="her kitchen, morning"')}
+      ${pick('Video model', 'model', { '': 'App default', ...modelMap() }, b.model)}
+      ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}`;
+    h += `</div></div>${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
+      <div class="row"><button class="btn primary" type="button" data-act="write">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div>
+      <p class="meta">The writer (OpenRouter, paid; free Gemini if it fails) only gets the facts you entered. The claim check is keyword based, so read each line yourself.</p></div>`;
+    if (w) {
+      h += `<div class="panel"><h2>Concept</h2><p>${esc(w.concept)}</p><p class="meta">${esc(w.audience)}</p>
+        <h3>Opening hook (editable)</h3><label>Pick one<select id="hookPick" data-change="hookPick"><option value="">The script's own opening</option>${w.hooks.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label>
+        <label style="margin-top:8px">Hook used<input type="text" id="hookText" placeholder="Leave empty to keep the script's opening"></label><h3>Scripts</h3>
+        ${w.scripts.map((s, i) => `<div class="card"><header><b>${esc(s.title)}</b><span class="meta">about ${s.seconds} s</span></header><p class="meta">${esc(s.angle)}</p>${s.lines.map((l) => `<p style="margin:5px 0">${esc(l.text)}</p>`).join('')}${claimFlags(s.claims)}<div class="row"><button class="btn small" type="button" data-act="useScript" data-i="${i}">Use this script</button></div></div>`).join('')}</div>`;
+    }
+    h += `<div class="panel"><details${w || p.plan ? '' : ' open'}><summary>Write or edit the script yourself</summary><label>One line per shot<textarea id="ownScript" style="min-height:130px">${esc(p.script?.lines.map((l) => l.text).join('\n') || '')}</textarea></label>
+      <div class="row"><button class="btn" type="button" data-act="ownPlan">Plan from this text</button></div></details></div>`;
+    if (p.plan) h += planView();
+    return h;
+  }
+  function planView() {
+    const pl = p.plan;
+    return `<div class="panel"><h2>Shot plan</h2>
+      <p><b>${esc(pl.concept || pl.title)}</b></p><p class="meta">Hook: ${esc(pl.hook)} · CTA: ${esc(pl.cta || 'none set')} · Music: ${esc(pl.music)} · about ${pl.totalSeconds} s · to generate ≈ ${money(p.costs.toGo)}</p>
+      <p class="meta">Product: ${esc(pl.productRequirements.join('; '))}</p>
+      ${pl.warnings.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}${claimFlags(p.claims)}
+      ${adv() ? `<div class="grid">${pick('Model for every shot', 'allModel', { '': 'Choose…', ...modelMap() }, '', 'data-change="allModel"')}</div>` : ''}
+      ${p.shots.map((s, i) => shotEditor(s, i)).join('')}
+      <div class="row">${p.approvedNow ? '<span class="st Completed">Plan approved</span>' : '<button class="btn primary" type="button" data-act="approve">Approve this plan</button><span class="meta">Nothing is generated before you approve.</span>'}</div></div>
+      ${p.approvedNow ? next('production', 'Next: production') : ''}`;
+  }
+  function shotEditor(s, i) {
+    const speech = { native: 'Person speaks (the model’s voice)', voiceover: 'Voiceover (your chosen voice)', none: 'No speech' };
+    return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b><span class="meta">${s.duration} s · ${s.source === 'video' ? '≈ ' + money(s.price) : 'free'}</span></header>
+      <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}
+      <details><summary>Edit shot</summary><div data-form="shot"><div class="grid">${pick('Type', 'type', meta.shotTypes, s.type)}${pick('Made from', 'source', { video: 'Generated video', photo: 'Real product photo (free)', upload: 'Your own clip' }, s.source)}
+      ${pick('Speech', 'speech', speech, s.speech)}<label>Seconds<input type="number" name="duration" min="1" max="30" value="${s.duration}"></label>
+      ${area('Dialogue (said on screen)', 'dialogue', s.dialogue)}${area('Narration (voiceover). [pause 0.5s] adds a pause', 'narration', s.narration)}
+      ${field('What happens', 'movement', s.movement)}
+      ${adv() ? `${pick('Framing', 'framing', { closeup: 'Close-up', medium: 'Upper body', holding: 'Holding the product', full: 'Full body', side: 'Side', environment: 'Environment' }, s.framing)}
+        ${['expression', 'body', 'gestures', 'camera', 'productInteraction', 'environment', 'lighting', 'startPose', 'endPose', 'continuity'].map((k) => field({ productInteraction: 'Product interaction', startPose: 'Start pose', endPose: 'End pose' }[k] || k[0].toUpperCase() + k.slice(1), k, s[k])).join('')}
+        ${pick('Creator picture', 'creatorRef', { auto: 'Auto', ...Object.fromEntries((p.creator?.references || []).map((r) => [r.id, `${meta.slots[r.slot]} (${r.source})`])) }, s.creatorRef)}
+        ${pick('Product photo', 'productRef', { auto: 'Auto', ...Object.fromEntries((p.product?.images || []).map((x, k) => [x.id, `${meta.imageKinds[x.kind]} ${k + 1}`])) }, s.productRef)}
+        ${pick('Model', 'model', modelMap(), s.model)}${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, s.resolution)}
+        ${pick('Joins the shot before with', 'transition', { cut: 'Cut', dissolve: 'Dissolve', fade: 'Fade' }, s.transition)}
+        ${tick('Show the real product photo as an insert on this shot', 'insert', s.insert)}
+        ${pick('Performance preset', 'perform', { '': 'Keep as written', opening: 'Opening', explaining: 'Explaining', demo: 'Demonstrating', closing: 'Closing' }, '', 'data-change="perform"')}` : ''}</div></div>
+      <div class="row"><button class="btn small primary" type="button" data-act="saveShot">Save shot</button><button class="btn small" type="button" data-act="moveShot" data-d="-1">Up</button><button class="btn small" type="button" data-act="moveShot" data-d="1">Down</button>
+      <button class="btn small" type="button" data-act="addShot">Add shot after</button><button class="btn small danger" type="button" data-act="removeShot">Remove</button></div></details></div>`;
+  }
+
+  // ---------- stage 4: production ----------
+  function productionStage() {
+    if (!p.plan) return `<div class="panel meta">Make and approve a plan first.</div>${next('director', 'Go to Creative Director')}`;
+    let h = p.approvedNow ? '' : `<div class="flag">The plan is not approved (or changed since). Approve it before generating.</div>${next('director', 'Review the plan')}`;
+    const needsHolding = p.shots.some((s) => s.source === 'video' && ['medium', 'holding'].includes(s.framing));
+    if (needsHolding) h += `<div class="panel"><h2>Creator with your product</h2><p class="meta">One picture of the creator holding or standing with the real product. Talking and demonstration shots start from it. Check the label and size before using it.</p>
+      ${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"></div></div>` : ''}
+      <div class="row"><button class="btn" type="button" data-act="holding">${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div></div>`;
+    const todo = p.shots.filter((s) => s.source === 'video' && (!s.clip || s.stale) && !s.blockers.length && s.job?.status !== 'Generating');
+    h += `<div class="panel"><h2>Shots</h2><p class="meta">Talking shots are spoken by the video model, so lips match its own voice. No connected provider can lip-sync to a separate voice track, so voiceover shots have no lip movement.</p>
+      ${todo.length > 1 && p.approvedNow ? `<div class="row"><button class="btn primary" type="button" data-act="genAll">Generate ${todo.length} shots · ≈ ${money(todo.reduce((a, s) => a + s.price, 0))}</button></div>` : ''}`;
+    h += p.shots.map((s, i) => {
+      const st = s.job?.status === 'Generating' ? 'Generating' : s.stale ? 'Requires attention' : (s.source === 'photo' || s.clip) ? 'Completed' : s.job?.status || 'Ready';
+      const start = s.start ? { holding: 'creator with product', creator: `creator, ${meta.slots[s.start.slot] || 'picture'}`, product: 'real product photo' }[s.start.kind] : '';
+      return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b>${status(st)}</header>
+        <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>
+        <p class="meta">${s.source === 'video' ? `${esc(s.model)} via ${esc(s.provider || '?')} · ${s.genSeconds || '?'} s ${s.resolution} · starts from ${esc(start || 'nothing')} · ≈ ${money(s.price)}` : s.source === 'photo' ? 'Your real product photo, animated free at assembly.' : 'Your own clip.'}${p.costs.perShot[s.id] ? ` · spent ${money(p.costs.perShot[s.id])}` : ''}</p>
+        ${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}${s.warnings.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
+        ${s.stale ? '<div class="flag">The shot changed after this clip was made. Keep it, or generate again.</div>' : ''}
+        ${s.job?.error ? `<div class="flag fail">${esc(s.job.error)}</div>` : ''}${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
+        ${s.clip ? `<video class="out" src="${s.clip}" controls playsinline preload="metadata"></video>` : ''}
+        <div class="row">${s.source === 'video' ? `<button class="btn small" type="button" data-act="gen" ${!p.approvedNow || s.blockers.length || st === 'Generating' ? 'disabled' : ''}>${s.clip ? 'Generate again' : st === 'Failed' ? 'Try again' : 'Generate'}</button>` : ''}
+          <label class="btn small">Upload a clip<input type="file" accept="video/*" data-change="uploadClip" hidden></label></div>
+        ${s.speech === 'voiceover' && s.narration ? `<div class="row"><button class="btn small" type="button" data-act="voice" ${p.approvedNow ? '' : 'disabled'}>${s.voiceTrack ? 'Make voice again' : 'Make voice'}</button>${s.voiceTrack ? `<a class="btn small" href="${s.voiceTrack.url}?download=1">Download audio</a>` : ''}</div>
+          ${s.voiceTrack ? `<audio controls preload="none" src="${s.voiceTrack.url}"></audio><p class="meta">${s.voiceTrack.seconds.toFixed(1)} s${s.voiceTrack.stale ? ' · made from an earlier wording' : ''}: ${s.voiceTrack.timing.map((t) => `${t.from.toFixed(1)}–${t.to.toFixed(1)} “${esc(t.text.slice(0, 30))}”`).join(' · ')}</p>` : ''}` : ''}</div>`;
+    }).join('');
+    return h + '</div>' + next('post', 'Next: post-production');
+  }
+
+  // ---------- stage 5: post ----------
+  function postStage() {
+    if (!p.plan) return '<div class="panel meta">Make a plan first.</div>';
+    const o = p.post, c = o.captions, g = o.grade, r = p.render;
+    let h = `<div class="panel"><h2>Edit settings</h2><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
+      ${o.preset === 'custom' ? `<label>Width<input type="number" name="width" value="${o.width}"></label><label>Height<input type="number" name="height" value="${o.height}"></label>` : ''}
+      ${pick('Music', 'mood', { '': 'As planned', none: 'No music', ...Object.fromEntries(meta.moods.map((m) => [m, m])) }, o.music.mood)}
+      ${tick('Captions', 'capOn', c.on)}${tick('Trim silence at the start and end of talking shots (pauses stay)', 'trim', o.trimSilence)}
+      ${tick('Colour grade and match shots (never the real product photos)', 'gradeOn', g.on)}${tick('Label it “AI-generated creator” (fictional creators)', 'disclosure', o.disclosure)}`;
+    if (adv()) h += `${pick('Caption position', 'position', { bottom: 'Lower third', middle: 'Middle', top: 'Top' }, c.position)}${pick('Caption font', 'font', { Anton: 'Anton (bold)', Arial: 'Arial' }, c.font)}
+      <label>Caption size<input type="number" name="size" min="40" max="130" value="${c.size}"></label><label>Safe margin from the edge<input type="number" name="margin" min="120" max="640" value="${c.margin}"></label>
+      <label>Caption colour<input type="color" name="color" value="${c.color}"></label><label>Outline colour<input type="color" name="outline" value="${c.outline}"></label>
+      ${pick('Grade look', 'look', { '': 'As planned', ...meta.looks }, g.look)}<label>Grade strength<input type="number" name="strength" min="0" max="100" value="${g.strength}"></label>
+      <label>Music below the voice (dB)<input type="number" name="below" min="8" max="34" value="${o.music.below}"></label>`;
+    h += `</div></div><div class="row"><button class="btn" type="button" data-act="savePost">Save settings</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.file ? 'Assemble again' : 'Assemble video'} · free</button></div></div>`;
+    if (r) h += `<div class="panel"><h2>Assembly</h2>${status(r.stale ? 'Requires attention' : r.status)}${r.stale ? '<p class="meta">Something changed since this was assembled.</p>' : ''}${r.error ? `<div class="flag fail">${esc(r.error)}</div>` : ''}
+      ${r.url ? `<video class="out" src="${r.url}" controls playsinline></video><p class="meta">${r.seconds} s · ${r.width}×${r.height} · ${r.fps} fps · music: ${esc(r.music)} · captions: ${r.captions.count} (${esc(r.captions.level)})</p>${r.notes.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}` : ''}</div>${r.url ? next('review', 'Next: review') : ''}`;
+    return h;
+  }
+
+  // ---------- stage 6: review and export ----------
+  function reviewStage() {
+    const q = p.qc;
+    if (!q) return `<div class="panel meta">Assemble the video first; it is checked automatically, free.</div>${next('post', 'Go to post-production')}`;
+    const r = q.report, d = p.decisions || {};
+    let h = `<div class="panel"><h2>Quality check</h2><p><b>${r.score == null ? 'Not scored' : r.score + ' / 100'}</b> · technical: ${esc(r.status)} · ${q.open} open finding(s)</p>
+      ${p.render?.url ? `<video class="out" src="${p.render.url}" controls playsinline></video>` : ''}
+      ${(p.issues || []).map((i) => `<div class="flag ${i.severity === 'fail' ? 'fail' : i.severity === 'info' ? 'info' : ''}"><b>${esc(i.area)}</b>${i.shot ? ` · shot ${esc(i.shot)}` : ''}: ${esc(i.problem)}${i.fix ? `<br><span class="meta">${esc(i.fix)}</span>` : ''}
+        ${i.severity === 'info' ? '' : `<div class="chips" data-key="${i.key}">${['fix', 'accepted', 'ignored'].map((k) => `<button type="button" class="btn small" data-act="decide" data-d="${k}" aria-pressed="${d[i.key] === k}">${d[i.key] === k ? '✓ ' : ''}${{ fix: 'Fix', accepted: 'Accept', ignored: 'Ignore' }[k]}</button>`).join('')}</div>`}</div>`).join('') || '<p class="meta">No findings from the free checks.</p>'}
+      <h3>Not checked (watch for these yourself)</h3><ul class="meta">${q.notChecked.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <details><summary>Optional AI check of generated clips (paid, off by default)</summary><p class="meta">Uses the app’s AI judge. Turn it on in <a href="/intelligence">Intelligence</a>. You see the price first; nothing is remade.</p>
+      ${p.shots.filter((s) => s.job?.jobId && s.clip).map((s) => `<div class="row" data-job="${s.job.jobId}"><button class="btn small" type="button" data-act="judge">Judge ${esc(meta.shotTypes[s.type])} (${s.id})</button><span class="meta"></span></div>`).join('') || '<p class="meta">No generated clips.</p>'}</details></div>`;
+    h += `<div class="panel"><h2>Export</h2><div class="row"><button class="btn primary" type="button" data-act="export">Export for ${esc(meta.presets[p.post.preset].label)}</button></div>
+      ${p.exports.slice().reverse().map((e) => `<div class="card"><header><b>${esc(e.preset)}</b><span class="meta">${new Date(e.t).toLocaleString()}</span></header>
+        <p class="meta">${e.seconds} s · ${e.width}×${e.height} · ${e.fps} fps · ${(e.size / 1048576).toFixed(1)} MB · ${e.audio ? 'with sound' : 'no sound'} · QC ${e.qc.score ?? '—'} (${esc(e.qc.status)}, ${e.qc.open} open) · total ${money(e.cost)}</p>
+        <p class="meta">Per shot: ${Object.entries(e.perShot).map(([k, v]) => `${k} ${money(v)}`).join(' · ') || 'nothing paid'}</p>
+        <div class="row"><a class="btn small" href="${e.url}?download=1">Download MP4</a></div></div>`).join('')}</div>
+      <div class="panel"><h2>Variations</h2><p class="meta">A variation keeps every clip and voice you already have. Change the hook, a shot, the captions or the look and only what changed needs paying for.</p>
+      <div class="row"><button class="btn" type="button" data-act="duplicate">Make a variation</button><button class="btn" type="button" data-act="compare">Compare</button></div><div id="compare" class="scroll"></div></div>`;
+    return h;
+  }
+
+  // ---------- painting ----------
+  const VIEWS = { creator: creatorStage, product: productStage, director: directorStage, production: productionStage, post: postStage, review: reviewStage };
+  function paint() {
+    const open = [...document.querySelectorAll('#main [data-shot] details[open]')].map((d) => d.closest('[data-shot]').dataset.shot);
+    $('bar').innerHTML = `<div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename">
+      <button class="btn small" type="button" data-act="mode" aria-pressed="${adv()}">${adv() ? 'Advanced mode' : 'Simple mode'}</button></div>
+      <div class="total"><span>Spent <b>${money(p.costs.total)}</b>${p.costs.reused ? ` · reused ${money(p.costs.reused)}` : ''}</span><span>Still to generate ≈ <b>${money(p.costs.toGo)}</b></span></div>`;
+    $('stages').innerHTML = STAGES.map(([k, label], i) => `<button type="button" data-act="goto" data-to="${k}"${k === stage ? ' aria-current="step"' : ''}><b>${i + 1}. ${label}</b>${status(p.stages[k])}</button>`).join('');
+    $('main').innerHTML = VIEWS[stage]();
+    // keep the current stage's tab fully in view on a narrow screen (sideways only)
+    const tab = $('stages').querySelector('[aria-current]');
+    if (tab) $('stages').scrollLeft += tab.getBoundingClientRect().left - $('stages').getBoundingClientRect().left;
+    for (const id of open) $('main').querySelector(`[data-shot="${id}"] details`)?.setAttribute('open', '');
+    poll();
+  }
+  // while something is being made, look again every few seconds; never over a field being typed in
+  function poll() {
+    clearTimeout(timer);
+    const going = p.render?.status === 'Generating' || p.jobs.some((j) => j.status === 'Generating');
+    if (!going) return;
+    timer = setTimeout(async () => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && $('main').contains(document.activeElement);
+      if (busy || typing || document.hidden) return poll();
+      try { const id = p.id; await api(`projects/${id}/refresh`, {}); const v = await api('projects/' + id); if (p.id === id) { set(v); window.dispatchEvent(new Event('spend-changed')); } } catch { poll(); }
+    }, 5000);
+  }
+
+  // ---------- actions ----------
+  const form = (name) => values($('main').querySelector(`[data-form="${name}"]`));
+  const reloadCreators = async () => { creators = (await api('creators')).creators; set(await api('projects/' + p.id)); };
+  const reloadProducts = async () => { products = (await api('products')).products; set(await api('projects/' + p.id)); };
+  const shotId = (el) => el.closest('[data-shot]').dataset.shot;
+  async function saveBrief() { const el = $('main').querySelector('[data-form="brief"]'); if (el) await api('projects/' + p.id, { brief: values(el) }); }
+  async function generate(s) {
+    await post(`shot/${s.id}/generate`, { cost: s.price, again: !!s.clip && !s.stale });
+    window.dispatchEvent(new Event('spend-changed'));
+  }
+  const confirmShots = (shots) => window.studio.confirmSpend({ title: shots.length > 1 ? `Generate ${shots.length} shots?` : 'Generate this shot?', total: shots.reduce((a, s) => a + s.price, 0),
+    rows: shots.map((s) => [`${meta.shotTypes[s.type]} · ${s.genSeconds} s`, `${s.model} (${s.provider}) ≈ ${money(s.price)}`]), note: 'Nothing is retried or switched to another model by itself.' });
+
+  const ACTIONS = {
+    goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+    new: async () => { const v = await api('projects', {}); await loadList(); stage = 'creator'; await open(v.id); },
+    duplicate: async () => { const v = await api(`projects/${p.id}/duplicate`, {}); await loadList(); await open(v.id); say(''); },
+    delete: async () => { if (!confirm(`Delete “${p.name}” and its assembled videos?`)) return; await api('projects/' + p.id, null, 'DELETE'); p = null; await loadList(); if (list[0]) await open(list[0].id); else await ACTIONS.new(); },
+    mode: async () => patch({ mode: adv() ? 'simple' : 'advanced' }),
+    pickCreator: async (el) => patch({ creatorId: el.dataset.id }),
+    addCreator: async () => {
+      const el = $('main').querySelector('[data-form="newCreator"]'), name = el.querySelector('[name=name]').value.trim(), file = el.querySelector('[name=file]').files[0];
+      if (!name || !file) throw new Error('Give the creator a name and a picture.');
+      const r = await fetch('/api/influencers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, image: await shrink(file) }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not save.');
+      await api('projects/' + p.id, { creatorId: j.id }); await reloadCreators();
+    },
+    approveCreator: async () => { await api(`creators/${p.creatorId}/approve`, {}); await reloadCreators(); },
+    dropRef: async (el) => { await api(`creators/${p.creatorId}/refs/${el.dataset.id}`, null, 'DELETE'); await reloadCreators(); },
+    saveProfile: async () => {
+      const v = form('profile');
+      const pronunciation = v.pron.split('\n').map((l) => l.split('=')).filter((x) => x.length === 2).map(([word, s]) => ({ word: word.trim(), say: s.trim() }));
+      await api('creators/' + p.creatorId, { ...v, voice: { voice: v.voice, model: meta.voices.find((x) => x.voice === v.voice)?.model || '', language: v.language, accent: v.accent, pace: v.pace, pronunciation } });
+      await reloadCreators();
+    },
+    hearVoice: async () => {
+      const v = form('profile');
+      const r = await fetch(`/api/studio/creators/${p.creatorId}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: v.voice }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No sample.');
+      const a = new Audio(URL.createObjectURL(await r.blob())); a.controls = true; $('voiceOut').replaceChildren(a); a.play().catch(() => {});
+    },
+    saveProduct: async () => {
+      const v = form('product'), old = editingProduct ? null : p.product;
+      const body = { ...v, id: old?.id };
+      if (!adv()) body.features = v.descTrue ? v.description.split(/(?<=[.!?])\s+|\n+/).filter(Boolean) : [];
+      else body.brand = { color: v.color === '#000000' ? '' : v.color, guidelines: v.guidelines };
+      const saved = await api('products', body);
+      editingProduct = false;
+      await api('projects/' + p.id, { productId: saved.id }); await reloadProducts();
+    },
+    dropFile: async (el) => { await api(`products/${p.productId}/files/${el.dataset.id}`, null, 'DELETE'); await reloadProducts(); },
+    write: async () => { await saveBrief(); await post('write', { fresh: !!p.writing }); },
+    useScript: async (el) => { await saveBrief(); await post('plan', { script: +el.dataset.i, hook: $('hookText')?.value || null }); },
+    ownPlan: async () => { const text = $('ownScript').value; await saveBrief(); await post('plan', { text }); },
+    saveShot: async (el) => { const card = el.closest('[data-shot]'), v = values(card.querySelector('[data-form="shot"]')); delete v.perform; await post('shot/' + card.dataset.shot, v); },
+    moveShot: async (el) => post('shot/' + shotId(el), { move: +el.dataset.d }),
+    addShot: async (el) => post('shot/' + shotId(el), { add: true }),
+    removeShot: async (el) => post('shot/' + shotId(el), { remove: true }),
+    approve: async () => post('approve'),
+    holding: async () => {
+      if (!await window.studio.confirmSpend({ title: 'Make the creator-with-product picture?', total: p.holdingEstimate, rows: [['Image model', 'Gemini image, via OpenRouter']] })) return;
+      await post('holding', { cost: p.holdingEstimate }); window.dispatchEvent(new Event('spend-changed'));
+    },
+    gen: async (el) => { const s = p.shots.find((x) => x.id === shotId(el)); if (await confirmShots([s])) await generate(s); },
+    genAll: async () => {
+      const todo = p.shots.filter((s) => s.source === 'video' && (!s.clip || s.stale) && !s.blockers.length && s.job?.status !== 'Generating');
+      if (!await confirmShots(todo)) return;
+      for (const s of todo) await generate(s); // stops at the first refusal
+    },
+    voice: async (el) => {
+      const url = `shot/${shotId(el)}/voice`;
+      try { await post(url, {}); } catch (e) {
+        if (!e.needsConfirm) throw e;
+        if (await window.studio.confirmSpend({ title: 'Make this voice line?', total: e.price, rows: [['Words', 'the narration of this shot']] })) { await post(url, { confirm: true }); window.dispatchEvent(new Event('spend-changed')); }
+      }
+    },
+    savePost: async () => savePost(),
+    assemble: async () => { await savePost(); await post('assemble'); },
+    decide: async (el) => {
+      const key = el.parentElement.dataset.key, d = el.getAttribute('aria-pressed') === 'true' ? '' : el.dataset.d;
+      await post('decide', { key, decision: d });
+      if (d === 'fix') say('Marked to fix. Change the shot or settings, then assemble again. Nothing is changed for you.');
+    },
+    export: async () => {
+      try { await post('export'); } catch (e) {
+        if (!e.openFindings || !confirm(e.message + '\n\nExport anyway?')) throw e;
+        await post('export', { force: true });
+      }
+      await loadList();
+    },
+    compare: async () => {
+      const { items } = await api(`projects/${p.id}/compare`);
+      $('compare').innerHTML = `<table><tr><th>Version</th><th>Hook</th><th>Length</th><th>Cost</th><th>QC</th></tr>${items.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.hook.slice(0, 60))}</td><td>${x.seconds ?? '—'} s</td><td>${money(x.cost)}</td><td>${x.score ?? '—'}</td></tr>`).join('')}</table>`;
+    },
+    judge: async (el) => {
+      const row = el.closest('[data-job]'), out = row.querySelector('.meta');
+      const get = await fetch('/api/intel/judge'), plan = await get.json();
+      if (!get.ok) throw new Error(plan.error);
+      if (!plan.enabled) return void (out.textContent = 'The AI judge is off. Turn it on in Intelligence.');
+      const hit = plan.shots.find((x) => x.id === row.dataset.job);
+      if (!hit) return void (out.textContent = 'Nothing to judge for this clip (already judged, or no longer kept).');
+      if (!confirm(`Judge this clip with ${plan.model}? About ${money(hit.cost)}.`)) return;
+      const r = await fetch('/api/intel/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: hit.id, confirm: true, maxCost: hit.cost }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      out.textContent = `${j.ai?.verdict || j.outcome}: ${j.ai?.summary || ''} (${money(j.charged)})`;
+    },
+  };
+  async function savePost() {
+    const v = form('post'), o = p.post;
+    const val = (k, d) => (k in v ? v[k] : d);
+    await patch({ post: { preset: v.preset, width: val('width', o.width), height: val('height', o.height), trimSilence: v.trim, disclosure: v.disclosure,
+      captions: { on: v.capOn, position: val('position', o.captions.position), font: val('font', o.captions.font), size: val('size', o.captions.size), margin: val('margin', o.captions.margin), color: val('color', o.captions.color), outline: val('outline', o.captions.outline) },
+      grade: { on: v.gradeOn, match: o.grade.match, look: val('look', o.grade.look), strength: val('strength', o.grade.strength) },
+      music: { mood: v.mood, below: val('below', o.music.below) } } });
+  }
+  const CHANGES = {
+    rename: async (el) => { await patch({ name: el.value }); await loadList(); },
+    addRef: async (el) => { const slot = form('newRef').slot; await api(`creators/${p.creatorId}/refs`, { slot, image: await shrink(el.files[0]) }); await reloadCreators(); },
+    pickProduct: async (el) => { editingProduct = !el.value; if (el.value) await patch({ productId: el.value }); else paint(); },
+    addImages: async (el) => { const kind = form('productFile').kind; for (const f of el.files) await api(`products/${p.productId}/image`, { image: await shrink(f), kind }); await reloadProducts(); },
+    addVideo: async (el) => { await api(`products/${p.productId}/video`, el.files[0]); await reloadProducts(); },
+    hookPick: async (el) => { $('hookText').value = el.value; },
+    perform: async (el) => { if (el.value) await post('shot/' + shotId(el), { perform: el.value }); },
+    allModel: async (el) => { if (el.value) await post('all', { model: el.value }); },
+    uploadClip: async (el) => { await api(`projects/${p.id}/shot/${shotId(el)}/upload`, el.files[0]); set(await api('projects/' + p.id)); },
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('.wrap [data-act]');
+    if (el && ACTIONS[el.dataset.act]) act(() => ACTIONS[el.dataset.act](el), el);
+  });
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.id === 'project') return void act(() => open(el.value));
+    if (el.dataset.change && CHANGES[el.dataset.change]) return void act(() => CHANGES[el.dataset.change](el));
+    // the format and the preset change which fields are shown
+    if (el.closest('[data-form="brief"]') && el.name === 'format') act(async () => { await saveBrief(); set(await api('projects/' + p.id)); });
+    if (el.name === 'preset') act(savePost);
+  });
+
+  start().catch((e) => { $('main').innerHTML = ''; say(e.message); });
+})();

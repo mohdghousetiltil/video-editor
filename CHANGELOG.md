@@ -3,6 +3,13 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014629 (2026-12-09)
+- New page, UGC Studio: creator, product, creative director, production, post-production, then review and export.
+  Creator reference packs, product facts with a claim check, three scripts, a shot plan you approve before anything is
+  generated, captions, grading, quality checks, variations and export (docs/ugc-studio.md).
+- It writes with OpenRouter, with Gemini as the fallback, like the rest of the app. No connected provider can lip-sync
+  to a separate voice, and real paid generation from this page has not been tried yet.
+
 ## 0.0.014628 (2026-12-09)
 - 2.5D has a second look, Map documentary: the same idea and sourced script become a 9:16 film on an engraved paper
   map, with cut-outs, an ElevenLabs narrator and a soft theme made in code. No video model is used.
