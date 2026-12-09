@@ -100,7 +100,7 @@
       if (armed) return; armed = true;
       const ev = ['click', 'touchend', 'keydown'];
       const once = (e) => {
-        if (e.target && e.target.closest && e.target.closest('.radial-x,.sb-music')) return; // those buttons do their own thing
+        if (e.target && e.target.closest && e.target.closest('.radial-music,.sb-music')) return; // those buttons do their own thing
         armed = false; ev.forEach((t) => document.removeEventListener(t, once, true)); resume();
       };
       ev.forEach((t) => document.addEventListener(t, once, true));
@@ -150,16 +150,12 @@
     }
     const sb = document.querySelector('.sb');
     mount(sb, 'sb-music', sb && sb.querySelector('.sb-foot'), 'sm-play', 'sm-name');
-    // phone: the middle of the More menu is the Play / Pause button, with the station name under it
-    const radial = document.getElementById('radial'), center = radial && radial.querySelector('.radial-x');
-    let stationEl = null;
-    if (center) {
-      center.onclick = radio.toggle;
-      stationEl = document.createElement('div'); stationEl.className = 'radial-station'; stationEl.setAttribute('aria-live', 'polite');
-      stationEl.innerHTML = '<b></b><span></span>'; radial.appendChild(stationEl);
-      // the name belongs to the open menu only: hidden outright whenever the menu is closed (whatever the stylesheet says)
-      const sync = () => { stationEl.style.visibility = document.body.classList.contains('radial-open') ? '' : 'hidden'; };
-      sync(); new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    // phone: a small Play / Pause button sits above the tab bar, on the right, while the More menu is open
+    const radial = document.getElementById('radial');
+    let center = null;
+    if (radial) {
+      center = document.createElement('button'); center.type = 'button'; center.className = 'radial-music';
+      center.onclick = radio.toggle; document.body.appendChild(center);
     }
 
     // refused sound (no tap yet in this browser session): the first tap on this page starts it
@@ -168,7 +164,7 @@
       if (armed) return; armed = true;
       const ev = ['click', 'touchend', 'keydown'];
       const once = (e) => {
-        if (e.target && e.target.closest && e.target.closest('.radial-x,.sb-music')) return;
+        if (e.target && e.target.closest && e.target.closest('.radial-music,.sb-music')) return;
         armed = false; ev.forEach((t) => document.removeEventListener(t, once, true)); radio.resume();
       };
       ev.forEach((t) => document.addEventListener(t, once, true));
@@ -189,9 +185,7 @@
         center.innerHTML = state === 'loading' ? I.load : busy ? I.pause : I.play;
         center.dataset.s = state;
         center.setAttribute('aria-label', busy ? 'Pause music' : 'Play music');
-        const two = note ? [note, ''] : state === 'blocked' ? ['Tap play to resume', ''] : [cur.name, cur.tag];
-        stationEl.firstChild.textContent = two[0]; stationEl.lastChild.textContent = two[1];
-        stationEl.classList.toggle('show', busy || state === 'blocked' || !!note);
+        center.title = label;
       }
       document.body.classList.toggle('music-on', busy);
       if (state === 'blocked') armHere();

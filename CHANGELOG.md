@@ -3,6 +3,29 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014630 (2026-12-09)
+- Interface: the look picker on the 2.5D page shows two cards and slides one at a time; the phone tab bar shows icons only; Play / Pause moved out of the More menu to the bottom right; a new script types itself out and sits above the Write button; the dice rolls while it thinks; the Story page gets the same idea box, dice and Write the script, with a two-column settings grid.
+- New look on the 2.5D page, Illustrated: a narrated film made of still illustrations (stickman, comic, hand-drawn, cinematic or
+  infographic) for stories of up to four minutes. No video model: one text plan, only the pictures the story needs, ElevenLabs
+  narration and slow camera moves put together with FFmpeg. The script sets the scene order and timing; the model only writes
+  what each picture shows. A character sheet keeps the hero the same. The cost is shown before anything is bought, a failed
+  picture keeps the others, and Finish the film buys only what is missing. A scene timeline can be downloaded.
+- Optional animation: Draw pictures first, then tick the scenes that should move. The planner suggests scenes where something
+  physically happens; each ticked scene becomes a short video clip started from its own picture, with your existing video
+  models (cheapest first, price per scene shown before buying). Scenes you leave unticked stay stills with a camera move,
+  and a clip that fails keeps its still. Pictures and narration are never bought twice.
+- Explanation cards: a big number, key points, steps, a comparison, a definition or a title card slides over the picture while
+  the narrator says it, drawn free by FFmpeg (no model call, no Chrome). The planner suggests at most one in four scenes; a card
+  is kept only if every figure on it is in that scene’s narration, so a card can never add a fact. On or Off in the settings.
+- Story mode (Illustrated look setting): the script is written as a story with a hook, a twist and a callback ending, scenes are
+  cut every 2.3 s instead of 3, scene 1 shows the hook and scene 2 is always a new picture, the narration is levelled to -14 LUFS,
+  and a free Story check beside the finished film reports scene length, time on one picture, hook length, numbers, callback ending
+  and call to action. Rules adapted from a measured study of short story videos.
+- New page, Ink Motion (/ink): 22-second 1080 x 1920 stickman films drawn entirely in code, free to make. A skeleton with two-bone
+  limbs acts out one of three scenes (a comfort zone on melting ice, two mindsets against one wall, a ladder with a slip) with
+  counters, particles, glow lighting and sound effects made on the server. An optional text request (about 0.01 cr) chooses the
+  scene and its words for a topic; you can edit every word before rendering. Needs no image or video model.
+
 ## 0.0.014629 (2026-12-09)
 - New page, UGC Studio: creator, product, creative director, production, post-production, then review and export.
   Creator reference packs, product facts with a claim check, three scripts, a shot plan you approve before anything is

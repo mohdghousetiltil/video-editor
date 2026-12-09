@@ -33,6 +33,7 @@
   function clip(c, remake) {
     const facts = [c.duration ? c.duration + ' s' : 'length unknown', c.width ? `${c.width}×${c.height}` : '', c.fps ? c.fps + ' fps' : '', 'motion: ' + c.motion, 'sound: ' + c.audio].filter(Boolean).join(' · ');
     return `<div class="qc-c"><div>${badge(c.status)}<b>Shot ${+c.n}</b> ${esc(c.name)}</div><small>${esc(facts)}</small>` +
+      (c.camera ? `<small>Camera: planned ${esc(c.camera.planned)}${c.camera.saw ? ', measured ' + esc(c.camera.saw) : ''} · adherence ${+c.camera.score}/100 (measured from the picture, not an AI opinion)</small>` : '') +
       (c.issues.length ? `<ul>${c.issues.map((x) => `<li>${x.severity === 'info' ? 'Note: ' : x.severity === 'fail' ? '<b>Critical:</b> ' : ''}${esc(x.problem)}</li>`).join('')}</ul>` : '') +
       (c.status === 'warning' || c.status === 'fail' ? `<small>${esc(c.action)}</small>` : '') +
       (remake && c.status !== 'pass' && c.status !== 'unchecked' ? `<button type="button" class="btn" data-qc-remake="${c.n - 1}">Remake shot ${+c.n}</button>` : '') + '</div>';

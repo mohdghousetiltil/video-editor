@@ -95,6 +95,7 @@
     <p class="meta" id="evSources"></p>
     <details open><summary>Best models by kind of shot</summary><div class="scroll" id="evCategory"></div></details>
     <details><summary>Best models by look</summary><div class="scroll" id="evLook"></div></details>
+    <details><summary>Camera direction: planned against measured</summary><div class="scroll" id="evCamera"></div></details>
     <details><summary>Motion instructions and actions</summary><div class="scroll" id="evMotion"></div></details>
     <details><summary>Remakes, costs and problems</summary><div class="scroll" id="evCost"></div></details>
     <details><summary>Stills, Clipper and face swaps</summary><div class="scroll" id="evWork"></div></details>
@@ -234,6 +235,9 @@ async function paintEvidence() {
     $('evCategory').innerHTML = slices(a.byCategory, 'Kind of shot');
     $('evLook').innerHTML = slices(a.byLook, 'Look');
     const side = (s) => (s.successRate == null ? `too few (${s.judged})` : `${pct(s.successRate)} of ${s.judged}`);
+    const cm = a.camera || { shots: 0, byMove: [], byModel: [] };
+    const camRows = (l, key, name) => l.map((x) => `<tr><td>${esc(name(x))}</td><td>${x.shots}</td><td>${x.meanScore == null ? '–' : Math.round(x.meanScore) + '/100'}</td><td>${x.wrongWay} wrong way · ${x.noMove} no move</td><td>${x.ratedWell == null ? `too few ratings (${x.rated})` : pct(x.ratedWell) + ' of ' + x.rated}</td><td>${level(x.level)}</td></tr>`).join('');
+    $('evCamera').innerHTML = cm.shots ? table(['Move', 'Shots', 'Measured score', 'Problems', 'You rated well', 'Evidence'], [camRows(cm.byMove, 'move', (x) => x.move.replace(/_/g, ' '))]) + table(['Model', 'Shots', 'Measured score', 'Problems', 'You rated well', 'Evidence'], [camRows(cm.byModel, 'model', (x) => x.model)]) + `<p class="meta">${esc(cm.basis || '')}</p>` : none('No shot with a planned camera move has been checked yet. Pick a Camera move on a Story shot.');
     $('evMotion').innerHTML = (a.patterns.length ? table(['Added instruction (inferred)', 'Success with', 'Success without', 'Evidence'], a.patterns.map((p) => `<tr><td>${esc(PART[p.key] || p.key)}</td><td>${side(p.with)}</td><td>${side(p.without)}</td><td>${level(p.level)}</td></tr>`)) : none('No judged shots with added motion lines yet.')) +
       (a.failedActions.length ? table(['Action asked for (inferred)', 'Failed', 'Rate', 'Evidence'], a.failedActions.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.failed} of ${x.judged}</td><td>${x.failRate == null ? 'too few' : pct(x.failRate)}</td><td>${level(x.level)}</td></tr>`)) : none('No failed actions recorded.'));
     const row = (what, value, n, l, basis) => `<tr><td>${what}</td><td>${value}</td><td>${n}</td><td>${level(l)}</td><td class="meta">${basis}</td></tr>`;

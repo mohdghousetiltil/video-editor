@@ -72,6 +72,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;op
   .tabbar a.on{color:var(--acc);background:rgba(0,229,255,.1);box-shadow:inset 0 2px 0 var(--acc)}
   .tabbar a:active{background:rgba(0,229,255,.14)}
   .tabbar a:hover{border:0;color:var(--text)}
+  /* icons only: the names stay in the markup for screen readers, but are not drawn */
+  .tabbar a,.tabbar .tb-more small{font-size:0;letter-spacing:0;gap:0}
+  .tabbar a{justify-content:center;min-height:44px}.tabbar a svg{width:24px;height:24px}
+  .tabbar .tb-more{gap:0;padding-bottom:10px}
 
   /* centre orb */
   .tb-more{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:0 2px 6px;cursor:pointer;
@@ -754,7 +758,7 @@ textarea{line-height:1.55;resize:vertical;overflow-y:auto}
 @keyframes m-spin{to{transform:rotate(360deg)}}
 @keyframes scrim-l{from{box-shadow:inset 70px 0 50px -34px rgba(0,229,255,.65)}to{box-shadow:inset 0 0 0 0 rgba(0,229,255,0)}}
 @keyframes scrim-r{from{box-shadow:inset -70px 0 50px -34px rgba(0,229,255,.65)}to{box-shadow:inset 0 0 0 0 rgba(0,229,255,0)}}
-.m-play[data-s="loading"] svg,.radial-x[data-s="loading"] svg{animation:m-spin .9s linear infinite}
+.m-play[data-s="loading"] svg,.radial-music[data-s="loading"] svg{animation:m-spin .9s linear infinite}
 .sb-music button{touch-action:manipulation;cursor:pointer;display:grid;place-items:center;border-radius:50%;color:var(--acc);background:rgba(3,6,16,.6);border:1px solid var(--line2);padding:0;font:inherit;width:30px;height:30px;flex:none}
 .sb-music button:active{transform:scale(.92)}
 .sb-music button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--acc)}
@@ -765,21 +769,18 @@ textarea{line-height:1.55;resize:vertical;overflow-y:auto}
 .sb-music .sm-play{border-color:var(--acc);box-shadow:0 0 10px rgba(0,229,255,.45)}
 .sb-music .m-name{order:3;flex:1;min-width:0;font-size:11px;line-height:1.25}
 .sb-music .m-prev{order:0}.sb-music .m-play{order:1}.sb-music .m-next{order:2}
-.radial-station{display:none}
 @media(max-width:900px){
   .sb-music{display:none}
   .radial-scrim.flash-l{animation:scrim-l .4s ease-out}.radial-scrim.flash-r{animation:scrim-r .4s ease-out}
-  /* the station name sits under the Play / Pause button, inside the dial */
-  .radial-station{display:block;position:absolute;left:-70px;width:140px;top:46px;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
-  body.radial-open .radial-station.show{opacity:1} /* only while the menu is open */
-  .radial-station b{display:block;font:700 11px/1.2 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text);text-shadow:0 1px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .radial-station span{display:block;font:600 10px/1.2 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  body.music-on .radial-x{box-shadow:0 0 16px rgba(0,229,255,.8),inset 0 0 12px rgba(0,229,255,.45)}
-  .radial-x svg{width:22px;height:22px}
+  /* Play / Pause: bottom right, just above the tab bar, only while the More menu is open */
+  .radial-music{position:fixed;z-index:61;right:14px;bottom:calc(var(--sab) + 84px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;color:var(--acc);background:none;border:0;filter:drop-shadow(0 0 6px rgba(0,229,255,.7));opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .18s,transform .18s}
+  body.radial-open .radial-music{opacity:1;pointer-events:auto;transform:none}
+  .radial-music svg{width:28px;height:28px}.radial-music:active{transform:scale(.92)}.radial-music:focus-visible{outline:1px dashed var(--acc);outline-offset:2px}
+  body.music-on .radial-music{filter:drop-shadow(0 0 9px rgba(0,229,255,.95))}
   body.music-on .tb-orb{animation:orb-beat 1.8s ease-in-out infinite}
   body.radial-open .tb-orb{animation:none}
 }
-@media(prefers-reduced-motion:reduce){body.music-on .tb-orb,.m-play[data-s="loading"] svg,.radial-x[data-s="loading"] svg,.radial-scrim.flash-l,.radial-scrim.flash-r{animation:none !important}}
+@media(prefers-reduced-motion:reduce){body.music-on .tb-orb,.m-play[data-s="loading"] svg,.radial-music[data-s="loading"] svg,.radial-scrim.flash-l,.radial-scrim.flash-r{animation:none !important}}
 /* the subtitle line is where the hidden gesture goes: fast taps must not select it or open the copy callout */
 .pagehead p{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 /* the page heading (title and subtitle) is held for a hidden gesture: a long press must never select its text or open the copy callout */

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#05060d">
+<title>Ink Motion</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;line-height:1.5}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 90px}
+  .panel{padding:16px;margin-bottom:16px}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute);min-width:0}
+  textarea,select,input[type=text]{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px;font:inherit}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .meta{color:var(--mute);font-size:13px;margin:6px 0}
+  .btn{padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+  .err{color:var(--err);font-size:13px;margin:8px 0}
+  .prog{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:10px 0}
+  .prog i{display:block;height:100%;background:var(--acc);width:2%}
+  video.out{width:100%;max-width:320px;max-height:70vh;display:block;background:#000;margin:8px auto}
+</style>
+<link rel="stylesheet" href="/app.css">
+<script src="/studio.js"></script>
+<script src="/icons.js"></script>
+<script src="/theme.js"></script>
+</head>
+<body data-title="Ink Motion" data-sub="Stickman films drawn in code. Free to make; no video model.">
+<div class="wrap">
+  <div class="panel">
+    <h2>1 · The idea</h2>
+    <label>Topic<textarea id="topic" rows="2" maxlength="200" placeholder="e.g. Staying in your comfort zone until it is too late"></textarea></label>
+    <div class="row"><button class="btn" type="button" id="suggest">Choose a scene and words for me</button><span class="meta" id="suggestNote">One short text request, about 0.01 cr.</span></div>
+    <h2>2 · The scene</h2>
+    <div class="grid">
+      <label>Scene<select id="template"><option value="comfort">Comfort zone (melting ice)</option><option value="wall">Two mindsets, one wall</option><option value="climb">Ladder with a slip</option></select></label>
+      <label>Colour<select id="accent"></select></label>
+      <label>Title<input type="text" id="title" maxlength="24"></label>
+    </div>
+    <div class="grid" id="mindRow">
+      <label>Left mindset<input type="text" id="m0" maxlength="14" value="BURST"></label>
+      <label>Right mindset<input type="text" id="m1" maxlength="14" value="STEADY"></label>
+    </div>
+    <div class="grid">
+      <label>Ending, line 1<input type="text" id="e0" maxlength="22"></label>
+      <label>Ending, line 2<input type="text" id="e1" maxlength="22"></label>
+    </div>
+    <div class="row"><button class="btn primary" type="button" id="make">Make the film (free)</button></div>
+    <p class="meta">22 seconds, 1080 x 1920, with sound effects made on the server. Rendering takes a few minutes.</p>
+    <div class="err" id="err" role="alert"></div>
+    <div id="out"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var info = null, timer = null;
+  function api(path, body) {
+    return fetch('/api/ink' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); });
+  }
+  function fill(p) {
+    $('template').value = p.template; $('accent').value = p.accent; $('title').value = p.title;
+    $('m0').value = p.mindsets[0]; $('m1').value = p.mindsets[1];
+    $('e0').value = p.ending[0] || ''; $('e1').value = p.ending[1] || '';
+    show();
+  }
+  function show() { $('mindRow').style.display = $('template').value === 'wall' ? '' : 'none'; }
+  function plan() { return { template: $('template').value, accent: $('accent').value, title: $('title').value, mindsets: [$('m0').value, $('m1').value], ending: [$('e0').value, $('e1').value].filter(Boolean) }; }
+  function err(m) { $('err').textContent = m || ''; }
+  api('').then(function (j) {
+    info = j;
+    $('accent').innerHTML = j.accents.map(function (a) { return '<option value="' + a + '">' + a + '</option>'; }).join('');
+    $('template').onchange = function () { show(); };
+    fill({ template: 'comfort', accent: 'orange', title: 'COZY ICE', mindsets: ['BURST', 'STEADY'], ending: ['COMFORT ISN\'T SAFE.', 'MOVE WHILE YOU CAN.'] });
+  }).catch(function (e) { err(e.message); });
+  $('suggest').onclick = function () {
+    err(''); var b = $('suggest'); b.disabled = true;
+    api('/plan', { topic: $('topic').value }).then(function (j) { fill(j.plan); }).catch(function (e) { err(e.message); }).then(function () { b.disabled = false; });
+  };
+  function poll(id) {
+    api('/' + id).then(function (s) {
+      if (s.status === 'done') { $('out').innerHTML = '<video class="out" controls playsinline src="/api/ink/' + id + '/final.mp4" poster="/api/ink/' + id + '/thumb.jpg"></video><div class="row"><a class="btn" href="/api/ink/' + id + '/final.mp4?download=1" download>Download</a></div>'; $('make').disabled = false; return; }
+      if (s.status === 'failed') { err(s.error || 'The film failed.'); $('out').innerHTML = ''; $('make').disabled = false; return; }
+      $('out').innerHTML = '<div class="prog"><i style="width:' + Math.max(2, Math.round((s.progress || 0) * 100)) + '%"></i></div><p class="meta">' + (s.step || 'Working') + '…</p>';
+      timer = setTimeout(function () { poll(id); }, 2500);
+    }).catch(function () { timer = setTimeout(function () { poll(id); }, 5000); });
+  }
+  $('make').onclick = function () {
+    err(''); $('make').disabled = true; $('out').innerHTML = '<p class="meta">Starting…</p>';
+    api('/render', { plan: plan() }).then(function (j) { poll(j.id); }).catch(function (e) { err(e.message); $('make').disabled = false; $('out').innerHTML = ''; });
+  };
+})();
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

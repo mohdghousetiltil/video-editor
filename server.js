@@ -22,6 +22,7 @@ const shots = require("./lib/shots"), capability = require("./lib/capability");
 const { mixStory } = require("./lib/sound");
 const { MOODS } = require("./lib/music");
 const productSize = require("./lib/product-size");
+const cameraLib = require("./lib/camera");
 const motions = require("./lib/motion-behaviours"), { motionPlan } = motions;
 const identity = require("./lib/identity-package");
 const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib/photo-master");
@@ -541,9 +542,13 @@ ctx.intelStill = intelStill;
 const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
+const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
+const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
+const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "camera-refs"), FFMPEG });
+const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
 const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
@@ -678,6 +683,7 @@ async function handleRequest(req, res) {
       if (gb) return send(res, 402, { error: gb, cap: true, guestLimit: true });
     }
     if (await intelRoutes(req, res, url)) return;
+    if (await cameraRoutes(req, res, url)) return;
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
     if (await studioRoutes(req, res, url)) return;
@@ -685,6 +691,8 @@ async function handleRequest(req, res) {
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
+    if (await illusRoutes(req, res, url)) return;
+    if (await inkRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
@@ -733,6 +741,9 @@ async function handleRequest(req, res) {
       // e.g. three small panels next to one big one inside a 9:16 frame. Ask for one full-frame shot every time.
       const ar = String(b.aspect_ratio || "");
       const strictCamera = !b.no_theme && ["Story", "Single clips"].includes(pageFeature(req));
+      // a camera move the user chose for this one shot (lib/camera.js); it takes the place of the Fixed / Moving rule for that shot
+      let camRefNotes = [];
+      const camPick = !MODELS[model]?.bare && b.camera_dir ? cameraLib.parse(b.camera_dir).camera || null : null;
       const frameRule = " Framing: one single continuous full-frame shot" + (ar ? ` composed for ${ar}${ar === "9:16" ? " vertical" : ""}` : "") +
         ". No split screen, no comic panels, no collage, no grid, no picture-in-picture, no borders or letterboxing." +
         // the Camera choice next to the Look. On the pages that show it, Fixed shot overrides every camera word above;
@@ -743,7 +754,7 @@ async function handleRequest(req, res) {
       const st = settings.get();
       const theme = b.no_theme || explainer ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme || explainer ? "" : typeof b.character === "string" ? b.character : st.character;
-      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" }) + qualityText({ booster: !explainer && b.quality !== false, negative: b.negative }) + (explainer ? "" : APPEAL_SHORT) + CONTINUITY;
+      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" && !camPick }) + qualityText({ booster: !explainer && b.quality !== false, negative: b.negative }) + (explainer ? "" : APPEAL_SHORT) + CONTINUITY;
       // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
       // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
       // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
@@ -770,9 +781,21 @@ async function handleRequest(req, res) {
       // the chosen motion behaviour; added after the length cut above, so it never pushes the locks off the end
       const drawn = DRAWN.test(readInf().find((x) => x.id === (b.influencer_id || b.pose_of))?.desc || "");
       const moving = !MODELS[model]?.bare && b.motion && typeof b.motion === "object" ? motionPlan({ ...b.motion, photo: drawn ? "" : b.motion.photo, seconds: b.duration }) : "";
-      const body = { model, prompt: (directed || b.prompt.trim()) + moving + learnt + (MODELS[model]?.bare ? "" : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
+      const body = { model, prompt: (directed || b.prompt.trim()) + moving + learnt + (MODELS[model]?.bare ? "" : camPick ? frameRule.replace(cameraRule(cameraMode(b), strictCamera), "") : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
+      if (camPick) {
+        // an optional camera-reference clip (lib/camera-refs.js): used only for a model proven to follow it, with a public address to fetch it from,
+        // and never together with a start frame (the video route drops reference clips then). Otherwise the written direction is used and the reason is kept.
+        const hasStart = !!(b.still_id || b.frame_image || b.frame_from_job || (b.influencer_id && b.use_frame));
+        const ref = typeof b.camera_ref === "string" ? cameraRefs.get(b.camera_ref) : null;
+        const caps = capability.describe(live || { id: model }, capability.read(DATA));
+        const can = ref && !hasStart && PUBLIC_URL && cameraLib.referenceUsable(caps).ok;
+        const built = cameraLib.prompt(camPick, { hasStartFrame: hasStart, replaces: true, referenceClip: !!ref, caps: can ? caps : { name: caps.name } });
+        body.prompt += " " + built.text;
+        if (can) body.input_references = [...(body.input_references || []), { type: "video_url", video_url: { url: PUBLIC_URL + "/api/camera/refs/" + ref.id + ".mp4" } }].slice(0, 4);
+        camRefNotes = ref && !can ? [...built.notes, ...(hasStart ? ["a start frame is set, so a reference clip cannot be sent with it"] : []), ...(!PUBLIC_URL ? ["the server has no public address for the clip (PUBLIC_URL)"] : [])] : built.notes;
+      }
       if (b.duration) body.duration = Number(b.duration);
       if (b.resolution) body.resolution = b.resolution;
       if (b.aspect_ratio) body.aspect_ratio = b.aspect_ratio;
@@ -893,7 +916,7 @@ async function handleRequest(req, res) {
             productionId: prod.id, shotId: prod.shot, index: prod.index, remakeOf: prod.remake_of, duration: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, seed: body.seed, audio: body.generate_audio,
             format: explainer ? "explainer" : null, formatData: explainer && b.format_data && typeof b.format_data === "object" ? b.format_data : null,
             look: b.no_theme || explainer ? null : (themes.get(typeof b.theme_id === "string" ? b.theme_id : settings.get().themeId) || {}).name,
-            camera: { mode: cameraMode(b), type: smart?.motion?.camera?.type || null, instruction: cameraRule(cameraMode(b), strictCamera).trim() },
+            camera: { mode: cameraMode(b), type: smart?.motion?.camera?.type || null, instruction: cameraRule(cameraMode(b), strictCamera).trim(), ...(camPick ? { direction: camPick, referenceNotes: camRefNotes } : {}) },
             motion: smart?.motion && { mode: smart.motion.mode, subject: smart.motion.subject, mechanics: smart.motion.mechanics, timeline: smart.motion.timeline },
             characterRefs: [b.influencer_id, b.ref_influencer_id].filter(Boolean), sceneRefs: [b.still_id, b.last_still_id, b.frame_from_job].filter(Boolean),
             refImages: (body.input_references || []).filter((x) => x.type === "image_url").length, refVideos: (body.input_references || []).filter((x) => x.type === "video_url").length,
@@ -917,7 +940,7 @@ async function handleRequest(req, res) {
       // Copy motion: the provider only sees the silent copy of the driving clip; its own sound is put back when the result is ready
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
-      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length || (sent.format === "explainer" && sent.format_data?.motion === "still")) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
+      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { ...(camPick ? { camera: camPick } : {}), seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length || (sent.format === "explainer" && sent.format_data?.motion === "still")) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
       if (feature !== "Story") watchClip(j.id, space.current(), String(b.title || b.prompt || "").slice(0, 80));
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });

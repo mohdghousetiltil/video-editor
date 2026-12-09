@@ -4,7 +4,7 @@
 **Status note:** This is a planning document, not a statement that every feature has been implemented or committed to the product roadmap. Existing capabilities and reported implementation status are distinguished from future work.
 
 > **Status marked 2026-12-08** against the code in this folder.
-> ✅ built (137) · 🟡 partly (60) · ⬜ not started (101). Counts leave out the rules in sections 1 and 17.
+> ✅ built (137) · 🟡 partly (64) · ⬜ not started (118). Counts leave out the rules in sections 1 and 17.
 > "Built" means the code exists, not that its results are proven on real videos.
 >
 > 0.0.014628 (2026-12-09): Map documentary as a 2.5D look, caps that reset on the 9th and on Wednesday with a short
@@ -427,6 +427,9 @@ This is a proposed sequencing strategy, not a committed schedule.
 19. ⬜ VFX engine and Creative Library.
 20. 🟡 Automatic shot matching (built; judges light and colour, not content).
 
+### Camera Intelligence (section 21)
+21. 🟡 Camera Director and vocabulary, then camera-reference library, then camera QC.
+
 ---
 
 ## 17. Non-negotiable product rules
@@ -541,3 +544,60 @@ its documented abilities allow) and **production asset** (composited in editing)
 - Do not replace the generation pipeline, enable AI restyling, train models automatically or regenerate videos.
 - Do not expose private assets or R2 keys. No OpenRouter calls for routine library work.
 - Any LoRA or fine-tuning is a separate, benchmarked, licence-checked project.
+
+---
+
+## 21. Cinematic Camera Intelligence Engine
+
+Source: a public write-up about a comic-style story channel, studied frame by frame. Its figures (camera moving 98.6% of the time,
+a new picture about every 1.8 s, 160 words a minute, 1–4 word captions) are that author's measurements of 14 videos, not rules
+for every video, and are not checked by us. Use them as references only. Do not copy the channel's footage, characters or exact
+style; VD0 builds its own original treatments. One reusable engine for Illustrated Story, cinematic films, UGC, product ads and
+explainers, not a second pipeline next to the existing one.
+
+**The idea to test first: keep what a shot looks like apart from how the camera moves.** Reference A (approved start frame, character
+sheets, location) sets the look; Reference B (a short clip with only the wanted camera move, nothing else similar) sets the camera.
+The write-up reports that giving the model one start frame plus a camera-only clip worked, while copying whole videos, using
+start and end keyframes, or sliding one big picture did not. That is one person's result with one model. It only works on models
+that take these inputs and read them this way, so it is benchmarked per model before it is offered.
+
+### 21.1 Audit before building
+- ⬜ Inspect the Director, shot schema, provider adapters, QC V2, FFmpeg, History and Intelligence, and R2 first. Reuse them; keep every existing feature.
+- ⬜ Check which models accept a start frame, several reference pictures and a camera-reference video (lib/models.js, lib/capability.js).
+
+### 21.2 Camera Director and vocabulary
+- 🟡 A camera instruction per shot. Today: camera angle and movement in the shot plan, and Fixed or Moving shot.
+- ⬜ Moves: sideways track, crane up, push in, whip pan, dolly, orbit, low-angle follow.
+- ⬜ Each instruction holds type, direction, speed, duration, framing, subject tracking, foreground passing the lens, depth, and start and end composition.
+- ⬜ Moves chosen for the story moment (hook, introduction, discovery, tension, action, reveal, twist), including deliberate stillness. A camera that never stops can tire the viewer.
+- ⬜ Push-ins capped near 2x, because bigger ones tend to make the model cut. Never write a character leaving the frame.
+
+### 21.3 Look and shot composition
+- 🟡 Approved character and location sheets, with one start frame per shot. Today: start frames in UGC and sheets in Illustrated Story.
+- ⬜ Character and location approval before any shot is made, across every workflow.
+- ⬜ Original, reusable style presets (for example ink outlines, flat colour, painted backgrounds) written by us.
+
+### 21.4 Camera-reference library
+- 🟡 A reference video as a motion guide. Today: a driver clip for people's movement.
+- ⬜ Camera-only reference clips in R2 (track_left_slow, crane_up_reveal, push_in_emotional, whip_pan_transition and more) with duration, direction, speed, framing, licence and which models support them.
+- ⬜ Original or properly licensed footage only; never another channel's clips. Any text is removed from a reference first.
+- ⬜ Instructions that the clip is for camera movement only, listing what to ignore (people, clothes, colours, text).
+
+### 21.5 Generation and cost
+- ⬜ Camera-reference mode only for models that support it; never a silent switch to another model.
+- ⬜ A cheap low-resolution check first. Telling apart making a candidate, upscaling it, and remaking it larger; each has its own price, shown before approval.
+- ⬜ Provider test for camera-reference support, camera accuracy, character consistency and cost before a model is trusted with it. HappyWan was the author's pick; ours is untested.
+
+### 21.6 Checks
+- ⬜ Camera QC: did the move happen, in the right direction and speed?
+- ⬜ Character, location and clothing consistency; morphing backgrounds; things appearing or vanishing.
+- ⬜ Reuse QC V2 and record results in History and Intelligence.
+
+### 21.7 Audio
+- Keep the current order: stitch the film first, then narration, effects and music.
+- Splitting a model's own sound (for example with Demucs) is an optional tool, used only when a model's sound is worth keeping, never a required step.
+
+### 21.8 Rules
+- Do not build around one video model, copy another creator's material, or add paid services or regeneration without approval.
+- Do not claim a model supports a camera move until it has been tested.
+- Do not commit, push or deploy.

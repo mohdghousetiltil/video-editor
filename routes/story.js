@@ -1,6 +1,7 @@
 // Story mode routes: plan a script into scenes, lock the cast (character sheet + per-scene first frames), voice,
 // stitch clips into one video, and keep story history on the server.
 const fs = require("fs");
+const camera = require("../lib/camera");
 const path = require("path");
 const crypto = require("crypto");
 const { mixStory, AMBIENCES, EFFECTS, EFFECT_HELP } = require("../lib/sound");
@@ -16,6 +17,7 @@ const narrative = require("../lib/narrative");
 const storyReview = require("../lib/story-review");
 const storyState = require("../lib/story-state");
 const voicefinish = require("../lib/voicefinish");
+const figures = require("../lib/narration-graphics"); // numbers the narrator says, on screen
 const explainer = require("../lib/formats/explainer-edit"); // the 2.5D Story Explainer's edit
 const explainerSound = require("../lib/formats/explainer-sound"); // and its own audio policy
 const FONT = path.join(__dirname, "..", "fonts", "Anton-Regular.ttf");
@@ -165,7 +167,7 @@ module.exports = function storyRoutes(ctx) {
         if (technical) {
           const made = ctx.history?.get(ids[i]) || {};
           const q = clipcheck.assess(await clipcheck.measureCached(path.join(dir, `raw${i}.mp4`), { FFMPEG: ctx.FFMPEG, cacheDir: QC }),
-            { seconds: made.duration, resolution: made.res, aspect: b.aspect, still: still[i], audio: !!(Array.isArray(b.native) && b.native[i] && dlg && dlg.lines[i] && dlg.lines[i].length) });
+            { camera: camera.parse(meta(i).cam).camera || undefined, seconds: made.duration, resolution: made.res, aspect: b.aspect, still: still[i], audio: !!(Array.isArray(b.native) && b.native[i] && dlg && dlg.lines[i] && dlg.lines[i].length) });
           checked[i] = q; rows[i] = qcreport.clipRow(i, meta(i).title, q);
         }
       }
@@ -341,6 +343,21 @@ module.exports = function storyRoutes(ctx) {
         st.warnings.push("The first edit failed its quality check, so the film was rendered with plain cuts and no titles.");
       }
       const at = made.plan.at, planned = made.plan;
+      // figures the narrator says appear on screen by themselves (the explainer draws its own graphics)
+      const cards = xp ? [] : figures.plan({ said, at, seconds: frames.map((n) => n / RATE), texts });
+      if (cards.length) {
+        step("Adding the figures the narrator says");
+        try {
+          await figures.draw({ cards, W, H, fps: RATE, run, dir, input: "joined.mp4", output: "figured.mp4" });
+          const chk = await stitch.checkFinal(path.join(dir, "figured.mp4"), { FFMPEG: ctx.FFMPEG, width: W, height: H, duration: planned.total, allow: allowed(planned) });
+          if (!chk.ok) throw new Error(chk.problems.join("; "));
+          fs.renameSync(path.join(dir, "figured.mp4"), path.join(dir, "joined.mp4"));
+        } catch (e) {
+          fs.rmSync(path.join(dir, "figured.mp4"), { force: true });
+          st.warnings.push("The on-screen figures could not be added, so the film was made without them.");
+          console.error("narration graphics:", e.message.slice(0, 300));
+        }
+      }
       if (b.look === "glitch") { // neon-glitch look over the whole video (needs one re-encode)
         step("Adding the glitch look");
         const total = await mediaDuration(path.join(dir, "joined.mp4"));
