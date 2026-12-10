@@ -231,7 +231,7 @@ async function send(text,genre){
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
   msgs.push({role:'user',content:text}); save(); render();
-  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Writing… (10-30 seconds)</div>');
+  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Writing<span class="wdots" aria-hidden="true"></span> (10-30 seconds)</div>');
   $('thinking').scrollIntoView({behavior:'smooth',block:'end'});
   $('send').disabled=true; $('input').value='';
   try{

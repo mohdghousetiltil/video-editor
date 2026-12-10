@@ -631,7 +631,7 @@
       host ? S.mountThemeBar(host, { inline: true }) : S.mountThemeBar(wrap && wrap.querySelector('.pagehead'));
       S.loadThemes();
     }
-    if (wrap) {
+    if (wrap && here === '/settings') { // the links, note and version live at the bottom of Settings only
       const ft = document.createElement('footer');
       ft.className = 'site-foot';
       ft.innerHTML = '<a href="/guide">How it works</a><span aria-hidden="true">·</span>' + ['help', 'about', 'privacy', 'refunds'].map((k) => `<button type="button" data-k="${k}">${S.INFO[k][0]}</button>`).join('<span aria-hidden="true">·</span>') +

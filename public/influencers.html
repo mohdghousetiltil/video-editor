@@ -869,7 +869,7 @@ $('animDur').addEventListener('change',()=>{ if(!$('animPlanWrap').hidden) $('an
 // the plan is "from-to: what" lines; anything the user types without times is timed evenly
 const planLines=()=>$('animPlanWrap').hidden?null:$('animPlan').value.split('\n').map(l=>{ const m=l.match(/^\s*[\d.]+\s*-\s*([\d.]+)\s*s?\s*:?\s*(.*)$/); return m?{to:+m[1],what:m[2]}:{what:l.trim()}; }).filter(p=>p.what);
 $('animPlanBtn').onclick=async()=>{
-  const b=$('animPlanBtn'); b.disabled=true; b.textContent='Planning…';
+  const b=$('animPlanBtn'); b.disabled=true; b.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
   try{
     const r=await fetch('/api/influencers/'+animP.id+'/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:$('animPrompt').value+($('anBeh').value==='custom'&&$('anCustom').value?'. Movement: '+$('anCustom').value:''),seconds:+$('animDur').value,behaviour:$('anBeh').value,intensity:$('anInt').value})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');

@@ -5,10 +5,11 @@ title top left, date top right, map and places in the middle, cut-outs in the lo
 import json, math, os, random, re, subprocess, sys
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 import engine as E
 import art
 import music
+import scenes
 
 JOB = sys.argv[1]
 PLAN = json.load(open(os.path.join(JOB, "plan.json"), encoding="utf-8"))
@@ -97,6 +98,29 @@ def span(i):
     return (B(i + 1) if i + 1 < len(BEATS) else TOTAL) - B(i)
 
 
+TR = .5  # a push transition between the map and a close-up
+
+
+def scene_windows():
+    """beats that dive into a place: the map zooms in for a while, pushes through into the paper-wall scene, and pushes back out at the end"""
+    out = {}
+    for i, b in enumerate(BEATS):
+        if not b.get("scene"):
+            continue
+        s = span(i)
+        tmap = 3.0 if i == 0 else max(2.0, .3 * s)
+        if s - tmap < 1.8:  # too short to be worth a close-up
+            continue
+        last = i + 1 >= len(BEATS)
+        out[i] = dict(ts=B(i) + tmap, te=(TOTAL + 1 if last else END(i)), last=last)
+    return out
+
+
+def deep_zoom(i):
+    z = SHOTS[i][2]
+    return min(max(z * 1.9, 70), 150)
+
+
 def build_keys():
     """start wide, then for every new place: pull out a little, fly, push in. Eased, so the same film always moves the same way."""
     first = SHOTS[0]
@@ -111,15 +135,20 @@ def build_keys():
         if i:
             plon, plat, pz = SHOTS[i - 1]
             tin = min(1.7, .6 * span(i))
-            if zoom_of(i) == "in":
-                out.append((B(i) + tin * .42, (plon + lon) / 2, (plat + lat) / 2, max(5, min(pz, z) * .55)))
+            if zoom_of(i) == "in":  # one smooth move to the next place, no pulling back first
                 out.append((B(i) + tin, lon, lat, z))
             else:
                 out.append((B(i) + min(1.0, .5 * span(i)), lon, lat, z))
+        if i in SC:  # keep diving until the push into the scene, then hold deep so the way back out starts from the same view
+            zc = deep_zoom(i)
+            out.append((SC[i]["ts"], lon, lat, zc))
+            out.append((B(i + 1) if i + 1 < len(SHOTS) else TOTAL, lon, lat, zc * 1.02))
+            continue
         out.append((B(i + 1) if i + 1 < len(SHOTS) else TOTAL, lon, lat, min(60, z * (1.38 if zoom_of(i) == "close" else 1.06))))
     return out
 
 
+SC = scene_windows()
 CAM = E.Camera(build_keys())
 
 
@@ -140,8 +169,42 @@ E.set_window(*window())
 PIECES, ARROWS, PAINTS, TERRAIN = [], [], [], []
 
 
-def screen_(img, x, y, at, until):
-    PIECES.append(dict(img=img, x=x, y=y, at=at, until=until))
+DIO = {}
+TARGET, TARGET_FROM = PIECES, 0
+GROUNDS = {}
+
+
+def build_scene(i, sc):
+    """the place stands on the paper wall; the target gets a red circle, every plan step a dashed arrow and a numbered tag"""
+    D, ts = DIO[i], SC[i]["ts"]
+    until = END(i)
+    props, target = scenes.prop_positions(sc["kind"])
+    for k, (name, x, fy, h) in enumerate(props):
+        fn, w, hh = art.LIBRARY[name]
+        im = E.cutout(fn, w, hh, h / hh)
+        D["props"].append(dict(img=im, x=x, y=fy - im.height / 2 + 22, at=ts - .2 + .2 * k))
+    tx, ty, th, tname = target
+    D["target"] = target
+    fn, w, hh = art.LIBRARY[tname]
+    rx, ry = max(th * w / hh * .5 * .95, th * .42) + 30, th * .55
+    screen_(fit(E.tag(sc["place"].upper(), 60, seed=70 + i), 600, 200), 300, 650, ts + .15, until)
+    tgt = sc.get("target")
+    if tgt:
+        at = cue(i, tgt.get("word"), .55)
+        D["ink"].append(("circle", max(at, ts + .6), (tx, ty, rx, ry)))
+        screen_(fit(E.tag(tgt["text"].upper(), 46, color=E.INK, fg=E.SHEET, seed=90 + i), 520, 150), min(750, max(330, tx)), scenes.GY + 85, max(at, ts + .6) + .5, until)
+    plan = sc.get("plan") or []
+    for k, (p, pts) in enumerate(zip(plan, scenes.plan_arrows(sc["kind"], len(plan), target))):
+        at = max(cue(i, p.get("word"), .2 + .22 * k), ts + .4 + .3 * k)
+        D["ink"].append(("arrow", at, pts))
+        tag = fit(E.tag(f"{k + 1}. {p['text']}", 42, seed=110 + i * 4 + k), 640, 150)
+        screen_(tag, 1020 - tag.width / 2, scenes.GY + 150 + k * 85, at + .35, until)  # plan steps on the right, people on the left
+
+
+def screen_(img, x, y, at, until, pin=False):
+    if TARGET is not PIECES:  # inside a close-up nothing may land before the scene has arrived
+        at = max(at, TARGET_FROM)
+    TARGET.append(dict(img=img, x=x, y=y, at=at, until=until, pin=pin))
 
 
 def fit(img, w, h):
@@ -189,6 +252,11 @@ for k, h in enumerate((MAP or {}).get("highlight") or []):
 
 for i, beat in enumerate(BEATS):
     until = END(i)
+    inside = i in SC
+    DIO[i] = dict(pieces=[], props=[], ink=[]) if inside else None
+    TARGET = DIO[i]["pieces"] if inside else PIECES
+    TARGET_FROM = SC[i]["ts"] + .05 if inside else 0
+    fig_y, name_y, note_y = (1370, 1565, 1500) if inside else (1300, 1500, 1500)
     year = beat.get("year")
     if year:
         at = cue(i, year.get("word") or year["text"], .05)
@@ -198,17 +266,21 @@ for i, beat in enumerate(BEATS):
         else:
             screen_(fit(E.tag(year["text"], 112, seed=40 + i, fnt="anton"), 420, 220), 800, 500, at, until)
     figures = (beat.get("figures") or [])[:2]
-    slots = [540] if len(figures) == 1 else [300, 780]
+    slots = [190, 490]  # people always stand on the left, their name right under them
     for k, f in enumerate(figures):
         at = cue(i, f.get("word"), .2 + .35 * k)
-        screen_(fit(cutout(f["art"], .85), 400, 340), slots[k], 1340, at, until)
+        screen_(fit(cutout(f["art"], .85), 280, 300), slots[k], fig_y, at, until)
         pin = beat["places"][k % len(beat["places"])]  # a small copy of the same avatar stands at the place on the map
-        PIECES.append(dict(img=cutout(f["art"], .34), geo=(pin["lon"], pin["lat"]), dx=-100, dy=-60, at=at + .1, until=until))
+        if not inside:
+            PIECES.append(dict(img=cutout(f["art"], .34), geo=(pin["lon"], pin["lat"]), dx=-100, dy=-60, at=at + .1, until=until))
         if f.get("label"):
-            screen_(label(f["label"], 60 + i * 3 + k, 440), slots[k], 1575, at + .2, until)
+            nm = fit(E.tag(f["label"].upper(), 38, seed=60 + i * 3 + k), 290, 110)
+            screen_(nm, slots[k], name_y, at + .2, until)
     tags = (beat.get("tags") or [])[:4]
     for k, t in enumerate(tags):
         x, y = ((300, 1260), (780, 1330), (320, 1470), (760, 1540))[k] if not figures else ((250, 640), (800, 700), (260, 1100), (820, 1130))[k]
+        if inside:
+            x, y = ((230, 800), (860, 880), (240, 980), (850, 1010))[k]
         screen_(label(t["text"], 80 + i * 5 + k, 420), x, y, cue(i, t.get("word"), .15 + .2 * k), until)
     note = beat.get("note")
     payoff = PLAN.get("payoff") if i == len(BEATS) - 1 else None
@@ -217,9 +289,14 @@ for i, beat in enumerate(BEATS):
         wide = max(abs(off) for _, off in letters) * 2 + 130
         s = min(1.0, 940 / wide)
         for k, (im, off) in enumerate(letters):
-            screen_(fit(im, im.width * s, im.height * s), 540 + off * s, 1730, cue(i, None, .65) + k * .06, until)
+            s2 = s * (.55 if figures else 1)
+            screen_(fit(im, im.width * s2, im.height * s2), (760 if figures else 540) + off * s2, note_y + (20 if figures and inside else 0), cue(i, None, .65) + k * .06, until)
     elif note:
-        screen_(fit(E.marker(note["text"], 58, i), 900, 180), 540, 1730, cue(i, note.get("word"), .55), until)
+        screen_(fit(E.marker(note["text"], 58, i), 560 if figures else 900, 180), 760 if figures else 540, note_y, cue(i, note.get("word"), .55), until)
+    # pictures the planner chose for things the line names: a vehicle, weather, a document, a pointing hand...
+    pslots = ((860, 1000), (860, 1220)) if not inside else ((880, 700), (900, 940))
+    for k, pr in enumerate((beat.get("props") or [])[:2]):
+        screen_(fit(cutout(pr["art"], .62), 280, 250), pslots[k][0], pslots[k][1], cue(i, pr.get("word"), .3 + .25 * k), until)
     route = beat.get("route")
     if route and len(route) > 1:
         ARROWS.append((cue(i, beat.get("route_word"), .1), until, route, max(.8, min(2.0, SPANS[i][1] * .5))))
@@ -230,6 +307,10 @@ for i, beat in enumerate(BEATS):
     for k, t in enumerate(beat.get("terrain") or []):
         spots = [] if t["kind"] == "river" else glyph_spots(t, 500 + i * 7 + k)
         TERRAIN.append(dict(at=cue(i, t.get("word"), .12 + .2 * k), until=until + .3, t=t, spots=spots, dur=max(.9, SPANS[i][1] * .45)))
+    if i == 0 and beat["text"].strip().endswith("?"):  # the hook: a big paper question mark over the wide map
+        screen_(E.ransom("?", 300, 5)[0][0], 540, 760, B(0) + .5, until)
+    if inside:
+        build_scene(i, beat["scene"])
     region = beat.get("region")
     if region:
         shape = blob(region["lon"], region["lat"], region["radius"], 200 + i)
@@ -314,6 +395,59 @@ def draw_terrain(img, cam, t_now):
                     draw_glyph(img, t["kind"], x, y, size * (.85 + .3 * ((k * 37) % 7) / 7), pop)
 
 
+def subtitle_chunks():
+    """the narration as short two-line captions, each shown while its words are spoken. Italic serif, ink with a paper outline."""
+    out = []
+    f = None  # captions use Courier Bold (a system font, not shipped with the project); Special Elite is the fallback
+    for path in ("C:/Windows/Fonts/courbd.ttf", os.path.join(E.HERE, "fonts", "courbd.ttf"), "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"):
+        if os.path.exists(path):
+            f = ImageFont.truetype(path, 44)
+            break
+    f = f or E.font("elite", 42)
+    probe = ImageDraw.Draw(Image.new("L", (4, 4)))
+    for i, b in enumerate(BEATS):
+        words = b["text"].split()
+        chunks, cur = [], []
+        for w in words:
+            if cur and len(" ".join(cur + [w])) > 40:
+                chunks.append(cur)
+                cur = []
+            cur.append(w)
+        if cur:
+            chunks.append(cur)
+        start, dur = SPANS[i]
+        weights = [sum(syllables(re.sub(r"\W", "", w)) for w in c) for c in chunks]
+        t0 = start
+        for c, wt in zip(chunks, weights):
+            d = dur * wt / max(1, sum(weights))
+            text = " ".join(c)
+            if len(text) > 22:  # two balanced lines
+                cut = min(range(1, len(c)), key=lambda k: abs(len(" ".join(c[:k])) - len(" ".join(c[k:])))) if len(c) > 1 else 0
+                lines = [" ".join(c[:cut]), " ".join(c[cut:])] if cut else [text]
+            else:
+                lines = [text]
+            im = Image.new("RGBA", (1000, 130), (0, 0, 0, 0))
+            dr = ImageDraw.Draw(im)
+            h = 118 if len(lines) > 1 else 72
+            y0 = 65 - h // 2
+            dr.rounded_rectangle([20, y0, 980, y0 + h], 14, fill=E.SHEET + (232,), outline=E.INK + (255,), width=3)
+            for k, l in enumerate(lines):
+                dr.text((500, 34 + k * 62 if len(lines) > 1 else 65), l, font=f, fill=E.INK, anchor="mm")
+            out.append((t0 - .05, t0 + d + (.15 if c is chunks[-1] else 0), im))
+            t0 += d
+    return out
+
+
+SUBS = subtitle_chunks()
+
+
+def subtitle(frame, t):
+    for a, b, im in SUBS:
+        if a <= t < b:
+            frame.alpha_composite(im, (40, 1625))
+            return
+
+
 def title_card(frame, t):
     n = max([i for i in range(len(BEATS)) if t >= max(0, B(i))] or [0])
     text = PLAN["title"] if n == 0 else BEATS[n]["title"]
@@ -335,8 +469,78 @@ def title_card(frame, t):
     E.paste(frame, card, 400, 230 if len(lines) > 1 else 195, E.slap(t - max(0, B(n))))
 
 
+def dio_frame(i, t):
+    """one frame of a close-up: props slap onto the wall, red and black ink is drawn on, tags land, the camera creeps toward the target"""
+    D, s = DIO[i], SC[i]
+    kind = BEATS[i]["scene"]["kind"]
+    if kind not in GROUNDS:
+        GROUNDS[kind] = scenes.ground(kind)
+    frame = Image.fromarray(GROUNDS[kind]).convert("RGBA")
+    for k, p in enumerate(D["props"]):
+        if t >= p["at"]:
+            bx, by, ang = E.boil(t, 900 + i * 10 + k)
+            E.paste(frame, p["img"], p["x"] + bx, p["y"] + by, E.slap(t - p["at"]), ang)
+    arr = np.array(frame.convert("RGB"))
+    for what, at, a in D["ink"]:
+        if t >= at:
+            scenes.red_circle(arr, *a, (t - at) / .9, t) if what == "circle" else scenes.dashed_arrow(arr, a, E.ease((t - at) / 1.1), t)
+    frame = Image.fromarray(arr).convert("RGBA")
+    for k, p in enumerate(D["pieces"]):
+        if p["at"] <= t < p["until"] and not p["pin"]:
+            bx, by, ang = E.boil(t, 700 + k)
+            E.paste(frame, p["img"], p["x"] + bx, p["y"] + by, E.slap(t - p["at"]), ang)
+    out = np.array(frame.convert("RGB"))
+    u = E.ease((t - s["ts"]) / max(1, min(s["te"], TOTAL) - s["ts"]))
+    z = 1 + .045 * u
+    cx, cy = E.W / 2 + (D["target"][0] - E.W / 2) * .3, E.H * .45
+    M = np.float32([[z, 0, cx * (1 - z) + 4 * math.sin(t * .9)], [0, z, cy * (1 - z) + 3 * math.cos(t * 1.1)]])
+    out = cv2.warpAffine(out, M, (E.W, E.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    pinned = [p for p in D["pieces"] if p["pin"] and p["at"] <= t < p["until"]]
+    if pinned:
+        frame = Image.fromarray(out).convert("RGBA")
+        for k, p in enumerate(pinned):
+            E.paste(frame, p["img"], p["x"], p["y"], E.slap(t - p["at"]))
+        out = np.array(frame.convert("RGB"))
+    return out
+
+
+def zoomed(img, s, cx, cy, blur):
+    M = np.float32([[s, 0, cx * (1 - s)], [0, s, cy * (1 - s)]])
+    out = cv2.warpAffine(img, M, (E.W, E.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    if blur > 1:
+        k = int(blur) // 2 * 2 + 1
+        out = cv2.GaussianBlur(out, (k, k), 0)
+    return out
+
+
+def mix(a, b, k):
+    return (a.astype(np.float32) * (1 - k) + b.astype(np.float32) * k).astype(np.uint8)
+
+
 def render_frame(atlas, t):
     t = int(t * 15) / 15  # on twos
+    i = next((i for i, s in SC.items() if s["ts"] - TR <= t < s["te"]), None)
+    if i is None:
+        frame = map_frame(atlas, t)
+    else:
+        s = SC[i]
+        if t < s["ts"]:  # push in: the map rushes past, the scene settles
+            a = E.ease((t - (s["ts"] - TR)) / TR)
+            m = np.array(map_frame(atlas, t).convert("RGB"))
+            arr = mix(zoomed(m, 1 + 2.4 * a, E.W / 2, FOCUS_Y, 3 + 16 * a), zoomed(dio_frame(i, t), .62 + .38 * a, E.W / 2, E.H / 2, 12 * (1 - a)), a)
+        elif t >= s["te"] - TR and not s["last"]:  # push out: the scene rushes past, the map settles
+            a = E.ease((t - (s["te"] - TR)) / TR)
+            m = np.array(map_frame(atlas, t).convert("RGB"))
+            arr = mix(zoomed(dio_frame(i, t), 1 + 1.6 * a, E.W / 2, E.H / 2, 3 + 16 * a), zoomed(m, .62 + .38 * a, E.W / 2, E.H / 2, 12 * (1 - a)), a)
+        else:
+            arr = dio_frame(i, t)
+        frame = Image.fromarray(arr).convert("RGBA")
+    title_card(frame, t)
+    subtitle(frame, t)
+    return frame.convert("RGB")
+
+
+def map_frame(atlas, t):
     cam = CAM.at(t)
     img = E.view(atlas, cam)
     for at, until, shape in PAINTS:
@@ -362,8 +566,7 @@ def render_frame(atlas, t):
         else:
             x, y = p["x"], p["y"]
         E.paste(frame, p["img"], x + bx, y + by, E.slap(t - p["at"]), ang)
-    title_card(frame, t)
-    return frame.convert("RGB")
+    return frame
 
 
 def audio():
@@ -381,18 +584,28 @@ def audio():
         if "path" not in p and "geo" not in p and p["at"] - last > .12:
             put(E.sfx("slap", int(p["at"] * 100)), p["at"], .24)
             last = p["at"]
+    for d in DIO.values():  # close-ups: props and tags land with a slap too
+        last = -1
+        for p in sorted((d or {}).get("props", []) + (d or {}).get("pieces", []), key=lambda p: p["at"]):
+            if p["at"] - last > .12:
+                put(E.sfx("slap", int(p["at"] * 100)), p["at"], .22)
+                last = p["at"]
     for i in range(1, len(BEATS)):
         put(E.sfx("whoosh", i), B(i), .15)
+    for i, s in SC.items():
+        put(E.sfx("whoosh", 40 + i), s["ts"] - TR, .2)
+        if not s["last"]:
+            put(E.sfx("whoosh", 60 + i), s["te"] - TR, .2)
     for at, *_ in ARROWS:
         put(E.sfx("scribble", 5), at, .18)
     mix = mix[: int(TOTAL * E.SR)]
-    bed = music.theme(len(mix) / E.SR)[: len(mix)]
+    bed = np.pad(music.theme(len(mix) / E.SR, PLAN.get("mood") or "epic"), (0, 4))[: len(mix)]
     talk = np.zeros(len(mix), np.float32)
     for start, dur in SPANS:
         talk[int(start * E.SR): int((start + dur) * E.SR)] = 1
     win = int(E.SR * .25)
     c = np.cumsum(np.concatenate([np.zeros(win // 2), talk, np.zeros(win - win // 2)]))
-    talk = ((c[win:] - c[:-win]) / win)[: len(mix)]
+    talk = np.pad((c[win:] - c[:-win]) / win, (0, 4))[: len(mix)]
     mix += (bed * peak * (.12 - .07 * talk)).astype(np.float32)
     E.write_wav(os.path.join(JOB, "mix.wav"), mix / max(1, np.abs(mix).max()))
 

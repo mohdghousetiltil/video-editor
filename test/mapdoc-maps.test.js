@@ -90,3 +90,18 @@ test("avatars: each different person gets their own, the same person keeps their
   assert.ok(md.PEOPLE.includes(byName["Ali Khan"]) && byName["Ali Khan"] !== "narrator");
   assert.deepStrictEqual(md.cleanPlan(p, { title: "T", lines }), p, "cleaning twice changes nothing");
 });
+
+test("close-up scenes: the planner can dive into a place; bad kinds, long plans and too many scenes are cleaned", () => {
+  const scene = (kind) => ({ kind, place: "Constantinople", plan: [{ text: "Block the bay", word: "chain" }, { text: "Haul the ships", word: "hills" }, { text: "c", word: "" }, { text: "d" }], target: { text: "The chain", word: "chain" } });
+  const p = md.cleanPlan({ beats: [{ ...beats[0], scene: scene("port") }, { ...beats[1], scene: scene("camp") }, { ...beats[2], scene: scene("city") }] }, { title: "T", lines });
+  assert.strictEqual(p.beats[0].scene.kind, "port");
+  assert.strictEqual(p.beats[0].scene.plan.length, 3, "at most three plan steps");
+  assert.strictEqual(p.beats[0].zoom, "in", "a scene always starts with a dive");
+  assert.strictEqual(p.beats[1].scene.kind, "camp");
+  assert.strictEqual(md.cleanPlan({ beats: [{ ...beats[0], scene: scene("moon") }] }, { title: "T", lines }).beats[0].scene, null, "an unknown kind is dropped");
+  assert.strictEqual(p.beats[2].scene, null, "no more than half the lines get a close-up");
+  assert.strictEqual(md.cleanPlan({ beats }, { title: "T", lines }).beats[0].scene, null, "no scene unless the planner asked for one");
+  assert.deepStrictEqual(md.cleanPlan(p, { title: "T", lines }), p, "cleaning twice changes nothing");
+  assert.match(md.planPrompt({ title: "T", lines }).system, /Close-up scenes/);
+  for (const k of md.SCENES) assert.match(md.planPrompt({ title: "T", lines }).system, new RegExp(k));
+});

@@ -248,13 +248,13 @@ def clip_paste(frame, im, x, y):
 
 
 def slap(age):
-    """1.1 -> 0.98 -> 1.0"""
-    return 1.1 if age < 0.07 else (0.98 if age < 0.14 else 1.0)
+    """a small settle, 1.05 -> 1.0, no bounce"""
+    return 1.05 if age < 0.08 else 1.0
 
 
 def boil(t, seed):
     r = random.Random(seed * 997 + int(t * FPS / 8))
-    return r.uniform(-1.5, 1.5), r.uniform(-1.5, 1.5), r.uniform(-.4, .4)
+    return r.uniform(-.8, .8), r.uniform(-.8, .8), r.uniform(-.25, .25)
 
 
 # ---------- ink ----------

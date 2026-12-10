@@ -1,0 +1,543 @@
+{
+"words": [
+{
+"w": "a",
+"t": 0.12,
+"f": 4,
+"line": 1
+},
+{
+"w": "man",
+"t": 0.12,
+"f": 4,
+"line": 1
+},
+{
+"w": "calling",
+"t": 0.41,
+"f": 12,
+"line": 1
+},
+{
+"w": "himself",
+"t": 0.74,
+"f": 22,
+"line": 1
+},
+{
+"w": "dan",
+"t": 1.3,
+"f": 39,
+"line": 1
+},
+{
+"w": "cooper",
+"t": 1.69,
+"f": 51,
+"line": 1
+},
+{
+"w": "boards",
+"t": 2.34,
+"f": 70,
+"line": 1
+},
+{
+"w": "a",
+"t": 2.55,
+"f": 76,
+"line": 1
+},
+{
+"w": "flight",
+"t": 2.69,
+"f": 81,
+"line": 1
+},
+{
+"w": "in",
+"t": 3.11,
+"f": 93,
+"line": 1
+},
+{
+"w": "portland",
+"t": 3.26,
+"f": 98,
+"line": 1
+},
+{
+"w": "he",
+"t": 4.35,
+"f": 130,
+"line": 2
+},
+{
+"w": "hands",
+"t": 4.48,
+"f": 134,
+"line": 2
+},
+{
+"w": "a",
+"t": 4.76,
+"f": 143,
+"line": 2
+},
+{
+"w": "flight",
+"t": 4.81,
+"f": 144,
+"line": 2
+},
+{
+"w": "attendant",
+"t": 5.13,
+"f": 154,
+"line": 2
+},
+{
+"w": "a",
+"t": 5.62,
+"f": 169,
+"line": 2
+},
+{
+"w": "note",
+"t": 5.85,
+"f": 176,
+"line": 2
+},
+{
+"w": "he",
+"t": 6.6,
+"f": 198,
+"line": 2
+},
+{
+"w": "says",
+"t": 6.73,
+"f": 202,
+"line": 2
+},
+{
+"w": "he",
+"t": 7.17,
+"f": 215,
+"line": 2
+},
+{
+"w": "has",
+"t": 7.3,
+"f": 219,
+"line": 2
+},
+{
+"w": "a",
+"t": 7.52,
+"f": 226,
+"line": 2
+},
+{
+"w": "bomb",
+"t": 7.58,
+"f": 227,
+"line": 2
+},
+{
+"w": "his",
+"t": 8.72,
+"f": 262,
+"line": 3
+},
+{
+"w": "demand",
+"t": 8.88,
+"f": 266,
+"line": 3
+},
+{
+"w": "two",
+"t": 9.8,
+"f": 294,
+"line": 3
+},
+{
+"w": "hundred",
+"t": 10.04,
+"f": 301,
+"line": 3
+},
+{
+"w": "thousand",
+"t": 10.37,
+"f": 311,
+"line": 3
+},
+{
+"w": "dollars",
+"t": 10.78,
+"f": 323,
+"line": 3
+},
+{
+"w": "and",
+"t": 11.29,
+"f": 339,
+"line": 3
+},
+{
+"w": "four",
+"t": 11.49,
+"f": 345,
+"line": 3
+},
+{
+"w": "parachutes",
+"t": 11.86,
+"f": 356,
+"line": 3
+},
+{
+"w": "in",
+"t": 13.17,
+"f": 395,
+"line": 4
+},
+{
+"w": "seattle",
+"t": 13.3,
+"f": 399,
+"line": 4
+},
+{
+"w": "he",
+"t": 14.11,
+"f": 423,
+"line": 4
+},
+{
+"w": "gets",
+"t": 14.24,
+"f": 427,
+"line": 4
+},
+{
+"w": "both",
+"t": 14.52,
+"f": 436,
+"line": 4
+},
+{
+"w": "the",
+"t": 15.52,
+"f": 466,
+"line": 4
+},
+{
+"w": "plane",
+"t": 15.6,
+"f": 468,
+"line": 4
+},
+{
+"w": "takes",
+"t": 15.92,
+"f": 478,
+"line": 4
+},
+{
+"w": "off",
+"t": 16.21,
+"f": 486,
+"line": 4
+},
+{
+"w": "again",
+"t": 16.4,
+"f": 492,
+"line": 4
+},
+{
+"w": "into",
+"t": 17.08,
+"f": 512,
+"line": 4
+},
+{
+"w": "a",
+"t": 17.39,
+"f": 522,
+"line": 4
+},
+{
+"w": "storm",
+"t": 17.42,
+"f": 523,
+"line": 4
+},
+{
+"w": "somewhere",
+"t": 18.59,
+"f": 558,
+"line": 5
+},
+{
+"w": "over",
+"t": 19.11,
+"f": 573,
+"line": 5
+},
+{
+"w": "washington",
+"t": 19.35,
+"f": 580,
+"line": 5
+},
+{
+"w": "he",
+"t": 20.28,
+"f": 608,
+"line": 5
+},
+{
+"w": "lowers",
+"t": 20.41,
+"f": 612,
+"line": 5
+},
+{
+"w": "the",
+"t": 20.85,
+"f": 626,
+"line": 5
+},
+{
+"w": "rear",
+"t": 20.96,
+"f": 629,
+"line": 5
+},
+{
+"w": "stairs",
+"t": 21.23,
+"f": 637,
+"line": 5
+},
+{
+"w": "and",
+"t": 22.03,
+"f": 661,
+"line": 5
+},
+{
+"w": "jumps",
+"t": 22.24,
+"f": 667,
+"line": 5
+},
+{
+"w": "hes",
+"t": 23.23,
+"f": 697,
+"line": 6
+},
+{
+"w": "never",
+"t": 23.48,
+"f": 704,
+"line": 6
+},
+{
+"w": "seen",
+"t": 23.88,
+"f": 716,
+"line": 6
+},
+{
+"w": "again",
+"t": 24.17,
+"f": 725,
+"line": 6
+},
+{
+"w": "in",
+"t": 25.41,
+"f": 762,
+"line": 7
+},
+{
+"w": "1980",
+"t": 25.54,
+"f": 766,
+"line": 7
+},
+{
+"w": "a",
+"t": 26.53,
+"f": 796,
+"line": 7
+},
+{
+"w": "boy",
+"t": 26.61,
+"f": 798,
+"line": 7
+},
+{
+"w": "digs",
+"t": 26.93,
+"f": 808,
+"line": 7
+},
+{
+"w": "up",
+"t": 27.23,
+"f": 817,
+"line": 7
+},
+{
+"w": "five",
+"t": 27.4,
+"f": 822,
+"line": 7
+},
+{
+"w": "thousand",
+"t": 27.8,
+"f": 834,
+"line": 7
+},
+{
+"w": "eight",
+"t": 28.25,
+"f": 848,
+"line": 7
+},
+{
+"w": "hundred",
+"t": 28.51,
+"f": 855,
+"line": 7
+},
+{
+"w": "dollars",
+"t": 28.87,
+"f": 866,
+"line": 7
+},
+{
+"w": "of",
+"t": 29.27,
+"f": 878,
+"line": 7
+},
+{
+"w": "the",
+"t": 29.36,
+"f": 881,
+"line": 7
+},
+{
+"w": "cash",
+"t": 29.44,
+"f": 883,
+"line": 7
+},
+{
+"w": "on",
+"t": 29.91,
+"f": 897,
+"line": 7
+},
+{
+"w": "a",
+"t": 30.0,
+"f": 900,
+"line": 7
+},
+{
+"w": "riverbank",
+"t": 30.06,
+"f": 902,
+"line": 7
+},
+{
+"w": "the",
+"t": 31.23,
+"f": 937,
+"line": 8
+},
+{
+"w": "rest",
+"t": 31.33,
+"f": 940,
+"line": 8
+},
+{
+"w": "is",
+"t": 31.89,
+"f": 957,
+"line": 8
+},
+{
+"w": "still",
+"t": 32.03,
+"f": 961,
+"line": 8
+},
+{
+"w": "missing",
+"t": 32.39,
+"f": 972,
+"line": 8
+},
+{
+"w": "and",
+"t": 33.36,
+"f": 1001,
+"line": 9
+},
+{
+"w": "so",
+"t": 33.52,
+"f": 1006,
+"line": 9
+},
+{
+"w": "is",
+"t": 33.93,
+"f": 1018,
+"line": 9
+},
+{
+"w": "dan",
+"t": 34.08,
+"f": 1022,
+"line": 9
+},
+{
+"w": "cooper",
+"t": 34.36,
+"f": 1031,
+"line": 9
+}
+],
+"vo_end": 34.88,
+"fps": 30,
+"lines": [
+"November 24th, 1971.",
+"A man calling himself Dan Cooper boards a flight in Portland.",
+"He hands a flight attendant a note. He says he has a bomb.",
+"His demand: two hundred thousand dollars and four parachutes.",
+"In Seattle, he gets both. The plane takes off again, into a storm.",
+"Somewhere over Washington, he lowers the rear stairs, and jumps.",
+"He's never seen again.",
+"In 1980, a boy digs up five thousand eight hundred dollars of the cash on a riverbank.",
+"The rest is still missing.",
+"And so is Dan Cooper."
+],
+"unspoken": [
+0
+]
+}

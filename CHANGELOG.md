@@ -3,6 +3,10 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## Unreleased
+
+- Stickman: simulated resisting load, figure placed from it, new actions and expressions, story camera shots, parallax, safe-margin chapter titles, motion QC (free), per-beat camera/story from the Director. See docs/stickman-quality-diagnosis.md.
+
 ## 0.0.014631 (2026-12-10)
 - Stickman is now one Studio with Quick Create and Full Story Studio on the same project: an idea (with the dice), a script or a ready-made animation in, a film out; edit every scene's words, timing, camera and transitions, and switch modes without losing work. Stickman scenes are drawn by code, so a film is free; only an optional narrator or generated pictures cost money, and only after you accept the price. Unchanged scenes and already-bought pictures are never made or paid for twice. Story pictures and Ink Motion open in the Studio from their own pages.
 - New engine (lib/studio): one manifest for procedural stickman, generated illustration, chart and diagram, explanation card and hybrid scenes; the three Ink Motion templates as native scenes for 16:9, 9:16 and 1:1; one assembly with sound effects, captions and a film check.

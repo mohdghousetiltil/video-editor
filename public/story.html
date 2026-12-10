@@ -60,6 +60,7 @@
   video{width:100%;max-width:420px;border-radius:12px;background:#000;display:block;margin-bottom:10px}
   .hidden{display:none}
   .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 8px}
+  .quick-fold{margin:10px 0 6px}.quick-fold>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:8px 12px;border:1px solid var(--line2);font-size:13px;text-transform:uppercase;letter-spacing:.06em}.quick-fold>summary::-webkit-details-marker{display:none}.quick-fold>summary::after{content:'+';margin-left:auto;font-size:16px}.quick-fold[open]>summary::after{content:'\2212'}.quick-fold>summary small{text-transform:none;letter-spacing:0;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lockrow{flex-direction:row !important;align-items:flex-start;gap:10px;color:var(--text) !important;font-size:14px !important;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;cursor:pointer}
   .lockrow input{width:auto;margin-top:3px}
   #adv summary{cursor:pointer;color:var(--acc);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
@@ -76,11 +77,11 @@
   #budgetWarn.short,#capWarn{border-color:rgba(255,210,63,.45);border-left-color:var(--warn);background:rgba(255,210,63,.07)}
   #budgetWarn.short .ic,#capWarn .ic{color:var(--warn)}
   /* the run buttons: one main action, a quiet notify toggle, a Stop that says what it saves; same width, one column */
-  .runbar{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .runbar{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:10px;margin-top:14px}.runbar>*{grid-column:1/-1}.runbar #gen{grid-column:1}.runbar #notifyBtn{grid-column:2}.runbar:has(#notifyBtn[hidden]) #gen{grid-column:1/-1}
   .runbar .btn{width:100%;margin:0 !important;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
   .runbar #gen{min-height:58px;font-size:15px;letter-spacing:.12em;line-height:1.25;padding:12px 18px !important}
-  .runbar #notifyBtn{min-height:44px;font-size:12.5px;letter-spacing:.08em;justify-content:flex-start;padding:8px 14px !important;color:var(--mute) !important;background:transparent !important;border-style:dashed !important}
-  .runbar #notifyBtn .ic{color:var(--acc);flex:none}
+  .runbar #notifyBtn{min-height:58px;font-size:0;letter-spacing:0;justify-content:center;padding:0 !important;color:var(--mute) !important;background:transparent !important;border-style:dashed !important}
+  .runbar #notifyBtn .ic{color:var(--acc);flex:none;width:22px;height:22px}
   .runbar #notifyBtn[data-on="1"]{color:var(--text) !important;border-style:solid !important;border-color:rgba(60,220,150,.6) !important;background:rgba(60,220,150,.08) !important}
   .runbar #notifyBtn[data-on="1"] .ic{color:#3cdc96}
   .runbar #notifyMsg:empty{display:none}
@@ -131,6 +132,7 @@
   <div class="panel" id="scriptPanel">
     <div class="scr-head"><h2>1 · Script</h2><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
     <div class="xp st-box">
+    <details class="quick-fold" id="quickFold"><summary><span>Options</span><small id="quickSum"></small></summary>
     <div class="quick">
       <label>Quality<select id="preset">
         <option value="auto" selected>Auto (Recommended): the Director picks every scene's model</option>
@@ -146,6 +148,7 @@
       <label>Effect<select id="quickLook"><option value="clean">None</option><option value="glitch">Neon glitch</option></select></label>
       <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
     </div>
+    </details>
     <div class="story-look"><span class="sl-lbl"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Look</span><div id="lookHost"></div></div>
     <label class="st-scriptbox"><small>Script · written for you, or paste your own, then edit</small>
       <textarea id="script" aria-label="Story script" placeholder="Paste your full script / story here…"></textarea>
@@ -300,8 +303,8 @@
     <style>.rf-pics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rf-pics figure{margin:0}.rf-pics img{width:100%;border:1px solid var(--line2)}.rf-pics figcaption{font-size:12px;color:var(--mute)}
       .rf-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rf-s{flex-direction:row !important;align-items:center;gap:8px}.rf-s input{width:auto}#refineDlg textarea{min-height:70px}
       #analysis details p{font-size:13px}#analysis .an-story{margin:10px 0 6px}#analysis .an-acts{display:grid;grid-template-columns:3fr 2fr;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}#analysis .an-acts .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:0}@media(max-width:520px){.rf-pics{grid-template-columns:1fr}}</style>
-    <style>.dreview{margin-top:14px;padding:12px 14px;border:1px solid var(--line2);background:var(--panel2)}.dr-h{display:flex;align-items:center;gap:8px}.dr-mood{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--acc);color:var(--acc);font-weight:600}
-      .dreview p{margin:8px 0;font-size:13.5px;color:var(--mute)}.dr-s{display:flex;flex-wrap:wrap;gap:6px}.dr-s span{font-size:12px;padding:2px 8px;border:1px solid var(--line2);text-transform:capitalize}.dr-s span.low{border-color:var(--warn);color:var(--warn)}
+    <style>.dreview{margin-top:14px;padding:12px 14px;border:1px solid var(--line2);background:var(--panel2)}.dr-h{display:flex;align-items:center;gap:8px;min-width:0}.dr-h b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.dr-mood{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--acc);color:var(--acc);font-weight:600}
+      .dreview p{margin:8px 0;font-size:13.5px;color:var(--mute)}.dr-s{display:flex;flex-wrap:wrap;gap:6px}.dr-s span{font-size:12px;padding:2px 8px;border:1px solid var(--line2);text-transform:capitalize}.dr-s span.low{border-color:var(--warn);color:var(--warn)}.dr-s span[hidden]{display:none}.dr-more{font:inherit;font-size:12px;padding:2px 10px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}.dr-more:hover{border-color:var(--accent,currentColor)}
       .dr-i{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:13.5px}.dr-i small{color:var(--mute)}
       @media(max-width:520px){.dr-i{flex-direction:column;align-items:stretch}}</style>
     <style>.xp-star{position:absolute;right:0;top:0;display:grid;place-items:center;width:46px;height:46px;color:var(--mute);-webkit-tap-highlight-color:transparent}
@@ -312,18 +315,18 @@
       .xp-idea{display:flex;gap:8px;margin-bottom:10px}.xp-idea[hidden]{display:none}.xp-idea button{border:1px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;cursor:pointer}
       #xpIdea{flex:1;min-width:0;padding:10px 12px;font-size:14px;line-height:1.35;text-align:left}#xpIdea small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}
       #xpDice{flex:none;display:grid;place-items:center;width:56px;min-height:56px}#xpDice .ic{width:26px;height:26px;color:#ffd54a;transition:transform .3s}#xpDice:active .ic{transform:rotate(180deg)}#xpDice .die{transform-origin:50% 60%;will-change:transform}#xpDice.rolling .die{animation:die-tumble .66s cubic-bezier(.3,.1,.4,1) infinite}#xpDice.landed .die{animation:die-land .32s cubic-bezier(.3,1.5,.5,1)}@keyframes die-tumble{0%{transform:translateY(0) rotate(0)}28%{transform:translateY(-7px) rotate(130deg)}58%{transform:translateY(-3px) rotate(290deg)}80%{transform:translateY(0) rotate(360deg)}100%{transform:translateY(0) rotate(360deg)}}@keyframes die-land{0%{transform:translateY(2px)}55%{transform:translateY(-2px)}100%{transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#xpDice.rolling .die{animation:none;opacity:.55}#xpDice.landed .die{animation:none}}
-      #xpText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}.xp-scenes{display:grid;gap:10px;margin:10px 0}.xp-scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--line2)}.xp-sthumb{display:block;width:160px;height:90px;object-fit:contain;background:#05070f}.xp-sbody p{margin:0 0 4px;overflow-wrap:anywhere}.xp-sbody .quick{margin:6px 0}.xp-sbody textarea{width:100%;box-sizing:border-box}.xp-templates{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.xp-templates .btn{flex:1 1 30%;min-height:44px;font-size:12px}.xp-templates .btn.on{border-color:#ffd54a;color:#fff}.xp-looks button{transition:border-color .2s ease,box-shadow .2s ease,color .2s ease,transform .15s ease}.xp-looks button:active{transform:scale(.98)}.xp-thumb{transition:opacity .25s ease,filter .25s ease}
+      #xpText.typing,#xpIdeaText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}.xp-scenes{display:grid;gap:10px;margin:10px 0}.xp-scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--line2)}.xp-sthumb{display:block;width:160px;height:90px;object-fit:contain;background:#05070f}.xp-sbody p{margin:0 0 4px;overflow-wrap:anywhere}.xp-sbody .quick{margin:6px 0}.xp-sbody textarea{width:100%;box-sizing:border-box}.xp-templates{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.xp-templates .btn{flex:1 1 30%;min-height:44px;font-size:12px}.xp-templates .btn.on{border-color:#ffd54a;color:#fff}.xp-looks button{transition:border-color .2s ease,box-shadow .2s ease,color .2s ease,transform .15s ease}.xp-looks button:active{transform:scale(.98)}.xp-thumb{transition:opacity .25s ease,filter .25s ease}
 
 
 
 .xp .quick>label.wide{grid-column:1/-1}.xp-tpls{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}.xp-tpls b{font-size:12px}.xp-tpls small{font-size:10.5px;padding-bottom:2px}.xp-legacy a{color:#ffd54a;text-decoration:underline}@media(max-width:380px){.xp-tpls{grid-template-columns:1fr}}.xp .xp-level{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:2px 0 14px;padding:3px;border:1px solid var(--line2);background:rgba(5,7,16,.85);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}.xp .xp-level button{flex:none;min-height:42px;border:0 !important;background:transparent !important;box-shadow:none !important;color:var(--mute);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;transition:background .18s,color .18s}.xp .xp-level button.on{background:linear-gradient(135deg,rgba(255,213,74,.22),rgba(0,229,255,.14)) !important;color:#fff;box-shadow:inset 0 -2px 0 #ffd54a !important}.xp .xp-level button:not(.on):hover{color:var(--text)}.xp .xp-level button:focus-visible{outline:1px dashed #ffd54a;outline-offset:-3px}.xp-start-h{margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#ffd54a}@media(max-width:520px){.xp-scene{grid-template-columns:1fr}.xp-sthumb{width:100%;height:auto;aspect-ratio:16/9}}.xp-sub{margin:0 0 14px}.xp-sub button{cursor:pointer;font:inherit;border-radius:0;flex:1 1 40%;min-height:44px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.xp-sub button.on{border-color:#ffd54a;color:#fff;background:rgba(255,213,74,.08);box-shadow:0 0 14px -6px rgba(255,213,74,.6)}.xp-sub button:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}.xp [hidden]{display:none !important}
       .st-idea{position:relative;display:block}.xp-idea #xpMsg,.xp-idea #stMsg{position:absolute;left:1px;right:44px;bottom:1px;margin:0;padding:6px 12px;background:rgba(5,7,16,.94);font-size:12px;line-height:1.3;pointer-events:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.xp-idea #xpMsg:empty,.xp-idea #stMsg:empty{display:none}.st-idea label{display:flex;flex-direction:column;gap:3px;width:100%}.st-idea label small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}#stIdeaText{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:96px;border-radius:0}.st-idea #xpDice{border:0;background:transparent;box-shadow:none;position:absolute;right:2px;bottom:2px;width:34px;height:34px;min-height:0;box-sizing:border-box;border-radius:0;display:grid;place-items:center}.st-idea #xpDice .ic{width:22px;height:22px}#script.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}
       .st-scriptbox{display:block;margin:12px 0}.st-scriptbox small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}.st-scriptbox textarea{width:100%}body.fmt-explainer .st-scriptbox{display:none !important}body.fmt-explainer .st-box{display:contents}.st-actions{display:flex;gap:8px;align-items:stretch}.st-actions .btn{flex:1 1 0;width:auto !important;min-width:0;justify-content:center;white-space:nowrap}.st-actions #analyse{flex:0 1 44%}
-      .xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 8px)/2);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
-      .xp-thumb{display:block;width:100%;aspect-ratio:16/9;margin-bottom:7px;opacity:.5;filter:saturate(.5);transition:opacity .15s,filter .15s}.xp-looks b,.xp-looks small{display:block;padding:0 9px;line-height:1.3}.xp-looks b{font-size:13px}.xp-looks small{font-size:11.5px}
+      .xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;--peek:34px;grid-auto-columns:calc((100% - 8px - 2*var(--peek))/2);scroll-padding-left:var(--peek);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
+      .xp-thumb{display:block;width:100%;aspect-ratio:21/9;margin-bottom:7px;opacity:.5;filter:saturate(.5);transition:opacity .15s,filter .15s}.xp-looks b,.xp-looks small{display:block;padding:0 9px;line-height:1.3}.xp-looks b{font-size:13px}.xp-looks small{font-size:11.5px}
       .xp-tick{position:absolute;top:6px;right:6px;display:none;place-items:center;width:22px;height:22px;border-radius:50%;background:#0b0e1a;color:#ffd54a}.xp-looks .xp-tick .ic{width:20px;height:20px}
       .xp-looks button[aria-checked=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a,0 0 14px rgba(255,213,74,.25)}.xp-looks button[aria-checked=true] .xp-thumb{opacity:1;filter:none}.xp-looks button[aria-checked=true] .xp-tick{display:grid}
-      .xp-looks button:hover .xp-thumb{opacity:.85}.xp-looks button[aria-checked=true]:hover .xp-thumb{opacity:1}.xp-looks button:focus-visible{outline:1px dashed #ffd54a;outline-offset:3px}
+      .xp-looks button:hover .xp-thumb{opacity:.85}.xp-looks button[aria-checked=true]:hover .xp-thumb{opacity:1}.xp-looks button:focus-visible{outline:1px dashed #ffd54a;outline-offset:3px}.xp-looks button{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border-color:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 18px rgba(0,0,0,.28)}.xp-looks button[aria-checked=true]{background:linear-gradient(160deg,rgba(255,213,74,.14),rgba(255,255,255,.03))}.xp-looks button[aria-checked=true]:not(:hover){box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 0 1px #ffd54a,0 0 16px rgba(255,213,74,.28)}
       body.fmt-map .xp-clipsonly,body.fmt-map .xp .quick>label:has(#xpCut),body.fmt-map .xp .quick>label:has(#xpDir),body.fmt-map .xp .quick>label:has(#xpSound),body.fmt-map .xp .quick>label:has(#xpCaps),body.fmt-map .xp .quick>label:has(#xpFps),body.fmt-map .xp .quick>label:has(#xpQual),body.fmt-map #xpQ,body.fmt-map #adv,body.fmt-map #presetNote,body.fmt-map #planPanel,body.fmt-map #outPanel,body.fmt-map #budgetWarn,body.fmt-map #dirNote{display:none !important}
       .xp-mapopts{display:grid;gap:12px;margin:12px 0}.xp-mapbox{display:grid;gap:8px}.xp-mapbox label,.xp-cast-row label{display:grid;gap:4px;font-size:12px;color:var(--mute)}.xp-mapbox select,.xp-mapbox input,.xp-cast-row input[type=text],.xp-cast-row input:not([type]){width:100%;min-width:0}.xp-cast{display:grid;gap:8px}.xp-people{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.xp-person{flex:0 0 76px;display:grid;gap:4px;justify-items:center;padding:4px 4px 6px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;font-size:11.5px;cursor:pointer}.xp-person img{width:60px;height:60px;object-fit:cover;object-position:top;border-radius:50%}.xp-person span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xp-person[aria-pressed=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a}.xp-cast-row{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line2)}.xp-cast-row label.xp-nar{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left}.xp-cast-row .xp-nar input{width:auto}
       .xp-film{display:block;width:100%;max-width:320px;aspect-ratio:9/16;margin:10px auto;background:#05070f}.xp-prog{height:8px;margin:14px 0 6px;border:1px solid var(--line2);background:var(--panel)}.xp-prog i{display:block;height:100%;background:#ffd54a;transition:width .6s}.xp #xpPlan .xp-proc{margin-top:12px}.xp-confirm .cf-act a.btn{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
@@ -333,7 +336,9 @@
       .xp-card img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#05070f}.xp-noimg{display:grid;place-items:center;aspect-ratio:4/3;border:1px dashed var(--line2);color:var(--mute);font-size:12px}
       .xp-src,.xp-shot{padding:8px 0;border-top:1px solid var(--line2);overflow-wrap:anywhere}.xp-take{margin-top:8px}.xp .xp-mark{padding:8px 0;border-top:1px solid var(--line2)}.xp .xp-mark select,.xp .xp-mark input{flex:1 1 130px;width:auto;min-width:0}
       .xp-pic{position:relative;max-width:300px;margin:0 auto 8px;cursor:crosshair;touch-action:manipulation}.xp-pic video,.xp-pic img{display:block;width:100%;pointer-events:none}.xp-pic span{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffd54a;border:2px solid #000;pointer-events:none}.xp-tag{font-size:11px;padding:1px 6px;border:1px solid var(--warn);color:var(--warn)}
-      body.fmt-explainer .quick>label:has(#quickLen),body.fmt-explainer .quick>label:has(#coverage),body.fmt-explainer .quick>label:has(#quickLook),body.fmt-explainer .quick>label:has(#castInf),body.fmt-explainer #drawBoard,body.fmt-explainer #bibleEnh,body.fmt-explainer .story-look,body.fmt-explainer #analyse,body.fmt-explainer #auto,body.fmt-explainer #plan,body.fmt-explainer #analysis{display:none !important}</style>
+      body.fmt-explainer .quick>label:has(#quickLen),body.fmt-explainer .quick>label:has(#coverage),body.fmt-explainer .quick>label:has(#quickLook),body.fmt-explainer .quick>label:has(#castInf),body.fmt-explainer #drawBoard,body.fmt-explainer #bibleEnh,body.fmt-explainer .story-look,body.fmt-explainer #analyse,body.fmt-explainer #auto,body.fmt-explainer #plan,body.fmt-explainer #analysis{display:none !important}
+      /* a studio tab has its own Options bar: the page-level one only shows while a budget amount has to be typed */
+      body.fmt-explainer #quickFold:not(:has(#budgetAmtRow:not([hidden]))){display:none}</style>
     <style>.drl{display:flex;align-items:center;gap:10px;font-size:14px}.drl i{flex:none;width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:drl-spin .9s linear infinite}
       .drl small{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}@keyframes drl-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.drl i{animation:none}}</style>
     <style>#breakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}</style>
@@ -536,7 +541,7 @@ function cinePanel(){
   $('cineRules').onclick=runRules;
   $('cineStyle').onchange=e=>{ CINE.style=e.target.value; CINE.plan=null; cinePanel(); };
   box.querySelectorAll('[data-cine]').forEach(el=>el.onchange=()=>{ CINE.set[el.dataset.cine]=el.type==='number'?+el.value:el.value.replace(' ','_'); if(el.dataset.cine!=='captions') CINE.plan=null; cinePanel(); });
-  const pl=$('cinePlan'); if(pl) pl.onclick=async()=>{ pl.disabled=true; pl.textContent='Planning…';
+  const pl=$('cinePlan'); if(pl) pl.onclick=async()=>{ pl.disabled=true; pl.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
     try{ const r=await fetch('/api/camera/cinematic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:CINE.set,shots:scenes.map((s,i)=>({seconds:dur(s),beat:(projBeats[(s.beat||0)-1]||{}).purpose||'',speaking:!!(s.lines&&s.lines.length),continues:!!s.continues,tight:['closeup','extreme_closeup','ecu'].includes(s.shot),hasStartFrame:!!(s.still||s._frame)}))})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed'); CINE.plan=j; }catch(e){ CINE.plan=null; alert('Could not plan: '+e.message); }
     cinePanel(); };
   const ap=$('cineApply'); if(ap) ap.onclick=()=>{ CINE.plan.shots.forEach((x,i)=>{ if(scenes[i]) scenes[i].cam={...x.camera}; if(scenes[i+1]&&x.whipAfter&&!scenes[i+1].continues) scenes[i+1].transition='whip_'+x.whipAfter.direction; }); save(); render(); runRules(); };
@@ -635,8 +640,7 @@ function previewPanel(){
   if(!scenes.length){ box.innerHTML=''; return; }
   const p=costWhen('preview'), f=costWhen('final'), none=scenes.filter(s=>lowestRes(s.model)&&lowestRes(s.model)!=='480p').length;
   const done=scenes.length&&pending().length===0;
-  box.innerHTML=`<div class="camdir"><label class="lockrow"><input type="checkbox" id="prevOn" ${PREV.on?'checked':''}><span>Preview first, then make the final <span class="meta">(optional)</span></span></label>
-    <div class="meta">Makes the whole film once at the smallest size each model offers (about $${p.toFixed(2)} instead of $${f.toFixed(2)} at the chosen size), so you can look at it and fix shots before paying for the final. ${none?`${none} shot${none===1?' uses a model that has':'s use models that have'} no 480p, so ${none===1?'its':'their'} preview is at the lowest size offered and costs more. `:''}The final is made again from scratch, not enlarged, so a shot can change a little between preview and final.</div>
+  box.innerHTML=`<div class="camdir"><label class="lockrow" title="Makes the whole film once at the smallest size each model offers, so you can look at it and fix shots before paying for the final. The final is made again from scratch."><input type="checkbox" id="prevOn" ${PREV.on?'checked':''}><span>Preview first, then make the final <span class="meta">(optional)</span></span></label>
     ${PREV.on&&PREV.phase==='preview'&&done?`<div class="actions"><button type="button" class="btn primary" id="prevFinal">Approve the preview and make the final (about $${f.toFixed(2)})</button></div>`:''}
     ${PREV.on&&PREV.phase==='final'?'<div class="meta">Making or showing the final version. <button type="button" class="btn" id="prevBack">Back to previews</button></div>':''}</div>`;
   $('prevOn').onchange=e=>{ PREV.on=e.target.checked; PREV.phase='preview'; render(); };
@@ -960,13 +964,21 @@ function showAnalysis(st,j,chosen){
       <p>${escH(j.bible||'')}</p></details>
       <details><summary>Shot by shot</summary>${j.scenes.map((s,i)=>`<p><b>${i+1}. ${escH(s.title||'')}</b> · scene ${s.scene||1} · ${escH(s.shot||'')} · ${s.seconds} s${s.transition&&s.transition!=='cut'?' · '+escH(s.transition):''}<br>${escH(s.prompt)}${s.from||s.to?`<br><small>${escH(s.from||'')} → ${escH(s.to||'')}</small>`:''}${s.reaction?`<br><small>Listener: ${escH(s.reaction)}</small>`:''}${s.narration?`<br><i>Narrator: “${escH(s.narration)}”</i>`:''}${(s.lines||[]).map(l=>`<br><b>${escH(l.who)}:</b> “${escH(l.text)}”`).join('')}</p>`).join('')}</details>
       <div class="rf-acts an-acts"><button class="btn primary" type="button" id="anApply" title="Apply the Director's recommendations"><svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> Apply</button><button class="btn" type="button" id="anNo" title="Keep my settings"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Discard</button></div>`;
+    // only the three chips that matter at a glance (length, look, scenes); the rest sit behind a + button
+    { const row=box.querySelector('.dr-s'), chips=[...row.children], first=['length','look','scenes'];
+      const rank=c=>{ const i=first.findIndex(w=>c.textContent.toLowerCase().startsWith(w)); return i<0?9:i; };
+      chips.sort((x,y)=>rank(x)-rank(y)).forEach(c=>row.appendChild(c));
+      const rest=chips.slice(3); rest.forEach(c=>c.hidden=true);
+      const more=document.createElement('button'); more.type='button'; more.className='dr-more'; more.textContent='+'+rest.length; more.title='Show every detail'; more.setAttribute('aria-expanded','false');
+      more.onclick=()=>{ const open=rest[0].hidden; rest.forEach(c=>c.hidden=!open); more.textContent=open?'−':'+'+rest.length; more.setAttribute('aria-expanded',open); };
+      row.appendChild(more); }
     wireBudget(cp,st,j);
     window.directorMood&&directorMood.arm(box.querySelector('.dr-h'),j); // easter egg: hold the heading
     box.querySelector('#anNo').onclick=()=>{ box.hidden=true; };
     box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value='auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
 }
 async function planScenes(){
-  pendingChange={}; $('err').textContent=''; const b=$('plan'); b.disabled=true; b.textContent='Planning…';
+  pendingChange={}; $('err').textContent=''; const b=$('plan'); b.disabled=true; b.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
   let ok=false;
   try{
     const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody())});
@@ -1026,21 +1038,21 @@ S.directorBudget('story').then(b=>{ $('autoBudget').value=(+b).toFixed(2); });
 // one button: plan, lock the cast, generate every scene, stitch
 $('auto').onclick=async()=>{
   if(!$('script').value.trim()) return $('err').textContent='Paste a story first.';
-  const b=$('auto'); b.disabled=true; b.textContent='Working…';
+  const b=$('auto'); b.disabled=true; b.textContent='Working…'; $('plan').hidden=true; // one busy button, not two
   applyPreset();
   if(await planScenes()){
     if($('pictureFirst').checked){
       const n=boardScenes().length, sheet=$('lock').checked?LOCK_SHEET:0;
       if(await S.confirmSpend({title:`Draw the storyboard (${n} pictures)?`,total:n*STILL_COST+sheet,rows:[['Pictures',`${n} × about ${S.money(STILL_COST)}`],['Character sheet',sheet?S.money(sheet):'off'],['Video','not yet: you approve the pictures first']]})){
         showProcess(); try{ await drawBoard(boardScenes(),true); }catch(e){ $('err').textContent=e.message; }
-        $('planPanel').scrollIntoView({behavior:'smooth'}); toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
+        toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
       }
-      b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video'; return;
+      b.disabled=false; if($('planPanel').classList.contains('hidden')) $('plan').hidden=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video'; return;
     }
-    if(await confirmScenes(pending())){ $('outPanel').classList.remove('hidden'); $('outPanel').scrollIntoView({behavior:'smooth'}); execute(pending(),false); }
-    else { $('planPanel').scrollIntoView({behavior:'smooth'}); toast('Scenes planned: review them below, nothing was charged for video.'); }
+    if(await confirmScenes(pending())){ $('outPanel').classList.remove('hidden'); execute(pending(),false); }
+    else { toast('Scenes planned: review them below, nothing was charged for video.'); }
   }
-  b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
+  b.disabled=false; if($('planPanel').classList.contains('hidden')) $('plan').hidden=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
 };
 ['res','cheap','good'].forEach(id=>$(id).addEventListener('change',()=>{
   if(id!=='res'&&!$('budget').checked) scenes.forEach(s=>{ s.model=s.key?$('good').value:$('cheap').value });
@@ -1527,7 +1539,7 @@ async function notifyState(){
   const b=$('notifyBtn'); if(!b) return;
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){ b.hidden=true; return; }
   let on=false; try{ const reg=await navigator.serviceWorker.getRegistration('/sw.js'); on=!!(reg&&await reg.pushManager.getSubscription())&&Notification.permission==='granted'; }catch{}
-  b.innerHTML=on?IC('circle-check')+'Phone notification is on (tap to turn off)':IC('bell')+'Notify me when it is ready'; b.dataset.on=on?'1':'';
+  b.innerHTML=on?IC('circle-check')+'Phone notification is on (tap to turn off)':IC('bell')+'Notify me when it is ready'; b.dataset.on=on?'1':''; const tip=on?'Phone notification is on (tap to turn off)':'Notify me when it is ready'; b.title=tip; b.setAttribute('aria-label',tip);
 }
 async function notifyToggle(){
   const b=$('notifyBtn'), msg=$('notifyMsg'); msg.textContent='';
@@ -1772,38 +1784,46 @@ S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','b
 if(!XP_PAGE){ (()=>{
   const ta=$('script'), ic=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"></use></svg>';
   const w=document.createElement('div');
-  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea</small><textarea id="stIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
+  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea · or paste your full script</small><textarea id="stIdeaText" rows="6" maxlength="24000" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
     +'<div class="actions" style="margin:0 0 10px"><button type="button" class="btn primary" id="stWrite">'+ic('pen')+' Write</button></div>';
-  $('scriptPanel').querySelector('.quick').before(w);
+  $('scriptPanel').querySelector('.quick-fold').before(w);
   const row=w.querySelector('.actions'); row.classList.add('st-actions'); row.append($('analyse')); // Write and Analyse side by side
+  row.after($('analysis')); // the Director's progress and plan show right under the buttons that start it
   ta.id='script'; ta.setAttribute('rows','9');
+  // one box: the Idea box is also the script. The old script box stays in the page (the rest of the page reads it) but is hidden and mirrors this one.
+  const hide=document.createElement('style'); hide.textContent='label.st-scriptbox{display:none}#stIdeaText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}'; document.head.append(hide);
   const idea=$('stIdeaText'), dice=$('xpDice'), wr=$('stWrite'), msg=$('stMsg');
+  idea.style.height='170px';
   let ideas=[], shown=[], typing=false;
   const note=(t,bad)=>{ msg.textContent=t||''; msg.className=bad?'err':'meta'; };
   const post=async(path,body)=>{ const r=await fetch('/api/explainer'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Request failed ('+r.status+')'); window.dispatchEvent(new Event('spend-changed')); return j; };
-  idea.value=ta.value.length<600?ta.value:''; // a pasted story stays in the script box; short ideas show in both
-  idea.oninput=()=>{ if(!typing) { ta.value=idea.value; ta.dispatchEvent(new Event('input')); } };
+  let mirroring=false; const setVal=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
+  // anything that fills the hidden script box (a saved story, Use in Story mode, Apply) shows in the Idea box too
+  Object.defineProperty(ta,'value',{configurable:true,get(){return setVal.get.call(ta);},set(v){setVal.set.call(ta,v); if(!mirroring&&!typing) idea.value=v;}});
+  idea.value=ta.value;
+  idea.oninput=()=>{ if(!typing) { mirroring=true; ta.value=idea.value; mirroring=false; ta.dispatchEvent(new Event('input')); } };
   dice.onclick=async()=>{
     if(dice.disabled) return; window.dice.start(dice); const t0=Date.now();
     try{
       if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…'); const j=await post('/idea',{avoid:shown}); ideas=j.ideas; note(''); }
-      const t=ideas.shift(); shown=[...shown,t].slice(-12); idea.value=t; ta.value=t; ta.dispatchEvent(new Event('input'));
+      const t=ideas.shift(); shown=[...shown,t].slice(-12); ta.value=t; ta.dispatchEvent(new Event('input'));
     }catch(e){ note(e.message,true); }
     finally{ dice.disabled=false; setTimeout(()=>window.dice.stop(dice),Math.max(0,700-(Date.now()-t0))); }
   };
   const typeIn=full=>{
-    ta.value=''; if(matchMedia('(prefers-reduced-motion: reduce)').matches||!full){ ta.value=full; ta.dispatchEvent(new Event('input')); return; }
-    let i=0, stop=false; const per=Math.max(1,Math.ceil(full.length/420));
-    typing=true; ta.readOnly=true; ta.classList.add('typing'); ta.id='script';
-    ta.addEventListener('pointerdown',()=>{stop=true},{once:true});
-    const step=()=>{ i=stop?full.length:Math.min(full.length,i+per); ta.value=full.slice(0,i)+(i<full.length?'▍':''); ta.scrollTop=ta.scrollHeight;
+    const done=()=>{ typing=false; idea.readOnly=false; idea.classList.remove('typing'); idea.scrollTop=0; ta.value=full; ta.dispatchEvent(new Event('input')); };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||!full){ typing=true; idea.value=full; done(); return; }
+    idea.value=''; let i=0, stop=false; const per=Math.max(1,Math.ceil(full.length/420));
+    typing=true; idea.readOnly=true; idea.classList.add('typing');
+    idea.addEventListener('pointerdown',()=>{stop=true},{once:true});
+    const step=()=>{ i=stop?full.length:Math.min(full.length,i+per); idea.value=full.slice(0,i)+(i<full.length?'▍':''); idea.scrollTop=idea.scrollHeight;
       if(i<full.length) return setTimeout(step,16);
-      typing=false; ta.readOnly=false; ta.classList.remove('typing'); ta.scrollTop=0; ta.dispatchEvent(new Event('input')); };
+      done(); };
     step();
   };
   wr.onclick=async()=>{
-    const text=idea.value.trim()||ta.value.trim(); if(!text) return note('Enter a story idea or tap the dice first.',true);
-    wr.disabled=true; const old=wr.innerHTML; wr.innerHTML=ic('pen')+' Writing…'; note('');
+    const text=idea.value.trim(); if(!text) return note('Enter a story idea or tap the dice first.',true);
+    wr.disabled=true; const old=wr.innerHTML; wr.innerHTML=ic('pen')+' Writing<span class="wdots" aria-hidden="true"></span>'; note('');
     try{ const len=+$('quickLen').value||60; const j=await post('/script',{idea:text,seconds:len,research:false}); typeIn(j.script||''); }
     catch(e){ note(e.message,true); }
     finally{ wr.disabled=false; wr.innerHTML=old; }
@@ -1822,5 +1842,13 @@ applyPreset();
 window.explainer&&window.explainer.init({scenes:()=>scenes,jobs:()=>jobs,restitch:()=>stitch(jobs.map(j=>j.id)),apply:j=>applyPlan(j,{fresh:true}),save});
 </script>
 <script src="/app.js"></script>
+<script>
+// the Options fold shows what is chosen while it is closed
+(function(){ const f=document.getElementById('quickFold'); if(!f) return;
+  const txt=id=>{ const e=document.getElementById(id); return e&&e.selectedOptions&&e.selectedOptions[0]?e.selectedOptions[0].textContent.split(':')[0].replace(/\s*\(.*\)/,''):''; };
+  const sum=()=>{ document.getElementById('quickSum').textContent=['preset','quickLen','coverage','quickLook'].map(txt).filter(Boolean).join(' · '); };
+  f.addEventListener('change',sum); sum(); setTimeout(sum,800);
+  document.getElementById('preset').addEventListener('change',()=>setTimeout(()=>{ const r=document.getElementById('budgetAmtRow'); if(r&&!r.hidden) f.open=true; },0)); })();
+</script>
 </body>
 </html>

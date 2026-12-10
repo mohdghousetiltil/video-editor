@@ -8,7 +8,7 @@ test("map documentary: one beat per sentence, short ones ride along", () => {
 
 test("map documentary: the renderer only gets a clean plan", () => {
   const lines = ["One line here now.", "Two line here now.", "Three line here now."];
-  const p = md.cleanPlan({ title: "<b>x</b>".repeat(20), token: "tank", beats: [{ places: [{ name: "Delhi", lon: 77, lat: 999 }], figures: [{ art: "nope" }, { art: "king" }], route: [[1, 2]] }] }, { title: "T", lines });
+  const p = md.cleanPlan({ title: "<b>x</b>".repeat(20), token: "unicorn", beats: [{ places: [{ name: "Delhi", lon: 77, lat: 999 }], figures: [{ art: "nope" }, { art: "king" }], route: [[1, 2]] }] }, { title: "T", lines });
   assert.strictEqual(p.beats.length, 3);
   assert.strictEqual(p.token, null);
   assert.ok(p.title.length <= 30 && !p.title.includes("<"));

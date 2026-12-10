@@ -36,7 +36,7 @@
   async function loadList() {
     list = (await api('projects')).projects;
     const shown = list.filter((x) => !x.empty || x.id === p?.id || x.id === localStorage.getItem('ugcStudio'));
-    $('projects').innerHTML = shown.map((x) => `<button type="button" class="pcard${x.id === p?.id ? ' on' : ''}" data-act="openProject" data-id="${x.id}"><b>${esc(x.name)}</b><small><span class="k">${x.production === 'quick' ? 'Quick clip' : 'Campaign'}</span>${x.cost ? money(x.cost) : 'not paid yet'}${x.exports ? ' · exported' : ''}</small></button>`).join('') || '<p class="meta">No clips yet.</p>';
+    $('projects').innerHTML = shown.map((x) => `<button type="button" class="pcard${x.id === p?.id ? ' on' : ''}" data-act="openProject" data-id="${x.id}"><b>${esc(x.name)}</b><small>${x.production === 'quick' && /^quick clip$/i.test(x.name) ? '' : `<span class="k">${x.production === 'quick' ? 'Quick' : 'Campaign'}</span>`}${x.cost ? `<b>${money(x.cost)}</b> spent` : 'not paid yet'}${x.exports ? ' · exported' : ''}</small></button>`).join('') + '<button type="button" class="pcard new" data-act="newQuick" aria-label="New clip"><i aria-hidden="true">+</i> New clip</button>';
   }
   async function open(id) {
     p = await api('projects/' + id);
@@ -220,7 +220,7 @@
   function postStage() {
     if (!p.plan) return '<div class="panel meta">Make a plan first.</div>';
     const o = p.post, c = o.captions, g = o.grade, r = p.render;
-    let h = `<div class="panel"><h2>Edit settings</h2><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
+    let h = `<div class="panel"><h2>Edit settings</h2><p class="meta">Cut every pause over half a second, keep the captions timed to the speech, add two or three real product close-ups, keep the music quiet (about 10% of the voice), export 1080 × 1920.</p><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
       ${o.preset === 'custom' ? `<label>Width<input type="number" name="width" value="${o.width}"></label><label>Height<input type="number" name="height" value="${o.height}"></label>` : ''}
       ${pick('Music', 'mood', { '': 'As planned', none: 'No music', ...Object.fromEntries(meta.moods.map((m) => [m, m])) }, o.music.mood)}
       ${tick('Captions', 'capOn', c.on)}${tick('Trim silence at the start and end of talking shots (pauses stay)', 'trim', o.trimSilence)}
@@ -277,7 +277,7 @@
           ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
       <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
         ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div></div>`;
-    const who = `<div class="panel"><h2>2 · Influencer</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
+    const who = `<div class="panel"><h2>2 · Influencer</h2><p class="meta">Pick one creator and keep using the same picture as the reference for every video, so the face stays consistent. A candid look works best: a selfie in soft window light, phone at arm\u2019s length, real skin, vertical 9:16.</p><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
     return prod + who + quickStage();
   }
   function quickStage() {
@@ -291,6 +291,7 @@
       ${p.holding ? `<img src="${p.holding.url}" alt="Creator with the product" style="width:96px;aspect-ratio:9/16;object-fit:cover;border:1px solid var(--line)">` : '<p class="meta">Optional but recommended: a picture of the creator holding your product, so the model does not invent it.</p>'}
       <div class="row"><button class="btn" type="button" data-act="holding" ${p.creatorId && p.productId ? '' : 'disabled'}>${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div>
       <h3>Prompt</h3>
+      <p class="meta">Keep it under 20 seconds, about 55 words. A hook in the first 2 seconds, one everyday problem, one verified feature shown working, then a soft call to action. Never claim personal use or results.</p>
       <label class="wide">Idea (optional)<input type="text" id="qIdea" maxlength="600" placeholder="e.g. a calm morning routine"></label>
       <div class="row"><button class="btn" type="button" data-act="qConcepts" ${p.productId ? '' : 'disabled'}>Give me 4 concepts</button><span class="meta">A small paid text request, shown before it runs.</span></div>
       ${QC.concepts.map((c, i) => `<div class="card"><header><b>${esc(c.title)}</b><button class="btn small" type="button" data-act="qUse" data-i="${i}">Use this</button></header><p style="margin:4px 0">“${esc(c.hook)}”</p><p class="meta">${esc(c.shots)}</p></div>`).join('')}

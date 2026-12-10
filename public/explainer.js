@@ -27,7 +27,7 @@
   const note = (msg, bad) => { const el = $('xpMsg'); if (el) { el.innerHTML = msg ? (bad ? icon('circle-x') + ' ' : '') + esc(msg) : ''; el.className = bad ? 'err' : 'meta'; } };
   async function during(btn, label, fn) {
     if (busy) return;
-    busy = true; const was = btn.innerHTML; btn.disabled = true; btn.textContent = label; note('');
+    busy = true; const was = btn.innerHTML; btn.disabled = true; btn.innerHTML = String(label).replace(/…$/, '') + '<span class="wdots" aria-hidden="true"></span>'; note('');
     try { await fn(); } catch (e) { note(e.message, true); }
     busy = false; if (btn.isConnected) { btn.disabled = false; btn.innerHTML = was; }
   }
@@ -136,14 +136,15 @@
     clearTimeout(sTimer);
     if (qLabel) qLabel.hidden = true; // the page's own Quality select is not used here; film quality is part of the film
     const st = SC(), m = st.manifest, full = st.mode === 'full', info = sinfo || { templates: ['comfort', 'wall', 'climb'], accents: ['orange'], aspects: ['16:9', '9:16', '1:1'], voices: [], moods: [], gemini: true };
-    const TN = { comfort: 'Comfort zone', wall: 'Two mindsets', climb: 'Ladder and slip' };
+    const TN = { comfort: 'Comfort zone', wall: 'Two mindsets', climb: 'Ladder and slip', weight: 'The weight' };
     const K = 'fill="#0b0e1d"', L = 'stroke="#e8f1ff" stroke-width="2.5" stroke-linecap="round" fill="none"', G = 'stroke="#ffd54a" stroke-width="2.5" stroke-linecap="round" fill="none"';
     const man = (x, y, c = L) => `<circle cx="${x}" cy="${y}" r="5" ${c}/><path d="M${x} ${y + 5}v16M${x} ${y + 10}l-7 7M${x} ${y + 10}l7 7M${x} ${y + 21}l-6 11M${x} ${y + 21}l6 11" ${c}/>`;
     const TART = {
       comfort: `<rect width="160" height="90" ${K}/><ellipse cx="80" cy="50" rx="46" ry="30" ${G} stroke-dasharray="4 4"/>${man(80, 34)}<path d="M20 82h120" ${L} opacity=".4"/><path d="M134 40l12 0M142 34l6 6-6 6" ${G}/>`,
       wall: `<rect width="160" height="90" ${K}/><path d="M80 10v70" ${G}/>${man(46, 36)}${man(114, 36, G)}<path d="M20 82h120" ${L} opacity=".4"/>`,
+      weight: `<rect width="160" height="90" ${K}/><path d="M96 4h22l-44 78h-22z" fill="#ff3b4a" opacity=".35"/><path d="M0 78l30-24 26 18 30-30 40 36z" fill="#2a2f55"/><rect x="14" y="52" width="26" height="26" rx="3" fill="#3b3d46"/><path d="M40 70Q52 74 60 62" ${L} stroke="#c8a77a"/>${man(66, 44, G)}<path d="M128 80V40" ${G}/><path d="M128 40h14v9h-14z" fill="#e8f1ff"/><path d="M0 82h160" ${L} opacity=".4"/>`,
       climb: `<rect width="160" height="90" ${K}/><path d="M104 8v76M128 8v76M104 22h24M104 40h24M104 58h24M104 76h24" ${L}/>${man(72, 40, G)}<path d="M20 82h120" ${L} opacity=".4"/>`,
-    }, TSUB = { comfort: 'Leave the circle', wall: 'Two mindsets, one wall', climb: 'Climb, slip, climb again' };
+    }, TSUB = { comfort: 'Leave the circle', wall: 'Two mindsets, one wall', climb: 'Climb, slip, climb again', weight: 'One pull, three ways to feel it' };
     const sceneRow = (sc, i) => {
       const r = sc.renderer_type.replace('_', ' ');
       return `<div class="xp-scene" data-i="${i}"><img class="xp-sthumb" alt="" width="160" height="90"><div class="xp-sbody"><p><b>${i + 1}</b> · ${r}${sc.renderer_type === 'procedural_stickman' ? ' · free' : ''} · ${sc.duration.toFixed(1)} s${sc.explanation_card ? ' · card' : ''}</p>
@@ -164,19 +165,15 @@
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
         <label class="wide">Narrator<select id="stVoice"><option value="">Off · silent, with sound effects</option>${info.voices.map((v) => `<option value="${esc(v.id)}" ${v.id === st.voice ? 'selected' : ''}>${esc(v.name)} (paid)</option>`).join('')}</select></label>
-        <label class="wide">Pictures<select id="stApproach"><option value="procedural" ${st.approach !== 'illustrated' && st.approach !== 'hybrid' ? 'selected' : ''}>Stickman drawn by code · free</option><option value="hybrid" ${st.approach === 'hybrid' ? 'selected' : ''}>Illustrated background + stickmen · pictures cost money</option><option value="illustrated" ${st.approach === 'illustrated' ? 'selected' : ''}>Illustrated · pictures cost money</option></select></label>
         <label class="wide">Music<select id="stMusic"><option value="">None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
         <label class="wide">Mode<select id="stMode"><option value="quick" ${full ? '' : 'selected'}>Quick Create · idea in, film out</option><option value="full" ${full ? 'selected' : ''}>Full Story Studio · edit every scene</option></select></label></div>
       <div class="actions"><button type="button" class="btn primary" id="stPlan">${icon('pen')} Plan the film</button></div>
       <p class="meta">${info.gemini ? 'The Director is Google Gemini, free tier, never OpenRouter.' : 'The Director needs GEMINI_API_KEY in .env. A ready-made animation below does not need it.'}</p>
-      <p class="meta xp-start-h">Or start from a ready-made animation</p>
-      <div class="xp-lookwrap"><div class="xp-looks xp-tpls" role="radiogroup" aria-label="Ready-made animation">${info.templates.map((t) => `<button type="button" role="radio" aria-checked="${st.template === t}" data-tpl="${t}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${TART[t] || ''}</svg><b>${TN[t] || t}</b><span class="xp-tick">${icon('circle-check')}</span></button>`).join('')}</div></div>
       ${st.template ? `<div class="quick xp-tplfields"><label>Title<input id="tTitle" type="text" maxlength="24" value="${esc(st.tpl.title)}"></label><label>Colour<select id="tAccent">${info.accents.map((a) => `<option ${a === st.tpl.accent ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         ${st.template === 'wall' ? `<label>Left mindset<input id="tM0" type="text" maxlength="14" value="${esc(st.tpl.mindsets[0])}"></label><label>Right mindset<input id="tM1" type="text" maxlength="14" value="${esc(st.tpl.mindsets[1])}"></label>` : ''}
         <label>Ending, line 1<input id="tE0" type="text" maxlength="22" value="${esc(st.tpl.ending[0])}"></label><label>Ending, line 2<input id="tE1" type="text" maxlength="22" value="${esc(st.tpl.ending[1])}"></label></div>
         <p class="meta">Changing the wording rebuilds this animation's scenes from the template.</p><div class="actions"><button type="button" class="btn" id="tApply">Apply the wording</button></div>` : ''}
       ${st.projects && st.projects.length ? `<label class="xp-amodel">Saved project<select id="stOpen"><option value="">Open a saved project…</option>${st.projects.map((p) => `<option value="${p.id}" ${p.id === st.projectId ? 'selected' : ''}>${esc(p.title)} · ${p.scenes} scenes · ${p.aspect}</option>`).join('')}</select></label>` : ''}
-      <p class="meta xp-legacy">Older projects: <a href="#" data-sub="pictures">Story pictures</a> · <a href="#" data-sub="ink">Ink Motion</a> (the earlier tools, or open them in the Studio from there)</p>
       <div id="stErr" class="err" role="alert">${esc(st.error || '')}</div>
       ${m ? `<div class="inline-confirm xp-confirm" role="group" aria-label="The film">
         <h3>${esc(m.title || 'Stickman film')}</h3>
@@ -210,7 +207,6 @@
     bind('stVoice', async (e) => { st.voice = e.target.value; if (st.manifest) { st.manifest.narration.enabled = !!st.voice; st.manifest.audio.mode = st.voice ? 'both' : 'effects'; st.film = null; await sValidate(); sSave(); draw(); } keep(); });
     $('stMode').onchange = (e) => { st.mode = e.target.value; keep(); sSave(); draw(); };
     bind('stMusic', (e) => { st.music = e.target.value; keep(); });
-    bind('stApproach', (e) => { st.approach = e.target.value; keep(); });
     if ($('stOpen')) $('stOpen').onchange = async (e) => { if (!e.target.value) return; try { const j = await sApi('/project/' + e.target.value, undefined, 'GET'); st.manifest = j.manifest; st.projectId = j.id; st.mode = j.mode || st.mode; st.aspect = j.manifest.aspect; st.voice = j.manifest.narration.enabled ? st.voice : ''; st.film = null; st.template = ''; await sValidate(); keep(); draw(); } catch (err) { st.error = err.message; draw(); } };
     async function setManifest(mf, extra = {}) { st.manifest = mf; st.film = null; st.error = ''; Object.assign(st, extra); await sValidate().catch(() => {}); await sSave(); keep(); draw(); }
     async function rebuildTemplate() {
@@ -224,7 +220,7 @@
     if ($('tApply')) $('tApply').onclick = (ev) => during(ev.currentTarget, 'Building…', rebuildTemplate);
     $('stPlan').onclick = (ev) => during(ev.currentTarget, 'Planning…', async () => {
       if (st.brief.trim().length < 20) throw new Error('Write a longer idea or script first (at least a sentence).');
-      const j = await sApi('/plan', { brief: st.brief, aspect: st.aspect, seconds: st.seconds, narration: !!st.voice, approach: st.approach || 'procedural' });
+      const j = await sApi('/plan', { brief: st.brief, aspect: st.aspect, seconds: st.seconds, narration: !!st.voice, approach: 'procedural' });
       st.template = ''; const mf = j.manifest; if (st.voice) { mf.narration.enabled = true; mf.audio.mode = 'both'; }
       await setManifest(mf, { warnings: j.warnings });
     });
@@ -265,7 +261,7 @@
     const o = X.opts, voices = [...$('ttsVoice').options].map((v) => v.value);
     const map = isFilm();
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="xp-idea"><label><small>Idea</small><textarea id="xpIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="xp-idea"><label><small>Idea · or paste your full script</small><textarea id="xpIdeaText" rows="6" maxlength="24000" style="height:170px" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="actions"><button type="button" class="btn primary" id="xpWrite">${icon('pen')} Write</button></div>
       <div class="quick">
         <label>Seconds<input id="xpSecs" type="number" min="20" max="${isBook() ? 240 : map ? 90 : 120}" value="${o.seconds}"></label>
@@ -369,15 +365,37 @@
   // the chosen look shows, with the one before it
   // the picker is rebuilt on every redraw: keep its scroll place (centre the chosen card only when the look changed), so it never jumps
   let lookLeft = null, lookFor = null;
+  // the row slides from where it was to the chosen look (a new page starts from where the last page's row was)
+  const slideLooks = (strip, from, to) => {
+    const snap = strip.style.scrollSnapType, beh = strip.style.scrollBehavior; strip.style.scrollSnapType = 'none'; strip.style.scrollBehavior = 'auto';
+    const t0 = performance.now(), D = 420;
+    const step = (now) => { const u = Math.min(1, (now - t0) / D); strip.scrollLeft = from + (to - from) * (1 - Math.pow(1 - u, 3)); if (u < 1 && strip.isConnected) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = snap; strip.style.scrollBehavior = beh; } };
+    requestAnimationFrame(step);
+  };
+  // this page was already loaded and is being shown again: its row starts where the page you left had it, then slides to its own chosen card
+  function resumeLooks() {
+    let from = null; try { const v = sessionStorage.getItem('vd0LookLeft'); sessionStorage.removeItem('vd0LookLeft'); if (v != null) from = +v; } catch (e) { /* no storage */ }
+    const strip = document.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (!strip || !on || from == null) return;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const to = Math.min(strip.scrollWidth - strip.clientWidth, Math.max(0, on.offsetLeft - strip.firstElementChild.offsetLeft - (parseFloat(getComputedStyle(strip).getPropertyValue('--peek')) || 0)));
+    lookLeft = to; lookFor = on.dataset.look;
+    if (calm || Math.abs(from - to) <= 2) { strip.scrollLeft = to; return; }
+    strip.scrollLeft = from; slideLooks(strip, from, to);
+  }
   const showChosen = (box) => {
     const strip = box.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (!strip) return;
     const cur = on ? on.dataset.look : null;
-    if (lookLeft != null && lookFor === cur) strip.scrollLeft = lookLeft; else if (on) { strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.firstElementChild.offsetWidth + 8)); lookLeft = strip.scrollLeft; }
+    const to = on ? Math.min(strip.scrollWidth - strip.clientWidth, Math.max(0, on.offsetLeft - strip.firstElementChild.offsetLeft - (parseFloat(getComputedStyle(strip).getPropertyValue("--peek")) || 0))) : 0;
+    let from = lookLeft; if (from == null) { try { const v = sessionStorage.getItem('vd0LookLeft'); sessionStorage.removeItem('vd0LookLeft'); if (v != null) from = +v; } catch (e) { /* no storage */ } }
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (lookLeft != null && lookFor === cur) strip.scrollLeft = lookLeft;
+    else if (from != null && Math.abs(from - to) > 2 && !calm) { strip.scrollLeft = from; lookLeft = to; slideLooks(strip, from, to); }
+    else { strip.scrollLeft = to; lookLeft = to; }
     lookFor = cur;
     strip.addEventListener('scroll', () => { lookLeft = strip.scrollLeft; }, { passive: true });
   };
   // another look is another page: swap to it inside the shell (already loaded, no reload, no blank screen); a plain page load only when there is no shell
-  function goTo(url) { try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.go && sh.go(url)) return; } catch (e) { /* no shell */ } location.href = url; }
+  function goTo(url) { try { const l = document.querySelector('.xp-looks'); if (l) sessionStorage.setItem('vd0LookLeft', String(l.scrollLeft)); } catch (e) { /* no storage */ } try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.go && sh.go(url)) return; } catch (e) { /* no shell */ } location.href = url; }
   // a small bounce once per visit: the row slides a little to the left and springs back, showing there are more looks to the right
   let nudged = false, nudging = false;
   function nudgeLooks() {
@@ -395,8 +413,38 @@
     const tick = () => { const l = document.querySelector('.xp-looks'); if (l && l.clientWidth > 0 && l.scrollWidth > l.clientWidth + 4 && document.visibilityState === 'visible') run(l); else if (++tries < 60) setTimeout(tick, 600); };
     setTimeout(tick, 1200);
   }
+  // the picker sits above the Script panel, not inside it; it is rebuilt on every redraw, so the old one is replaced
+  function hoistLooks(box) {
+    const wrap = box.querySelector('.xp-lookwrap'), anchor = document.getElementById('scriptPanel'); if (!wrap || !anchor) return box;
+    let bar = document.getElementById('lookBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'lookBar'; bar.style.margin = '0 0 12px'; anchor.before(bar); }
+    bar.replaceChildren(wrap); return bar;
+  }
+  // the option rows (seconds, narrator, shots...) fold away under one "Options" bar that says what is chosen; it stays as the user left it
+  let optsOpen = false;
+  function foldOptions(box) {
+    const quick = box.querySelector(':scope > .quick'); if (!quick || quick.parentElement.classList.contains('quick-fold')) return;
+    const fold = document.createElement('details'); fold.className = 'quick-fold'; fold.open = optsOpen;
+    fold.innerHTML = '<summary><span>Options</span><small></small></summary>';
+    quick.before(fold); fold.append(quick);
+    const more = box.querySelector(':scope > #xpMapOpts'); if (more) fold.append(more);
+    const sum = () => {
+      const bits = [...fold.querySelectorAll('.quick label')].filter((l) => l.offsetParent !== null || !l.closest('[hidden]')).map((l) => {
+        const c = l.querySelector('select, input'); if (!c || c.closest('[hidden]') || l.classList.contains('xp-clipsonly') && l.offsetParent === null) return '';
+        const v = c.tagName === 'SELECT' ? (c.selectedOptions[0]?.textContent || '').split(':')[0].replace(/\s*\(.*\)/, '') : (c.type === 'number' ? c.value + ' s' : c.value);
+        return v.trim();
+      }).filter(Boolean);
+      fold.querySelector('small').textContent = bits.slice(0, 4).join(' · ');
+    };
+    fold.addEventListener('toggle', () => { optsOpen = fold.open; });
+    fold.addEventListener('change', sum); fold.addEventListener('input', sum);
+    sum(); setTimeout(sum, 300);
+  }
+
   function wireLooks(box) {
+    foldOptions(box);
     nudgeLooks();
+    box = hoistLooks(box);
     showChosen(box);
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
       if (busy) return;
@@ -410,7 +458,8 @@
   // the Story page shows the same picker with AI film chosen; another look opens that look on the 2.5D page
   function classicLooks() {
     const host = document.querySelector('#scriptPanel .st-box'); if (!host) return;
-    const box = document.createElement('div'); box.innerHTML = looksHTML('film'); host.prepend(box);
+    let box = document.createElement('div'); box.innerHTML = looksHTML('film'); host.prepend(box);
+    box = hoistLooks(box);
     showChosen(box);
     nudgeLooks();
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
@@ -574,13 +623,13 @@
       ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${S.money(m.cost, 2)}</b></div>`}
       ${done ? `<video class="xp-film" src="/api/mapdoc/${m.id}/final.mp4" poster="/api/mapdoc/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
       ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
-      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd>${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>Soft strings and piano</dd></dl>`}
+      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd>${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>City close-ups</dt><dd>${m.plan.beats.filter((b) => b.scene).length ? m.plan.beats.filter((b) => b.scene).length + ' of ' + m.plan.beats.length + ' scenes, plan and target drawn on' : 'none for this story'}</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'epic'))} theme, chosen for the story, free</dd></dl>`}
       ${mapState?.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
       ${cannot ? `<p class="err">${icon('alert')} This server cannot draw map films yet (Python is missing).</p>` : ''}
       <div class="cf-act">${done ? `<a class="btn primary" href="/api/mapdoc/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/mapdoc/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
         : making ? '' : `<button type="button" class="btn primary" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
       ${done ? '<p class="meta">Coastlines are simplified. Check every name, date and place before you publish.</p>' : ''}</div>
-      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.scene ? ' · close-up: ' + esc(b.scene.place) + (b.scene.target ? ', target ' + esc(b.scene.target.text) : '') : ''}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
     if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
       const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody() });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
@@ -607,30 +656,32 @@
     const labels = info?.statusLabels || {};
     box.innerHTML = `<div class="dreview"><div class="dr-h"><b>Script: ${esc(d.title)}</b>${noticeBtn('script', 'About this script', d.notes)}</div>
       <div class="dr-s"><span>${esc(d.category)}</span><span id="xpCount"></span></div>
-      <textarea id="xpText" aria-label="Narration script" rows="9">${esc(d.script)}</textarea>
+      <textarea id="xpText" aria-label="Narration script" rows="9" hidden>${esc(d.script)}</textarea>
       <details><summary>Sources · ${d.sources.filter((s) => s.status === 'verified' || s.status === 'found').length} of ${d.sources.length} found by web search</summary>
       ${d.sources.map((s, i) => `<div class="xp-src"><p><b>${esc(s.claim)}</b>${s.certain ? '' : ' <span class="xp-tag warn">uncertain</span>'}</p>
         <div class="xp-row">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open source</a>` : `<input data-url="${i}" placeholder="paste the page you checked (https://…)" aria-label="Source URL">`}
         <label class="lockrow"><input type="checkbox" data-ok="${i}" ${s.status === 'verified' ? 'checked' : ''}> I checked this</label></div></div>`).join('')}
       </details>
-      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : isMap() ? 'Approve and plan the map' : isBook() ? 'Approve and plan the pictures' : 'Approve'}</button></div></div>`;
-    const count = () => { const n = wordsOf($('xpText').value), s = X.opts.seconds; $('xpCount').textContent = `${n} words · aim ${Math.round(s * 2.3)}–${Math.round(s * 2.62)}`; };
+      <div class="actions"><button type="button" class="btn primary" id="xpApprove">${icon('circle-check')} ${X.scriptOk ? 'Re-Plan' : isFilm() ? 'Approve and Plan' : 'Approve'}</button></div></div>`;
+    const one = $('xpIdeaText'); // the Idea box is the script box
+    if (one && !typeIn) one.value = d.script;
+    const count = () => { const n = wordsOf((one || $('xpText')).value), s = X.opts.seconds; $('xpCount').textContent = `${n} words · aim ${Math.round(s * 2.3)}–${Math.round(s * 2.62)}`; };
     count();
-    $('xpText').oninput = () => { d.script = $('xpText').value; if (X.scriptOk) { X.scriptOk = false; X.plan = null; X.map = null; X.approved = false; drawPlan(); } count(); };
-    $('xpText').onchange = () => keep();
+    const edited = () => { d.script = (one || $('xpText')).value; $('xpText').value = d.script; if (one) { $('script').value = d.script; $('script').dispatchEvent(new Event('input')); } if (X.scriptOk) { X.scriptOk = false; X.plan = null; X.map = null; X.approved = false; drawPlan(); } count(); };
+    $('xpText').oninput = edited; if (one) { one.oninput = edited; one.onchange = () => keep(); } else $('xpText').onchange = () => keep();
     if (typeIn) {
       typeIn = false;
-      const ta = $('xpText'), ok = $('xpApprove'), full = d.script;
+      const ta = one || $('xpText'), ok = $('xpApprove'), full = d.script;
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches && full) {
         let i = 0, stop = false; const per = Math.max(1, Math.ceil(full.length / 420));
-        ta.readOnly = true; ta.classList.add('typing'); if (ok) ok.disabled = true;
+        ta.value = ''; ta.readOnly = true; ta.classList.add('typing'); if (ok) ok.disabled = true;
         ta.addEventListener('pointerdown', () => { stop = true; }, { once: true });
         const step = () => {
           if (!ta.isConnected) return; // the page was redrawn: stop
           i = stop ? full.length : Math.min(full.length, i + per);
           ta.value = full.slice(0, i) + (i < full.length ? '▍' : ''); ta.scrollTop = ta.scrollHeight; count();
           if (i < full.length) return setTimeout(step, 16);
-          ta.readOnly = false; ta.classList.remove('typing'); ta.scrollTop = 0; if (ok) ok.disabled = false;
+          ta.readOnly = false; ta.classList.remove('typing'); ta.scrollTop = 0; if (ok) ok.disabled = false; $('xpText').value = full; if (one) { $('script').value = full; $('script').dispatchEvent(new Event('input')); }
         };
         step();
       }
@@ -919,7 +970,7 @@
     { const pick = store.get('storyLookPick'); store.set('storyLookPick', ''); if (pick && pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film') { setLook(pick); keep(); } }
     $('ttsModel').addEventListener('change', draw);
     // arriving from the Story page's picker while this page is already loaded: take the look it picked (no reload)
-    addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.shell !== 'shown') return; const pick = store.get('storyLookPick'); if (!pick) return; store.set('storyLookPick', ''); if (pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film' && !busy) { setLook(pick); keep(); draw(); } });
+    addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.shell !== 'shown') return; resumeLooks(); const pick = store.get('storyLookPick'); if (!pick) return; store.set('storyLookPick', ''); if (pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film' && !busy) { setLook(pick); keep(); draw(); } });
     draw();
     api('', undefined, 'GET').then((j) => { info = j; draw(); }).catch((e) => note(e.message, true));
     S.models().then((v) => { vmInfo = v; if (X.map && isBook()) drawBook(); });

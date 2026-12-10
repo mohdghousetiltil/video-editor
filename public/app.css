@@ -891,3 +891,5 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
 
 .modebar{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 18px}.modebar a{border-radius:0 !important;flex:1 1 40%;min-width:0;display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;text-align:center;text-decoration:none;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font-family:var(--font-ui);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;transition:border-color .15s,color .15s,background .15s}
 .modebar a:hover{color:var(--text)}.modebar a.on{border-color:#ffd54a;color:#fff;background:rgba(255,213,74,.08);box-shadow:0 0 14px -6px rgba(255,213,74,.6)}.modebar a:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
+/* animated dots after a busy label: Writing... Planning... */
+.wdots{display:inline-block;width:1.1em;text-align:left}.wdots::after{content:'';animation:wdots 1.2s steps(1,end) infinite}@keyframes wdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}@media(prefers-reduced-motion:reduce){.wdots::after{animation:none;content:'...'}}

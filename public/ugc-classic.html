@@ -242,7 +242,7 @@ $('angleList').onclick=e=>{ const i=e.target.dataset.i; if(i==null) return; angl
 const roughIdea=()=>`UGC-style video: ${$('format').value}. The creator presents ${$('pname').value.trim()||'the product'}. ${$('notes').value.trim()}`;
 $('ideas').onclick=async()=>{
   $('err').textContent=''; if(!$('pname').value.trim()&&!$('notes').value.trim()) return $('err').textContent='Add the product name or what to say first.';
-  const b=$('ideas'), was=b.innerHTML; b.disabled=true; b.textContent='Thinking…';
+  const b=$('ideas'), was=b.innerHTML; b.disabled=true; b.innerHTML='Thinking<span class="wdots" aria-hidden="true"></span>';
   try{
     const d=+$('duration').value||8;
     await findPlace();
@@ -295,7 +295,7 @@ $('planBtn').onclick=async()=>{
   const said=[...p.matchAll(/["“]([^"“”]{12,})["”]/g)].map(m=>m[1]).pop();
   const big=['table','floor','vehicle'].includes(place())?' The product is too big to hold: it is never lifted or moved.':'';
   const action=($('moBeh').value==='custom'&&$('moCustom').value?'Movement: '+$('moCustom').value.slice(0,200)+'. ':'')+(said?'Says "'+said.slice(0,300)+'" to the camera. ':'')+p.replace(/["“][^"“”]*["”]/g,'').slice(0,430)+big;
-  const b=$('planBtn'); b.disabled=true; b.textContent='Planning…';
+  const b=$('planBtn'); b.disabled=true; b.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
   try{
     const r=await fetch('/api/motionplan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,seconds:+$('duration').value,behaviour:$('moBeh').value,intensity:$('moInt').value})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed. Restart the server if it was just updated.');
@@ -366,7 +366,7 @@ window.studio.templatePicker($('tplBox'),'ugc',t=>{ $('prompt').value=t.prompt; 
 $('write').onclick=async()=>{
   $('err').textContent='';
   const rough=roughIdea()+(concept?` Follow this concept. Opening line: "${concept.hook}". Spoken words: "${concept.script}". Shots: ${concept.shots}`:'');
-  const b=$('write'); b.disabled=true; b.textContent='Writing…';
+  const b=$('write'); b.disabled=true; b.innerHTML='Writing<span class="wdots" aria-hidden="true"></span>';
   try{
     await findPlace();
     const r=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({

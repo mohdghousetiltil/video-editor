@@ -71,7 +71,7 @@
   .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 10px}
   .pcard{text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit;min-width:0}
   .pcard b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcard small{display:block;margin-top:3px;font-size:11px;color:var(--mute)}
-  .pcard.on{border-color:var(--acc);box-shadow:0 0 12px -4px var(--acc)}.pcard .k{display:inline-block;margin-right:6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+  .pcard.new{display:flex;align-items:center;justify-content:center;gap:8px;border-style:dashed;background:transparent;color:var(--acc);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px;min-height:58px}.pcard.new:hover,.pcard.new:focus-visible{border-color:var(--acc);background:var(--panel2)}.pcard.new i{font-style:normal;font-size:20px;line-height:1}.pcard small b{display:inline;font-size:inherit;color:var(--text);font-weight:600}.pcard:hover{border-color:var(--acc)}.pcard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#bar{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.pcard.on{border-color:var(--acc);box-shadow:0 0 12px -4px var(--acc)}.pcard .k{display:inline-block;margin-right:6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
   .popts{margin:0 0 12px}.popts summary{font-size:12px;color:var(--mute)}.popts .row{margin:8px 0 0}.stages[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="/app.css">
@@ -86,7 +86,6 @@
   <div class="err" id="err" role="alert"></div>
   <main id="main"><div class="panel meta">Loading…</div></main>
   <section class="panel" id="clips"><h2>Your clips</h2><div id="projects" class="pgrid"></div>
-    <div class="row"><button class="btn" type="button" data-act="newQuick">+ New clip</button></div>
     <div id="bar"></div></section>
 </div>
 <script src="/ugc-studio.js"></script>
