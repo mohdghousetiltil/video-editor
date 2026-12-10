@@ -162,12 +162,13 @@
     const voiceOn = m && m.narration.enabled;
     box.innerHTML = `${looksHTML()}${subHTML()}
       <div class="xp-idea"><label><small>Idea</small><textarea id="stBrief" rows="3" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="actions"><button type="button" class="btn primary" id="stWrite" title="Turns your idea into a full script you can edit">${icon('pen')} Write</button></div>
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
         <label class="wide">Narrator<select id="stVoice"><option value="">Off · silent, with sound effects</option>${info.voices.map((v) => `<option value="${esc(v.id)}" ${v.id === st.voice ? 'selected' : ''}>${esc(v.name)} (paid)</option>`).join('')}</select></label>
         <label class="wide">Music<select id="stMusic"><option value="">None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-        <label class="wide">Mode<select id="stMode"><option value="quick" ${full ? '' : 'selected'}>Quick Create · idea in, film out</option><option value="full" ${full ? 'selected' : ''}>Full Story Studio · edit every scene</option></select></label></div>
-      <div class="actions"><button type="button" class="btn primary" id="stPlan">${icon('pen')} Plan the film</button></div>
+        <label class="wide">Mode<select id="stMode"><option value="quick" ${full ? '' : 'selected'}>Quick Create · idea in, film out</option><option value="full" ${full ? 'selected' : ''}>Full Story Studio · edit every scene</option></select></label></div></details>
+      <div class="actions"><button type="button" class="btn primary" id="stPlan" ${m || st.brief.trim().split(/\s+/).length >= 25 ? '' : 'hidden'}>${icon('sparkles')} Plan the film</button></div>
       <p class="meta">${info.gemini ? 'The Director is Google Gemini, free tier, never OpenRouter.' : 'The Director needs GEMINI_API_KEY in .env. A ready-made animation below does not need it.'}</p>
       ${st.template ? `<div class="quick xp-tplfields"><label>Title<input id="tTitle" type="text" maxlength="24" value="${esc(st.tpl.title)}"></label><label>Colour<select id="tAccent">${info.accents.map((a) => `<option ${a === st.tpl.accent ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         ${st.template === 'wall' ? `<label>Left mindset<input id="tM0" type="text" maxlength="14" value="${esc(st.tpl.mindsets[0])}"></label><label>Right mindset<input id="tM1" type="text" maxlength="14" value="${esc(st.tpl.mindsets[1])}"></label>` : ''}
@@ -190,7 +191,7 @@
         <div class="cf-act">${done ? `<a class="btn primary" href="/api/stickman/${film.id}/final.mp4?download=1" download>${icon('save')} Download</a>${full ? '' : `<button type="button" class="btn" data-mode="full">Edit the scenes</button>`}` : ''}
           ${making ? '' : `<button type="button" class="btn ${done ? '' : 'primary'}" id="stMake">${icon('clapper')} ${film && film.ask ? 'Accept the price and make the film' : voiceOn ? 'Make the film' : 'Make the film (free)'}</button>`}</div>
       </div>` : ''}`;
-    wireLooks(box); wireSub(box);
+    wireLooks(box); wireSub(box); foldOptions(box); // the same Options bar as the other looks
     box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { st.mode = b.dataset.mode; keep(); sSave(); draw(); });
     const bind = (id, fn) => { const el = $(id); if (el) el.onchange = el.oninput = fn; };
     bind('stBrief', (e) => { st.brief = e.target.value; keep(); });
@@ -218,6 +219,13 @@
     }
     box.querySelectorAll('[data-tpl]').forEach((b) => b.onclick = () => during(b, 'Building…', async () => { st.template = b.dataset.tpl; st.tpl = { title: '', accent: st.tpl.accent || 'orange', mindsets: ['BURST', 'STEADY'], ending: [] }; await rebuildTemplate(); }));
     if ($('tApply')) $('tApply').onclick = (ev) => during(ev.currentTarget, 'Building…', rebuildTemplate);
+    const ready = () => { const b = $('stPlan'); if (b) b.hidden = !(m || st.brief.trim().split(/\s+/).length >= 25); };
+    $('stBrief').addEventListener('input', ready);
+    $('stWrite').onclick = (ev) => during(ev.currentTarget, 'Writing…', async () => {
+      const idea = st.brief.trim(); if (!idea) throw new Error('Enter a story or pick a topic first.');
+      const j = await api('/script', { idea, seconds: Math.max(20, Math.min(240, +st.seconds || 120)), look: 'book', story: false, research: true }); // written to the chosen length
+      st.brief = j.script; $('stBrief').value = j.script; keep(); sSave(); ready(); if (j.notes && j.notes.length) note(j.notes.join(' '));
+    });
     $('stPlan').onclick = (ev) => during(ev.currentTarget, 'Planning…', async () => {
       if (st.brief.trim().length < 20) throw new Error('Write a longer idea or script first (at least a sentence).');
       const j = await sApi('/plan', { brief: st.brief, aspect: st.aspect, seconds: st.seconds, narration: !!st.voice, approach: 'procedural' });

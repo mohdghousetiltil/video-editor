@@ -84,7 +84,7 @@ const F = require("../lib/filters");
 test("filter settings: unknown or out-of-range values fall back, and beat times keep their distance", () => {
   assert.equal(F.settings("pixelate").colours, 48, "an old project with no settings gets the defaults");
   const s = F.settings("pixelate", { block: 999, colours: "x", strength: -5, evil: "movie=/etc/passwd" });
-  assert.deepEqual([s.block, s.colours, s.strength, s.evil], [32, 48, 0, undefined]);
+  assert.deepEqual([s.block, s.colours, s.strength, s.evil], [48, 48, 0, undefined]); // block now goes up to 48
   assert.equal(F.settings("vhs", { stamp: "';x" }).stamp, "off");
   for (const [look, list] of Object.entries(F.PRESETS)) for (const [name, p] of Object.entries(list)) assert.deepEqual({ ...F.settings(look, p), ...p }, F.settings(look, p), `${look} ${name} is within range`);
   const db = new Array(60).fill(-30); db[10] = -10; db[12] = -8; db[40] = -9;
@@ -107,5 +107,27 @@ test("every look renders with its settings at both extremes, keeping size, frame
       assert.match(info, /Audio:/, look);
     }
   }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("pixel art: old settings still work, presets stay in range, fixed palettes and every method render on a fixed pixel grid", { skip: !HAS }, async () => {
+  const s = F.settings("pixelate", { block: 12, colours: 48, dither: 30 });
+  assert.deepEqual([s.method, s.palette, s.outline, s.grid, s.scan, s.glow, s.edge], ["ordered", "adaptive", 0, 0, 0, 0, 0], "a saved project with only the old three settings keeps its look");
+  assert.equal(F.settings("pixelate", { method: "movie=x", palette: "../../etc" }).method, "ordered");
+  assert.equal(F.settings("pixelate", { palette: "../../etc" }).palette, "adaptive");
+  for (const n of ["8-bit", "16-bit", "HD Pixel Art", "Game Boy", "Arcade", "Cinematic Pixel"]) assert.ok(F.PRESETS.pixelate[n], n);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "px-"));
+  await run(["-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:d=1:r=24", "-f", "lavfi", "-i", "sine=f=440:d=1", "-shortest", "-c:v", "libx264", "-c:a", "aac", "a.mp4"], dir);
+  const clip = { file: "a.mp4", name: "a", duration: 1, w: 320, h: 240, fps: 24, audio: true };
+  const cases = [...Object.values(F.PRESETS.pixelate), ...["none", "floyd-steinberg", "sierra", "atkinson"].map((method) => ({ method, outline: 50, glow: 30 }))];
+  for (const settings of cases) {
+    const out = await R.render({ run, dir, clips: [clip], look: "pixelate", size: 240, settings });
+    assert.equal(out.fps, 24);
+    assert.match(await run(["-i", "short.mp4", "-f", "null", "-"], dir), /Audio:/);
+  }
+  // the grid is fixed: with no gaps, outlines or glow, a picture is its own re-measured copy (block 12 of 1080 = 3 px at 240 short side)
+  await R.render({ run, dir, clips: [clip], look: "pixelate", size: 240, settings: { block: 24, method: "none", palette: "Arcade 16" } }); // 24 * 240/1080 = 5 px
+  const psnr = await run(["-i", "short.mp4", "-filter_complex", "split[a][b];[b]scale=iw/5:ih/5:flags=area,scale=iw:ih:flags=neighbor[c];[a][c]psnr", "-f", "null", "-"], dir);
+  assert.ok(+(psnr.match(/average:([\d.]+)/) || [])[1] > 30, "pixels are whole 5 px squares: " + psnr.slice(-120));
   fs.rmSync(dir, { recursive: true, force: true });
 });

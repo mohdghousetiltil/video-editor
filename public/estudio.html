@@ -42,6 +42,8 @@
   .sc-n{display:grid;place-items:center;width:26px;height:26px;background:var(--panel);border:1px solid var(--line2);color:var(--text);font-weight:700;font-size:13px}.sc-type{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#ffd54a;border:1px solid rgba(255,213,74,.5);padding:2px 8px}.sc-dur{font-size:12px;color:var(--mute)}
   .sc-tools{margin-left:auto;display:flex;gap:4px}.ib{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line2);background:var(--panel);color:var(--text);cursor:pointer}.ib .ic{width:18px;height:18px}.ib .ic.up{transform:rotate(180deg)}.ib:hover:not(:disabled){border-color:#ffd54a}.ib.bad:hover:not(:disabled){border-color:var(--err);color:var(--err)}.ib:disabled{opacity:.3;cursor:default}.ib:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
   #editor .xp,#maker .xp{border:0;background:none;box-shadow:none;padding:0;margin:0}
+  .quick-fold{margin:10px 0 6px}.quick-fold>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:8px 12px;border:1px solid var(--line2,var(--line));font-size:13px;text-transform:uppercase;letter-spacing:.06em}.quick-fold>summary::-webkit-details-marker{display:none}.quick-fold>summary::after{content:'+';margin-left:auto;font-size:16px}.quick-fold[open]>summary::after{content:'\2212'}.quick-fold>summary small{text-transform:none;letter-spacing:0;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quick-fold>.quick{margin-top:10px}
+  .xp .popts{margin:12px 0 8px;border:1px solid var(--line);background:var(--panel2)}.xp .popts summary{cursor:pointer;padding:10px 12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}.xp .popts[open] summary{color:var(--acc)}.xp .popts .quick{margin:0;padding:0 12px 12px}
   .xp .actions.pair{display:flex;gap:8px}.xp .actions.pair .btn{flex:1 1 0;width:auto !important;min-width:0;justify-content:center;padding-left:8px !important;padding-right:8px !important;font-size:13px !important}
   .sc{grid-template-columns:minmax(0,1fr)}
   .sc-top{cursor:pointer;flex-wrap:nowrap;min-height:44px;gap:10px;min-width:0}.sc-mid{flex:1;min-width:0;display:grid;gap:2px}
@@ -69,12 +71,14 @@
     <h2>1 · The idea</h2>
     <div class="xp st-box" id="ideaBox">
       <div class="xp-idea st-idea"><label><small>Idea</small><textarea id="brief" rows="4" maxlength="24000" aria-label="Idea or notes" placeholder="A topic, a script, or notes with the numbers you want shown…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="An example idea (free, no request is made)"></button></div>
-      <div class="actions"><button class="btn primary" type="button" id="plan"><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Plan the film</button></div>
+      <div class="actions"><button class="btn primary" type="button" id="write" title="Turns your idea into a full script you can edit, then plan the film from it"><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Write</button></div>
+      <details class="quick-fold" id="optFold"><summary><span>Options</span><small id="optSum"></small></summary>
       <div class="quick">
         <label>Shape<select id="aspect"></select></label>
         <label>Look<select id="theme"></select></label>
         <label class="wide">About how long (seconds)<input type="number" id="secs" min="15" max="240" value="60"></label>
-      </div>
+      </div></details>
+      <div class="actions"><button class="btn primary" type="button" id="plan" hidden><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg> Plan the film</button></div>
       <p class="meta" id="planNote" hidden>One free Google Gemini request. Numbers that are not in your brief are flagged.</p>
       <p class="meta xp-start-h">Or start from</p>
       <label>A public GitHub repository<input type="text" id="repoUrl" maxlength="200" placeholder="https://github.com/owner/name"></label>
@@ -132,7 +136,7 @@
   if (window.dice) $('xpDice').innerHTML = window.dice.markup();
   $('xpDice').onclick = function () {
     var d = this; if (!window.dice) return; window.dice.start(d);
-    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; window.dice.stop(d); }, 650);
+    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; ready(); window.dice.stop(d); }, 650);
   };
   var info = null, M = null, timer = null, job = null, facts = [];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -217,6 +221,19 @@
       load(j.manifest); $('brief').value = j.brief;
       $('warn').innerHTML = '<div class="flag">Draft made from ' + esc(j.repo.owner + '/' + j.repo.name) + ' (' + j.repo.files.length + ' files read). The facts come from GitHub and the project files. Press "Plan the film for me" for a fuller story written by the Director.</div>' + (j.notes || []).map(function (n) { return '<div class="flag">' + esc(n) + '</div>'; }).join('');
     }).catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; });
+  };
+  // Write: the idea becomes a full script in the box (one request to the same writer the Story page uses; it is paid by the Story page's rules)
+  function optSum() { $('optSum').textContent = [$('aspect').value, $('theme').value, ($('secs').value || 60) + ' s'].join(' · '); }
+  $('optFold').addEventListener('change', optSum); $('optFold').addEventListener('input', optSum); setTimeout(optSum, 0); setTimeout(optSum, 400);
+  function ready() { $('plan').hidden = !(M || $('brief').value.trim().split(/\s+/).length >= 25); }
+  $('brief').addEventListener('input', ready);
+  $('write').onclick = function () {
+    var idea = $('brief').value.trim(), b = $('write'), old = b.innerHTML; if (!idea) { $('planErr').textContent = 'Enter an idea or pick a topic first.'; return; }
+    $('planErr').textContent = ''; b.disabled = true; b.textContent = 'Writing…';
+    fetch('/api/explainer/script', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea: idea, seconds: Number($('secs').value) || 60, research: true }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Writing failed'); return j; }); })
+      .then(function (j) { $('brief').value = j.script; $('stMsg').textContent = (j.notes || []).join(' '); ready(); })
+      .catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; b.innerHTML = old; });
   };
   $('plan').onclick = function () {
     $('planErr').textContent = ''; $('warn').innerHTML = ''; var b = $('plan'); b.disabled = true; $('planNote').textContent = 'Planning… this takes up to a minute.';

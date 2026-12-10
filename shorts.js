@@ -1161,7 +1161,7 @@ module.exports = function createShorts({ STORE, FFMPEG, API, getKey, run, send, 
       saveMeta(id, meta);
       Object.assign(job, { status: "done", pct: 100, step: "Done" });
       hist(id, { status: "completed", title, duration: r.seconds, cost: 0 });
-      for (const f of fs.readdirSync(dir)) if (/^(clip\d+\.|dl\d+$|music-.*\.m4a|an\.raw|thumb\d+\.jpg|pal\d+\.png|screen\d+\.png|stampfont\.|pv-|grade\d+\.cube)/.test(f)) fs.rm(path.join(dir, f), { recursive: true, force: true }, () => {});
+      for (const f of fs.readdirSync(dir)) if (/^(clip\d+\.|dl\d+$|music-.*\.m4a|an\.raw|thumb\d+\.jpg|pal\d+\.(png|ppm)|screen\d+\.png|stampfont\.|pv-|grade\d+\.cube)/.test(f)) fs.rm(path.join(dir, f), { recursive: true, force: true }, () => {});
     } catch (e) {
       Object.assign(job, { status: "failed", retryable: fs.existsSync(rsFile(id, "restyle-clips.json")), error: String(e.message || e).slice(0, 500) });
       saveMeta(id, { id, status: "failed", kind: "restyle", createdAt: job.createdAt, error: job.error, source: { title: "Restyle" }, retryable: fs.existsSync(rsFile(id, "restyle-clips.json")) });
