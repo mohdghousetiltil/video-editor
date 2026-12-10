@@ -367,7 +367,15 @@
     `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
-  const showChosen = (box) => { const strip = box.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.firstElementChild.offsetWidth + 8)); };
+  // the picker is rebuilt on every redraw: keep its scroll place (centre the chosen card only when the look changed), so it never jumps
+  let lookLeft = null, lookFor = null;
+  const showChosen = (box) => {
+    const strip = box.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (!strip) return;
+    const cur = on ? on.dataset.look : null;
+    if (lookLeft != null && lookFor === cur) strip.scrollLeft = lookLeft; else if (on) { strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.firstElementChild.offsetWidth + 8)); lookLeft = strip.scrollLeft; }
+    lookFor = cur;
+    strip.addEventListener('scroll', () => { lookLeft = strip.scrollLeft; }, { passive: true });
+  };
   // another look is another page: swap to it inside the shell (already loaded, no reload, no blank screen); a plain page load only when there is no shell
   function goTo(url) { try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.go && sh.go(url)) return; } catch (e) { /* no shell */ } location.href = url; }
   // a small bounce once per visit: the row slides a little to the left and springs back, showing there are more looks to the right
