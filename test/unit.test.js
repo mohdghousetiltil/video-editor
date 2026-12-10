@@ -251,8 +251,8 @@ test("studio (page helper): total cost line with Auto, and money formatting", ()
   assert.equal(S.money(0.15000000596046448), "$0.15");
   assert.equal(S.money(0.003, 3), "$0.003");
   assert.equal(S.money(0.0001, 3), "<$0.001");
-  units = "cr"; // credits when switched: 1 credit = $1
-  assert.equal(S.money(0.4), "0.4 cr"); assert.equal(S.money(0.05), "0.05 cr"); assert.equal(S.money(0.0004), "<0.001 cr"); assert.equal(S.money(10), "10 cr"); assert.equal(S.money(1.5), "1.5 cr"); assert.equal(S.money(0.123), "0.123 cr"); assert.equal(S.money(0.035), "0.035 cr"); assert.equal(S.money(1234), "1,234 cr"); assert.equal(S.money(null), "—");
+  units = "cr"; // credits when switched: $1 = 100 credits
+  assert.equal(S.money(0.4), "40 cr"); assert.equal(S.money(0.05), "5 cr"); assert.equal(S.money(0.0004), "0.04 cr"); assert.equal(S.money(0.00004), "<0.01 cr"); assert.equal(S.money(10), "1,000 cr"); assert.equal(S.money(1.5), "150 cr"); assert.equal(S.money(0.123), "12.3 cr");
   assert.ok(S.validJobId("gen-vid-abc123def") && !S.validJobId("x") && !S.validJobId("a b c d e f g h"));
 });
 

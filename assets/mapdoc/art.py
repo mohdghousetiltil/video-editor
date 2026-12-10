@@ -151,3 +151,83 @@ LIBRARY = {
     "castle": (tower, 380, 350), "throne": (throne, 360, 370), "sword": (sword, 360, 390), "coins": (coins, 360, 390),
     "temple": (temple, 380, 360), "mountain": (mountain, 380, 340), "book": (book, 370, 340),
 }
+
+
+# ---------- more characters: head and shoulders with a face, drawn from a few parts so each one reads at a glance ----------
+def figure(robe, hat=None, hair=None, beard=False, long_hair=False, trim=None, brow=30, smile=True):
+    """robe/hair/trim are grey values; hat is one of crown, tiara, turban, cap, hood, helmet, plume, scholar"""
+    def draw(d, S):
+        # shoulders and robe with a collar
+        poly(d, S, [(40, 390), (62, 250), (110, 205), (230, 205), (278, 250), (300, 390)], robe)
+        if trim is not None:
+            poly(d, S, [(135, 205), (205, 205), (170, 300)], trim)
+            d.line([(110 * S, 208 * S), (170 * S, 300 * S), (230 * S, 208 * S)], fill=g(20), width=4 * S)
+        poly(d, S, [(150, 170), (190, 170), (194, 214), (170, 236), (146, 214)], 200)  # neck
+        if long_hair and hair is not None:
+            d.chord([88 * S, 30 * S, 252 * S, 290 * S], 160, 380, fill=g(hair), outline=g(20), width=3 * S)
+        ell(d, S, (118, 52, 222, 188), 222)  # head
+        ell(d, S, (110, 108, 124, 134), 205, 2)
+        ell(d, S, (216, 108, 230, 134), 205, 2)  # ears
+        if hair is not None and hat not in ("turban", "helmet", "hood"):
+            d.chord([114 * S, 40 * S, 226 * S, 150 * S], 180, 360, fill=g(hair), outline=g(20), width=3 * S)
+        for x in (147, 193):
+            d.line([((x - 12) * S, (101 - (4 if x < 170 else 4)) * S), ((x + 12) * S, (98 if x < 170 else 98) * S)], fill=g(brow), width=4 * S)
+            ell(d, S, (x - 8, 106, x + 8, 120), 245, 2)
+            ell(d, S, (x - 4, 109, x + 4, 118), 15, 1)
+        d.line([(170 * S, 118 * S), (164 * S, 144 * S), (174 * S, 146 * S)], fill=g(150), width=3 * S)  # nose
+        if beard:
+            d.chord([120 * S, 110 * S, 220 * S, 230 * S], 5, 175, fill=g(hair if hair is not None else 90), outline=g(20), width=3 * S)
+            d.arc([150 * S, 150 * S, 190 * S, 168 * S], 20, 160, fill=g(235), width=4 * S)
+        else:
+            d.arc([148 * S, 148 * S, 192 * S, 176 * S] if smile else [148 * S, 160 * S, 192 * S, 182 * S], 20 if smile else 200, 160 if smile else 340, fill=g(40), width=4 * S)
+        # headgear
+        if hat == "crown":
+            poly(d, S, [(120, 62), (112, 4), (146, 34), (170, -6), (194, 34), (228, 4), (220, 62)], 150)
+            for x in (112, 170, 228):
+                ell(d, S, (x - 9, -2 if x == 170 else 2, x + 9, 16 if x == 170 else 20), 235, 2)
+        elif hat == "tiara":
+            poly(d, S, [(126, 58), (136, 28), (153, 48), (170, 18), (187, 48), (204, 28), (214, 58)], 200)
+            ell(d, S, (162, 22, 178, 38), 245, 2)
+        elif hat == "turban":
+            d.chord([104 * S, 10 * S, 236 * S, 140 * S], 180, 360, fill=g(235), outline=g(20), width=3 * S)
+            for k in range(4):
+                d.arc([(112 + k * 6) * S, (22 + k * 8) * S, (228 - k * 6) * S, (150 - k * 5) * S], 200, 340, fill=g(120), width=3 * S)
+            poly(d, S, [(158, 14), (170, -10), (182, 14)], 120)
+            ell(d, S, (162, 22, 178, 40), 90, 2)
+        elif hat == "cap":
+            d.chord([112 * S, 24 * S, 228 * S, 130 * S], 180, 360, fill=g(70), outline=g(20), width=3 * S)
+            poly(d, S, [(108, 80), (232, 80), (240, 94), (100, 94)], 50)
+        elif hat == "hood":
+            d.chord([98 * S, 14 * S, 242 * S, 170 * S], 180, 360, fill=g(robe - 20), outline=g(20), width=3 * S)
+            d.pieslice([128 * S, 66 * S, 212 * S, 200 * S], 180, 360, fill=g(222))
+            ell(d, S, (128, 60, 212, 178), 222)
+            for x in (147, 193):
+                ell(d, S, (x - 8, 106, x + 8, 120), 245, 2)
+                ell(d, S, (x - 4, 109, x + 4, 118), 15, 1)
+        elif hat in ("helmet", "plume"):
+            d.chord([106 * S, 14 * S, 234 * S, 140 * S], 180, 360, fill=g(110), outline=g(20), width=3 * S)
+            poly(d, S, [(160, 14), (180, 14), (176, 140), (164, 140)], 150)
+            poly(d, S, [(106, 84), (234, 84), (234, 98), (106, 98)], 70)
+            if hat == "plume":
+                poly(d, S, [(166, 14), (150, -10), (190, -34), (205, 0), (176, 14)], 205)
+        elif hat == "scholar":
+            poly(d, S, [(80, 58), (170, 22), (260, 58), (170, 80)], 60)
+            poly(d, S, [(130, 74), (210, 74), (210, 96), (130, 96)], 80)
+            d.line([(240 * S, 60 * S), (252 * S, 110 * S)], fill=g(30), width=3 * S)
+        # spectacles for the scholar
+        if hat == "scholar":
+            for x in (147, 193):
+                ell(d, S, (x - 13, 102, x + 13, 126), 255, 3)
+    return draw
+
+
+LIBRARY.update({
+    "queen": (figure(120, "tiara", hair=55, long_hair=True, trim=215), 340, 390),
+    "emperor": (figure(85, "turban", beard=True, hair=60, trim=225), 340, 390),
+    "merchant": (figure(165, "cap", hair=90, beard=True), 340, 390),
+    "sailor": (figure(210, "cap", hair=120, trim=60), 340, 390),
+    "monk": (figure(135, "hood", beard=False, smile=False), 340, 390),
+    "general": (figure(95, "plume", beard=True, hair=50, trim=190), 340, 390),
+    "scholar": (figure(110, "scholar", hair=170, beard=True), 340, 390),
+    "narrator": (figure(60, None, hair=45, trim=235), 340, 390),
+})

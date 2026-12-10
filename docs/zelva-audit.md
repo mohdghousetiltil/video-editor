@@ -76,3 +76,46 @@ Not done: the plan is not saved with the story; "use camera reference" is a sett
 **Timing is the honest limit:** no word-level timestamps exist in VD0 (Whisper is not installed and the voice provider returns none). Captions take word times from a cue when one carries them (measured), otherwise the words of each line are spread over the time that line is heard, by word length with pauses at punctuation, and the film's warnings say the captions are "estimated". To get exact timing, a speech-alignment tool has to be installed (decision pending); the caption code already accepts its output.
 
 **Not done:** captions follow narration and dialogue lines, not face positions (an avoid-band can be given but nothing detects faces); no whoosh sound is added to a whip; the AI planner may also choose a whip on its own; no sample film was rendered end to end (tests use short generated clips).
+
+## 8. Phase 5 result (2026-12-10)
+
+**Characters and places (built, free):** `lib/cast-refs.js`, `routes/castrefs.js`, a "Characters and places" panel on the Story page and a per-shot "Characters and place in this shot" tick list. You upload pictures yourself (character sheet, front, three-quarter, side, full body, expressions, clothing; place wide, medium, detail, angle), look at them, and press Approve. A changed picture un-approves. Only approved ones travel with a shot, each under its own role (`character_sheet`, `character_identity`, `environment`); unapproved ones are listed as held with the reason in the shot's response and note, never dropped silently. Every request that carries references now goes through the reference gate (images are held back from a model that lists no image input). Tested: add/duplicate/validate, approval and re-approval, role choice, removal, gate, server wiring.
+
+**Not built (honest limits):** VD0 does not *generate* character sheets or painted location images: that costs image credits and was not approved, so the library takes uploaded pictures (made in any image tool). No identity manifest of locked traits beyond the saved description and notes, and no automatic face/wardrobe match check between shots. Whether a given video model keeps a face from a reference picture is unmeasured (no paid test run).
+
+## 9. Phase 6 result (2026-12-10)
+
+**Rulebook (built, free):** `lib/rulebook.js`, `POST /api/camera/rulebook`, a "Check the rulebook" button in the Director panel (it also runs after Apply), and a stitch-time pass in `routes/story.js` that adds what it finds to the film's QC report. Rules: the same move three shots running, two still shots in a row or one long still with nobody speaking, push-ins past the limit, fast moves under speech, whips into a continued scene or a speaking shot, two whips back to back, too many whips, unapproved or missing characters/places, a saved character named in a shot but not ticked, captions with estimated timing, and a start frame plus references that has not been measured on the model. Each finding has a shot, the problem and a fix.
+
+**It is advice, never a verdict:** in the film's QC report the rulebook items are `info` only, so they cannot lower the score or fail a film. The numbers come from one author's study of 14 videos.
+
+**Already present from the camera engine (not duplicated):** per-clip camera adherence (planned move versus measured motion), static and frozen clips, black frames, repeated frames, jumps between clips, silence and clipping.
+
+**Not built:** no pixel-level check of Zelva traits that need a model to see (a face that drifts between shots, wardrobe change, a place that stops matching). Those need the optional AI judge, which is paid and off by default; the rulebook does not call it.
+
+## 10. Phase 7 result (2026-12-10)
+
+**Preview first (built, optional, off by default):** a "Preview first, then make the final" box on the Story page. Turned on, the whole film is made once at the smallest size each model lists (480p where the model has it), shown with both costs (checked in the browser with HappyWan: about $0.50 for the preview against $1.00 for a 720p final on two 5 s shots). The final is a separate click, "Approve the preview and make the final", which goes through the normal cost check, keeps the preview takes, and makes every shot again at the chosen size.
+
+**Honest limits:** a final is a new generation, not an enlargement, so a shot can change between preview and final (the page says so). Models with no 480p (for example Veo 3.1 Lite, whose lowest size is 720p) preview at their lowest size and the box says how many shots that affects. Approval is for the whole film, not per shot: fix a shot in preview with the existing remake, then approve. The preview setting is not saved with the project. A paid end-to-end run was not made: costs and sizes were checked by arithmetic and in the page, and four source tests cover the size and cost rules.
+
+**Pre-existing quirk noticed, not changed:** for HeyGen with sound the price table has no 720p entry, so its price ignores the resolution (affects both preview and final totals equally).
+
+## 11. Phase 8 result and final status (2026-12-10)
+
+**Intelligence:** shots now record the references they were sent (roles, held-back pictures with reasons, characters, place, gate verdict). A new "Characters and places" panel on the Intelligence page (`castStats`) compares shots with and without approved pictures by remake rate and your ratings, counts held-back shots separately, and says "too few" instead of guessing. The camera panel and film QC (rulebook items as info) were added in earlier phases.
+
+**Status by item (what is real):**
+| Item | State |
+|---|---|
+| Reference roles and the combined-reference gate | Built, tested; the start frame + video-reference combination is **unmeasured** on any real model (needs an approved paid test) |
+| Zelva Director (camera plan, Apply, rulebook) | Built, tested, free; the numbers are one author's study, not laws |
+| Whips | Built, tested on real clips; no whoosh sound; not tried in a full film |
+| Yellow word-by-word captions | Built, tested on real clips; word times **estimated** (no Whisper); no face avoidance |
+| Characters and places library with approval | Built, tested, checked in the browser; you upload the pictures (nothing is generated); identity quality on a real model **unmeasured** |
+| Rulebook / QC | Built, tested; advice only |
+| Preview first (480p) | Built, checked in the browser, source tested; models without 480p preview at their lowest size; no paid run |
+| Generated character sheets and painted locations | **Not built** (would cost image credits; not approved) |
+| History page showing preview versus final | **Not built** |
+
+**Nothing was committed, pushed or deployed, and no paid provider call was made.** Files from other sessions (UGC, Explainer) are still modified in the working tree and are not mine.

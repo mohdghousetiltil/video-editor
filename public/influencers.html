@@ -748,7 +748,7 @@ function render(){
             :`<button class="btn primary" data-a="${p.id}">${ic('clapper')} Animate</button>`}
           <button class="btn more" data-m="${p.id}" aria-label="More for ${esc(p.name)}" aria-haspopup="menu" aria-expanded="false">${ic('dots')}</button>
           <div class="menu" role="menu" id="menu-${p.id}" hidden>
-            <a role="menuitem" href="/ugc?inf=${p.id}">${ic('box')} Use in UGC</a>
+            <a role="menuitem" href="/ugc-studio?inf=${p.id}">${ic('box')} Use in UGC</a>
             ${p.image&&!nViews(p)&&!p.video?`<button role="menuitem" data-a="${p.id}">${ic('clapper')} Animate<span class="sub">no poses yet</span></button>`:''}
             ${p.video?`<button role="menuitem" data-a="${p.id}">${ic('clapper')} Animate again<span class="sub">replaces Meet</span></button>`:''}
             ${p.image?`<button role="menuitem" data-v="${p.id}" ${busy[p.id]?'disabled':''}>${ic('person')} ${nViews(p)===VIEWS.length?'Redo':'Make'} body profiles<span class="sub">${nViews(p)}/6</span></button>

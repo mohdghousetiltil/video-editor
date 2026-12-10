@@ -551,6 +551,8 @@ const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrate
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
 const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "camera-refs"), FFMPEG });
+const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast-refs"), FFMPEG });
+const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
 const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
@@ -687,6 +689,7 @@ async function handleRequest(req, res) {
     }
     if (await intelRoutes(req, res, url)) return;
     if (await cameraRoutes(req, res, url)) return;
+    if (await castRoutes(req, res, url)) return;
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
     if (await studioRoutes(req, res, url)) return;
@@ -789,6 +792,7 @@ async function handleRequest(req, res) {
       const body = { model, prompt: (directed || b.prompt.trim()) + moving + learnt + (MODELS[model]?.bare ? "" : camPick ? frameRule.replace(cameraRule(cameraMode(b), strictCamera), "") : frameRule) + extra + (hingSpeech ? hing.SPEECH_RULE : "") };
       // a Story with narration off: the scene's narration line is spoken by the clip itself, as a Hinglish voiceover
       if (mustTalk && hingSpeech && typeof b.speech_line === "string" && b.speech_line.trim()) body.prompt += ` A narrator's voiceover, in Hinglish, says: "${hing.scrub(b.speech_line.trim().slice(0, 400))}"`;
+      if (Array.isArray(b.input_references) && b.input_references.length) body.input_references = b.input_references.slice(0, 4);
       if (camPick) {
         // an optional camera-reference clip (lib/camera-refs.js): used only for a model proven to follow it, with a public address to fetch it from,
         // and never together with a start frame (the video route drops reference clips then). Otherwise the written direction is used and the reason is kept.
@@ -802,12 +806,18 @@ async function handleRequest(req, res) {
         if (can) { const item = { type: "video_url", video_url: { url: PUBLIC_URL + "/api/camera/refs/" + ref.id + ".mp4" } }; Object.defineProperty(item, "_ref", { value: { id: ref.id, role: "camera_motion" } }); body.input_references = [...(body.input_references || []), item]; }
         camRefNotes = ref && !can ? [...built.notes, cameraLib.referenceUsable(caps).why, ...(!PUBLIC_URL ? ["the server has no public address for the clip (PUBLIC_URL)"] : [])].filter(Boolean) : built.notes;
       }
+      // the shot's characters and place (lib/cast-refs.js): approved ones only, each under its own role; the rest are reported, never dropped silently
+      let castHeld = [], castUsed = [];
+      if (Array.isArray(b.cast_refs) && b.cast_refs.length && !MODELS[model]?.bare) {
+        const r = castStore.forShot(b.cast_refs.filter((x) => typeof x === "string"));
+        castHeld = r.held; castUsed = r.used;
+        for (const x of r.refs) { const item = { type: "image_url", image_url: { url: fileDataUrl(x.file) } }; Object.defineProperty(item, "_ref", { value: { id: x.id, role: x.role } }); body.input_references = [...(body.input_references || []), item]; }
+      }
       if (b.duration) body.duration = Number(b.duration);
       if (b.resolution) body.resolution = b.resolution;
       if (b.aspect_ratio) body.aspect_ratio = b.aspect_ratio;
       if ((MODELS[model]?.audio || ownVoice) && typeof b.generate_audio === "boolean") body.generate_audio = b.generate_audio;
       if (Number.isInteger(b.seed) && live.seed !== false) body.seed = b.seed;
-      if (Array.isArray(b.input_references) && b.input_references.length) body.input_references = b.input_references.slice(0, 4);
       // Story mode chaining: start this clip from the last frame of a previous clip
       let note;
       if (b.frame_from_job && /^[\w-]+$/.test(b.frame_from_job)) {
@@ -868,15 +878,17 @@ async function handleRequest(req, res) {
       // a start frame together with references: what may travel is decided by lib/references.js, and whatever is held back is reported, never dropped silently.
       // (Before, three deletes above removed every reference whenever a start frame was set: an old assumption, not a provider rule. See docs/zelva-audit.md.)
       let refReport = null;
-      if ((body.frame_images || []).some((f) => f.frame_type === "first_frame") && (body.input_references || []).length) {
+      if ((body.input_references || []).length) {
+        const first = (body.frame_images || []).some((f) => f.frame_type === "first_frame");
         const legacy = body.input_references.map((it, i) => ({ id: it._ref?.id || "ref" + (i + 1), role: it._ref?.role || "unlabelled", type: it.type === "video_url" ? "video" : "image", item: it }));
-        const g = refsLib.gate({ model: live || { id: model }, observed: capability.read(DATA), frames: [{ role: "starting_frame", id: "start" }], inputs: legacy, allowCombined: b.allow_combined_refs === true });
+        const g = refsLib.gate({ model: live || { id: model }, observed: capability.read(DATA), frames: first ? [{ role: "starting_frame", id: "start" }] : [], inputs: legacy, allowCombined: b.allow_combined_refs === true });
         body.input_references = g.send.map((r) => r.item); if (!body.input_references.length) delete body.input_references;
         const tagged = g.send.filter((r) => r.role !== "unlabelled");
         if (tagged.length) body.prompt += " " + refsLib.instructions(tagged);
-        refReport = { combined: g.combined.state, sent: g.send.map((r) => ({ id: r.id, role: r.role })), dropped: g.dropped, unverifiedTest: g.tried };
+        refReport = { combined: first ? g.combined.state : "n/a", sent: g.send.map((r) => ({ id: r.id, role: r.role })), dropped: g.dropped, held: castHeld, characters: castUsed.filter((x) => x[0] === "c"), location: castUsed.find((x) => x[0] === "l") || null, unverifiedTest: g.tried };
         if (g.notes.length) { note = [note, ...g.notes].filter(Boolean).join(" "); camRefNotes = [...camRefNotes, ...g.notes]; }
-      } else if (camPick && (body.input_references || []).some((it) => it._ref?.role === "camera_motion")) body.prompt += " " + refsLib.instructions([{ role: "camera_motion" }]);
+      }
+      if (castHeld.length) { refReport = refReport || { combined: "n/a", sent: [], dropped: [], characters: [], location: null }; refReport.held = castHeld; note = [note, ...castHeld.map((h) => h.reason)].filter(Boolean).join(" "); }
       // every picture handed to the video model is JPEG or PNG
       for (const list of [body.frame_images, body.input_references]) for (const it of list || []) {
         const u = it && it.image_url && it.image_url.url;

@@ -30,6 +30,23 @@
   .prog{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:10px 0}
   .prog i{display:block;height:100%;background:var(--acc);width:2%}
   video.out{width:100%;max-width:720px;display:block;background:#000;margin:8px auto}
+  .st-idea textarea{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:110px;border-radius:0}
+  .wide{grid-column:1/-1}
+  .xp-start-h{margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#ffd54a}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.chip{padding:3px 10px;border:1px solid var(--line2);background:var(--panel);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+  .sc{padding:10px 12px;display:grid;gap:8px}.sc label{margin:0}.sc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .sc-n{display:grid;place-items:center;width:26px;height:26px;background:var(--panel);border:1px solid var(--line2);color:var(--text);font-weight:700;font-size:13px}.sc-type{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#ffd54a;border:1px solid rgba(255,213,74,.5);padding:2px 8px}.sc-dur{font-size:12px;color:var(--mute)}
+  .sc-tools{margin-left:auto;display:flex;gap:4px}.ib{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line2);background:var(--panel);color:var(--text);cursor:pointer}.ib .ic{width:18px;height:18px}.ib .ic.up{transform:rotate(180deg)}.ib:hover:not(:disabled){border-color:#ffd54a}.ib.bad:hover:not(:disabled){border-color:var(--err);color:var(--err)}.ib:disabled{opacity:.3;cursor:default}.ib:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
+  #editor .xp,#maker .xp{border:0;background:none;box-shadow:none;padding:0;margin:0}
+  .xp .actions.pair{display:flex;gap:8px}.xp .actions.pair .btn{flex:1 1 0;width:auto !important;min-width:0;justify-content:center;padding-left:8px !important;padding-right:8px !important;font-size:13px !important}
+  .sc{grid-template-columns:minmax(0,1fr)}
+  .sc-top{cursor:pointer;flex-wrap:nowrap;min-height:44px;gap:10px;min-width:0}.sc-mid{flex:1;min-width:0;display:grid;gap:2px}
+  .sc-type{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);border:0;padding:0}
+  .sc-name{font-size:14px;line-height:1.3;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .sc-chev{width:16px;height:16px;flex:none;transition:transform .2s;color:var(--mute)}.sc.open .sc-chev{transform:rotate(90deg)}.sc.open{border-color:var(--line2)}
+  .sc-tools{flex:none}@media(max-width:520px){.ib span{display:none}.ib{padding:0 10px}}
+  .sc-body{display:none;gap:8px;margin-top:2px}.sc.open .sc-body{display:grid}
+  .sc details label{margin-top:8px}
   .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
   .shots img{width:100%;display:block;border:1px solid var(--line)}
   summary{cursor:pointer;font-size:13px;color:var(--acc2);padding:6px 0}
@@ -38,6 +55,7 @@
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
+<script src="/looks.js"></script>
 </head>
 <body data-title="Explainer Studio" data-sub="Charts, maps, timelines and system diagrams drawn in code. No video model, no picture model.">
 <div class="wrap">
@@ -45,45 +63,73 @@
 
   <div class="panel">
     <h2>1 · The idea</h2>
-    <label>Brief (a topic, a script, an article or notes with the numbers you want shown)<textarea id="brief" rows="5" maxlength="24000" placeholder="e.g. A parcel goes from Chennai to Delhi via Hyderabad and Nagpur. Show how far each leg is."></textarea></label>
-    <div class="grid">
-      <label>Shape<select id="aspect"></select></label>
-      <label>Look<select id="theme"></select></label>
-      <label>About how long (seconds)<input type="number" id="secs" min="15" max="240" value="60"></label>
+    <div class="xp st-box" id="ideaBox">
+      <div class="xp-idea st-idea"><label><small>Idea</small><textarea id="brief" rows="4" maxlength="24000" aria-label="Idea or notes" placeholder="A topic, a script, or notes with the numbers you want shown…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="An example idea (free, no request is made)"></button></div>
+      <div class="actions"><button class="btn primary" type="button" id="plan"><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Plan the film</button></div>
+      <div class="quick">
+        <label>Shape<select id="aspect"></select></label>
+        <label>Look<select id="theme"></select></label>
+        <label class="wide">About how long (seconds)<input type="number" id="secs" min="15" max="240" value="60"></label>
+      </div>
+      <p class="meta" id="planNote" hidden>One free Google Gemini request. Numbers that are not in your brief are flagged.</p>
+      <p class="meta xp-start-h">Or start from</p>
+      <label>A public GitHub repository<input type="text" id="repoUrl" maxlength="200" placeholder="https://github.com/owner/name"></label>
+      <div class="actions pair"><button class="btn" type="button" id="repoGo">From repo</button><button class="btn" type="button" id="sample">Example</button></div>
+      <p class="meta">A repository is read as text only: the README and a few project files. Nothing is downloaded, run or installed. Free.</p>
+      <div class="err" id="planErr" role="alert"></div>
+      <div id="warn"></div>
     </div>
-    <div class="row"><button class="btn primary" type="button" id="plan">Plan the film for me</button><button class="btn" type="button" id="sample">Start from the example</button><span class="meta" id="planNote">One free Google Gemini request. Numbers that are not in your brief are flagged.</span></div>
-    <div class="err" id="planErr" role="alert"></div>
-    <div id="warn"></div>
   </div>
 
   <div class="panel" id="editor" hidden>
     <h2>2 · The scenes</h2>
-    <div class="grid">
+    <div class="xp">
+    <div class="quick">
       <label>Film title<input type="text" id="title" maxlength="90"></label>
     </div>
-    <p class="meta" id="total"></p>
+    <div class="chips" id="total"></div>
     <div id="scenes"></div>
     <div class="row"><label style="flex-direction:row;align-items:center;gap:8px"><select id="addType"></select></label><button class="btn small" type="button" id="add">Add a scene</button></div>
     <div class="err" id="err" role="alert"></div>
+    </div>
   </div>
 
   <div class="panel" id="maker" hidden>
     <h2>3 · The film</h2>
-    <div class="grid">
+    <div class="xp">
+    <div class="quick">
       <label>Voice<select id="voice"><option value="">No voice (silent)</option></select></label>
       <label>Music under the voice<select id="music"><option value="">None</option></select></label>
-      <label>Captions<select id="caps"><option value="burn">Burned into the video</option><option value="srt">Separate SRT file</option><option value="none">None</option></select></label>
+      <label class="wide">Captions<select id="caps"><option value="burn">Burned into the video</option><option value="srt">Separate SRT file</option><option value="none">None</option></select></label>
     </div>
     <p class="meta" id="price"></p>
     <div class="row"><button class="btn primary" type="button" id="make">Make the film (free)</button><button class="btn" type="button" id="cancel" hidden>Cancel</button></div>
     <p class="meta">1080p, 30 frames a second. Scenes you have not changed come from the cache, so a small edit renders quickly. The voice is the only paid part, and it is bought only after you press the button with the price showing. Music is made on the server and costs nothing.</p>
     <div class="err" id="mkErr" role="alert"></div>
     <div id="out"></div>
+    </div>
   </div>
 </div>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  if (window.VD0Looks) { VD0Looks.styles(); VD0Looks.mount($('ideaBox'), 'estudio'); }
+  // the dice hands out example ideas from a list kept here: free, no request is made
+  var IDEAS = [
+    'A parcel travels Mumbai to Delhi to Chennai. Mumbai to Delhi is about 1,150 km and Delhi to Chennai about 1,760 km. Show the route.',
+    'How one request is served: a mobile app calls an API gateway, then web servers. Reads come from a Redis cache, writes go through a queue to a Postgres database.',
+    'Where YouTube creators earn per 1,000 views: personal finance 12.4 dollars, software 8.2, education 6.1, gaming 3.9, vlogs 2.6, music 1.4.',
+    'A startup in five steps: January 2024 the idea, March first prototype, July private beta with 600 bug reports, November public launch, February 2025 first 1,000 customers.',
+    'Where a 12 lakh salary goes in a year: 4 lakh in tax, 3.6 lakh in EMI, 2.4 lakh in rent and only 2 lakh is left.',
+    'Views by weekday for a small channel: Mon 42K, Tue 51K, Wed 47K, Thu 58K, Fri 66K, Sat 94K, Sun 81K. Saturday wins.',
+    'A phone is designed in California, its chip is made in Taiwan, it is assembled in Shenzhen and sold in Mumbai. Show the journey.',
+    'A channel grew from 1K subscribers to 100K in 18 months: 5K in month 3, 12K in month 6, 30K in month 12 and 100K in month 18.'
+  ], ideaAt = Math.floor(Math.random() * IDEAS.length);
+  if (window.dice) $('xpDice').innerHTML = window.dice.markup();
+  $('xpDice').onclick = function () {
+    var d = this; if (!window.dice) return; window.dice.start(d);
+    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; window.dice.stop(d); }, 650);
+  };
   var info = null, M = null, timer = null, job = null, facts = [];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function api(path, body) {
@@ -106,15 +152,18 @@
     $('editor').hidden = $('maker').hidden = !M;
     if (!M) return;
     $('title').value = M.title || '';
-    $('total').textContent = M.scenes.length + ' scenes, ' + Math.round(seconds()) + ' s, ' + M.aspect + ', ' + M.theme + '.';
+    $('total').innerHTML = [M.scenes.length + ' scenes', Math.round(seconds()) + ' s', M.aspect, M.theme].map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('');
     $('make').disabled = !info.available;
+    var ic = function (n, cls) { return '<svg class="ic ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + n + '"></use></svg>'; };
     $('scenes').innerHTML = M.scenes.map(function (s, i) {
-      return '<div class="card" data-i="' + i + '"><header><b>' + (i + 1) + ' · ' + esc(s.type) + ' · ' + s.dur.toFixed(1) + ' s</b><span class="row" style="margin:0">' +
-        '<button class="btn small" data-a="up"' + (i ? '' : ' disabled') + '>↑</button><button class="btn small" data-a="down"' + (i < M.scenes.length - 1 ? '' : ' disabled') + '>↓</button>' +
-        '<button class="btn small" data-a="dup">Copy</button><button class="btn small" data-a="del"' + (M.scenes.length > 1 ? '' : ' disabled') + '>Delete</button><button class="btn small" data-a="look"' + (info.available ? '' : ' disabled') + '>Look</button></span></header>' +
-        '<label>What the narrator says<textarea data-f="narration" rows="2" maxlength="600">' + esc(s.narration) + '</textarea></label>' +
-        '<details><summary>Scene data (' + esc(s.type) + ')</summary><textarea class="json" data-f="data" spellcheck="false">' + esc(JSON.stringify(s.data, null, 1)) + '</textarea>' +
-        '<label style="margin-top:8px">Seconds<input type="number" data-f="dur" min="2" max="40" step="0.5" value="' + s.dur + '"></label></details><div class="msg"></div><div class="shots"></div></div>';
+      var last = i === M.scenes.length - 1;
+      return '<div class="card sc" data-i="' + i + '"><div class="sc-top" data-toggle role="button" tabindex="0" aria-expanded="false">' + ic('chevron', 'sc-chev') + '<span class="sc-n">' + (i + 1) + '</span>' +
+        '<span class="sc-mid"><span class="sc-type">' + esc(s.type) + ' · ' + s.dur.toFixed(1) + ' s</span><span class="sc-name">' + esc(s.data.title || 'Untitled scene') + '</span></span>' +
+        '<span class="sc-tools"><button type="button" class="ib bad" data-a="del" title="Delete this scene" aria-label="Delete scene ' + (i + 1) + '"' + (M.scenes.length > 1 ? '' : ' disabled') + '>' + ic('trash') + '<span>Delete</span></button></span></div>' +
+        '<div class="sc-body"><label>Title<input type="text" data-f="title" maxlength="90" value="' + esc(s.data.title) + '"></label>' +
+        '<label>What the narrator says<textarea data-f="narration" rows="2" maxlength="600" placeholder="Optional. Write it to add a voice and captions.">' + esc(s.narration) + '</textarea></label>' +
+        '<details><summary>More: seconds and scene data</summary><label>Seconds<input type="number" data-f="dur" min="2" max="40" step="0.5" value="' + s.dur + '"></label>' +
+        '<label>Scene data (' + esc(s.type) + '), JSON<textarea class="json" data-f="data" spellcheck="false">' + esc(JSON.stringify(s.data, null, 1)) + '</textarea></label></details><div class="msg"></div><div class="shots"></div></div></div>';
     }).join('');
   }
   function apply(op, card) {
@@ -124,7 +173,10 @@
       M = j.manifest; draw(); return true;
     }).catch(function (e) { err(e.message); return false; });
   }
+  function toggle(row) { var card = row.closest('.card'), s = M.scenes[+card.dataset.i], on = !card.classList.contains('open'); card.classList.toggle('open', on); row.setAttribute('aria-expanded', on); }
+  $('scenes').onkeydown = function (ev) { var r = ev.target.closest('[data-toggle]'); if (r && r === ev.target && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); toggle(r); } };
   $('scenes').onclick = function (ev) {
+    var row = ev.target.closest('[data-toggle]'); if (row && !ev.target.closest('button')) { toggle(row); return; }
     var b = ev.target.closest('button[data-a]'); if (!b) return;
     var card = b.closest('.card'), i = +card.dataset.i, s = M.scenes[i], a = b.dataset.a;
     if (a === 'up') apply({ op: 'moveScene', id: s.id, to: i - 1 });
@@ -145,6 +197,7 @@
     var card = ev.target.closest('.card'), s = M.scenes[+card.dataset.i], op = { op: 'setScene', id: s.id };
     card.classList.remove('bad');
     if (f === 'data') { try { op.data = JSON.parse(ev.target.value); } catch (e) { card.classList.add('bad'); card.querySelector('.msg').innerHTML = '<div class="flag fail">That is not valid JSON: ' + esc(e.message) + '</div>'; return; } op.replace = true; }
+    else if (f === 'title') op.data = { title: ev.target.value };
     else op[f] = f === 'dur' ? Number(ev.target.value) : ev.target.value;
     if (op.replace) { apply({ op: 'replaceScene', id: s.id, scene: { type: s.type, dur: s.dur, narration: s.narration, data: op.data } }, card); } else apply(op, card);
   };
@@ -153,6 +206,14 @@
   function load(m) { M = m; if (!arguments[1]) facts = []; $('aspect').value = m.aspect; $('theme').value = m.theme; draw(); }
   $('aspect').onchange = $('theme').onchange = function () { if (M) apply({ op: 'setFilm', aspect: $('aspect').value, theme: $('theme').value }); };
   $('sample').onclick = function () { api('/sample?aspect=' + $('aspect').value + '&theme=' + $('theme').value).then(function (j) { $('warn').innerHTML = ''; load(j.manifest); }).catch(function (e) { $('planErr').textContent = e.message; }); };
+  $('repoGo').onclick = function () {
+    $('planErr').textContent = ''; $('warn').innerHTML = ''; var b = $('repoGo'); b.disabled = true;
+    api('/repo', { url: $('repoUrl').value, aspect: $('aspect').value, theme: $('theme').value }).then(function (j) {
+      if (!j.manifest || !j.ok) { $('planErr').textContent = (j.errors || [j.error]).slice(0, 2).join(' '); return; }
+      load(j.manifest); $('brief').value = j.brief;
+      $('warn').innerHTML = '<div class="flag">Draft made from ' + esc(j.repo.owner + '/' + j.repo.name) + ' (' + j.repo.files.length + ' files read). The facts come from GitHub and the project files. Press "Plan the film for me" for a fuller story written by the Director.</div>' + (j.notes || []).map(function (n) { return '<div class="flag">' + esc(n) + '</div>'; }).join('');
+    }).catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; });
+  };
   $('plan').onclick = function () {
     $('planErr').textContent = ''; $('warn').innerHTML = ''; var b = $('plan'); b.disabled = true; $('planNote').textContent = 'Planning… this takes up to a minute.';
     api('/plan', { brief: $('brief').value, aspect: $('aspect').value, theme: $('theme').value, seconds: Number($('secs').value) || 60 }).then(function (j) {

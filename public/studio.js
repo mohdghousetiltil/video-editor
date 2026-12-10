@@ -182,8 +182,8 @@
     });
   }
   // money is shown in dollars; the credits dialog can switch the whole app to credits (1 credit = $1)
-  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default (1 credit = $1); dollars when switched in the credits dialog
-  const creditNum = (usd) => { const c = usd; return !isFinite(c) ? '—' : c > 0 && c < 0.001 ? '<0.001' : c >= 100 ? Math.round(c).toLocaleString('en-US') : c >= 10 ? String(+c.toFixed(1)) : c >= 1 ? String(+c.toFixed(2)) : String(+c.toFixed(3)); };
+  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default ($1 = 100 credits); dollars when switched in the credits dialog
+  const creditNum = (usd) => { const c = usd * 100; return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
   // Credits mode, the rest of the page: any "$1.50", "~$0.02/s", "($)" in text, options, placeholders and titles (also the ones the page
   // writes later) reads in credits. 1 credit = $1, so typed numbers (caps, budgets) stay exactly the same; only the unit changes.
   if (asCredits() && typeof document.addEventListener === 'function') {
@@ -202,6 +202,19 @@
         .observe(document.body, { childList: true, subtree: true, characterData: true });
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  }
+  // Credits mode, typed amounts: a money field shows (and takes) credits while the page's own code keeps reading and writing dollars, so the saved caps and budgets stay in dollars
+  if (asCredits() && typeof document.addEventListener === 'function') {
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const wrap = (el) => {
+      if (el.__cr) return; el.__cr = true;
+      const shown = (usd) => { const v = parseFloat(usd); return isNaN(v) ? usd : String(+(v * 100).toFixed(2)); };
+      const raw = native.get.call(el); if (raw !== '') native.set.call(el, shown(raw));
+      Object.defineProperty(el, 'value', { configurable: true, get() { const v = parseFloat(native.get.call(this)); return isNaN(v) ? native.get.call(this) : String(+(v / 100).toFixed(4)); }, set(x) { native.set.call(this, shown(x)); } });
+      if (el.getAttribute('step')) el.setAttribute('step', 'any'); if (el.getAttribute('min')) el.setAttribute('min', String(+el.getAttribute('min') * 100)); if (el.getAttribute('max')) el.setAttribute('max', String(+el.getAttribute('max') * 100));
+    };
+    const money = () => document.querySelectorAll('#monthlyCap,#dailyVideoCap,#guestDailyCap,#weeklyVideoCap,[data-db],#autoBudget,#budgetAmt').forEach(wrap);
+    if (document.body) money(); else document.addEventListener('DOMContentLoaded', money);
   }
   // Play a finished video on the page itself: a full-screen player with a Back button (also Esc, and the phone's own back gesture closes it)
   S.playVideo = (url, title = '') => {

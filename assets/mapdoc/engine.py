@@ -1,7 +1,7 @@
 """Map story engine: one engraved paper map, a flying camera, cut-outs, ink and ransom letters. 1080x1920."""
 import json, math, random, subprocess, wave, os
 import numpy as np, cv2
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, FPS = 1080, 1920, 30
@@ -203,13 +203,16 @@ def cutout(draw_fn, w, h, scale=1.0):
     S = 2
     art = Image.new("LA", (w * S, h * S), (0, 0))
     draw_fn(ImageDraw.Draw(art), S)
-    art = art.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+    return cutout_la(art, (int(w * scale), int(h * scale)))
+
+
+def cutout_la(art, size, cell=6.0):
+    art = art.resize(size, Image.LANCZOS)
     grey, alpha = np.array(art.getchannel("L"), np.float32), np.array(art.getchannel("A"))
     pad = 22
     grey = np.pad(grey, pad)
     alpha = np.pad(alpha, pad)
     yy, xx = np.mgrid[0:grey.shape[0], 0:grey.shape[1]]
-    cell = 6.0
     u, v = (xx + yy) / math.sqrt(2), (xx - yy) / math.sqrt(2)
     du, dv = np.mod(u, cell) - cell / 2, np.mod(v, cell) - cell / 2
     r = np.sqrt(np.clip(1 - grey / 255.0, 0, 1)) * cell * 0.68

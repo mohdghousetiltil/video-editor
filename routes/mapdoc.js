@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require("child_process");
 const md = require("../lib/formats/mapdoc");
 const { TTS_PER_SEC } = require("../lib/spend");
 const space = require("../lib/space");
+const { resolveMap, choices } = require("../lib/formats/mapdoc-maps");
 
 const HOME = path.join(__dirname, "..", "assets", "mapdoc");
 
@@ -38,10 +39,11 @@ module.exports = function mapdocRoutes(ctx) {
   const drawFilm = ctx.drawFilm || draw;
   const dirOf = (id) => path.join(ROOT, id);
 
-  async function plan(b) {
+    async function plan(b) {
     const lines = md.sentences(b.script), title = String(b.title || "").slice(0, 80);
+    const map = resolveMap(b.map);
     const st = settings.get(), model = st.orchestratorModel || st.textModel;
-    const asked = md.planPrompt({ title, lines });
+    const asked = md.planPrompt({ title, lines, map });
     const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
       body: JSON.stringify({ model, max_tokens: 12000, reasoning: { effort: "low" }, response_format: { type: "json_object" }, messages: [{ role: "system", content: asked.system }, { role: "user", content: asked.user }] }) });
     const j = await r.json().catch(() => ({}));
@@ -50,7 +52,7 @@ module.exports = function mapdocRoutes(ctx) {
     const txt = j.choices?.[0]?.message?.content || "";
     let data;
     try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error("The planner returned an unreadable answer. Try again."), { status: 502 }); }
-    return md.cleanPlan(data, { title, lines });
+    return md.cleanPlan({ ...data, map }, { title, lines });
   }
 
   async function make(id, filmPlan, voice) {
@@ -83,7 +85,7 @@ module.exports = function mapdocRoutes(ctx) {
     const done = (code, body) => { send(res, code, body); return true; };
     try {
       let m;
-      if (req.method === "GET" && !p) return done(200, { available: !!py(), voices: md.VOICES, perSecond: TTS_PER_SEC[md.MODEL] });
+      if (req.method === "GET" && !p) return done(200, { available: !!py(), voices: md.VOICES, maps: choices(), perSecond: TTS_PER_SEC[md.MODEL] });
       if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg|contact\.jpg))?$/))) {
         const [, id, file] = m, dir = dirOf(id), video = path.join(dir, "final.mp4");
         if (!file) {
@@ -106,6 +108,7 @@ module.exports = function mapdocRoutes(ctx) {
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });
       if (p === "plan") {
+        if (b.map && !resolveMap(b.map)) return done(400, { error: "I could not find that map. Pick one from the list, or name a country or region such as Egypt or the Silk Road." });
         const lines = md.sentences(b.script);
         if (lines.length < 3) return done(400, { error: "The script needs at least three sentences." });
         if (String(b.script).length > 3000) return done(400, { error: "The script is too long for a map film. Keep it under 3000 characters." });
@@ -116,10 +119,10 @@ module.exports = function mapdocRoutes(ctx) {
       const lines = (Array.isArray(raw.beats) ? raw.beats : []).slice(0, md.MAX_BEATS).map((x) => String(x?.text || "").slice(0, 600).trim()).filter(Boolean);
       if (lines.length < 3 || lines.join(" ").length > 3500) return done(400, { error: "Plan the film first." });
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A map film is already being made. Wait for it to finish." });
-      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines });
-      const voice = md.VOICES.includes(b.voice) ? b.voice : md.VOICES[0];
       const id = crypto.randomBytes(6).toString("hex");
       fs.mkdirSync(dirOf(id), { recursive: true });
+      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines });
+      const voice = md.VOICES.includes(b.voice) ? b.voice : md.VOICES[0];
       fs.writeFileSync(path.join(dirOf(id), "plan.json"), JSON.stringify(filmPlan));
       jobs.set(id, { status: "running", step: "Starting", progress: 0, who: space.current() });
       make(id, filmPlan, voice);

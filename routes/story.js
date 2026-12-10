@@ -2,6 +2,7 @@
 // stitch clips into one video, and keep story history on the server.
 const fs = require("fs");
 const camera = require("../lib/camera");
+const rulebook = require("../lib/rulebook");
 const captions = require("../lib/captions");
 const path = require("path");
 const crypto = require("crypto");
@@ -456,6 +457,12 @@ module.exports = function storyRoutes(ctx) {
           measuredFilm = heard;
           const expected = ids.map((_, i) => ({ dialogue: !!(dlg && dlg.lines[i] && dlg.lines[i].length), narration: !!(nar && String(nar.lines[i] || "").trim()) }));
           film = qcreport.filmIssues({ last, m, measured: heard.issues, shots: filmShots, expected, cues: timeline, size: [W, H], duration: planned.total, still });
+          // the Zelva rulebook on what was actually joined (camera, transitions, speech): advice, never a failure
+          try {
+            const rb = rulebook.check(ids.map((_, i) => ({ seconds: Number(meta(i).seconds) || 5, move: meta(i).cam && meta(i).cam.move, speed: meta(i).cam && meta(i).cam.speed, speaking: !!meta(i).speaking, continues: !!meta(i).continues, transition: trans[i] })), { captions: st.captions ? "zelva" : "off", captionTiming: st.captions && st.captions.timing });
+            for (const x of rb.findings) if (x.rule !== "captions-estimated") film.push({ area: "continuity", severity: "info", problem: "Rulebook: " + x.problem + " (" + x.fix + ")", part: "transitions", ...(x.shot ? { shot: x.shot } : {}) });
+            st.rulebook = rb.summary;
+          } catch (e) { console.error("rulebook:", e.message.slice(0, 200)); }
           between = clipcheck.continuity(ids.map((id, i) => ({ id, m: checked[i], scene: Number(meta(i).scene) || 0, continues: !!meta(i).continues })), { cacheDir: QC, stats: cutStats });
           checks.push("Each clip: readable, length, size, frame rate, black, frozen, still or repeated frames, damage, sound (free)",
             "Neighbouring clips: repeated shots, jumps, sharp changes of light or colour, black edges, scene order (free)",

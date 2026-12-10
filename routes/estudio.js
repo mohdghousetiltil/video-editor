@@ -14,18 +14,22 @@ const check = require("../lib/estudio/check");
 const samples = require("../lib/estudio/samples");
 const audio = require("../lib/estudio/audio");
 const estQc = require("../lib/estudio/qc");
+const repoLib = require("../lib/estudio/repo");
 const { VOICES } = require("../lib/voices");
 const { MOODS } = require("../lib/music");
 
-module.exports = function estudioRoutes(ctx) {
+module.exports = function estudioRoutes(ctx, hooks = {}) {
   const { STORE, FFMPEG, send, readBody, history, serveMp4, serveThumb, renderSlot, tts, run, mediaDuration, spend, intel } = ctx;
   const ROOT = path.join(STORE, "work", "estudio"), CACHE = path.join(ROOT, "cache"), FILMS = path.join(ROOT, "films");
   const SMALL = !!(process.env.PUBLIC_URL || "").trim();
   const WORKERS = Math.max(1, Math.min(4, Number(process.env.ESTUDIO_WORKERS) || (SMALL ? 1 : 2)));
   const MAX_SEC = Math.max(10, Number(process.env.ESTUDIO_MAX_SEC) || 240); // longest film one request may ask for
+  // a small shared server draws far fewer frames a second than a PC, so it draws 20 a second instead of 30 (set ESTUDIO_FPS to change it)
+  const FPS = Math.max(10, Math.min(30, Number(process.env.ESTUDIO_FPS) || (SMALL ? 20 : 30)));
   const CACHE_MB = Math.max(100, Number(process.env.ESTUDIO_CACHE_MB) || 1500);
   const jobs = new Map(); // id -> { status, progress, step, error, who, abort, issues, seconds }
   const oneStill = createLimiter(1);
+  let lastRepo = 0;
   const dirOf = (id) => path.join(FILMS, id);
   const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -63,8 +67,13 @@ module.exports = function estudioRoutes(ctx) {
       job.step = "Waiting for the renderer";
       await renderSlot(async () => {
         job.step = "Drawing the scenes";
+        film = { ...film, fps: Math.min(film.fps || 30, FPS) };
+        const began = Date.now();
         const r = await render.renderFilm(film, { outDir: dir, cacheDir: CACHE, ffmpeg: FFMPEG, workers: WORKERS, signal: job.abort.signal, timeoutMs: 15 * 60000,
-          onProgress: (p) => { job.progress = p.total ? (p.done / p.total) * 0.92 : 0; } });
+          onProgress: (p) => {
+            job.progress = p.total ? (p.done / p.total) * 0.92 : 0;
+            if (p.total && p.done > 30) { const left = Math.round(((Date.now() - began) / p.done) * (p.total - p.done) / 60000); job.step = "Drawing the scenes · " + p.done + " of " + p.total + " frames" + (left >= 1 ? " · about " + left + " min left" : ""); }
+          } });
         job.step = tracks.length || opt.music ? "Mixing the sound" : "Finishing";
         const out = await audio.assemble({ video: r.file, manifest: film, tracks, music: opt.music, captions: opt.captions, out: path.join(dir, "final.mp4"), dir, run, duration: mediaDuration, fontsDir: path.join(__dirname, "..", "fonts", "inter") });
         let qc = null;
@@ -116,6 +125,13 @@ module.exports = function estudioRoutes(ctx) {
       if (p === "edit") { const r = Array.isArray(b.ops) ? edit.applyAll(manifestLib.normalise(b.manifest).manifest, b.ops) : edit.apply(manifestLib.normalise(b.manifest).manifest, b.op); return done(r.ok ? 200 : 400, { ok: r.ok, manifest: r.manifest, errors: r.errors, redraw: r.ok ? edit.changed(manifestLib.normalise(b.manifest).manifest, r.manifest) : [] }); }
       const pickVoice = (id) => VOICES.find((v) => v.model + "|" + v.voice === id) || audio.DEFAULT_VOICE;
       if (p === "estimate") return done(200, audio.estimate(manifestLib.normalise(b.manifest).manifest, pickVoice(b.voice).model));
+      if (p === "repo") { // GitHub quick project: read-only, text only, github.com only (lib/estudio/repo.js)
+        if (Date.now() - lastRepo < 2000) return done(429, { error: "One repository at a time. Wait a moment." });
+        lastRepo = Date.now();
+        const info = await repoLib.fetchRepo(b.url, { client: hooks.githubClient });
+        const q = repoLib.quickManifest(info, { aspect: manifestLib.ASPECTS.includes(b.aspect) ? b.aspect : "16:9", theme: manifestLib.THEMES.includes(b.theme) ? b.theme : "blueprint" });
+        return done(200, { ok: q.ok, errors: q.errors, manifest: q.manifest, brief: repoLib.brief(info), notes: info.notes, repo: { name: info.meta.name, owner: info.repo.owner, stars: info.meta.stars, language: info.meta.language, files: info.files.map((f) => f.name) } });
+      }
       if (p === "plan") { // the Director: one Gemini call, free tier
         if (!(process.env.GEMINI_API_KEY || "").trim()) return done(400, { error: "The Director needs GEMINI_API_KEY (Google Gemini, free tier) in .env. OpenRouter is not used for this." });
         const r = await director.plan({ brief: b.brief, aspect: b.aspect, theme: b.theme, seconds: Number(b.seconds) || undefined, locale: b.locale === "in" ? "in" : undefined });

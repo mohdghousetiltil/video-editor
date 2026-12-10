@@ -4,6 +4,10 @@
   const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const money = (n) => window.studio.money(n);
   const STAGES = [['creator', 'Creator'], ['product', 'Product'], ['director', 'Creative Director'], ['production', 'Production'], ['post', 'Post-production'], ['review', 'Review and export']];
+  // Quick Create has its own short list of stages: the creator and product stages are the same ones the campaign uses
+  const QUICK_STAGES = [['creator', 'Creator'], ['product', 'Product'], ['quick', 'Create the clip'], ['post', 'Post-production (optional)'], ['review', 'Review and export']];
+  const stagesOf = () => (p && p.production === 'quick' ? QUICK_STAGES : STAGES);
+  let QC = { concepts: [], plan: '' };
   let meta, creators = [], products = [], list = [], p = null, stage = 'creator', busy = 0, timer = null, editingProduct = false;
 
   async function api(url, body, method) {
@@ -29,11 +33,15 @@
   });
 
   // ---------- loading ----------
-  async function loadList() { list = (await api('projects')).projects; $('project').innerHTML = list.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('') || '<option value="">No projects yet</option>'; if (p) $('project').value = p.id; }
+  async function loadList() {
+    list = (await api('projects')).projects;
+    const shown = list.filter((x) => !x.empty || x.id === p?.id || x.id === localStorage.getItem('ugcStudio'));
+    $('projects').innerHTML = shown.map((x) => `<button type="button" class="pcard${x.id === p?.id ? ' on' : ''}" data-act="openProject" data-id="${x.id}"><b>${esc(x.name)}</b><small><span class="k">${x.production === 'quick' ? 'Quick clip' : 'Campaign'}</span>${x.cost ? money(x.cost) : 'not paid yet'}${x.exports ? ' · exported' : ''}</small></button>`).join('') || '<p class="meta">No clips yet.</p>';
+  }
   async function open(id) {
     p = await api('projects/' + id);
     try { localStorage.setItem('ugcStudio', id); } catch {}
-    editingProduct = false; $('project').value = id; paint();
+    editingProduct = false; $('project').value = id; paint(); loadList().catch(() => {});
   }
   const set = (v) => { p = v; paint(); };
   // keep the findings and decisions, which only the full view carries
@@ -44,8 +52,11 @@
     [meta, creators, products] = await Promise.all([api('meta'), api('creators').then((x) => x.creators), api('products').then((x) => x.products)]);
     await loadList();
     let id; try { id = localStorage.getItem('ugcStudio'); } catch {}
-    if (!list.some((x) => x.id === id)) id = list[0]?.id;
-    if (!id) { p = await api('projects', {}); await loadList(); id = p.id; }
+    const quickIds = list.filter((x) => x.production === 'quick').map((x) => x.id);
+    if (!quickIds.includes(id)) id = quickIds[0]; // the page opens on a quick clip; older campaigns are in the project list
+    if (!id) { p = await api('projects', { name: 'Quick clip', production: 'quick' }); await loadList(); id = p.id; }
+    const inf = new URLSearchParams(location.search).get('inf');
+    if (inf && creators.some((x) => x.id === inf)) { const v = await api('projects', { name: 'Quick clip', production: 'quick', creatorId: inf }); await loadList(); id = v.id; history.replaceState(null, '', location.pathname); }
     await open(id);
   }
 
@@ -60,7 +71,8 @@
   const adv = () => p.mode === 'advanced';
   const claimFlags = (claims) => claims.filter((c) => c.severity !== 'info').map((c) => `<div class="flag ${c.severity === 'fail' ? 'fail' : ''}">“${esc(c.sentence)}” — ${esc(c.why)}</div>`).join('');
   const modelMap = () => Object.fromEntries(meta.models.map((m) => [m.id, `${m.name} (${m.route})${m.startPicture ? '' : ' · no start picture'}${m.speaks ? '' : ' · silent'}`]));
-  const next = (to, label) => `<div class="row" style="justify-content:flex-end"><button class="btn primary" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
+  const next = (to, label) => (p.production === 'quick' && ['director', 'production'].includes(to) ? next('quick', 'Next: create the clip') : nextRaw(to, label));
+  const nextRaw = (to, label) => `<div class="row" style="justify-content:flex-end"><button class="btn primary" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
 
   // ---------- stage 1: creator ----------
   function creatorStage() {
@@ -196,6 +208,7 @@
         ${s.job?.error ? `<div class="flag fail">${esc(s.job.error)}</div>` : ''}${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
         ${s.clip ? `<video class="out" src="${s.clip}" controls playsinline preload="metadata"></video>` : ''}
         <div class="row">${s.source === 'video' ? `<button class="btn small" type="button" data-act="gen" ${!p.approvedNow || s.blockers.length || st === 'Generating' ? 'disabled' : ''}>${s.clip ? 'Generate again' : st === 'Failed' ? 'Try again' : 'Generate'}</button>` : ''}
+          ${s.clip ? `<a class="btn small" href="${s.clip}?download=1">Download this clip</a>` : ''}
           <label class="btn small">Upload a clip<input type="file" accept="video/*" data-change="uploadClip" hidden></label></div>
         ${s.speech === 'voiceover' && s.narration ? `<div class="row"><button class="btn small" type="button" data-act="voice" ${p.approvedNow ? '' : 'disabled'}>${s.voiceTrack ? 'Make voice again' : 'Make voice'}</button>${s.voiceTrack ? `<a class="btn small" href="${s.voiceTrack.url}?download=1">Download audio</a>` : ''}</div>
           ${s.voiceTrack ? `<audio controls preload="none" src="${s.voiceTrack.url}"></audio><p class="meta">${s.voiceTrack.seconds.toFixed(1)} s${s.voiceTrack.stale ? ' · made from an earlier wording' : ''}: ${s.voiceTrack.timing.map((t) => `${t.from.toFixed(1)}–${t.to.toFixed(1)} “${esc(t.text.slice(0, 30))}”`).join(' · ')}</p>` : ''}` : ''}</div>`;
@@ -245,15 +258,76 @@
     return h;
   }
 
+  // ---------- Quick Create: one clip, on the same project, product, creator, cost and shot records as a campaign ----------
+  const quickBody = (v) => ({ prompt: v.prompt, movement: v.movement || '', model: v.model, duration: +v.duration, resolution: v.resolution, audio: v.audio === 'true', behaviour: v.behaviour });
+  async function quickSave() { const el = $('main').querySelector('[data-form="quick"]'); if (el) { await api(`projects/${p.id}/quick`, quickBody(values(el))); set(await api('projects/' + p.id)); } }
+  const TYPES = { 'an honest, authentic review': 'Authentic review', 'an unboxing with first impressions': 'Unboxing', 'a demonstration of the product in use': 'Demonstration', "a lifestyle moment where the product is part of the creator's day": 'Lifestyle', 'a product showcase focused on its details': 'Product showcase', 'a problem and solution video: a relatable problem, then the product': 'Problem–solution' };
+  const SIZES = { '': 'Auto (AI works it out)', one_hand: 'Fits in one hand', two_hands: 'Needs both hands', table: 'Stands on a table', floor: 'Stands on the floor', vehicle: 'A vehicle' };
+  function quickPage() {
+    const pr = editingProduct ? null : p.product;
+    const picks = { '': '+ New product', ...Object.fromEntries(products.map((x) => [x.id, x.name])) };
+    const imgs = pr ? pr.images || [] : [], front = imgs.find((i) => i.kind === 'front') || imgs[0];
+    const prod = `<div class="panel"><h2>1 · Product</h2>
+      ${products.length ? `<div class="grid">${pick('Saved product', 'productPick', picks, pr?.id || '', 'data-change="pickProduct"')}</div>` : ''}
+      ${imgs.length > 1 ? `<div class="tiles">${imgs.filter((i) => i !== front).map((i) => `<div class="tile"><img src="${i.url || i.image}" alt="" loading="lazy"><span>${esc(meta.imageKinds[i.kind] || i.kind)}</span></div>`).join('')}</div>` : ''}
+      <div data-form="qproduct">
+        <label class="drop" id="qDrop"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>${imgs.length ? 'Change the product photo' : 'Click or drop your product photo'}</b><small>A sharp photo on a plain background works best</small></span>${front ? `<img src="${front.url}" alt="Product photo">` : ''}<input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
+        <div class="grid">${field('Product name', 'name', pr?.name || '', 'maxlength="80" placeholder="e.g. Vitamin C Serum"')}
+          ${pick('Video type', 'vtype', TYPES, QC.type || Object.keys(TYPES)[0])}${pick('Real size', 'place', SIZES, pr?.place || '')}
+          ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
+      <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
+        ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div></div>`;
+    const who = `<div class="panel"><h2>2 · Influencer</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
+    return prod + who + quickStage();
+  }
+  function quickStage() {
+    const q = p.quick || {}, st = q.settings || {}, s = p.shots[0], m = meta.models.find((x) => x.id === (st.model || meta.defaultModel)) || meta.models[0];
+    const durs = (m?.durations || [6]), dur = durs.includes(st.duration) ? st.duration : durs.includes(6) ? 6 : durs[0];
+    const BEH = { talk: 'Creator talking', natural: 'Natural presence', product: 'Product demonstration', lifestyle: 'Lifestyle interaction', walk: 'Walking', fashion: 'Fashion movement', action: 'Full-body action' };
+    const missing = !p.creatorId ? 'Choose a creator first.' : !p.productId ? 'Choose or add the product first.' : '';
+    let h = `<div class="panel"><h2>3 · Prompt</h2>
+      ${missing ? `<div class="flag">${missing}</div>` : ''}
+      <h3>Start picture</h3>
+      ${p.holding ? `<img src="${p.holding.url}" alt="Creator with the product" style="width:96px;aspect-ratio:9/16;object-fit:cover;border:1px solid var(--line)">` : '<p class="meta">Optional but recommended: a picture of the creator holding your product, so the model does not invent it.</p>'}
+      <div class="row"><button class="btn" type="button" data-act="holding" ${p.creatorId && p.productId ? '' : 'disabled'}>${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div>
+      <h3>Prompt</h3>
+      <label class="wide">Idea (optional)<input type="text" id="qIdea" maxlength="600" placeholder="e.g. a calm morning routine"></label>
+      <div class="row"><button class="btn" type="button" data-act="qConcepts" ${p.productId ? '' : 'disabled'}>Give me 4 concepts</button><span class="meta">A small paid text request, shown before it runs.</span></div>
+      ${QC.concepts.map((c, i) => `<div class="card"><header><b>${esc(c.title)}</b><button class="btn small" type="button" data-act="qUse" data-i="${i}">Use this</button></header><p style="margin:4px 0">“${esc(c.hook)}”</p><p class="meta">${esc(c.shots)}</p></div>`).join('')}
+      <div data-form="quick"><label class="wide">Final prompt (edit freely, sent as written)<textarea name="prompt" style="min-height:110px" placeholder="What happens in the clip, and what the creator says…">${esc(q.prompt || '')}</textarea></label>
+      <h2 style="margin-top:16px">4 · Settings</h2><div class="grid">${pick('Model', 'model', modelMap(), st.model || meta.defaultModel)}${pick('Length', 'duration', Object.fromEntries(durs.map((d) => [d, d + ' s'])), dur)}
+        ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, st.resolution || '720p')}${pick('Sound', 'audio', { true: 'On (the creator speaks)', false: 'Off' }, String(st.audio !== false))}
+        ${pick('Motion', 'behaviour', BEH, st.behaviour || 'talk')}${pick('Intensity', 'intensity', { low: 'Low', medium: 'Medium', high: 'High' }, 'medium')}${pick('Camera', 'camera', { controlled: 'Controlled', fixed: 'Fixed', handheld: 'Handheld', tracking: 'Tracking' }, 'controlled')}</div>
+      <div class="row"><button class="btn" type="button" data-act="qMotion">Plan the movement</button><span class="meta">Free. Adds a start, action and end pose.</span></div>
+      <label class="wide" id="qMoveWrap" ${s?.movement ? '' : 'hidden'}>Movement plan (edit freely)<textarea name="movement" style="min-height:120px">${esc(s?.movement || '')}</textarea></label></div>
+      <p class="meta">Identity lock only changes which pictures and instructions are sent. It cannot guarantee an identical face, and no model here can lip-sync to a supplied voice: a talking clip is spoken by the video model itself.</p>
+      <div class="total"><span>Cost for this clip</span><b>${s && s.price ? '≈ ' + money(s.price) : 'Save to see the price'}</b></div>
+      ${s?.blockers?.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('') || ''}${(s?.warnings || []).map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
+      <div class="row"><button class="btn primary" type="button" data-act="qGenerate" ${missing ? 'disabled' : ''}>${s?.clip ? 'Generate again' : 'Generate the clip'}</button></div></div>`;
+    if (s?.job?.error) h += `<div class="flag fail">${esc(s.job.error)}</div>`;
+    if (s?.job?.status === 'Generating') h += '<div class="panel meta">Generating… this page checks every few seconds.</div>';
+    if (s?.clip) h += `<div class="panel"><h2>Result</h2><video class="out" src="${s.clip}" controls playsinline></video>
+      <div class="row"><a class="btn" href="${s.clip}?download=1">Download MP4</a>${s.stale ? '<span class="meta">The prompt or settings changed since this clip was made.</span>' : ''}</div>
+      ${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
+      <div class="row"><button class="btn" type="button" data-act="goto" data-to="post">Add music and captions</button><button class="btn" type="button" data-act="goto" data-to="review">Quality check and export</button><button class="btn" type="button" data-act="promote">Add more shots (Full Campaign)</button></div></div>`;
+    return h;
+  }
+
   // ---------- painting ----------
-  const VIEWS = { creator: creatorStage, product: productStage, director: directorStage, production: productionStage, post: postStage, review: reviewStage };
+  const VIEWS = { quick: quickStage, creator: creatorStage, product: productStage, director: directorStage, production: productionStage, post: postStage, review: reviewStage };
   function paint() {
     const open = [...document.querySelectorAll('#main [data-shot] details[open]')].map((d) => d.closest('[data-shot]').dataset.shot);
-    $('bar').innerHTML = `<div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename">
-      <button class="btn small" type="button" data-act="mode" aria-pressed="${adv()}">${adv() ? 'Advanced mode' : 'Simple mode'}</button></div>
+    $('bar').innerHTML = p.production === 'quick' ? `<details class="popts"><summary>Project · spent ${money(p.costs.total)}${p.costs.reused ? ` · reused ${money(p.costs.reused)}` : ''}</summary>
+      <div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename"></div>
+      <div class="row"><button class="btn small" type="button" data-act="duplicate">Duplicate</button><button class="btn small danger" type="button" data-act="delete">Delete</button></div></details>` : `<div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename">
+      <button class="btn small" type="button" data-act="mode" aria-pressed="${adv()}">${adv() ? 'Advanced mode' : 'Simple mode'}</button><button class="btn small" type="button" data-act="duplicate">Duplicate</button><button class="btn small danger" type="button" data-act="delete">Delete</button></div>
       <div class="total"><span>Spent <b>${money(p.costs.total)}</b>${p.costs.reused ? ` · reused ${money(p.costs.reused)}` : ''}</span><span>Still to generate ≈ <b>${money(p.costs.toGo)}</b></span></div>`;
-    $('stages').innerHTML = STAGES.map(([k, label], i) => `<button type="button" data-act="goto" data-to="${k}"${k === stage ? ' aria-current="step"' : ''}><b>${i + 1}. ${label}</b>${status(p.stages[k])}</button>`).join('');
-    $('main').innerHTML = VIEWS[stage]();
+    const quick = p.production === 'quick';
+    if (quick && !['quick', 'post', 'review'].includes(stage)) stage = 'quick';
+    if (!quick && stage === 'quick') stage = 'creator';
+    $('stages').innerHTML = stagesOf().map(([k, label], i) => `<button type="button" data-act="goto" data-to="${k}"${k === stage ? ' aria-current="step"' : ''}><b>${i + 1}. ${label}</b>${status(p.stages[k === 'quick' ? 'production' : k])}</button>`).join('');
+    $('stages').hidden = quick;
+    $('main').innerHTML = quick ? (stage === 'quick' ? quickPage() : `<div class="row"><button class="btn small" type="button" data-act="goto" data-to="quick">← Back to the clip</button></div>${VIEWS[stage]()}`) : VIEWS[stage]();
     // keep the current stage's tab fully in view on a narrow screen (sideways only)
     const tab = $('stages').querySelector('[aria-current]');
     if (tab) $('stages').scrollLeft += tab.getBoundingClientRect().left - $('stages').getBoundingClientRect().left;
@@ -287,7 +361,40 @@
 
   const ACTIONS = {
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
-    new: async () => { const v = await api('projects', {}); await loadList(); stage = 'creator'; await open(v.id); },
+    new: async () => { const v = await api('projects', { production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
+    qSaveProduct: async () => {
+      const el = $('main').querySelector('[data-form="qproduct"]'), v = values(el), file = el.querySelector('[name=file]').files[0], old = editingProduct ? null : p.product;
+      if (!v.name.trim()) throw new Error('Give the product a name.');
+      QC.type = v.vtype;
+      const saved = await api('products', { id: old?.id, name: v.name, description: v.description, place: v.place, features: old?.features || [] });
+      if (file) { for (const i of (old?.images || []).filter((x) => x.kind === 'front')) await api(`products/${saved.id}/files/${i.id}`, null, 'DELETE'); await api(`products/${saved.id}/image`, { image: await shrink(file), kind: 'front' }); }
+      editingProduct = false;
+      await api('projects/' + p.id, { productId: saved.id }); await reloadProducts();
+    },
+    openProject: async (el) => { await open(el.dataset.id); await loadList(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+    newQuick: async () => { const v = await api('projects', { name: 'Quick clip', production: 'quick' }); await loadList(); stage = 'quick'; QC = { concepts: [], plan: '' }; await open(v.id); },
+    promote: async () => { if (!confirm('Make this a Full Campaign? Your product, creator, picture, clip and costs are kept.')) return; await post('promote'); stage = 'director'; paint(); },
+    qConcepts: async () => {
+      const idea = [QC.type ? 'Video type: ' + (TYPES[QC.type] || QC.type) + '.' : '', $('qIdea')?.value || ''].join(' ').trim();
+      if (!await window.studio.confirmSpend({ title: 'Write four concepts?', total: 0.01, rows: [['Writer', 'a small text request (OpenRouter, free Gemini if it fails)']], note: 'About one cent.' })) return;
+      await quickSave(); const j = await api(`projects/${p.id}/quick/concepts`, { idea }); QC.concepts = j.concepts; set(await api('projects/' + p.id)); window.dispatchEvent(new Event('spend-changed'));
+    },
+    qUse: async (el) => { const c = QC.concepts[+el.dataset.i]; if (!c) return; $('main').querySelector('[name=prompt]').value = `${c.shots} The creator says: "${c.script}"`; },
+    qMotion: async () => {
+      const v = form('quick');
+      const j = await api(`projects/${p.id}/quick/motion`, { behaviour: v.behaviour, intensity: v.intensity, camera: v.camera, seconds: v.duration });
+      $('main').querySelector('[name=movement]').value = j.text.trim(); $('qMoveWrap').hidden = false;
+    },
+    qGenerate: async () => {
+      await quickSave();
+      const s = p.shots[0];
+      if (!s || !s.price) throw new Error(s?.blockers?.[0] || 'There is no price for this model right now.');
+      if (s.blockers.length) throw new Error(s.blockers[0]);
+      const again = !!s.clip && !s.stale;
+      if (!await window.studio.confirmSpend({ title: again ? 'Generate this clip again?' : 'Generate this clip?', total: s.price, rows: [[`${s.genSeconds} s clip`, `${s.model} (${s.provider}) ≈ ${money(s.price)}`]], note: 'Nothing is retried or switched to another model by itself.' })) return;
+      const v = form('quick');
+      await post('quick/generate', { ...quickBody(v), cost: s.price, again }); window.dispatchEvent(new Event('spend-changed'));
+    },
     duplicate: async () => { const v = await api(`projects/${p.id}/duplicate`, {}); await loadList(); await open(v.id); say(''); },
     delete: async () => { if (!confirm(`Delete “${p.name}” and its assembled videos?`)) return; await api('projects/' + p.id, null, 'DELETE'); p = null; await loadList(); if (list[0]) await open(list[0].id); else await ACTIONS.new(); },
     mode: async () => patch({ mode: adv() ? 'simple' : 'advanced' }),
@@ -388,6 +495,14 @@
       music: { mood: v.mood, below: val('below', o.music.below) } } });
   }
   const CHANGES = {
+    qPreview: async (el) => {
+      const f = el.files[0], zone = $('qDrop'); if (!f || !zone) return;
+      let im = zone.querySelector('img'); if (!im) { im = document.createElement('img'); zone.append(im); }
+      im.src = URL.createObjectURL(f); zone.classList.add('has');
+      const n = $('main').querySelector('[data-form="qproduct"] [name=name]');
+      if (n && !n.value.trim()) n.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 80);
+    },
+    qAngles: async (el) => { for (const f of [...el.files].slice(0, 6)) await api(`products/${p.productId}/image`, { image: await shrink(f), kind: 'angle' }); await reloadProducts(); },
     rename: async (el) => { await patch({ name: el.value }); await loadList(); },
     addRef: async (el) => { const slot = form('newRef').slot; await api(`creators/${p.creatorId}/refs`, { slot, image: await shrink(el.files[0]) }); await reloadCreators(); },
     pickProduct: async (el) => { editingProduct = !el.value; if (el.value) await patch({ productId: el.value }); else paint(); },
@@ -399,13 +514,19 @@
     uploadClip: async (el) => { await api(`projects/${p.id}/shot/${shotId(el)}/upload`, el.files[0]); set(await api('projects/' + p.id)); },
   };
 
+  for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev, (e) => {
+    const z = e.target.closest && e.target.closest('#qDrop'); if (!z) return;
+    e.preventDefault();
+    z.classList.toggle('over', ev === 'dragover');
+    if (ev === 'drop' && e.dataTransfer.files[0]) { const i = z.querySelector('input'); i.files = e.dataTransfer.files; i.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
   document.addEventListener('click', (e) => {
     const el = e.target.closest('.wrap [data-act]');
     if (el && ACTIONS[el.dataset.act]) act(() => ACTIONS[el.dataset.act](el), el);
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.id === 'project') return void act(() => open(el.value));
+    if (el.id === 'project') return void act(async () => { try { await open(el.value); } catch (e) { if (p) $('project').value = p.id; throw e; } }); // a project that can't be opened leaves the page on the one that is shown
     if (el.dataset.change && CHANGES[el.dataset.change]) return void act(() => CHANGES[el.dataset.change](el));
     // the format and the preset change which fields are shown
     if (el.closest('[data-form="brief"]') && el.name === 'format') act(async () => { await saveBrief(); set(await api('projects/' + p.id)); });

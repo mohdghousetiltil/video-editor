@@ -109,3 +109,21 @@ was written; no result is claimed here. The next phase should record the exact p
 2. Should past Review clips (History entries, currently none here) be importable into projects, or is promotion only for new Quick projects?
 3. Redirect `/ugc` to the unified page, or keep the old URL working alongside until you say so? (Brief says redirect only after verification.)
 4. This working tree has unrelated uncommitted work. Do the implementation in a separate session and branch, or here?
+
+## 8. Implementation status (phases 2 to 7), 2026-12-10
+
+Decisions taken as defaults because they were not answered: keep OpenRouter with the Gemini fallback for UGC text, no History import
+of old Review clips, keep `/ugc` working alongside (no redirect yet), build in this tree.
+
+| Phase | Done | Where |
+|---|---|---|
+| 2 Manifest | `schema: 2`, `production: "quick" | "campaign"`, `quick` block; older records upgrade in memory on read | `lib/ugc/service.js` (`upgrade`, `blank`) |
+| 3 Director | One-shot prompt builder; concepts reuse the existing MASTER and parser | `lib/ugc/director.js` (`quickPrompt`), `service.quickConcepts` |
+| 4 Production | Quick clip is one `video` shot on the same job, cost, reuse and spend path; promote keeps everything | `service.quickSave/quickGenerate/promote` |
+| 5 Post, QC, export | Unchanged and shared; a Quick clip uses them as is | existing |
+| 6 UI | New quick clip / new campaign buttons; "Create the clip" stage; creator and product stages shared; per-shot clip download in campaigns | `public/ugc-studio.js/.html` |
+| 7 Migration and tests | Old-record test, quick, promote, failure and concept tests | `test/ugc-quick.test.js` |
+| 8 Remove duplicates | NOT done on purpose: `/ugc`, `/api/enhance` ugc kinds and `lib/ugc-director.js` stay until you verify Quick Create |
+
+Not done: redirecting `/ugc`; moving the old page's text calls out of `server.js`; a real paid test clip; importing old Review clips.
+Quick Create skips the creator-approval requirement (the old Review page never had one); a campaign still requires it.

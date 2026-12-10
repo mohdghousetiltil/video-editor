@@ -70,6 +70,11 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         const b = await readBody(req, 100000);
         if (!what) return done(await studio.update(pid, b));
         if (what === "duplicate") return done(await studio.duplicate(pid, b.name));
+        if (what === "quick" && sid === "motion") return done(studio.quickMotion(pid, b));
+        if (what === "quick" && sid === "concepts") return done(await studio.quickConcepts(pid, b));
+        if (what === "quick" && sid === "generate") return done(await studio.quickGenerate(pid, b, req));
+        if (what === "quick" && !sid) return done(studio.quickSave(pid, b));
+        if (what === "promote") return done(studio.promote(pid));
         if (what === "write") return done(await studio.writeScripts(pid, b));
         if (what === "plan") return done(await studio.makePlan(pid, b));
         if (what === "approve") return done(await studio.approve(pid));

@@ -3,6 +3,13 @@
 The version lives in `public/app.js` (`VERSION`). Each release raises the last number by one and gets a line here.
 v1.0 is kept for the first public release.
 
+## 0.0.014631 (2026-12-10)
+- Stickman is now one Studio with Quick Create and Full Story Studio on the same project: an idea (with the dice), a script or a ready-made animation in, a film out; edit every scene's words, timing, camera and transitions, and switch modes without losing work. Stickman scenes are drawn by code, so a film is free; only an optional narrator or generated pictures cost money, and only after you accept the price. Unchanged scenes and already-bought pictures are never made or paid for twice. Story pictures and Ink Motion open in the Studio from their own pages.
+- New engine (lib/studio): one manifest for procedural stickman, generated illustration, chart and diagram, explanation card and hybrid scenes; the three Ink Motion templates as native scenes for 16:9, 9:16 and 1:1; one assembly with sound effects, captions and a film check.
+- Prices are now shown in credits, $1 = 100 credits; typed caps and budgets are in credits and saved in dollars.
+- Interface: Stickman mode picker and settings tidied, the look cards switch pages without a reload, new mode pictures, a small bounce on the look row, the idea label reads just Idea, and the Story panel has the normal border.
+- Map film (map picker, zoom, character portraits), UGC Studio Quick Create and Full Campaign on one model, and the Zelva-style cinematic phases from other sessions are in the same tree.
+
 ## 0.0.014630 (2026-12-09)
 - Interface: the look picker on the 2.5D page shows two cards and slides one at a time; the phone tab bar shows icons only; Play / Pause moved out of the More menu to the bottom right; a new script types itself out and sits above the Write button; the dice rolls while it thinks; the Story page gets the same idea box, dice and Write the script, with a two-column settings grid.
 - New look on the 2.5D page, Illustrated: a narrated film made of still illustrations (stickman, comic, hand-drawn, cinematic or
@@ -25,6 +32,7 @@ v1.0 is kept for the first public release.
   limbs acts out one of three scenes (a comfort zone on melting ice, two mindsets against one wall, a ladder with a slip) with
   counters, particles, glow lighting and sound effects made on the server. An optional text request (about 0.01 cr) chooses the
   scene and its words for a topic; you can edit every word before rendering. Needs no image or video model.
+- UGC Studio now has two modes on one project model: Quick Create (one clip from your own prompt: start picture, four concepts, movement plan, model, length, sound; you approve the price when you press Generate) and Full Campaign (the existing six stages). A Quick project can be made a Full Campaign without losing its product, creator, picture, clip or costs. Quick clips use the same generation, reuse-by-fingerprint, assembly, QC, export and History as campaigns. Projects now carry a schema version; older projects open as Full Campaigns. UGC Review and UGC Studio are now one page, UGC Studio (/ugc-studio): numbered Product, Influencer, Prompt and Settings sections like the old Review page, no stage tabs, and a small project menu. /ugc redirects there (the old page is kept as ugc-classic.html). A campaign's six stages appear only after you choose Add more shots, or when you open an older campaign. Each campaign shot with a clip has a Download this clip link.
 
 ## 0.0.014629 (2026-12-09)
 - New page, UGC Studio: creator, product, creative director, production, post-production, then review and export.

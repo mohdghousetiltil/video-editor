@@ -1,6 +1,7 @@
 // HTTP for Camera Direction. Everything here is a lookup or a calculation (lib/camera.js): no AI call, no cost, nothing is generated.
 const camera = require("../lib/camera");
 const cinematic = require("../lib/cinematic");
+const rulebook = require("../lib/rulebook");
 
 const fs = require("fs");
 
@@ -34,6 +35,13 @@ module.exports = function cameraRoutes({ send, readBody, refs }) {
         if (!Array.isArray(b.shots) || !b.shots.length) return send(res, 400, { error: "No shots to plan." }), true;
         const shots = b.shots.slice(0, 60).map((s) => ({ seconds: Number(s.seconds) || 5, beat: String(s.beat || "").slice(0, 20), speaking: !!s.speaking, continues: !!s.continues, tight: !!s.tight, hasStartFrame: !!s.hasStartFrame }));
         return send(res, 200, cinematic.plan(shots, b.settings || {})), true;
+      }
+      if (p === "rulebook") {
+        // the Zelva rulebook as checks on the current plan (lib/rulebook.js). Free, plain code; changes nothing.
+        if (!Array.isArray(b.shots) || !b.shots.length) return send(res, 400, { error: "No shots to check." }), true;
+        const shots = b.shots.slice(0, 60).map((s) => ({ seconds: Number(s.seconds) || 5, move: String(s.move || "").slice(0, 30), speed: String(s.speed || "").slice(0, 10), speaking: !!s.speaking, continues: !!s.continues, transition: String(s.transition || "").slice(0, 20), cast: Array.isArray(s.cast) ? s.cast.filter((x) => typeof x === "string").slice(0, 8) : [], text: String(s.text || "").slice(0, 600) }));
+        const cast = {}; for (const e of (b.cast && typeof b.cast === "object" ? Object.entries(b.cast) : []).slice(0, 40)) cast[e[0]] = { name: String(e[1].name || "").slice(0, 60), approval: e[1].approval === "approved" ? "approved" : "unapproved", kind: e[1].kind === "location" ? "location" : "character" };
+        return send(res, 200, rulebook.check(shots, { settings: b.settings || {}, cast, captions: b.captions === "zelva" ? "zelva" : "off", captionTiming: b.captionTiming, startFrame: b.startFrame, combined: b.combined })), true;
       }
       if (p === "recommend") return send(res, 200, camera.recommend({ purpose: String(b.purpose || ""), seconds: Number(b.seconds) || undefined })), true;
       if (p === "prompt") {

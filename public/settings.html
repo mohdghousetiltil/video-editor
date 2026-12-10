@@ -101,11 +101,11 @@
   <div class="panel">
     <h2>Spending</h2>
     <div class="grid">
-      <label>Monthly cap in $ (30 by default, 0 = no cap; resets on the 9th)<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Monthly cap ($) (default $30; 0 = no cap; resets on the 9th)<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div><div class="meta" id="spendNow">Since the 9th: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
-      <label>Daily video limit in $ (1.50 by default, 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Guests' daily limit in $, all guests together (1 by default, 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Weekly video limit in $ (10 by default, 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
+      <label>Daily video limit ($) (default $1.50; 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Guests' daily limit ($), all guests together (default $1; 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Weekly video limit ($) (default $10; 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
       <div class="meta" id="videoNote"></div>
       <label>Skip the cost confirmation below<select id="confirmUnder"><option value="0">Never: always ask</option><option value="0.1">$0.10</option><option value="0.25">$0.25</option><option value="0.5">$0.50</option></select></label>

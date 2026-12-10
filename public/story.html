@@ -230,6 +230,8 @@
     <details class="fb checks" id="sceneChecks"><summary>Scene breakdown and story checks <b id="checkN"></b></summary><div class="fb-body" id="checkBody"></div></details>
     <div id="narSample" class="narsample" hidden></div>
     <div class="warnbox short" id="capWarn" hidden></div>
+    <div id="previewPanel" style="margin-top:12px"></div>
+    <div id="castPanel" style="margin-top:12px"></div>
     <div id="cinePanel" style="margin-top:12px"></div>
     <div id="scenes" style="margin-top:12px"></div>
     <div class="meta hidden" id="budgetNote" style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px"></div>
@@ -306,11 +308,15 @@
       .xp-star .ic{width:30px;height:30px;stroke-width:1.6;transition:transform .25s}.xp-star:active .ic{transform:scale(.85) rotate(-12deg)}.xp-star:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}
       .xp-star.on{color:#ffd54a}.xp-star.on .ic{filter:drop-shadow(0 0 4px #ffd54a) drop-shadow(0 0 12px rgba(255,213,74,.7))}
       @media(min-width:901px){.xp-star{top:24px}}
-      .xp{margin:12px 0;padding:12px;border:1px solid #ffd54a;border-left:3px solid #ffd54a;background:rgba(255,213,74,.04);box-shadow:0 0 14px -6px rgba(255,213,74,.55)}.xp .actions{margin:10px 0 0}
+      .xp{margin:12px 0;padding:12px;border:1px solid var(--line2);background:none;box-shadow:none}.xp .actions{margin:10px 0 0}
       .xp-idea{display:flex;gap:8px;margin-bottom:10px}.xp-idea[hidden]{display:none}.xp-idea button{border:1px solid var(--line2);background:var(--panel);color:var(--text);font:inherit;cursor:pointer}
       #xpIdea{flex:1;min-width:0;padding:10px 12px;font-size:14px;line-height:1.35;text-align:left}#xpIdea small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}
       #xpDice{flex:none;display:grid;place-items:center;width:56px;min-height:56px}#xpDice .ic{width:26px;height:26px;color:#ffd54a;transition:transform .3s}#xpDice:active .ic{transform:rotate(180deg)}#xpDice .die{transform-origin:50% 60%;will-change:transform}#xpDice.rolling .die{animation:die-tumble .66s cubic-bezier(.3,.1,.4,1) infinite}#xpDice.landed .die{animation:die-land .32s cubic-bezier(.3,1.5,.5,1)}@keyframes die-tumble{0%{transform:translateY(0) rotate(0)}28%{transform:translateY(-7px) rotate(130deg)}58%{transform:translateY(-3px) rotate(290deg)}80%{transform:translateY(0) rotate(360deg)}100%{transform:translateY(0) rotate(360deg)}}@keyframes die-land{0%{transform:translateY(2px)}55%{transform:translateY(-2px)}100%{transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#xpDice.rolling .die{animation:none;opacity:.55}#xpDice.landed .die{animation:none}}
-      #xpText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}.xp-scenes{display:grid;gap:10px;margin:10px 0}.xp-scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--line2)}.xp-sthumb{display:block;width:160px;height:90px;object-fit:contain;background:#05070f}.xp-sbody p{margin:0 0 4px;overflow-wrap:anywhere}.xp-sbody .quick{margin:6px 0}.xp-sbody textarea{width:100%;box-sizing:border-box}.xp-templates{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.xp-templates .btn{flex:1 1 30%;min-height:44px;font-size:12px}.xp-templates .btn.on{border-color:#ffd54a;color:#fff}.xp-level{margin-top:-6px}.xp-start-h{margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#ffd54a}@media(max-width:520px){.xp-scene{grid-template-columns:1fr}.xp-sthumb{width:100%;height:auto;aspect-ratio:16/9}}.xp-sub{margin:0 0 14px}.xp-sub button{cursor:pointer;font:inherit;border-radius:0;flex:1 1 40%;min-height:44px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.xp-sub button.on{border-color:#ffd54a;color:#fff;background:rgba(255,213,74,.08);box-shadow:0 0 14px -6px rgba(255,213,74,.6)}.xp-sub button:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}.xp [hidden]{display:none !important}
+      #xpText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}#xpScript .dreview{margin:0 0 14px}.xp-scenes{display:grid;gap:10px;margin:10px 0}.xp-scene{display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px;padding:8px;border:1px solid var(--line2)}.xp-sthumb{display:block;width:160px;height:90px;object-fit:contain;background:#05070f}.xp-sbody p{margin:0 0 4px;overflow-wrap:anywhere}.xp-sbody .quick{margin:6px 0}.xp-sbody textarea{width:100%;box-sizing:border-box}.xp-templates{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.xp-templates .btn{flex:1 1 30%;min-height:44px;font-size:12px}.xp-templates .btn.on{border-color:#ffd54a;color:#fff}.xp-looks{scroll-behavior:smooth}.xp-looks button{transition:border-color .2s ease,box-shadow .2s ease,color .2s ease,transform .15s ease}.xp-looks button:active{transform:scale(.98)}.xp-thumb{transition:opacity .25s ease,filter .25s ease}
+#xp>*:not(.xp-lookwrap),#xp>.xp-lookwrap~*{animation:xpIn .22s ease-out both}@keyframes xpIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+@media(prefers-reduced-motion:reduce){#xp>*,.xp-lookwrap.stuck .xp-looks{animation:none !important}.xp-looks{scroll-behavior:auto}}
+.xp .quick>label.wide{grid-column:1/-1}.xp-tpls{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}.xp-tpls b{font-size:12px}.xp-tpls small{font-size:10.5px;padding-bottom:2px}.xp-legacy a{color:#ffd54a;text-decoration:underline}@media(max-width:380px){.xp-tpls{grid-template-columns:1fr}}.xp .xp-level{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:2px 0 14px;padding:3px;border:1px solid var(--line2);background:rgba(5,7,16,.85);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}.xp .xp-level button{flex:none;min-height:42px;border:0 !important;background:transparent !important;box-shadow:none !important;color:var(--mute);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;transition:background .18s,color .18s}.xp .xp-level button.on{background:linear-gradient(135deg,rgba(255,213,74,.22),rgba(0,229,255,.14)) !important;color:#fff;box-shadow:inset 0 -2px 0 #ffd54a !important}.xp .xp-level button:not(.on):hover{color:var(--text)}.xp .xp-level button:focus-visible{outline:1px dashed #ffd54a;outline-offset:-3px}.xp-start-h{margin:12px 0 4px;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:#ffd54a}@media(max-width:520px){.xp-scene{grid-template-columns:1fr}.xp-sthumb{width:100%;height:auto;aspect-ratio:16/9}}.xp-sub{margin:0 0 14px}.xp-sub button{cursor:pointer;font:inherit;border-radius:0;flex:1 1 40%;min-height:44px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.xp-sub button.on{border-color:#ffd54a;color:#fff;background:rgba(255,213,74,.08);box-shadow:0 0 14px -6px rgba(255,213,74,.6)}.xp-sub button:focus-visible{outline:1px dashed #ffd54a;outline-offset:2px}.xp [hidden]{display:none !important}
       .st-idea{position:relative;display:block}.xp-idea #xpMsg,.xp-idea #stMsg{position:absolute;left:1px;right:44px;bottom:1px;margin:0;padding:6px 12px;background:rgba(5,7,16,.94);font-size:12px;line-height:1.3;pointer-events:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.xp-idea #xpMsg:empty,.xp-idea #stMsg:empty{display:none}.st-idea label{display:flex;flex-direction:column;gap:3px;width:100%}.st-idea label small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}#stIdeaText{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:96px;border-radius:0}.st-idea #xpDice{border:0;background:transparent;box-shadow:none;position:absolute;right:2px;bottom:2px;width:34px;height:34px;min-height:0;box-sizing:border-box;border-radius:0;display:grid;place-items:center}.st-idea #xpDice .ic{width:22px;height:22px}#script.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}
       .st-scriptbox{display:block;margin:12px 0}.st-scriptbox small{display:block;margin-bottom:3px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}.st-scriptbox textarea{width:100%}body.fmt-explainer .st-scriptbox{display:none !important}body.fmt-explainer .st-box{display:contents}.st-actions{display:flex;gap:8px;align-items:stretch}.st-actions .btn{flex:1 1 0;width:auto !important;min-width:0;justify-content:center;white-space:nowrap}.st-actions #analyse{flex:0 1 44%}
       .xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 8px)/2);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s}
@@ -319,6 +325,7 @@
       .xp-looks button[aria-checked=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a,0 0 14px rgba(255,213,74,.25)}.xp-looks button[aria-checked=true] .xp-thumb{opacity:1;filter:none}.xp-looks button[aria-checked=true] .xp-tick{display:grid}
       .xp-looks button:hover .xp-thumb{opacity:.85}.xp-looks button[aria-checked=true]:hover .xp-thumb{opacity:1}.xp-looks button:focus-visible{outline:1px dashed #ffd54a;outline-offset:3px}
       body.fmt-map .xp-clipsonly,body.fmt-map .xp .quick>label:has(#xpCut),body.fmt-map .xp .quick>label:has(#xpDir),body.fmt-map .xp .quick>label:has(#xpSound),body.fmt-map .xp .quick>label:has(#xpCaps),body.fmt-map .xp .quick>label:has(#xpFps),body.fmt-map .xp .quick>label:has(#xpQual),body.fmt-map #xpQ,body.fmt-map #adv,body.fmt-map #presetNote,body.fmt-map #planPanel,body.fmt-map #outPanel,body.fmt-map #budgetWarn,body.fmt-map #dirNote{display:none !important}
+      .xp-mapopts{display:grid;gap:12px;margin:12px 0}.xp-mapbox{display:grid;gap:8px}.xp-mapbox label,.xp-cast-row label{display:grid;gap:4px;font-size:12px;color:var(--mute)}.xp-mapbox select,.xp-mapbox input,.xp-cast-row input[type=text],.xp-cast-row input:not([type]){width:100%;min-width:0}.xp-cast{display:grid;gap:8px}.xp-people{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}.xp-person{flex:0 0 76px;display:grid;gap:4px;justify-items:center;padding:4px 4px 6px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;font-size:11.5px;cursor:pointer}.xp-person img{width:60px;height:60px;object-fit:cover;object-position:top;border-radius:50%}.xp-person span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xp-person[aria-pressed=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a}.xp-cast-row{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 0;border-top:1px solid var(--line2)}.xp-cast-row label.xp-nar{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left}.xp-cast-row .xp-nar input{width:auto}
       .xp-film{display:block;width:100%;max-width:320px;aspect-ratio:9/16;margin:10px auto;background:#05070f}.xp-prog{height:8px;margin:14px 0 6px;border:1px solid var(--line2);background:var(--panel)}.xp-prog i{display:block;height:100%;background:#ffd54a;transition:width .6s}.xp #xpPlan .xp-proc{margin-top:12px}.xp-confirm .cf-act a.btn{display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
       @media(max-width:520px){.xp{padding:10px}.xp .quick{grid-template-columns:1fr 1fr;gap:8px}.xp .quick>label{min-width:0}.xp .actions .btn{width:100%}}
       .xp textarea,.xp input:not([type=checkbox]),.xp select{width:100%}.xp-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:6px 0}.xp-row label{flex:1;min-width:130px}.xp-row label.lockrow{flex:none}
@@ -465,9 +472,54 @@ function camBox(s,i){
       <button type="button" class="btn" data-camshow>Show the camera prompt</button><pre class="meta" data-camout style="white-space:pre-wrap"></pre></details>`:''}
   </div>`;
 }
+// Characters and places (/api/cast): pictures you upload, each approved by you before it is ever sent to a video model. Free, nothing is generated here.
+let CAST={entities:[],views:{character:[],location:[]},open:false};
+const CASTV={sheet:'Character sheet',front:'Front',three_quarter:'Three-quarter',side:'Side',full_body:'Full body',expressions:'Expressions',clothing:'Clothing',wide:'Wide',medium:'Medium',detail:'Detail',angle:'Another angle'};
+async function loadCast(){ try{ const j=await (await fetch('/api/cast')).json(); CAST.entities=j.entities||[]; CAST.views=j.views||CAST.views; }catch{} }
+function castBox(s,i){
+  if(!CAST.entities.length) return '';
+  const on=new Set(s.cast||[]);
+  return `<div class="meta" data-castbox>Characters and place in this shot: ${CAST.entities.map(e=>`<label style="margin-right:10px"><input type="checkbox" data-cast="${e.id}" ${on.has(e.id)?'checked':''}> ${esc(e.name)} <span class="meta">(${e.kind==='location'?'place':'character'}${e.approval==='approved'?'':', not approved: will not be sent'})</span></label>`).join('')}</div>`;
+}
+function castPanel(){
+  const box=$('castPanel'); if(!box) return;
+  if(!scenes.length){ box.innerHTML=''; return; }
+  const row=e=>`<div class="edit-row" data-ent="${e.id}" style="align-items:center"><b>${esc(e.name)}</b> <span class="meta">${e.kind==='location'?'place':'character'} · ${e.views.length} picture${e.views.length===1?'':'s'} · ${e.approval==='approved'?'approved':'not approved'}</span>
+    <select data-castview>${(CAST.views[e.kind]||[]).map(v=>`<option value="${v}">${CASTV[v]||v}</option>`).join('')}</select><input type="file" accept="image/png,image/jpeg,image/webp" data-castfile>
+    <button type="button" class="btn" data-castok>${e.approval==='approved'?'Unapprove':'Approve'}</button><button type="button" class="btn" data-castdel>Remove</button>
+    ${e.views.map(v=>`<img src="/api/cast/image/${e.id}/${v.view}?${v.hash}" title="${CASTV[v.view]||v.view}" style="height:44px;border-radius:6px">`).join('')}</div>`;
+  box.innerHTML=`<details class="camdir" ${CAST.open?'open':''} id="castDet"><summary><b>Characters and places</b> <span class="meta">${CAST.entities.length?CAST.entities.length+' saved':'optional'}</span></summary>
+    <div class="meta">Upload a character sheet or a place picture, look at it, and approve it. Only approved ones are sent to the video model with a shot, labelled as what they are. Free, nothing is generated here.</div>
+    ${CAST.entities.map(row).join('')}
+    <div class="edit-row"><label>New<select id="castKind"><option value="character">Character</option><option value="location">Place</option></select></label><label>Name<input id="castName" maxlength="60"></label><label>Description<input id="castDesc" maxlength="200"></label><button type="button" class="btn" id="castAdd">Add</button></div><div class="meta" id="castMsg"></div></details>`;
+  $('castDet').ontoggle=e=>{ CAST.open=e.target.open; };
+  const msg=t=>{ const m=$('castMsg'); if(m) m.textContent=t||''; };
+  const post=async(u,b)=>{ const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Failed'); return j; };
+  $('castAdd').onclick=async()=>{ try{ await post('/api/cast/add',{kind:$('castKind').value,name:$('castName').value,description:$('castDesc').value}); await loadCast(); CAST.open=true; render(); }catch(e){ msg(e.message); } };
+  box.querySelectorAll('[data-ent]').forEach(r=>{ const id=r.dataset.ent;
+    r.querySelector('[data-castfile]').onchange=async ev=>{ const f=ev.target.files[0]; if(!f) return; try{ const url=await new Promise((ok,no)=>{ const fr=new FileReader(); fr.onload=()=>ok(fr.result); fr.onerror=no; fr.readAsDataURL(f); }); await post('/api/cast/view',{id,view:r.querySelector('[data-castview]').value,image:url}); await loadCast(); CAST.open=true; render(); }catch(e){ msg(e.message); } };
+    r.querySelector('[data-castok]').onclick=async()=>{ try{ const e=CAST.entities.find(x=>x.id===id); await post('/api/cast/approve',{id,approved:e.approval!=='approved'}); await loadCast(); CAST.open=true; render(); }catch(e){ msg(e.message); } };
+    r.querySelector('[data-castdel]').onclick=async()=>{ if(!confirm('Remove this and its pictures?')) return; await post('/api/cast/remove',{id}); scenes.forEach(s=>{ s.cast=(s.cast||[]).filter(x=>x!==id); }); await loadCast(); CAST.open=true; render(); save(); };
+  });
+}
+loadCast().then(()=>{ if(scenes.length) render(); });
+document.addEventListener('change',e=>{ const c=e.target&&e.target.dataset&&e.target.dataset.cast; if(!c) return; const sc=e.target.closest('[data-i]'); const i=sc&&+sc.dataset.i; if(i==null||!scenes[i]) return; const set=new Set(scenes[i].cast||[]); e.target.checked?set.add(c):set.delete(c); scenes[i].cast=[...set]; save(); });
 // Director style: Standard leaves every shot alone; Zelva Cinematic plans the camera for the whole story (/api/camera/cinematic, free), shows the plan, and applies it only when you press Apply
 let CINE={style:'standard',set:{},plan:null,adv:false};
 const CINE_LABEL={intensity:'Camera intensity',rhythm:'Visual rhythm',tracking:'Tracking preference',whip:'Whip transitions',framing:'Character framing',opening:'Opening',ending:'Ending'};
+let RULES=null;
+async function runRules(){
+  try{ const cast={}; CAST.entities.forEach(e=>{ cast[e.id]={name:e.name,approval:e.approval,kind:e.kind}; });
+    const r=await fetch('/api/camera/rulebook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:CINE.set,cast,captions:CINE.set.captions==='zelva'?'zelva':'off',shots:scenes.map((s,i)=>({seconds:dur(s),move:s.cam&&s.cam.move,speed:s.cam&&s.cam.speed,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked),transition:i?s.transition:'cut',cast:s.cast||[],text:s.prompt||''}))})});
+    RULES=await r.json(); }catch{ RULES={error:true}; }
+  cinePanel();
+}
+function rulesHtml(){
+  if(!RULES) return '';
+  if(RULES.error||!RULES.findings) return '<div class="meta">The rulebook could not be checked.</div>';
+  if(!RULES.findings.length) return '<div class="meta">Rulebook: nothing to flag.</div>';
+  return `<div class="meta">Rulebook: ${RULES.summary.warnings} warning${RULES.summary.warnings===1?'':'s'}, ${RULES.summary.notes} note${RULES.summary.notes===1?'':'s'}. Advice only, nothing is changed.</div><ul class="meta">${RULES.findings.map(x=>`<li>${x.severity==='warning'?'⚠ ':''}${x.shot?'Shot '+x.shot+': ':''}${esc(x.problem)}. <i>${esc(x.fix)}</i></li>`).join('')}</ul>`;
+}
 function cinePanel(){
   const box=$('cinePanel'); if(!box) return;
   if(!scenes.length||!CAMOPT||!CAMOPT.cinematic){ box.innerHTML=''; return; }
@@ -480,16 +532,17 @@ function cinePanel(){
     <details><summary>Advanced</summary><div class="edit-row">${sel('tracking')}${sel('whip')}${sel('framing')}</div><div class="edit-row">${sel('opening')}${sel('ending')}<label>Push-in limit (x)<input type="number" min="1.2" max="3" step="0.1" value="${cur.pushInLimit}" data-cine="pushInLimit"></label></div></details>
     <label>Captions<select data-cine="captions"><option value="off" ${cur.captions!=='zelva'?'selected':''}>Off</option><option value="zelva" ${cur.captions==='zelva'?'selected':''}>Yellow word-by-word</option></select></label>
     <div class="actions"><button type="button" class="btn" id="cinePlan">Plan the camera</button>${p?'<button type="button" class="btn primary" id="cineApply">Apply to all shots</button>':''}</div>
-    ${p?`<div class="meta">${p.summary.shots} shots: ${p.summary.moving} moving, ${p.summary.still} still, ${p.summary.whips} whip${p.summary.whips===1?'':'s'} suggested.</div><ol class="meta">${p.shots.map((x,i)=>`<li>Shot ${i+1}: ${esc(x.why)}${x.whipAfter?' · whip '+x.whipAfter.direction+' into the next shot (set as the transition of the next shot)':''}</li>`).join('')}</ol>${p.notes.map(n=>`<div class="meta">${n.level==='warning'?'Warning: ':''}${n.shot?'Shot '+n.shot+': ':''}${esc(n.text)}</div>`).join('')}`:''}`:''}</div>`;
+    ${p?`<div class="meta">${p.summary.shots} shots: ${p.summary.moving} moving, ${p.summary.still} still, ${p.summary.whips} whip${p.summary.whips===1?'':'s'} suggested.</div><ol class="meta">${p.shots.map((x,i)=>`<li>Shot ${i+1}: ${esc(x.why)}${x.whipAfter?' · whip '+x.whipAfter.direction+' into the next shot (set as the transition of the next shot)':''}</li>`).join('')}</ol>${p.notes.map(n=>`<div class="meta">${n.level==='warning'?'Warning: ':''}${n.shot?'Shot '+n.shot+': ':''}${esc(n.text)}</div>`).join('')}`:''}`:''}<div class="actions"><button type="button" class="btn" id="cineRules">Check the rulebook</button></div>${rulesHtml()}</div>`;
+  $('cineRules').onclick=runRules;
   $('cineStyle').onchange=e=>{ CINE.style=e.target.value; CINE.plan=null; cinePanel(); };
   box.querySelectorAll('[data-cine]').forEach(el=>el.onchange=()=>{ CINE.set[el.dataset.cine]=el.type==='number'?+el.value:el.value.replace(' ','_'); if(el.dataset.cine!=='captions') CINE.plan=null; cinePanel(); });
   const pl=$('cinePlan'); if(pl) pl.onclick=async()=>{ pl.disabled=true; pl.textContent='Planning…';
     try{ const r=await fetch('/api/camera/cinematic',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({settings:CINE.set,shots:scenes.map((s,i)=>({seconds:dur(s),beat:(projBeats[(s.beat||0)-1]||{}).purpose||'',speaking:!!(s.lines&&s.lines.length),continues:!!s.continues,tight:['closeup','extreme_closeup','ecu'].includes(s.shot),hasStartFrame:!!(s.still||s._frame)}))})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed'); CINE.plan=j; }catch(e){ CINE.plan=null; alert('Could not plan: '+e.message); }
     cinePanel(); };
-  const ap=$('cineApply'); if(ap) ap.onclick=()=>{ CINE.plan.shots.forEach((x,i)=>{ if(scenes[i]) scenes[i].cam={...x.camera}; if(scenes[i+1]&&x.whipAfter&&!scenes[i+1].continues) scenes[i+1].transition='whip_'+x.whipAfter.direction; }); save(); render(); };
+  const ap=$('cineApply'); if(ap) ap.onclick=()=>{ CINE.plan.shots.forEach((x,i)=>{ if(scenes[i]) scenes[i].cam={...x.camera}; if(scenes[i+1]&&x.whipAfter&&!scenes[i+1].continues) scenes[i+1].transition='whip_'+x.whipAfter.direction; }); save(); render(); runRules(); };
 }
 function render(){
-  cinePanel();
+  previewPanel(); castPanel(); cinePanel();
   $('scenes').innerHTML=scenes.map((s,i)=>`
     <div class="scene ${s.key?'key':''}" data-i="${i}">
       <div class="top"><span class="tag ${s.key?'key':''}">${s.key?'KEY':'filler'}</span><span class="tag">Scene ${s.scene||1}</span><b title="${esc(s.title||'Shot')}">${i+1}. ${esc(plainTitle(s.title))}</b>
@@ -505,6 +558,7 @@ function render(){
       <details class="shotd"><summary>Direct this shot: ${esc((s.shot||'medium').replace('closeup','close-up').replace('ots','over the shoulder').replace('pushin','push-in'))}${s.energy&&s.energy!=='natural'?' · '+esc(s.energy)+' movement':''}</summary>
         <div class="edit-row"><label>Camera view<select data-f="shot">${Object.entries(CAPS.shotTypes).map(([k,l])=>`<option value="${k}" ${k===s.shot?'selected':''}>${esc(l.split(/[,:]| with | past | from | seen | that | toward | of /)[0])}</option>`).join('')}</select></label>
           <label>Movement<select data-f="energy">${[['calm','Calm'],['natural','Natural'],['high','Energetic']].map(([k,l])=>`<option value="${k}" ${k===(s.energy||'natural')?'selected':''}>${l}</option>`).join('')}</select></label></div>
+        ${castBox(s,i)}
         ${camBox(s,i)}
         <label>Starts<input data-f="from" maxlength="200" value="${esc(s.from||'')}" placeholder="where everyone is at the start"></label>
         <label>Ends<input data-f="to" maxlength="200" value="${esc(s.to||'')}" placeholder="where they are when the action is done"></label>
@@ -570,7 +624,30 @@ function nwText(s){
 function narCost(){ const p=TTS[$('ttsModel').value]?.perSec||0; return scenes.reduce((a,s)=>a+(($('narOn').checked&&(s.narration||'').trim())||(s.lines&&s.lines.length)?dur(s)*p:0),0); }
 // a length the scene's model really accepts (e.g. Veo only 4, 6 or 8 s)
 function dur(s){const d=Math.max(minSec(s.model),Math.min(maxSec(s.model),Math.round(s.seconds)||minSec(s.model))), a=DURS[s.model]; return a&&a.length?a.reduce((b,n)=>Math.abs(n-d)<Math.abs(b-d)?n:b,a[0]):d}
-const resOf=s=>s.res&&PRICE[s.model]?.[s.res]!=null?s.res:$('res').value;
+// Preview first: the whole film is made once at the cheapest size each model offers, looked at, and only then made again at the chosen size.
+// A final is a new generation, not an upscale, so it can differ from its preview. Models that list no 480p preview at their lowest size.
+let PREV={on:false,phase:'preview'};
+const lowestRes=m=>['480p','720p','1080p'].find(r=>PRICE[m]&&PRICE[m][r]!=null)||null;
+const resOf=s=>{ if(PREV.on&&PREV.phase==='preview'){ const l=lowestRes(s.model); if(l) return l; } return s.res&&PRICE[s.model]?.[s.res]!=null?s.res:$('res').value; };
+function costWhen(phase){ const k=PREV.phase,o=PREV.on; PREV.on=true; PREV.phase=phase; try{ return scenes.reduce((a,s)=>a+price(s),0); } finally{ PREV.phase=k; PREV.on=o; } }
+function previewPanel(){
+  const box=$('previewPanel'); if(!box) return;
+  if(!scenes.length){ box.innerHTML=''; return; }
+  const p=costWhen('preview'), f=costWhen('final'), none=scenes.filter(s=>lowestRes(s.model)&&lowestRes(s.model)!=='480p').length;
+  const done=scenes.length&&pending().length===0;
+  box.innerHTML=`<div class="camdir"><label class="lockrow"><input type="checkbox" id="prevOn" ${PREV.on?'checked':''}><span>Preview first, then make the final <span class="meta">(optional)</span></span></label>
+    <div class="meta">Makes the whole film once at the smallest size each model offers (about $${p.toFixed(2)} instead of $${f.toFixed(2)} at the chosen size), so you can look at it and fix shots before paying for the final. ${none?`${none} shot${none===1?' uses a model that has':'s use models that have'} no 480p, so ${none===1?'its':'their'} preview is at the lowest size offered and costs more. `:''}The final is made again from scratch, not enlarged, so a shot can change a little between preview and final.</div>
+    ${PREV.on&&PREV.phase==='preview'&&done?`<div class="actions"><button type="button" class="btn primary" id="prevFinal">Approve the preview and make the final (about $${f.toFixed(2)})</button></div>`:''}
+    ${PREV.on&&PREV.phase==='final'?'<div class="meta">Making or showing the final version. <button type="button" class="btn" id="prevBack">Back to previews</button></div>':''}</div>`;
+  $('prevOn').onchange=e=>{ PREV.on=e.target.checked; PREV.phase='preview'; render(); };
+  const fin=$('prevFinal'); if(fin) fin.onclick=async()=>{
+    const idx=scenes.map((_,i)=>i); PREV.phase='final';
+    if(!(await confirmScenes(idx))){ PREV.phase='preview'; previewPanel(); return; }
+    idx.forEach(i=>{ keepTake(i); jobs[i]={i,id:null,done:false,failed:false}; delete scenes[i]._frame; });
+    render(); save(); execute(idx,true); };
+  const bk=$('prevBack'); if(bk) bk.onclick=()=>{ PREV.phase='preview'; render(); };
+}
+
 // whether a shot is paid for with sound, whatever model it gets (what price() asks of one model): for the Director and
 // the budget slider
 const keepsSound=(s,narrated=$('narOn').checked&&!!(s.narration||'').trim(),hindi=HSPEECH())=>hindi||(!narrated&&(projVoiceMode==='clip'||(projVoiceMode==='native'&&!!(s.lines&&s.lines.length))));
@@ -1078,7 +1155,7 @@ async function prepare(i,prev){
   const asked={
     production:{id:projId,shot:s.sid,index:i},cast_names:projChars.map(c=>c.name),prev_shots:scenes.slice(Math.max(0,i-6),i).map(p=>({scene:p.scene,prompt:p.prompt,from:p.from,to:p.to})),
     // narrated stories: nobody talks on screen, so the clip never brings a second voice
-    model:um,prompt:ownLine(s),bible,shot:shotSpec(s),...(s.cam&&s.cam.move?{camera_dir:{...s.cam,seconds:dur(sm)},camera_ref:s.camRef||undefined}:{}),story_state:s.state||undefined,narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
+    model:um,prompt:ownLine(s),bible,shot:shotSpec(s),...(s.cast&&s.cast.length?{cast_refs:s.cast}:{}),...(s.cam&&s.cam.move?{camera_dir:{...s.cam,seconds:dur(sm)},camera_ref:s.camRef||undefined}:{}),story_state:s.state||undefined,narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
     resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:(HSPEECH()&&GOOGLE_OK(um))||clipSound(sm),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
     ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})};
   return {body:xp?window.explainer.generateBody(asked,s):asked,pf,endStill};
@@ -1168,6 +1245,7 @@ function updateGen(){
   const left=pending().length, done=scenes.length-left, board=$('pictureFirst').checked&&scenes.some(s=>s.still);
   $('gen').innerHTML=board&&done===0?'<svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Make my video from these pictures':left===0&&done>0?'<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Re-stitch with the current sound (no new video cost)':done>0?'Make the '+left+' remaining scene'+(left>1?'s':''):'<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
   $('regen').classList.toggle('hidden',done===0);
+  if(typeof previewPanel==='function') previewPanel();
 }
 async function confirmScenes(todo){
   if(!todo.length) return true;
@@ -1342,7 +1420,7 @@ function showReview(rv){
 }
 function stitchAsked(ids){
   const asked={ids,title:projTitle||($('script').value.trim().replace(/\s+/g,' ').slice(0,80))||'Story',aspect:$('aspect').value,extend:$('budget').checked,look:$('quickLook').value,sound:soundPlan(),
-    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), beats:projBeats||[], design:projDesign, meta:scenes.map(s=>({title:s.title,scene:s.scene,shot:s.shot,beat:s.beat,also:s.also,cam:s.cam&&s.cam.move?s.cam:undefined,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
+    prompts:scenes.map(s=>s.prompt), shots:scenes.map(s=>({from:s.from,to:s.to,reaction:s.reaction})), beats:projBeats||[], design:projDesign, meta:scenes.map(s=>({seconds:dur(s),title:s.title,scene:s.scene,shot:s.shot,beat:s.beat,also:s.also,cam:s.cam&&s.cam.move?s.cam:undefined,speaking:!!(s.lines&&s.lines.length),continues:!!(s.continues&&$('chain').checked)})), native:scenes.map((_,i)=>!!(jobs[i]&&jobs[i].ownVoice)),
     dialogue:hasDialogue()?{model:$('ttsModel').value,voices:projVoices,lines:scenes.map(s=>s.lines||[])}:undefined, voiceFinish:projFinish,captionStyle:CINE.style==='zelva'&&CINE.set.captions==='zelva'?'zelva':undefined,pitch:projPitch,keepSound:projVoiceMode==='clip',
     edit:{transitions:scenes.map(s=>s.transition||'cut'),texts:scenes.map(s=>({text:s.text||'',style:s.textStyle||'none'}))},speech:HSPEECH(),narration:$('narOn').checked?{model:$('ttsModel').value,voice:$('ttsVoice').value,instructions:$('ttsTone').value||undefined,lines:scenes.map(s=>s.narration||'')}:undefined};
   return xpOn()?window.explainer.stitchBody(asked):asked;
@@ -1694,7 +1772,7 @@ S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','b
 if(!XP_PAGE){ (()=>{
   const ta=$('script'), ic=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"></use></svg>';
   const w=document.createElement('div');
-  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea · type your own or tap the dice</small><textarea id="stIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
+  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea</small><textarea id="stIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
     +'<div class="actions" style="margin:0 0 10px"><button type="button" class="btn primary" id="stWrite">'+ic('pen')+' Write</button></div>';
   $('scriptPanel').querySelector('.quick').before(w);
   const row=w.querySelector('.actions'); row.classList.add('st-actions'); row.append($('analyse')); // Write and Analyse side by side

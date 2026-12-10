@@ -3,7 +3,7 @@
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
-  const VERSION = '0.0.014630';
+  const VERSION = '0.0.014631';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
     clip: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9.5 5 2.5-5 2.5z"/>'),
@@ -35,12 +35,11 @@
   };
 
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
-  const FOLD = { '/ugc-studio': '/ugc', '/estudio': '/story', '/ink': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
+  const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story', '/ink': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
   const items = [
     ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
-    ['/ugc', 'UGC review', ICON.ugc, 'Influencer reviews a product'],
-    ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Full creator ad production'],
+    ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Product, influencer, one finished clip'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
     ['/ink', 'Ink Motion', ICON.motion, 'Stickman films drawn in code, free'],
     ['/estudio', 'Explainer Studio', ICON.story, 'Charts, maps, diagrams drawn in code, free'],
@@ -266,9 +265,8 @@
   }
   // pages that are modes of one another get a switch under the title (the Story page has its own look cards)
   {
-    const UGC = [['/ugc', 'UGC Review'], ['/ugc-studio', 'UGC Studio']];
     const STORY = [['/story?format=2.5d', '2.5D clips'], ['/story', 'AI film'], ['/estudio', 'Explainer Studio']];
-    const MODES = { '/ugc': UGC, '/ugc-studio': UGC, '/estudio': STORY, '/ink': STORY }[here];
+    const MODES = { '/ink': STORY }[here];
     const head = document.querySelector('.pagehead');
     if (MODES && head) {
       const bar = document.createElement('nav');
@@ -279,8 +277,8 @@
   }
 
   // ---------- Spend tracker: this month's AI spend (OpenRouter's own figure) + where it went (local log) ----------
-  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default (1 credit = $1); dollars when switched in the credits dialog
-  const creditNum = (usd) => { const c = usd; return !isFinite(c) ? '—' : c > 0 && c < 0.001 ? '<0.001' : c >= 100 ? Math.round(c).toLocaleString('en-US') : c >= 10 ? String(+c.toFixed(1)) : c >= 1 ? String(+c.toFixed(2)) : String(+c.toFixed(3)); };
+  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default ($1 = 100 credits); dollars when switched in the credits dialog
+  const creditNum = (usd) => { const c = usd * 100; return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
   const money = (n, d) => n == null ? '—' : asCredits() ? creditNum(n) + ' cr' : n > 0 && n < 0.001 ? '<$0.001' : '$' + Number(n).toFixed(d ?? (Math.abs(n) < 1 ? 3 : 2));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sbSpend = document.createElement('button');
@@ -361,7 +359,7 @@
     const maxF = Math.max(...L.byFeature.map((f) => f.cost), 0.0001), maxD = Math.max(...L.byDay.map((d) => d.cost), 0.0001);
     const lim = or.keyLimit, used = lim ? lim - (or.keyRemaining ?? lim) : 0;
     dlg.innerHTML =
-      `<div class="sd-unit"><span data-keep>${asCredits() ? '1 credit = $1 ($10 = 10 credits). A short clip is about 0.3 to 0.5 credits.' : 'Showing dollars.'}</span><button class="btn" type="button" data-unit>${asCredits() ? 'Show dollars' : 'Show credits'}</button></div>` +
+      `<div class="sd-unit"><span data-keep>${asCredits() ? '$1 = 100 credits ($10 = 1,000 credits). A short clip is about 30 to 50 credits.' : 'Showing dollars.'}</span><button class="btn" type="button" data-unit>${asCredits() ? 'Show dollars' : 'Show credits'}</button></div>` +
       `<div class="sd-head"><h2>AI spend · ${esc(monthName)}</h2><button class="btn sd-x" data-x aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>` +
       (j.months.length > 1 ? `<label class="sd-month">Month<select>${j.months.map((m) => `<option ${m === j.month ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : '') +
       (j.current && j.openrouter ? `<div class="sd-tiles">

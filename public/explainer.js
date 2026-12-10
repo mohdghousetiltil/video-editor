@@ -43,7 +43,7 @@
     $('script').placeholder = 'Your story idea, a topic, or your own full script…';
     // the idea box below replaces the plain script box on this page, and Quality moves down under the other settings
     const css = document.createElement('style');
-    css.textContent = 'body.fmt-explainer #script{display:none}body.fmt-explainer .panel>.quick:has(#preset){display:none}body.fmt-explainer .xp-idea{position:relative;display:block}.xp-idea label{display:flex;flex-direction:column;gap:3px;width:100%}.xp-idea label small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}#xpIdeaText{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:96px;border-radius:0}body.fmt-explainer #xpDice{border:0;background:transparent;box-shadow:none;position:absolute;right:2px;bottom:2px;width:34px;height:34px;min-height:0;box-sizing:border-box;border-radius:0;display:grid;place-items:center}body.fmt-explainer #xpDice .ic{width:22px;height:22px}';
+    css.textContent = 'body.fmt-explainer #script{display:none}body.fmt-explainer .panel>.quick:has(#preset){display:none}body.fmt-explainer .xp-idea{position:relative;display:block}.xp-idea label{display:flex;flex-direction:column;gap:3px;width:100%}.xp-idea label small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd54a}#xpIdeaText,#stBrief{width:100%;box-sizing:border-box;padding:10px 56px 10px 12px;font-size:15px;line-height:1.4;resize:none;height:96px;border-radius:0}body.fmt-explainer #xpDice{border:0;background:transparent;box-shadow:none;position:absolute;right:2px;bottom:2px;width:34px;height:34px;min-height:0;box-sizing:border-box;border-radius:0;display:grid;place-items:center}body.fmt-explainer #xpDice .ic{width:22px;height:22px}';
     css.textContent += '.xp-note{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:2px 8px;min-height:0;border:1px solid var(--line2);background:transparent;color:var(--mute);cursor:pointer;vertical-align:middle}.xp-note .ic{width:16px;height:16px}.xp-note.warn{border-color:#ffd54a;color:#ffd54a}.xp-note b{font-size:12px}.xp-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(2,4,12,.72);padding:16px}.xp-modal-in{position:relative;max-width:420px;width:100%;max-height:80vh;overflow:auto;padding:18px 18px 12px;border:1px solid var(--line2);border-top:2px solid var(--acc);background:#0b0e1a}.xp-modal-in h3{margin:0 28px 10px 0;font-size:15px;letter-spacing:.08em;text-transform:uppercase}.xp-modal-in h4{margin:12px 0 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#ffd54a}.xp-modal-in p{margin:6px 0;font-size:14px;line-height:1.45}.xp-modal-in .ic{width:14px;height:14px;vertical-align:-2px}.xp-modal-x{position:absolute;top:8px;right:8px;width:32px;height:32px;display:grid;place-items:center;border:0;background:transparent;color:var(--text);cursor:pointer}';
     css.textContent += '.xp-chip{display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid var(--line2);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600}.xp-chip.warn{border-color:#ffd54a;color:#ffd54a}.xp-sugg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.xp-sugg>span{flex:1 0 100%}.xp-sugg .btn{display:flex;align-items:center;gap:8px;flex:1;justify-content:center;min-height:42px;font-size:13px;letter-spacing:.06em;padding:6px 12px;white-space:nowrap;border-color:rgba(0,229,255,.35)}.xp-sugg .btn:active{transform:scale(.98)}.xp-sugg .btn .ic{width:16px;height:16px}.xp-addg{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;border-style:dashed;font-size:12px;color:var(--mute)}.xp-addg .ic{width:16px;height:16px}.xp-mark{display:grid;grid-template-columns:1fr 1fr;gap:8px}.xp-mark select{grid-column:1/-1}.xp-mark .btn{min-height:40px;font-size:12px;display:flex;align-items:center;justify-content:center;gap:6px}.xp-mark .btn[data-drop]{grid-column:auto;color:var(--mute)}.xp-mark .btn[data-place]{grid-column:1/2}';
     css.textContent += '.xp-bud.bud{margin:10px 0;padding:0;border:0}.xp-bud label span:empty{display:none}.xp-bud label{display:flex;justify-content:flex-start;margin:0;text-transform:none;letter-spacing:0}.xp-bud-track{position:relative}.xp-bud-track input{position:relative;z-index:1}.xp-dot{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffd54a;box-shadow:0 0 0 2px #0b0e1d,0 0 8px #ffd54a;pointer-events:none;z-index:0}.xp-bud-r{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:6px}.xp-bud-r .btn{white-space:nowrap;padding:4px 10px;font-size:11px;min-height:0;color:#ffd54a;border-color:rgba(255,213,74,.5)}.xp-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.xp-acts .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 10px;font-size:12px;letter-spacing:.06em;width:100%}.xp-acts .btn .ic{width:16px;height:16px}.xp-acts .btn:only-of-type{grid-column:1/-1}.xp-appr{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;position:relative;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line2);background:var(--panel);cursor:pointer;font-size:13px;color:var(--mute)}.xp-appr input{position:absolute;opacity:0;pointer-events:none}.xp-appr .ic{width:18px;height:18px;opacity:.5}.xp-appr.on{border-color:var(--acc);color:var(--text);background:rgba(0,229,255,.08)}.xp-appr.on .ic{color:var(--acc);opacity:1}';
@@ -55,8 +55,8 @@
 
   // Stickman has two ways to make a film: story pictures (the script becomes illustrations), or Ink Motion (a stickman scene drawn in code, free)
   let bookMode = 'studio', ink = null, inkTimer = null; // 'studio' (the unified Studio), or the two classic ways: 'pictures' and 'ink'
-  const subHTML = () => isBook() ? `<div class="modebar xp-sub" role="tablist" aria-label="Stickman mode">${[['studio', 'Studio'], ['pictures', 'Story pictures · classic'], ['ink', 'Ink Motion · classic']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${bookMode === k}" class="${bookMode === k ? 'on' : ''}" data-sub="${k}">${n}</button>`).join('')}</div>` : '';
-  const wireSub = (box) => box.querySelectorAll('[data-sub]').forEach((b) => b.onclick = () => { if (busy || bookMode === b.dataset.sub) return; bookMode = b.dataset.sub; draw(); });
+  const subHTML = () => isBook() && bookMode !== 'studio' ? `<div class="modebar xp-sub"><button type="button" class="on" data-sub="studio">← Back to the Studio</button></div>` : '';
+  const wireSub = (box) => box.querySelectorAll('[data-sub]').forEach((b) => b.onclick = (ev) => { ev.preventDefault(); if (busy || bookMode === b.dataset.sub) return; bookMode = b.dataset.sub; draw(); });
   const inkApi = (path, body) => fetch('/api/ink' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
     .then((r) => r.json().catch(() => ({})).then((j) => { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }));
   function drawInk(box) {
@@ -66,7 +66,7 @@
     box.innerHTML = `${looksHTML()}${subHTML()}
       <div class="xp-idea"><label><small>Topic · what the film is about</small><textarea id="inkTopic" rows="2" maxlength="200" aria-label="Topic" placeholder="e.g. Staying in your comfort zone until it is too late"></textarea></label></div>
       <div class="actions"><button type="button" class="btn" id="inkSuggest">${icon('pen')} Pick scene and words</button></div>
-      <div class="meta" id="inkNote">One short text request, about 0.01 cr. Or fill the scene yourself.</div>
+      <div class="meta" id="inkNote">One short text request, about 1 cr. Or fill the scene yourself.</div>
       <div class="quick">
         <label>Scene<select id="inkTemplate"><option value="comfort">Comfort zone (melting ice)</option><option value="wall">Two mindsets, one wall</option><option value="climb">Ladder with a slip</option></select></label>
         <label>Colour<select id="inkAccent">${accents.map((a) => `<option value="${a}">${cap1(a)}</option>`).join('')}</select></label>
@@ -76,7 +76,7 @@
         <label>Ending, line 1<input type="text" id="inkE0" maxlength="22"></label>
         <label>Ending, line 2<input type="text" id="inkE1" maxlength="22"></label>
       </div>
-      <div class="actions"><button type="button" class="btn primary" id="inkMake">Make the film (free)</button></div>
+      <div class="actions"><button type="button" class="btn primary" id="inkMake">Make the film (free)</button><button type="button" class="btn" id="inkToStudio">Open this in the Studio</button></div>
       <div class="meta">22 seconds, 1080 x 1920, with sound effects made on the server. Rendering takes a few minutes.</div>
       <div class="err" id="inkErr" role="alert"></div><div id="inkOut"></div>`;
     wireLooks(box); wireSub(box);
@@ -95,6 +95,7 @@
       g('inkOut').innerHTML = `<div class="prog"><i style="width:${Math.max(2, Math.round((st.progress || 0) * 100))}%"></i></div><div class="meta">${esc(st.step || 'Working')}…</div>`;
       inkTimer = setTimeout(() => poll(id), 2500);
     }).catch(() => { inkTimer = setTimeout(() => poll(id), 5000); });
+    g('inkToStudio').onclick = (ev) => during(ev.currentTarget, 'Opening…', async () => { await importToStudio({ kind: 'ink', plan: read() }); });
     g('inkMake').onclick = () => { err(''); g('inkMake').disabled = true; g('inkOut').innerHTML = '<div class="meta">Starting…</div>'; inkApi('/render', { plan: read() }).then((j) => poll(j.id)).catch((e) => { err(e.message); g('inkMake').disabled = false; g('inkOut').innerHTML = ''; }); };
   }
 
@@ -115,7 +116,7 @@
   async function sValidate() {
     const st = SC(); if (!st.manifest) return;
     const j = await sApi('/validate', { manifest: st.manifest, voice: st.voice });
-    st.errors = j.errors; st.warnings = j.warnings; st.voiceEst = j.voice; st.estimate = j.estimate; st.blockers = j.blockers;
+    st.pics = j.pictures; st.errors = j.errors; st.warnings = j.warnings; st.voiceEst = j.voice; st.estimate = j.estimate; st.blockers = j.blockers;
     if (j.ok) st.manifest = j.manifest;
     return j;
   }
@@ -124,11 +125,25 @@
     if (sThumbs.has(key)) { img.src = sThumbs.get(key); return; }
     sApi('/preview', { manifest: st.manifest, scene: i }).then((j) => { sThumbs.set(key, j.image); if (img.isConnected) img.src = j.image; }).catch((e) => { img.alt = e.message; img.title = e.message; });
   }
+  // an old project becomes a Studio project (nothing old is changed; pictures already paid for are reused)
+  async function importToStudio(body) {
+    const j = await sApi('/import', body), st = SC();
+    st.manifest = j.manifest; st.aspect = j.manifest.aspect; st.template = ''; st.film = null; st.projectId = null; st.mode = 'full'; st.warnings = j.warnings || [];
+    bookMode = 'studio'; await sValidate().catch(() => {}); await sSave(); keep(); draw();
+    note(j.imported && j.imported.pictures ? j.imported.pictures + ' picture(s) you already paid for will be reused.' : 'Opened in the Studio.');
+  }
   function drawStudio(box) {
     clearTimeout(sTimer);
     if (qLabel) qLabel.hidden = true; // the page's own Quality select is not used here; film quality is part of the film
     const st = SC(), m = st.manifest, full = st.mode === 'full', info = sinfo || { templates: ['comfort', 'wall', 'climb'], accents: ['orange'], aspects: ['16:9', '9:16', '1:1'], voices: [], moods: [], gemini: true };
     const TN = { comfort: 'Comfort zone', wall: 'Two mindsets', climb: 'Ladder and slip' };
+    const K = 'fill="#0b0e1d"', L = 'stroke="#e8f1ff" stroke-width="2.5" stroke-linecap="round" fill="none"', G = 'stroke="#ffd54a" stroke-width="2.5" stroke-linecap="round" fill="none"';
+    const man = (x, y, c = L) => `<circle cx="${x}" cy="${y}" r="5" ${c}/><path d="M${x} ${y + 5}v16M${x} ${y + 10}l-7 7M${x} ${y + 10}l7 7M${x} ${y + 21}l-6 11M${x} ${y + 21}l6 11" ${c}/>`;
+    const TART = {
+      comfort: `<rect width="160" height="90" ${K}/><ellipse cx="80" cy="50" rx="46" ry="30" ${G} stroke-dasharray="4 4"/>${man(80, 34)}<path d="M20 82h120" ${L} opacity=".4"/><path d="M134 40l12 0M142 34l6 6-6 6" ${G}/>`,
+      wall: `<rect width="160" height="90" ${K}/><path d="M80 10v70" ${G}/>${man(46, 36)}${man(114, 36, G)}<path d="M20 82h120" ${L} opacity=".4"/>`,
+      climb: `<rect width="160" height="90" ${K}/><path d="M104 8v76M128 8v76M104 22h24M104 40h24M104 58h24M104 76h24" ${L}/>${man(72, 40, G)}<path d="M20 82h120" ${L} opacity=".4"/>`,
+    }, TSUB = { comfort: 'Leave the circle', wall: 'Two mindsets, one wall', climb: 'Climb, slip, climb again' };
     const sceneRow = (sc, i) => {
       const r = sc.renderer_type.replace('_', ' ');
       return `<div class="xp-scene" data-i="${i}"><img class="xp-sthumb" alt="" width="160" height="90"><div class="xp-sbody"><p><b>${i + 1}</b> · ${r}${sc.renderer_type === 'procedural_stickman' ? ' · free' : ''} · ${sc.duration.toFixed(1)} s${sc.explanation_card ? ' · card' : ''}</p>
@@ -145,26 +160,27 @@
     const film = st.film, making = film && film.status === 'running', done = film && film.status === 'done';
     const voiceOn = m && m.narration.enabled;
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="modebar xp-sub xp-level" role="tablist" aria-label="Production mode"><button type="button" role="tab" aria-selected="${!full}" class="${full ? '' : 'on'}" data-mode="quick">Quick Create</button><button type="button" role="tab" aria-selected="${full}" class="${full ? 'on' : ''}" data-mode="full">Full Story Studio</button></div>
-      <p class="meta">${full ? 'Every scene, its words, timing, camera and transitions. The same project as Quick Create: switch back any time.' : 'An idea, a script or a ready-made animation in, a film out. Open Full Story Studio any time to edit the scenes.'}</p>
-      <div class="xp-idea"><label><small>Idea or script</small><textarea id="stBrief" rows="3" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label></div>
+      <div class="xp-idea"><label><small>Idea</small><textarea id="stBrief" rows="3" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
-        <label>Narrator<select id="stVoice"><option value="">Off · silent, with sound effects</option>${info.voices.map((v) => `<option value="${esc(v.id)}" ${v.id === st.voice ? 'selected' : ''}>${esc(v.name)} (paid)</option>`).join('')}</select></label>
-        <label>Music<select id="stMusic"><option value="">None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
+        <label class="wide">Narrator<select id="stVoice"><option value="">Off · silent, with sound effects</option>${info.voices.map((v) => `<option value="${esc(v.id)}" ${v.id === st.voice ? 'selected' : ''}>${esc(v.name)} (paid)</option>`).join('')}</select></label>
+        <label class="wide">Pictures<select id="stApproach"><option value="procedural" ${st.approach !== 'illustrated' && st.approach !== 'hybrid' ? 'selected' : ''}>Stickman drawn by code · free</option><option value="hybrid" ${st.approach === 'hybrid' ? 'selected' : ''}>Illustrated background + stickmen · pictures cost money</option><option value="illustrated" ${st.approach === 'illustrated' ? 'selected' : ''}>Illustrated · pictures cost money</option></select></label>
+        <label class="wide">Music<select id="stMusic"><option value="">None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label class="wide">Mode<select id="stMode"><option value="quick" ${full ? '' : 'selected'}>Quick Create · idea in, film out</option><option value="full" ${full ? 'selected' : ''}>Full Story Studio · edit every scene</option></select></label></div>
       <div class="actions"><button type="button" class="btn primary" id="stPlan">${icon('pen')} Plan the film</button></div>
       <p class="meta">${info.gemini ? 'The Director is Google Gemini, free tier, never OpenRouter.' : 'The Director needs GEMINI_API_KEY in .env. A ready-made animation below does not need it.'}</p>
       <p class="meta xp-start-h">Or start from a ready-made animation</p>
-      <div class="xp-templates">${info.templates.map((t) => `<button type="button" class="btn ${st.template === t ? 'on' : ''}" data-tpl="${t}">${TN[t] || t}</button>`).join('')}</div>
+      <div class="xp-lookwrap"><div class="xp-looks xp-tpls" role="radiogroup" aria-label="Ready-made animation">${info.templates.map((t) => `<button type="button" role="radio" aria-checked="${st.template === t}" data-tpl="${t}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${TART[t] || ''}</svg><b>${TN[t] || t}</b><span class="xp-tick">${icon('circle-check')}</span></button>`).join('')}</div></div>
       ${st.template ? `<div class="quick xp-tplfields"><label>Title<input id="tTitle" type="text" maxlength="24" value="${esc(st.tpl.title)}"></label><label>Colour<select id="tAccent">${info.accents.map((a) => `<option ${a === st.tpl.accent ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         ${st.template === 'wall' ? `<label>Left mindset<input id="tM0" type="text" maxlength="14" value="${esc(st.tpl.mindsets[0])}"></label><label>Right mindset<input id="tM1" type="text" maxlength="14" value="${esc(st.tpl.mindsets[1])}"></label>` : ''}
         <label>Ending, line 1<input id="tE0" type="text" maxlength="22" value="${esc(st.tpl.ending[0])}"></label><label>Ending, line 2<input id="tE1" type="text" maxlength="22" value="${esc(st.tpl.ending[1])}"></label></div>
         <p class="meta">Changing the wording rebuilds this animation's scenes from the template.</p><div class="actions"><button type="button" class="btn" id="tApply">Apply the wording</button></div>` : ''}
       ${st.projects && st.projects.length ? `<label class="xp-amodel">Saved project<select id="stOpen"><option value="">Open a saved project…</option>${st.projects.map((p) => `<option value="${p.id}" ${p.id === st.projectId ? 'selected' : ''}>${esc(p.title)} · ${p.scenes} scenes · ${p.aspect}</option>`).join('')}</select></label>` : ''}
+      <p class="meta xp-legacy">Older projects: <a href="#" data-sub="pictures">Story pictures</a> · <a href="#" data-sub="ink">Ink Motion</a> (the earlier tools, or open them in the Studio from there)</p>
       <div id="stErr" class="err" role="alert">${esc(st.error || '')}</div>
       ${m ? `<div class="inline-confirm xp-confirm" role="group" aria-label="The film">
         <h3>${esc(m.title || 'Stickman film')}</h3>
-        <dl class="cf-rows"><dt>Length</dt><dd>${Math.floor(sSecs(m) / 60)}:${String(sSecs(m) % 60).padStart(2, '0')}</dd><dt>Scenes</dt><dd>${m.scenes.length} · ${m.aspect}</dd><dt>Pictures and video bought</dt><dd>${st.estimate ? st.estimate.pictures : 0} · free</dd><dt>Narrator</dt><dd>${voiceOn ? (st.voiceEst ? 'about ' + S.money(st.voiceEst.cost, 3) + ' · ' + st.voiceEst.chars + ' characters' : 'on') : 'off'}</dd></dl>
+        <dl class="cf-rows"><dt>Length</dt><dd>${Math.floor(sSecs(m) / 60)}:${String(sSecs(m) % 60).padStart(2, '0')}</dd><dt>Scenes</dt><dd>${m.scenes.length} · ${m.aspect}</dd><dt>Pictures</dt><dd>${st.pics && st.pics.total ? st.pics.total + ' · ' + st.pics.cached + ' already drawn · ' + st.pics.toBuy + ' to buy' + (st.pics.toBuy ? ' · about ' + S.money(st.pics.cost, 2) : '') : '0 · this film is free'}</dd><dt>Narrator</dt><dd>${voiceOn ? (st.voiceEst ? 'about ' + S.money(st.voiceEst.cost, 3) + ' · ' + st.voiceEst.chars + ' characters' : 'on') : 'off'}</dd></dl>
         ${(st.warnings || []).map((w) => `<p class="meta">${icon('alert')} ${esc(w)}</p>`).join('')}${(st.errors || []).map((w) => `<p class="err">${icon('alert')} ${esc(w)}</p>`).join('')}
         ${(st.blockers || []).length ? `<p class="err">${icon('alert')} Scene ${st.blockers[0].scene} cannot be made yet: ${esc(st.blockers[0].why)}.</p>` : ''}
         <div class="xp-scenes">${m.scenes.map(sceneRow).join('')}</div>
@@ -181,10 +197,20 @@
     box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { st.mode = b.dataset.mode; keep(); sSave(); draw(); });
     const bind = (id, fn) => { const el = $(id); if (el) el.onchange = el.oninput = fn; };
     bind('stBrief', (e) => { st.brief = e.target.value; keep(); });
+    $('xpDice').onclick = async (e) => {
+      const d = e.currentTarget; if (d.disabled) return;
+      window.dice.start(d); const rolled = Date.now();
+      try {
+        if (!ideas.length) { d.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown, look: 'book' }); ideas = j.ideas; note(''); }
+        const t = ideas.shift(); shown = [...shown, t].slice(-12); st.brief = t; $('stBrief').value = t; keep();
+      } catch (err) { note(err.message, true); } finally { d.disabled = false; setTimeout(() => window.dice.stop(d), Math.max(0, 700 - (Date.now() - rolled))); }
+    };
     bind('stAspect', (e) => { st.aspect = e.target.value; keep(); if (st.manifest && st.template) rebuildTemplate(); else if (st.manifest) { st.manifest.aspect = st.aspect; st.film = null; sValidate().then(draw); } });
     bind('stSecs', (e) => { st.seconds = Math.max(20, Math.min(240, +e.target.value || 60)); keep(); });
     bind('stVoice', async (e) => { st.voice = e.target.value; if (st.manifest) { st.manifest.narration.enabled = !!st.voice; st.manifest.audio.mode = st.voice ? 'both' : 'effects'; st.film = null; await sValidate(); sSave(); draw(); } keep(); });
+    $('stMode').onchange = (e) => { st.mode = e.target.value; keep(); sSave(); draw(); };
     bind('stMusic', (e) => { st.music = e.target.value; keep(); });
+    bind('stApproach', (e) => { st.approach = e.target.value; keep(); });
     if ($('stOpen')) $('stOpen').onchange = async (e) => { if (!e.target.value) return; try { const j = await sApi('/project/' + e.target.value, undefined, 'GET'); st.manifest = j.manifest; st.projectId = j.id; st.mode = j.mode || st.mode; st.aspect = j.manifest.aspect; st.voice = j.manifest.narration.enabled ? st.voice : ''; st.film = null; st.template = ''; await sValidate(); keep(); draw(); } catch (err) { st.error = err.message; draw(); } };
     async function setManifest(mf, extra = {}) { st.manifest = mf; st.film = null; st.error = ''; Object.assign(st, extra); await sValidate().catch(() => {}); await sSave(); keep(); draw(); }
     async function rebuildTemplate() {
@@ -198,7 +224,7 @@
     if ($('tApply')) $('tApply').onclick = (ev) => during(ev.currentTarget, 'Building…', rebuildTemplate);
     $('stPlan').onclick = (ev) => during(ev.currentTarget, 'Planning…', async () => {
       if (st.brief.trim().length < 20) throw new Error('Write a longer idea or script first (at least a sentence).');
-      const j = await sApi('/plan', { brief: st.brief, aspect: st.aspect, seconds: st.seconds, narration: !!st.voice });
+      const j = await sApi('/plan', { brief: st.brief, aspect: st.aspect, seconds: st.seconds, narration: !!st.voice, approach: st.approach || 'procedural' });
       st.template = ''; const mf = j.manifest; if (st.voice) { mf.narration.enabled = true; mf.audio.mode = 'both'; }
       await setManifest(mf, { warnings: j.warnings });
     });
@@ -219,12 +245,12 @@
     });
     const poll = (id) => sApi('/' + id, undefined, 'GET').then((j) => { st.film = { ...(st.film || {}), ...j, id }; if (j.status === 'running') { const bar = box.querySelector('.xp-prog i'), msg = box.querySelector('.xp-prog + .meta'); if (bar) bar.style.width = Math.max(2, Math.round((j.progress || 0) * 100)) + '%'; if (msg) msg.textContent = (j.step || 'Working') + '… You can leave this page; the film is also saved to History.'; sTimer = setTimeout(() => poll(id), 2000); } else { keep(); draw(); } }).catch(() => { sTimer = setTimeout(() => poll(id), 5000); });
     if ($('stMake')) $('stMake').onclick = (ev) => during(ev.currentTarget, 'Starting…', async () => {
-      const accept = !!(st.film && st.film.ask);
+      const accept = !!(st.film && st.film.ask), pics = accept && st.film.pics ? st.film.pics : 0;
       try {
-        const j = await sApi('/render', { manifest: st.manifest, audio: { voice: st.voice, music: st.music, captions: st.captions, accept }, reuse: st.film && st.film.id });
+        const j = await sApi('/render', { manifest: st.manifest, audio: { voice: st.voice, music: st.music, captions: st.captions, accept, pictures: pics }, reuse: st.film && st.film.id });
         st.film = { id: j.id, status: 'running', progress: 0, step: 'Starting' }; keep(); draw(); poll(j.id);
       } catch (e) {
-        if (e.status === 402 && e.body && e.body.estimate) { st.film = { ask: e.message }; draw(); return; }
+        if (e.status === 402 && e.body && (e.body.estimate || e.body.pictures)) { st.film = { ask: e.message, pics: e.body.pictures ? e.body.pictures.toBuy : 0 }; draw(); return; }
         throw e;
       }
     });
@@ -239,7 +265,7 @@
     const o = X.opts, voices = [...$('ttsVoice').options].map((v) => v.value);
     const map = isFilm();
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="xp-idea"><label><small>Idea · type your own or tap the dice</small><textarea id="xpIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="xp-idea"><label><small>Idea</small><textarea id="xpIdeaText" rows="2" maxlength="600" aria-label="Story idea" placeholder="A topic, a question, or your own full script…"></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="actions"><button type="button" class="btn primary" id="xpWrite">${icon('pen')} Write</button></div>
       <div class="quick">
         <label>Seconds<input id="xpSecs" type="number" min="20" max="${isBook() ? 240 : map ? 90 : 120}" value="${o.seconds}"></label>
@@ -253,11 +279,13 @@
         <label>Frame rate<select id="xpFps"><option value="30">30 fps</option><option value="24">24 fps</option></select></label>
         <label>Quality and export<select id="xpQual"></select></label>
       </div>
+      ${isMap() ? '<div id="xpMapOpts" class="xp-mapopts"></div>' : ''}
       <div class="quick" id="xpQ"><span hidden><select id="xpSize"><option value="1920">1080p</option><option value="1280">720p</option></select></span></div>
       <div id="xpScript"></div>
       <div id="xpPlan"></div><div id="xpGfx"></div>`;
     $('xpCut').value = String(o.shotsPerClip); $('xpSound').value = o.sound; $('xpDir').value = o.direction; $('xpCaps').value = o.captions; $('xpSize').value = String(o.height); $('xpFps').value = String(o.fps);
     wireLooks(box); wireSub(box);
+    if ($('xpMapOpts')) drawMapOpts();
     if ($('xpMapVoice')) { $('xpMapVoice').value = o.mapVoice || 'george'; $('xpMapVoice').onchange = (e) => { o.mapVoice = e.target.value; keep(); isBook() ? drawBook() : drawMap(); }; }
     if ($('xpBookStyle')) { $('xpBookStyle').value = o.bookStyle || 'stick'; $('xpBookStyle').onchange = (e) => { o.bookStyle = e.target.value; if (X.map && !X.map.id) { X.map = null; X.scriptOk = false; } keep(); draw(); }; }
     if ($('xpBookStory')) { $('xpBookStory').value = o.bookStory ? '1' : '0'; $('xpBookStory').onchange = (e) => { o.bookStory = e.target.value === '1'; if (X.map && !X.map.id) { X.map = null; X.scriptOk = false; } keep(); draw(); }; }
@@ -328,11 +356,11 @@
   })();
   // each look shows a small drawing of the film it makes
   const ART = {
-    estudio: '<rect width="160" height="90" fill="#0f1a2e"/><path d="M14 76H146" stroke="#3b4d7a" stroke-width="2"/><rect x="26" y="50" width="16" height="26" fill="#2f8cff"/><rect x="50" y="36" width="16" height="40" fill="#2f8cff"/><rect x="74" y="22" width="16" height="54" fill="#ffd54a"/><path d="M26 44 50 32 74 18 130 10" fill="none" stroke="#00e5ff" stroke-width="2.5" stroke-dasharray="5 4"/><circle cx="122" cy="54" r="15" fill="#1b2d52" stroke="#00e5ff" stroke-width="2"/><path d="M122 54V39A15 15 0 0 1 135 61Z" fill="#ff2e93"/>',
-    film: '<rect width="160" height="90" fill="#10142e"/><rect x="8" y="14" width="144" height="62" fill="#1b2352"/><g fill="#05070f"><rect x="12" y="4" width="9" height="6"/><rect x="32" y="4" width="9" height="6"/><rect x="52" y="4" width="9" height="6"/><rect x="72" y="4" width="9" height="6"/><rect x="92" y="4" width="9" height="6"/><rect x="112" y="4" width="9" height="6"/><rect x="132" y="4" width="9" height="6"/><rect x="12" y="80" width="9" height="6"/><rect x="32" y="80" width="9" height="6"/><rect x="52" y="80" width="9" height="6"/><rect x="72" y="80" width="9" height="6"/><rect x="92" y="80" width="9" height="6"/><rect x="112" y="80" width="9" height="6"/><rect x="132" y="80" width="9" height="6"/></g><path d="M8 40h144M8 52h144" stroke="#10142e" stroke-width="0"/><path d="M68 33v24l22-12z" fill="#00e5ff"/><path d="M54 14v62M106 14v62" stroke="#10142e" stroke-width="3"/>',
-    clips: '<rect width="160" height="90" fill="#141a3a"/><circle cx="118" cy="26" r="13" fill="#ffd9a0"/><path d="M0 62 34 34 62 58 92 30 128 60 160 42V90H0Z" fill="#33407a"/><path d="M0 74 30 60 70 76 112 58 160 72V90H0Z" fill="#202a57"/><circle cx="52" cy="52" r="8" fill="#05070f"/><path d="M40 90c0-20 4-29 12-29s12 9 12 29Z" fill="#05070f"/>',
-    book: '<rect width="160" height="90" fill="#f4f1e8"/><rect x="10" y="10" width="140" height="70" fill="#fff" stroke="#1d1c20" stroke-width="2"/><circle cx="52" cy="34" r="9" fill="#fff" stroke="#1d1c20" stroke-width="2.5"/><path d="M52 43v20M52 50 40 58M52 50 66 56M52 63 44 76M52 63 60 76" fill="none" stroke="#1d1c20" stroke-width="2.5" stroke-linecap="round"/><path d="M84 70h56M84 56h40" stroke="#edbd2e" stroke-width="6"/><circle cx="118" cy="30" r="10" fill="#edbd2e" stroke="#1d1c20" stroke-width="2"/>',
-    map: '<rect width="160" height="90" fill="#efebe3"/><path d="M0 0H62L70 14 58 24 66 38 54 52 36 50 24 66 0 62ZM96 0h64v90H104l-6-18 12-10-14-14 6-20-12-14Z" fill="#f7f4ec" stroke="#1d1c20" stroke-width="2"/><path d="M36 30C62 66 96 66 124 36" fill="none" stroke="#1d1c20" stroke-width="2.5" stroke-dasharray="6 4"/><path d="m116 36 10-3-1 11" fill="none" stroke="#1d1c20" stroke-width="2.5"/><circle cx="36" cy="30" r="4" fill="#1d1c20"/><circle cx="124" cy="36" r="8" fill="#edbd2e" stroke="#1d1c20" stroke-width="2"/><rect x="8" y="70" width="52" height="13" fill="#edbd2e" transform="rotate(-3 34 76)"/><path d="M14 77h40" stroke="#1d1c20" stroke-width="3"/>',
+    clips: '<defs><linearGradient id="g-clips" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16103a"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-clips)"/><circle cx="122" cy="27" r="13" fill="#ffd54a"/><circle cx="122" cy="27" r="19" fill="#ffd54a" opacity=".12"/><path d="M0 60 30 34 58 54 90 26 126 56 160 40V90H0Z" fill="#3a2f86"/><path d="M0 70 28 52 62 68 100 46 160 66V90H0Z" fill="#2a2266"/><path d="M0 80 40 66 84 78 126 62 160 74V90H0Z" fill="#0b0e1d"/><path d="M10 22h16M18 30h22M134 70h18M126 78h28" stroke="#00e5ff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><g transform="translate(24 52)"><circle cx="0" cy="-12" r="5" fill="#05070f"/><path d="M-8 18c0-16 3-23 8-23s8 7 8 23Z" fill="#05070f"/></g>',
+    film: '<defs><linearGradient id="g-film" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-film)"/><rect x="0" y="10" width="160" height="70" fill="#1b1750"/><circle cx="108" cy="32" r="12" fill="#ff2d95" opacity=".85"/><path d="M0 62 36 44 70 58 110 40 160 56V80H0Z" fill="#2a2266"/><rect y="0" width="160" height="10" fill="#05070f"/><rect y="80" width="160" height="10" fill="#05070f"/><g fill="#1b1750"><rect x="8" y="3" width="8" height="4"/><rect x="28" y="3" width="8" height="4"/><rect x="48" y="3" width="8" height="4"/><rect x="68" y="3" width="8" height="4"/><rect x="88" y="3" width="8" height="4"/><rect x="108" y="3" width="8" height="4"/><rect x="128" y="3" width="8" height="4"/><rect x="8" y="83" width="8" height="4"/><rect x="28" y="83" width="8" height="4"/><rect x="48" y="83" width="8" height="4"/><rect x="68" y="83" width="8" height="4"/><rect x="88" y="83" width="8" height="4"/><rect x="108" y="83" width="8" height="4"/><rect x="128" y="83" width="8" height="4"/></g><circle cx="50" cy="46" r="15" fill="#00e5ff" opacity=".16"/><path d="M45 38v16l14-8z" fill="#00e5ff"/>',
+    map: '<defs><linearGradient id="g-map" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1c33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-map)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M6 30 22 18 44 22 52 38 40 54 18 58Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M80 14 112 10 128 26 120 44 94 48 84 32Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M96 58 126 54 150 66 140 82 108 80Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M34 40C56 20 70 64 100 34S124 60 132 68" fill="none" stroke="#ffd54a" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="34" cy="40" r="4" fill="#00e5ff"/><g transform="translate(132 62)"><path d="M0 14C-9 2-9-8 0-8S9 2 0 14Z" fill="#ff2d95"/><circle cx="0" cy="-2" r="3" fill="#0b0e1d"/></g>',
+    book: '<defs><linearGradient id="g-book" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12162e"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-book)"/><rect x="10" y="10" width="140" height="70" fill="#f1ede2" opacity=".07" stroke="#f1ede2" stroke-opacity=".5" stroke-width="1.6"/><g fill="none" stroke="#f1ede2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="58" cy="30" r="8"/><path d="M58 38v18M58 44l-11 8M58 44l12 6M58 56l-9 15M58 56l10 15"/></g><path d="M96 70h40M104 60h24" stroke="#ffd54a" stroke-width="3" stroke-linecap="round"/><path d="M104 36c6-8 14-8 20 0M110 44c4-4 10-4 14 0" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M20 75h120" stroke="#f1ede2" stroke-opacity=".3" stroke-width="2"/>',
+    estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
   const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['clips', '2.5D clips', 'AI video'], ['film', 'AI film', 'Story mode'], ['map', 'Map film', 'Documentary'], ['book', 'Stickman', 'Stories · Ink Motion'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
@@ -340,12 +368,32 @@
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
   const showChosen = (box) => { const strip = box.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (on) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.firstElementChild.offsetWidth + 8)); };
+  // another look is another page: swap to it inside the shell (already loaded, no reload, no blank screen); a plain page load only when there is no shell
+  function goTo(url) { try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.go && sh.go(url)) return; } catch (e) { /* no shell */ } location.href = url; }
+  // a small bounce once per visit: the row slides a little to the left and springs back, showing there are more looks to the right
+  let nudged = false, nudging = false;
+  function nudgeLooks() {
+    if (nudged || nudging || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    nudging = true; let tries = 0;
+    const run = (l) => {
+      nudged = true;
+      const snap = l.style.scrollSnapType, beh = l.style.scrollBehavior; l.style.scrollSnapType = 'none'; l.style.scrollBehavior = 'auto';
+      const t0 = performance.now(), base = l.scrollLeft, D = 1100, far = Math.min(54, l.scrollWidth - l.clientWidth);
+      const at = (u) => u < .3 ? far * (1 - Math.pow(1 - u / .3, 3)) : far * Math.exp(-5 * (u - .3)) * Math.cos(10 * (u - .3)); // out, then a damped spring back
+      const step = (now) => { const u = Math.min(1, (now - t0) / D); l.scrollLeft = Math.max(0, Math.min(l.scrollWidth - l.clientWidth, base + (base > 4 ? -at(u) : at(u)))); if (u < 1) requestAnimationFrame(step); else { l.scrollLeft = base; l.style.scrollSnapType = snap; l.style.scrollBehavior = beh; } };
+      requestAnimationFrame(step);
+    };
+    // the row is redrawn a few times while the page starts, and a page opened in the background has no size yet: look again until it is really on screen
+    const tick = () => { const l = document.querySelector('.xp-looks'); if (l && l.clientWidth > 0 && l.scrollWidth > l.clientWidth + 4 && document.visibilityState === 'visible') run(l); else if (++tries < 60) setTimeout(tick, 600); };
+    setTimeout(tick, 1200);
+  }
   function wireLooks(box) {
+    nudgeLooks();
     showChosen(box);
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
       if (busy) return;
-      if (b.dataset.look === 'film') { keep(); location.href = '/story'; return; } // AI film is the Story page's own form
-      if (b.dataset.look === 'estudio') { keep(); location.href = '/estudio'; return; }
+      if (b.dataset.look === 'film') { keep(); goTo('/story'); return; } // AI film is the Story page's own form
+      if (b.dataset.look === 'estudio') { keep(); goTo('/estudio'); return; }
       if ((X.opts.look || 'clips') === b.dataset.look) return;
       setLook(b.dataset.look); keep(); draw();
     });
@@ -356,10 +404,11 @@
     const host = document.querySelector('#scriptPanel .st-box'); if (!host) return;
     const box = document.createElement('div'); box.innerHTML = looksHTML('film'); host.prepend(box);
     showChosen(box);
+    nudgeLooks();
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
       if (b.dataset.look === 'film') return;
-      if (b.dataset.look === 'estudio') { location.href = '/estudio'; return; }
-      store.set('storyLookPick', b.dataset.look); location.href = '/story?format=2.5d';
+      if (b.dataset.look === 'estudio') { goTo('/estudio'); return; }
+      store.set('storyLookPick', b.dataset.look); goTo('/story?format=2.5d');
     });
   }
   async function planBook() {
@@ -388,11 +437,12 @@
       ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
       ${done || making ? '' : `<dl class="cf-rows"><dt>Length</dt><dd>${mins}:${String(secs).padStart(2, '0')}</dd><dt>Scenes</dt><dd>${m.plan.scenes.length}${X.opts.bookCards !== false ? ` · ${m.plan.scenes.filter((x) => x.card).length} cards` : ''}</dd><dt>Pictures</dt><dd>${e.pictures}${e.sheet ? ' + 1 character sheet' : ''} · about ${S.money(e.imageCost, 2)}</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs · about ${S.money(e.voiceCost, 2)}</dd><dt>Picture</dt><dd>${m.plan.aspect}, ${label}</dd></dl>`}
       ${st === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
-      <div class="cf-act">${done ? `<a class="btn primary" href="/api/illus/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/illus/${m.id}/timeline.json" download>${icon('image')} Timeline</a>`
+      <div class="cf-act">${done ? `<a class="btn primary" href="/api/illus/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/illus/${m.id}/timeline.json" download>${icon('image')} Timeline</a><button type="button" class="btn" id="xpToStudio">Open in the Studio</button>`
         : making ? '' : `<button type="button" class="btn primary" id="xpMake">${icon('clapper')} ${kept ? 'Finish the film' : 'Make the film'}</button>${kept ? '' : `<button type="button" class="btn" id="xpPics">${icon('sparkles')} Draw pictures, then animate some scenes</button>`}`}</div>
       ${!done && !making && !kept ? `<p class="meta">Animating is optional: draw the pictures first, then choose which scenes become short video clips. Each clip's price is shown before anything is bought.</p>` : ''}
       ${done && mapState?.report ? storyReport(mapState.report) : ''}
       ${done ? '<p class="meta">Check every name, date and number against your sources before you publish.</p>' : ''}</div>${scenePlan}`;
+    if ($('xpToStudio')) $('xpToStudio').onclick = (ev) => during(ev.currentTarget, 'Opening…', async () => { await importToStudio({ kind: 'illus', id: m.id }); });
     if ($('xpMake')) $('xpMake').onclick = (ev) => during(ev.currentTarget, 'Starting…', async () => {
       const j = await mapApi('/render', { ...(m.id && kept ? { id: m.id } : { plan: m.plan }), voice: X.opts.mapVoice || 'george', cards: X.opts.bookCards !== false });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawBook(); pollMap();
@@ -485,8 +535,22 @@
     const m = X.map; if (!m?.id || m.rows) return;
     try { m.rows = (await mapApi('/' + m.id + '/scenes')).scenes; keep(); } catch {}
   }
+  // ---- map choice and characters (both free: a lookup, and cut-out drawings) ----
+  const replan = () => { if (X.map && !X.map.id) { X.map = null; X.scriptOk = false; keep(); draw(); } };
+  function drawMapOpts() {
+    const box = $('xpMapOpts'); if (!box) return;
+    const o = X.opts, area = o.mapArea || {};
+    box.innerHTML = `<div class="xp-mapbox"><label>Map<select id="xpMapPick"><option value="">Let the story decide</option>${(mapInfo?.maps || []).map((m) => `<option value="${m.key}">${esc(m.name)}</option>`).join('')}<option value="_text">Type countries or a region…</option></select></label>
+      <label id="xpMapTextL" ${area.text !== undefined ? '' : 'hidden'}>Countries or region<input id="xpMapText" maxlength="80" placeholder="Egypt and Iran" value="${esc(area.text || '')}"></label>
+      <p class="meta">The film opens on this map, colours your countries, then zooms in on each place. Free.</p></div>
+`;
+    const pick = $('xpMapPick'); pick.value = area.preset || (area.text !== undefined ? '_text' : '');
+    pick.onchange = () => { o.mapArea = pick.value === '_text' ? { text: '' } : pick.value ? { preset: pick.value } : null; keep(); replan(); drawMapOpts(); };
+    if ($('xpMapText')) $('xpMapText').onchange = (e) => { o.mapArea = { text: e.target.value.trim() }; keep(); replan(); };
+  }
+  const mapBody = () => ({ map: X.opts.mapArea?.preset ? { preset: X.opts.mapArea.preset } : X.opts.mapArea?.text ? X.opts.mapArea.text : null});
   async function planMap() {
-    const j = await mapApi('/plan', { title: X.draft.title, script: $('xpText').value });
+    const j = await mapApi('/plan', { title: X.draft.title, script: $('xpText').value, ...mapBody() });
     X.scriptOk = true; X.map = { plan: j.plan, cost: j.cost, id: null };
     keep(); drawScript(); drawPlan();
     $('xpPlan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -502,15 +566,15 @@
       ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${S.money(m.cost, 2)}</b></div>`}
       ${done ? `<video class="xp-film" src="/api/mapdoc/${m.id}/final.mp4" poster="/api/mapdoc/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
       ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
-      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>Soft strings and piano</dd></dl>`}
+      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd>${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>Soft strings and piano</dd></dl>`}
       ${mapState?.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
       ${cannot ? `<p class="err">${icon('alert')} This server cannot draw map films yet (Python is missing).</p>` : ''}
       <div class="cf-act">${done ? `<a class="btn primary" href="/api/mapdoc/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/mapdoc/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
         : making ? '' : `<button type="button" class="btn primary" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
       ${done ? '<p class="meta">Coastlines are simplified. Check every name, date and place before you publish.</p>' : ''}</div>
-      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
     if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
-      const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george' });
+      const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody() });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
     });
     if (making) mapTimer = setTimeout(pollMap, 2500);
@@ -846,6 +910,8 @@
     try { const kept = JSON.parse(store.get('storyExplainer') || 'null'); if (kept) X = { ...blank(), ...kept, opts: { ...blank().opts, ...kept.opts } }; } catch {}
     { const pick = store.get('storyLookPick'); store.set('storyLookPick', ''); if (pick && pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film') { setLook(pick); keep(); } }
     $('ttsModel').addEventListener('change', draw);
+    // arriving from the Story page's picker while this page is already loaded: take the look it picked (no reload)
+    addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.shell !== 'shown') return; const pick = store.get('storyLookPick'); if (!pick) return; store.set('storyLookPick', ''); if (pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film' && !busy) { setLook(pick); keep(); draw(); } });
     draw();
     api('', undefined, 'GET').then((j) => { info = j; draw(); }).catch((e) => note(e.message, true));
     S.models().then((v) => { vmInfo = v; if (X.map && isBook()) drawBook(); });

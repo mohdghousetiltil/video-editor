@@ -4,7 +4,7 @@ A production format that turns structured content (a topic, script, article, URL
 Canvas in headless Chrome, joined by FFmpeg. **No video or image model is used and the engine makes no AI or network call.**
 Not to be confused with the "2.5D Story Explainer" (`docs/explainer.md`), which uses generative video.
 
-Status: **phase 7 of 8 (quality control and Intelligence)**. The page and routes are wired into the app. Not wired into the server or the pages yet.
+Status: **all 8 phases built** (see the table). Not committed, not deployed. The page and routes are wired into the app. Not wired into the server or the pages yet.
 
 | Phase | What | State |
 |---|---|---|
@@ -15,7 +15,7 @@ Status: **phase 7 of 8 (quality control and Intelligence)**. The page and routes
 | 5 | Studio page and navigation | **done** |
 | 6 | Voice, captions, music, export through VD0's services | **done** |
 | 7 | QC and Intelligence (task `estudio`) | **done** |
-| 8 | GitHub quick-project mode | |
+| 8 | GitHub quick-project mode | **done** |
 
 ## The manifest
 
@@ -150,3 +150,15 @@ The manifest lives in the browser; every change goes through the server's `edit`
 - `lib/estudio/qc.js` builds the report in **QC V2's own format** (`lib/qcreport.js`: same score out of 100, same severities, same "critical caps the score at 59"), so the page shows it the same way. Measured and free: every scene's layout findings (cut-off, overlap, margins, too small, caption area, frozen scene), the finished file decoded with `stitch.checkFinal` and `clipcheck.measureCached` (size, length, black picture, sound), the narration, and the Director's "number not in the brief" flags. A silent film by choice is not faulted for silence; a chart that holds its last frame is information, not a warning; the 24 fps rule of Story films is dropped (Studio films are 30). It reports only: nothing is remade because of it.
 - The report is saved with the film (`qc.json`), returned by `GET /api/estudio/:id` as `qc`, and shown under the film on the page. The History record carries its score and status.
 - **Intelligence**: every film (finished or failed, not cancelled) is captured with `kind: "estudio"`, `task: "estudio"`, feature "Explainer Studio", provider `code`, model `estudio-engine-<version>`; settings are the shape of the film (aspect, theme, number and types of scenes, length, voice id, music, captions) plus the QC summary; cost is the voice's cost (0 when silent). No brief text beyond the film's title, no keys. The kind is new in `lib/intelligence/taxonomy.js` (one word and one label), so Studio films are reported on their own and never mixed into video-model rankings.
+
+
+## GitHub quick project (phase 8)
+
+`lib/estudio/repo.js`, route `POST /api/estudio/repo {url, aspect?, theme?}`, a field on the page. A repository is **untrusted text**:
+
+- Only `https://github.com/owner/name` (or `owner/name`) is accepted: no other host, port, credentials, `.git` paths beyond the name, `..`, gists or raw links. The only host ever contacted is `api.github.com`; redirects are followed by hand and refused if they leave it. No clone, no archive download, no zip, nothing written to disk.
+- Public repositories only (private or missing: a plain message). GitHub's free limit is 60 requests an hour per server address; `GITHUB_TOKEN` (read-only, optional) raises it. One request per 2 seconds.
+- Only a short list of **root files** is read as text: README, package.json, pyproject.toml, requirements.txt, go.mod, Cargo.toml, pom.xml, Gemfile, composer.json, Dockerfile, compose files. At most 10 files, README 16 KB, others 6 KB, 48 KB in all, 9 s per request. Nothing is executed, imported or installed: `package.json` is `JSON.parse`d, the others are read line by line. A repository's own `postinstall` or scripts are never looked at.
+- Secrets in the text (API keys, GitHub tokens, private keys, `password=`...) are removed before anything is shown or sent to the Director. Text that tries to instruct a reader ("ignore previous instructions", `curl ... | sh`) is reported as a note and stays plain content inside the Director's fenced brief.
+- **The draft needs no model**: a bar chart of the language split and the stars and forks (real numbers from GitHub), plus a stack diagram read from the project's own files (Postgres, Redis, queues, front end, compose services; or its top-level folders when nothing is detected). Narration is templated from those facts. The brief (facts first, files fenced) is put in the brief box so "Plan the film for me" can write a fuller story with the Director, whose number check then flags anything not in the brief.
+- Real check: express (expressjs/express) fetched in 1.3 s, two files read, draft rendered, QC "pass" 100/100.

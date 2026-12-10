@@ -542,7 +542,7 @@ test("server and page: the format has its own page under the Story tab, paid rou
   for (const p of ["script", "plan", "ref", "frame"]) assert.ok(paid.test("/api/explainer/" + p), p);
   assert.match(server, /explainer && live && !\(live\.frames \|\| \[\]\)\.includes\("first_frame"\)/);
   assert.match(page, /explainer\.js/);
-  assert.match(panel, /location\.href = '\/story\?format=2\.5d'/, 'a look card opens the 2.5D page from the Story page'); assert.match(panel, /location\.href = '\/story'; return; \}/, 'the AI film card goes back to the Story page'); assert.match(page, /S\.persistForm\(FORM,/);
+  assert.match(panel, /goTo\('\/story\?format=2\.5d'\)/, 'a look card opens the 2.5D page from the Story page'); assert.match(panel, /goTo\('\/story'\); return; \}/, 'the AI film card goes back to the Story page'); assert.match(page, /S\.persistForm\(FORM,/);
   assert.match(panel, /get\('format'\) === '2\.5d'/);
   assert.match(read("public/shell.html"), /u\.searchParams\.get\('format'\)/, "its own kept-alive frame");
   assert.match(panel, /id="xpDir"/); assert.match(panel, /page\.restitch\(\)/); assert.ok(!paid.test("/api/explainer/suggest"), "suggesting graphics is free");
