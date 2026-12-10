@@ -170,7 +170,7 @@
     const film = st.film, making = film && film.status === 'running', done = film && film.status === 'done';
     const voiceOn = m && m.narration.enabled;
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="xp-idea"><label><small>Idea</small><textarea id="stBrief" rows="3" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="xp-idea"><label><small>Idea · or paste your full script</small><textarea id="stBrief" rows="6" style="height:170px" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="actions"><button type="button" class="btn primary" id="stWrite" title="Turns your idea into a full script you can edit">${icon('pen')} Write</button></div>
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
@@ -197,9 +197,10 @@
         ${film && film.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(film.error)}</p>` : ''}
         ${film && film.ask ? `<p class="meta">${esc(film.ask)}</p>` : ''}
         <div class="cf-act">${done ? `<a class="btn primary" href="/api/stickman/${film.id}/final.mp4?download=1" download>${icon('save')} Download</a>${full ? '' : `<button type="button" class="btn" data-mode="full">Edit the scenes</button>`}` : ''}
-          ${making ? '' : `<button type="button" class="btn ${done ? '' : 'primary'}" id="stMake">${icon('clapper')} ${film && film.ask ? 'Accept the price and make the film' : voiceOn ? 'Make the film' : 'Make the film (free)'}</button>`}</div>
+          ${making ? '' : `<button type="button" class="btn ${done ? '' : 'primary'}" id="stMake">${icon('clapper')} ${film && film.ask ? 'Accept' : voiceOn ? 'Make the film' : 'Make the film (free)'}</button>`}</div>
       </div>` : ''}`;
     wireLooks(box); wireSub(box); foldOptions(box); // the same Options bar as the other looks
+    box.querySelectorAll('#stMake').forEach((b) => { if (film && film.ask) b.title = film.ask; });
     box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { st.mode = b.dataset.mode; keep(); sSave(); draw(); });
     const bind = (id, fn) => { const el = $(id); if (el) el.onchange = el.oninput = fn; };
     bind('stBrief', (e) => { st.brief = e.target.value; keep(); });
@@ -226,12 +227,14 @@
     }
     box.querySelectorAll('[data-tpl]').forEach((b) => b.onclick = () => during(b, 'Building…', async () => { st.template = b.dataset.tpl; st.tpl = { title: '', accent: st.tpl.accent || 'orange', mindsets: ['BURST', 'STEADY'], ending: [] }; await rebuildTemplate(); }));
     if ($('tApply')) $('tApply').onclick = (ev) => during(ev.currentTarget, 'Building…', rebuildTemplate);
+    const grow = () => { const t = $('stBrief'); if (!t) return; t.style.height = '170px'; t.style.height = Math.max(170, Math.min(t.scrollHeight + 4, 460)) + 'px'; }; // a written script gets room, like the other looks
+    $('stBrief').addEventListener('input', grow); grow();
     const ready = () => { const b = $('stPlan'); if (b) b.hidden = !(m || st.brief.trim().split(/\s+/).length >= 25); };
     $('stBrief').addEventListener('input', ready);
     $('stWrite').onclick = (ev) => during(ev.currentTarget, 'Writing…', async () => {
       const idea = st.brief.trim(); if (!idea) throw new Error('Enter a story or pick a topic first.');
       const j = await api('/script', { idea, seconds: Math.max(20, Math.min(240, +st.seconds || 120)), look: 'book', story: false, research: true }); // written to the chosen length
-      st.brief = j.script; $('stBrief').value = j.script; keep(); sSave(); ready(); if (j.notes && j.notes.length) note(j.notes.join(' '));
+      st.brief = j.script; $('stBrief').value = j.script; grow(); keep(); sSave(); ready(); if (j.notes && j.notes.length) note(j.notes.join(' '));
     });
     $('stPlan').onclick = (ev) => during(ev.currentTarget, 'Planning…', async () => {
       if (st.brief.trim().length < 20) throw new Error('Write a longer idea or script first (at least a sentence).');
@@ -254,7 +257,7 @@
       if (a('dup')) a('dup').onclick = edit(() => { const c = JSON.parse(JSON.stringify(st.manifest.scenes[i])); c.scene_id = c.scene_id + '-copy' + (st.manifest.scenes.length + 1); st.manifest.scenes.splice(i + 1, 0, c); });
       if (a('del')) a('del').onclick = edit(() => { st.manifest.scenes.splice(i, 1); });
     });
-    const poll = (id) => sApi('/' + id, undefined, 'GET').then((j) => { st.film = { ...(st.film || {}), ...j, id }; if (j.status === 'running') { const bar = box.querySelector('.xp-prog i'), msg = box.querySelector('.xp-prog + .meta'); if (bar) bar.style.width = Math.max(2, Math.round((j.progress || 0) * 100)) + '%'; if (msg) msg.textContent = (j.step || 'Working') + '… You can leave this page; the film is also saved to History.'; sTimer = setTimeout(() => poll(id), 2000); } else { keep(); draw(); } }).catch(() => { sTimer = setTimeout(() => poll(id), 5000); });
+    const poll = (id) => sApi('/' + id, undefined, 'GET').then((j) => { st.film = { ...(st.film || {}), ...j, id }; if (j.status === 'running') { const bar = document.querySelector('#stFilmPanel .xp-prog i'), msg = document.querySelector('#stFilmPanel .xp-prog + .meta'); if (bar) bar.style.width = Math.max(2, Math.round((j.progress || 0) * 100)) + '%'; if (msg) msg.textContent = (j.step || 'Working') + '… You can leave this page; the film is also saved to History.'; sTimer = setTimeout(() => poll(id), 2000); } else { keep(); draw(); } }).catch(() => { sTimer = setTimeout(() => poll(id), 5000); });
     if ($('stMake')) $('stMake').onclick = (ev) => during(ev.currentTarget, 'Starting…', async () => {
       const accept = !!(st.film && st.film.ask), pics = accept && st.film.pics ? st.film.pics : 0;
       try {
@@ -265,12 +268,17 @@
         throw e;
       }
     });
+    // the film is its own panel under the idea, not a frame inside it
+    { const out = box.querySelector(':scope > .xp-confirm'); let fp = document.getElementById('stFilmPanel');
+      if (out) { if (!fp) { fp = document.createElement('div'); fp.id = 'stFilmPanel'; fp.className = 'panel'; (box.closest('#scriptPanel') || box.parentElement).after(fp); } fp.replaceChildren(out); }
+      else if (fp) fp.remove(); }
     if (making) poll(film.id);
     if (!sinfo) sApi('', undefined, 'GET').then((j) => { sinfo = j; if (bookMode === 'studio' && isBook() && !m) draw(); }).catch(() => {});
     if (!st.projects) sApi('/projects', undefined, 'GET').then((j) => { st.projects = j.projects; if (j.projects.length && bookMode === 'studio' && isBook()) draw(); }).catch(() => { st.projects = []; });
   }
   function draw() {
     const box = $('xp'); if (!box) return;
+    if (!(isBook() && bookMode === 'studio')) { const fp = document.getElementById('stFilmPanel'); if (fp) fp.remove(); }
     if (isBook() && bookMode === 'ink') return drawInk(box);
     if (isBook() && bookMode === 'studio') return drawStudio(box);
     const o = X.opts, voices = [...$('ttsVoice').options].map((v) => v.value);

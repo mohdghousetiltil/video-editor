@@ -70,7 +70,7 @@
   <div class="panel">
     <h2>1 · The idea</h2>
     <div class="xp st-box" id="ideaBox">
-      <div class="xp-idea st-idea"><label><small>Idea</small><textarea id="brief" rows="4" maxlength="24000" aria-label="Idea or notes" placeholder="A topic, a script, or notes with the numbers you want shown…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="An example idea (free, no request is made)"></button></div>
+      <div class="xp-idea st-idea"><label><small>Idea · or paste your full script</small><textarea id="brief" rows="6" style="height:170px" maxlength="24000" aria-label="Idea or notes" placeholder="A topic, a script, or notes with the numbers you want shown…"></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="An example idea (free, no request is made)"></button></div>
       <div class="actions"><button class="btn primary" type="button" id="write" title="Turns your idea into a full script you can edit, then plan the film from it"><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Write</button></div>
       <details class="quick-fold" id="optFold"><summary><span>Options</span><small id="optSum"></small></summary>
       <div class="quick">
@@ -136,7 +136,7 @@
   if (window.dice) $('xpDice').innerHTML = window.dice.markup();
   $('xpDice').onclick = function () {
     var d = this; if (!window.dice) return; window.dice.start(d);
-    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; ready(); window.dice.stop(d); }, 650);
+    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; grow(); ready(); window.dice.stop(d); }, 650);
   };
   var info = null, M = null, timer = null, job = null, facts = [];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -225,6 +225,8 @@
   // Write: the idea becomes a full script in the box (one request to the same writer the Story page uses; it is paid by the Story page's rules)
   function optSum() { $('optSum').textContent = [$('aspect').value, $('theme').value, ($('secs').value || 60) + ' s'].join(' · '); }
   $('optFold').addEventListener('change', optSum); $('optFold').addEventListener('input', optSum); setTimeout(optSum, 0); setTimeout(optSum, 400);
+  function grow() { var t = $('brief'); t.style.height = '170px'; t.style.height = Math.max(170, Math.min(t.scrollHeight + 4, 460)) + 'px'; }
+  $('brief').addEventListener('input', grow);
   function ready() { $('plan').hidden = !(M || $('brief').value.trim().split(/\s+/).length >= 25); }
   $('brief').addEventListener('input', ready);
   $('write').onclick = function () {
@@ -232,7 +234,7 @@
     $('planErr').textContent = ''; b.disabled = true; b.textContent = 'Writing…';
     fetch('/api/explainer/script', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idea: idea, seconds: Number($('secs').value) || 60, research: true }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Writing failed'); return j; }); })
-      .then(function (j) { $('brief').value = j.script; $('stMsg').textContent = (j.notes || []).join(' '); ready(); })
+      .then(function (j) { $('brief').value = j.script; grow(); $('stMsg').textContent = (j.notes || []).join(' '); ready(); })
       .catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; b.innerHTML = old; });
   };
   $('plan').onclick = function () {
