@@ -132,6 +132,13 @@
     bookMode = 'studio'; await sValidate().catch(() => {}); await sSave(); keep(); draw();
     note(j.imported && j.imported.pictures ? j.imported.pictures + ' picture(s) you already paid for will be reused.' : 'Opened in the Studio.');
   }
+  // the music follows the story's feeling: its words and title pick one of the moods the server offers (free, no request)
+  function autoMood() {
+    const st = SC(), moods = (sinfo && sinfo.moods) || [], text = ((st.brief || '') + ' ' + ((st.manifest && st.manifest.title) || '') + ' ' + (st.manifest ? st.manifest.scenes.map((x) => x.narration_text || '').join(' ') : '')).toLowerCase();
+    const rules = [['suspense', /(mystery|fear|dark|danger|secret|horror|threat|trap|slip|fall)/], ['epic', /(victory|triumph|battle|climb|summit|win|champion|goal|fight|pull)/], ['funny', /(funny|joke|silly|laugh|comedy|prank)/], ['upbeat', /(hope|dream|happy|joy|grow|learn|success|celebrat|money|launch)/], ['chill', /(calm|morning|simple|habit|routine|relax|everyday|comfort)/], ['cinematic', /./]];
+    for (const [m, re] of rules) if (re.test(text) && moods.includes(m)) return m;
+    return moods.includes('cinematic') ? 'cinematic' : moods[0] || '';
+  }
   function drawStudio(box) {
     clearTimeout(sTimer);
     if (qLabel) qLabel.hidden = true; // the page's own Quality select is not used here; film quality is part of the film
@@ -158,6 +165,8 @@
         <div class="actions"><button type="button" class="btn" data-a="dup">${icon('repeat')} Duplicate</button><button type="button" class="btn" data-a="del" ${m.scenes.length < 2 ? 'disabled' : ''}>${icon('trash')} Remove</button></div>`
         : `<p class="meta">${esc(sc.narration_text || sc.visual_description || '')}</p>`}</div></div>`;
     };
+    if (!st.voiceSet && !st.voice && info.voices.length) st.voice = info.voices[0].id; // a narrator is chosen for you; pick Off for a silent film
+    if (st.music === '' && !st.musicSet) st.music = 'auto';
     const film = st.film, making = film && film.status === 'running', done = film && film.status === 'done';
     const voiceOn = m && m.narration.enabled;
     box.innerHTML = `${looksHTML()}${subHTML()}
@@ -166,8 +175,7 @@
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
         <label class="wide">Narrator<select id="stVoice"><option value="">Off · silent, with sound effects</option>${info.voices.map((v) => `<option value="${esc(v.id)}" ${v.id === st.voice ? 'selected' : ''}>${esc(v.name)} (paid)</option>`).join('')}</select></label>
-        <label class="wide">Music<select id="stMusic"><option value="">None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
-        <label class="wide">Mode<select id="stMode"><option value="quick" ${full ? '' : 'selected'}>Quick Create · idea in, film out</option><option value="full" ${full ? 'selected' : ''}>Full Story Studio · edit every scene</option></select></label></div></details>
+        <label class="wide">Music<select id="stMusic"><option value="auto" ${st.music === 'auto' ? 'selected' : ''}>Auto · matches the story's theme</option><option value="" ${st.music === '' ? 'selected' : ''}>None</option>${info.moods.map((v) => `<option ${v === st.music ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div></details>
       <div class="actions"><button type="button" class="btn primary" id="stPlan" ${m || st.brief.trim().split(/\s+/).length >= 25 ? '' : 'hidden'}>${icon('sparkles')} Plan the film</button></div>
       <p class="meta">${info.gemini ? 'The Director is Google Gemini, free tier, never OpenRouter.' : 'The Director needs GEMINI_API_KEY in .env. A ready-made animation below does not need it.'}</p>
       ${st.template ? `<div class="quick xp-tplfields"><label>Title<input id="tTitle" type="text" maxlength="24" value="${esc(st.tpl.title)}"></label><label>Colour<select id="tAccent">${info.accents.map((a) => `<option ${a === st.tpl.accent ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
@@ -205,9 +213,8 @@
     };
     bind('stAspect', (e) => { st.aspect = e.target.value; keep(); if (st.manifest && st.template) rebuildTemplate(); else if (st.manifest) { st.manifest.aspect = st.aspect; st.film = null; sValidate().then(draw); } });
     bind('stSecs', (e) => { st.seconds = Math.max(20, Math.min(240, +e.target.value || 60)); keep(); });
-    bind('stVoice', async (e) => { st.voice = e.target.value; if (st.manifest) { st.manifest.narration.enabled = !!st.voice; st.manifest.audio.mode = st.voice ? 'both' : 'effects'; st.film = null; await sValidate(); sSave(); draw(); } keep(); });
-    $('stMode').onchange = (e) => { st.mode = e.target.value; keep(); sSave(); draw(); };
-    bind('stMusic', (e) => { st.music = e.target.value; keep(); });
+    bind('stVoice', async (e) => { st.voice = e.target.value; st.voiceSet = true; if (st.manifest) { st.manifest.narration.enabled = !!st.voice; st.manifest.audio.mode = st.voice ? 'both' : 'effects'; st.film = null; await sValidate(); sSave(); draw(); } keep(); });
+    bind('stMusic', (e) => { st.music = e.target.value; st.musicSet = true; keep(); });
     if ($('stOpen')) $('stOpen').onchange = async (e) => { if (!e.target.value) return; try { const j = await sApi('/project/' + e.target.value, undefined, 'GET'); st.manifest = j.manifest; st.projectId = j.id; st.mode = j.mode || st.mode; st.aspect = j.manifest.aspect; st.voice = j.manifest.narration.enabled ? st.voice : ''; st.film = null; st.template = ''; await sValidate(); keep(); draw(); } catch (err) { st.error = err.message; draw(); } };
     async function setManifest(mf, extra = {}) { st.manifest = mf; st.film = null; st.error = ''; Object.assign(st, extra); await sValidate().catch(() => {}); await sSave(); keep(); draw(); }
     async function rebuildTemplate() {
@@ -251,7 +258,7 @@
     if ($('stMake')) $('stMake').onclick = (ev) => during(ev.currentTarget, 'Starting…', async () => {
       const accept = !!(st.film && st.film.ask), pics = accept && st.film.pics ? st.film.pics : 0;
       try {
-        const j = await sApi('/render', { manifest: st.manifest, audio: { voice: st.voice, music: st.music, captions: st.captions, accept, pictures: pics }, reuse: st.film && st.film.id });
+        const j = await sApi('/render', { manifest: st.manifest, audio: { voice: st.voice, music: st.music === 'auto' ? autoMood() : st.music, captions: st.captions, accept, pictures: pics }, reuse: st.film && st.film.id });
         st.film = { id: j.id, status: 'running', progress: 0, step: 'Starting' }; keep(); draw(); poll(j.id);
       } catch (e) {
         if (e.status === 402 && e.body && (e.body.estimate || e.body.pictures)) { st.film = { ask: e.message, pics: e.body.pictures ? e.body.pictures.toBuy : 0 }; draw(); return; }

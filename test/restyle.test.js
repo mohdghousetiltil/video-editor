@@ -126,8 +126,8 @@ test("pixel art: old settings still work, presets stay in range, fixed palettes 
     assert.match(await run(["-i", "short.mp4", "-f", "null", "-"], dir), /Audio:/);
   }
   // the grid is fixed: with no gaps, outlines or glow, a picture is its own re-measured copy (block 12 of 1080 = 3 px at 240 short side)
-  await R.render({ run, dir, clips: [clip], look: "pixelate", size: 240, settings: { block: 24, method: "none", palette: "Arcade 16" } }); // 24 * 240/1080 = 5 px
-  const psnr = await run(["-i", "short.mp4", "-filter_complex", "split[a][b];[b]scale=iw/5:ih/5:flags=area,scale=iw:ih:flags=neighbor[c];[a][c]psnr", "-f", "null", "-"], dir);
-  assert.ok(+(psnr.match(/average:([\d.]+)/) || [])[1] > 30, "pixels are whole 5 px squares: " + psnr.slice(-120));
+  await R.render({ run, dir, clips: [clip], look: "pixelate", size: 288, settings: { block: 15, method: "none", palette: "Arcade 16" } }); // 512x288; 15 * 288/1080 = 4 px
+  const psnr = await run(["-i", "short.mp4", "-filter_complex", "split[a][b];[b]scale=iw/4:ih/4:flags=area,scale=iw*4:ih*4:flags=neighbor[c];[a][c]psnr", "-f", "null", "-"], dir);
+  assert.ok(+(psnr.match(/average:([\d.]+)/) || [])[1] > 30, "pixels are whole 4 px squares: " + psnr.slice(-120));
   fs.rmSync(dir, { recursive: true, force: true });
 });
