@@ -182,7 +182,6 @@
         ${st.template === 'wall' ? `<label>Left mindset<input id="tM0" type="text" maxlength="14" value="${esc(st.tpl.mindsets[0])}"></label><label>Right mindset<input id="tM1" type="text" maxlength="14" value="${esc(st.tpl.mindsets[1])}"></label>` : ''}
         <label>Ending, line 1<input id="tE0" type="text" maxlength="22" value="${esc(st.tpl.ending[0])}"></label><label>Ending, line 2<input id="tE1" type="text" maxlength="22" value="${esc(st.tpl.ending[1])}"></label></div>
         <p class="meta">Changing the wording rebuilds this animation's scenes from the template.</p><div class="actions"><button type="button" class="btn" id="tApply">Apply the wording</button></div>` : ''}
-      ${st.projects && st.projects.length ? `<label class="xp-amodel">Saved project<select id="stOpen"><option value="">Open a saved project…</option>${st.projects.map((p) => `<option value="${p.id}" ${p.id === st.projectId ? 'selected' : ''}>${esc(p.title)} · ${p.scenes} scenes · ${p.aspect}</option>`).join('')}</select></label>` : ''}
       <div id="stErr" class="err" role="alert">${esc(st.error || '')}</div>
       ${m ? `<div class="inline-confirm xp-confirm" role="group" aria-label="The film">
         <h3>${esc(m.title || 'Stickman film')}</h3>
@@ -231,6 +230,7 @@
     $('stBrief').addEventListener('input', grow); grow();
     const ready = () => { const b = $('stPlan'); if (b) b.hidden = !(m || st.brief.trim().split(/\s+/).length >= 25); };
     $('stBrief').addEventListener('input', ready);
+    window.vdEta && (vdEta.tag($('stWrite'), 'write', () => +st.seconds || 120), vdEta.tag($('xpDice'), 'dice'));
     $('stWrite').onclick = (ev) => during(ev.currentTarget, 'Writing…', async () => {
       const idea = st.brief.trim(); if (!idea) throw new Error('Enter a story or pick a topic first.');
       const j = await api('/script', { idea, seconds: Math.max(20, Math.min(240, +st.seconds || 120)), look: 'book', story: false, research: true }); // written to the chosen length
@@ -334,6 +334,7 @@
     bind('xpSecs', 'seconds', (t) => Math.max(20, Math.min(isBook() ? 240 : isMap() ? 90 : 120, +t.value || 65)));
     bind('xpCut', 'shotsPerClip', (t) => +t.value); bind('xpSound', 'sound', (t) => t.value); bind('xpDir', 'direction', (t) => t.value); bind('xpCaps', 'captions', (t) => t.value); bind('xpSize', 'height', (t) => +t.value); bind('xpFps', 'fps', (t) => +t.value);
     $('xpVoice').onchange = (e) => { $('ttsVoice').value = e.target.value; $('ttsVoice').dispatchEvent(new Event('change')); };
+    window.vdEta && (vdEta.tag($('xpWrite'), 'write', () => +(($('xpSecs') || {}).value) || 60), vdEta.tag($('xpDice'), 'dice'));
     $('xpWrite').onclick = (e) => during(e.currentTarget, 'Writing…', write);
     drawScript(); drawPlan();
   }

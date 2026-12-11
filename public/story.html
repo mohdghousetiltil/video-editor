@@ -1795,6 +1795,7 @@ if(!XP_PAGE){ (()=>{
   // one box: the Idea box is also the script. The old script box stays in the page (the rest of the page reads it) but is hidden and mirrors this one.
   const hide=document.createElement('style'); hide.textContent='label.st-scriptbox{display:none}#stIdeaText.typing{caret-color:#ffd54a;border-color:#ffd54a;box-shadow:0 0 12px rgba(255,213,74,.2)}'; document.head.append(hide);
   const idea=$('stIdeaText'), dice=$('xpDice'), wr=$('stWrite'), msg=$('stMsg');
+  if(window.vdEta){ vdEta.tag(wr,'write',()=>+(($('seconds')||$('secs')||{}).value)||60); vdEta.tag(dice,'dice'); }
   idea.style.height='170px';
   let ideas=[], shown=[], typing=false;
   const note=(t,bad)=>{ msg.textContent=t||''; msg.className=bad?'err':'meta'; };

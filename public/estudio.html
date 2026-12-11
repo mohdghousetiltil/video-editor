@@ -223,6 +223,7 @@
     }).catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; });
   };
   // Write: the idea becomes a full script in the box (one request to the same writer the Story page uses; it is paid by the Story page's rules)
+  if (window.vdEta) vdEta.tag($('write'), 'write', function () { return Number($('secs').value) || 60; });
   function optSum() { $('optSum').textContent = [$('aspect').value, $('theme').value, ($('secs').value || 60) + ' s'].join(' · '); }
   $('optFold').addEventListener('change', optSum); $('optFold').addEventListener('input', optSum); setTimeout(optSum, 0); setTimeout(optSum, 400);
   function grow() { var t = $('brief'); t.style.height = '170px'; t.style.height = Math.max(170, Math.min(t.scrollHeight + 4, 460)) + 'px'; }

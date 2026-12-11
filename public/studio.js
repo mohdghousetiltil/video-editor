@@ -494,3 +494,22 @@
     d.showModal();
   };
 })();
+
+// Estimated time for the paid text steps (Write, and a fresh batch of dice ideas), shown on the button and learned from real runs.
+(() => {
+  const fmt = (s) => (s < 90 ? '~' + Math.max(5, Math.round(s / 5) * 5) + ' s' : '~' + Math.round(s / 60) + ' min');
+  const learned = (k) => { try { return Number(localStorage.getItem('vdEta.' + k)) || 0; } catch { return 0; } };
+  const tagged = [];
+  const css = document.createElement('style');
+  css.textContent = 'button[data-eta]:not(:disabled)::after{content:" \\00b7  " attr(data-eta);font-weight:600;opacity:.7;font-size:.82em;letter-spacing:0;text-transform:none}';
+  document.head.append(css);
+  const est = (kind, secs) => learned(kind) || (kind === 'write' ? 12 + (secs || 60) * 0.18 : 12);
+  const paint = () => tagged.forEach(([btn, kind, get]) => { if (!btn.isConnected) return; const e = est(kind, get && get()); if (kind === 'write') btn.dataset.eta = fmt(e); else btn.title = btn.title.replace(/ \(about [^)]*\)$/, '') + ' (about ' + fmt(e).slice(1) + ' when it fetches new ideas)'; });
+  window.vdEta = {
+    // tag a Write button (kind "write", get = seconds being written) or a dice button (kind "dice")
+    tag(btn, kind, get) { if (!btn) return; tagged.push([btn, kind, get]); paint();
+      btn.addEventListener('click', () => { const t0 = Date.now(), iv = setInterval(() => { if (!btn.disabled && Date.now() - t0 > 600 || !btn.isConnected) { clearInterval(iv); const s = (Date.now() - t0) / 1000; if (s > 3 && s < 300) { try { localStorage.setItem('vdEta.' + kind, String(Math.round((learned(kind) ? (learned(kind) + s) / 2 : s) * 10) / 10)); } catch {} paint(); } } }, 400); }); },
+    paint, fmt,
+  };
+  document.addEventListener('input', paint); document.addEventListener('change', paint);
+})();
