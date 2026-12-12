@@ -1,8 +1,11 @@
 // Shared shell: sidebar (desktop), tab bar (mobile), page heading, server status, toasts.
 // UI theme (Neon or Normal), this browser's own choice from Settings; for now both look the same. CSS can target html[data-ui-theme="normal"].
 try { document.documentElement.dataset.uiTheme = localStorage.getItem('uiTheme') === 'normal' ? 'normal' : 'neon'; } catch {}
+// Normal theme font (Jost), loaded only when that theme is on
+const loadNormalFont = () => { if (document.documentElement.dataset.uiTheme !== 'normal' || document.getElementById('jost-font')) return; const l = document.createElement('link'); l.id = 'jost-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap'; document.head.append(l); };
+loadNormalFont();
 // Settings changes the theme in another page (all pages sit side by side in the shell): the browser tells the others through a storage event
-window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; document.documentElement.dataset.uiTheme = e.newValue === 'normal' ? 'normal' : 'neon'; window.dispatchEvent(new Event('ui-theme-changed')); });
+window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; document.documentElement.dataset.uiTheme = e.newValue === 'normal' ? 'normal' : 'neon'; loadNormalFont(); window.dispatchEvent(new Event('ui-theme-changed')); });
 (function () {
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to

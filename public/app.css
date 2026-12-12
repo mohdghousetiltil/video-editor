@@ -944,3 +944,7 @@ html[data-ui-theme="normal"] .radial-x svg{filter:none}
 html[data-ui-theme="normal"] .radial .ro{color:#4fd1c5;background:linear-gradient(180deg,#1a2330,#121923);border:1px solid #2a3646;box-shadow:0 8px 18px -10px #000}
 html[data-ui-theme="normal"] .radial b{font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:12px;letter-spacing:0;text-transform:none;text-shadow:none}
 html[data-ui-theme="normal"] .radial a.on .ro,html[data-ui-theme="normal"] .radial a[aria-current] .ro{border-color:#4fd1c5;box-shadow:0 0 0 1px #4fd1c5}
+
+/* Normal theme font: Jost everywhere (loaded by app.js) */
+html[data-ui-theme="normal"]{--font-hud:Jost,Inter,system-ui,sans-serif;--font-ui:Jost,Inter,system-ui,sans-serif}
+html[data-ui-theme="normal"] body,html[data-ui-theme="normal"] button,html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select,html[data-ui-theme="normal"] .tabbar,html[data-ui-theme="normal"] .radial b{font-family:Jost,Inter,system-ui,sans-serif}
