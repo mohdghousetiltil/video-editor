@@ -57,9 +57,9 @@
   const side = document.createElement('aside');
   side.className = 'sb';
   side.innerHTML =
-    '<a class="sb-brand" href="/story?format=2.5d"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
+    '<a class="sb-brand" href="/story"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
     '<div class="sb-nav">' +
-    items.filter((i) => !FOLD[i[0]]).map((i) => `<a href="${i[0] === '/story' ? '/story?format=2.5d' : i[0]}" class="${i[0] === navHere ? 'on' : ''}" title="${i[1]}: ${i[3]}"${i[0] === navHere ? ' aria-current="page"' : ''}><span class="ic">${i[2]}</span><span class="tx"><b>${i[1]}</b><small>${i[3]}</small></span></a>`).join('') +
+    items.filter((i) => !FOLD[i[0]]).map((i) => `<a href="${i[0]}" class="${i[0] === navHere ? 'on' : ''}" title="${i[1]}: ${i[3]}"${i[0] === navHere ? ' aria-current="page"' : ''}><span class="ic">${i[2]}</span><span class="tx"><b>${i[1]}</b><small>${i[3]}</small></span></a>`).join('') +
     '</div><a class="sb-queue" id="sbQueue" href="/history?status=running" hidden><span class="dot ok"></span><span id="sbQueueTxt"></span></a>' +
     '<div class="sb-foot"><span class="dot" id="sbDot"></span><span id="sbTxt">LINKING…</span><button type="button" class="sb-help" id="sbHelp" aria-label="Help">?</button></div>';
   document.body.prepend(side);
@@ -70,7 +70,7 @@
   const prim = PRIMARY.map((p) => items.find((i) => i[0] === p));
   const more = items.filter((i) => !PRIMARY.includes(i[0]) && !FOLD[i[0]]);
   const inMore = more.find((i) => i[0] === navHere);
-  const goTo = (p) => (p === '/story' ? '/story?format=2.5d' : p); // Story opens on the 2.5D look
+  const goTo = (p) => p; // Story opens on the AI film look
   const tab = (i) => `<a href="${goTo(i[0])}" class="${i[0] === navHere ? 'on' : ''}"${i[0] === navHere ? ' aria-current="page"' : ''}><span>${i[2]}</span>${i[1].split(' ')[0]}</a>`;
   const tabs = document.createElement('nav');
   tabs.className = 'tabbar';
@@ -133,7 +133,8 @@
     else fetch('/api/geo').then((r) => r.ok ? r.json() : null).then((g) => { try { sessionStorage.setItem('geo', JSON.stringify(g)); } catch {} show(g); }).catch(() => show(null));
   }
   // radio player (controls under the dial and in the sidebar)
-  { const m = document.createElement('script'); m.src = '/music.js'; m.defer = true; document.head.appendChild(m); }
+  // the radio player is switched off for now: put this line back to bring it back
+  // { const m = document.createElement('script'); m.src = '/music.js'; m.defer = true; document.head.appendChild(m); }
 
   // drag anywhere on the dial to spin it: the pages orbit the centre (labels stay upright), the dashed ring turns
   // with them, and a flick keeps it coasting for a moment. A tap without movement still opens the page.
@@ -265,7 +266,7 @@
   }
   // pages that are modes of one another get a switch under the title (the Story page has its own look cards)
   {
-    const STORY = [['/story?format=2.5d', '2.5D clips'], ['/story', 'AI film'], ['/estudio', 'Explainer Studio']];
+    const STORY = [['/story', 'AI film'], ['/story?format=2.5d', '2.5D clips'], ['/estudio', 'Explainer Studio']];
     const MODES = { '/ink': STORY }[here];
     const head = document.querySelector('.pagehead');
     if (MODES && head) {

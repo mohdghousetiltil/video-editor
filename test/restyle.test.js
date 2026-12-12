@@ -131,3 +131,32 @@ test("pixel art: old settings still work, presets stay in range, fixed palettes 
   assert.ok(+(psnr.match(/average:([\d.]+)/) || [])[1] > 30, "pixels are whole 4 px squares: " + psnr.slice(-120));
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("filter engine V2: every preset of every look is in range, renders with sound kept, and a repeat render is frame-for-frame identical", { skip: !HAS }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fv2-"));
+  await run(["-y", "-f", "lavfi", "-i", "testsrc2=s=240x320:d=1.2:r=24", "-f", "lavfi", "-i", "sine=f=440:d=1.2", "-shortest", "-c:v", "libx264", "-c:a", "aac", "a.mp4"], dir);
+  const clip = { file: "a.mp4", name: "a", duration: 1.2, w: 240, h: 320, fps: 24, audio: true };
+  const hash = () => new Promise((res) => { const p = spawn(FF, ["-hide_banner", "-loglevel", "error", "-i", path.join(dir, "short.mp4"), "-map", "0:v", "-f", "framemd5", "-"]); let o = ""; p.stdout.on("data", (d) => (o += d)); p.on("close", () => res(o.split("\n").filter((l) => !l.startsWith("#")).join("\n"))); });
+  for (const [look, list] of Object.entries(F.PRESETS)) {
+    assert.ok(Object.keys(list).length >= 2, look + " has presets");
+    for (const [name, settings] of Object.entries(list)) {
+      const out = await R.render({ run, dir, clips: [clip], look, size: 180, settings });
+      assert.equal(out.fps, 24, `${look}/${name}`);
+      assert.match(await run(["-i", "short.mp4", "-f", "null", "-"], dir), /Audio:/, `${look}/${name} keeps the sound`);
+      if (name === Object.keys(list).at(-1)) { // the last preset of each look: render again and compare every frame
+        const a = await hash(); await R.render({ run, dir, clips: [clip], look, size: 180, settings });
+        assert.equal(await hash(), a, `${look}/${name}: the same settings give the same frames (no random look)`);
+      }
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("filter engine V2: QC reports brightness flicker as a warning, not a failure", { skip: !HAS }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fq-"));
+  await run(["-y", "-f", "lavfi", "-i", "color=c=black:s=160x90:r=10:d=1,format=yuv420p", "-f", "lavfi", "-i", "color=c=white:s=160x90:r=10:d=1,format=yuv420p", "-filter_complex", "[0][1]concat=n=2:v=1:a=0", "-c:v", "libx264", "flick.mp4"], dir);
+  const q = await P.qc(path.join(dir, "flick.mp4"), { FFMPEG: FF, expect: { seconds: 2, width: 160, height: 90, hadSound: false, music: false, clips: 1, fps: 10 } });
+  const f = q.checks.find((c) => c.id === "flicker");
+  assert.ok(f && f.level === "warning", JSON.stringify(f));
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -17,10 +17,10 @@ module.exports = function inkRoutes(ctx) {
     const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
       body: JSON.stringify({ model, max_tokens: 800, response_format: { type: "json_object" }, messages: [{ role: "system", content: asked.system }, { role: "user", content: asked.user }] }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || "Planning the animation failed"), { status: r.ok ? 502 : r.status });
+    if (!r.ok || j.error) throw Object.assign(new Error(require("../lib/unreadable").providerWhy(j.error, "Planning the animation failed")), { status: r.ok ? 502 : r.status });
     spend.log("Ink motion", j.usage?.cost, model);
     const txt = j.choices?.[0]?.message?.content || "";
-    let data; try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error("The planner returned an unreadable answer. Try again."), { status: 502 }); }
+    let data; try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error(require("../lib/unreadable").unreadable(j, model, txt)), { status: 502 }); }
     return ink.cleanPlan(data);
   }
 

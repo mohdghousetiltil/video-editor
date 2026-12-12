@@ -38,6 +38,7 @@ const { fetchLink } = require("./lib/fetchlink");
 const director = require("./lib/director");
 const { createIntelligence } = require("./lib/intelligence"), promptEngine = require("./lib/intelligence/prompt-engine");
 const directorCache = new Map(); // same request within 10 minutes = same plan
+const googleLogin = require("./lib/google-login");
 const { createThemes, themeText, qualityText, NEGATIVE, cameraRule, CONTINUITY, APPEAL, APPEAL_SHORT } = require("./lib/themes");
 const hing = require("./lib/hinglish"); // Hinglish mode (X-Lang: hinglish)
 
@@ -660,6 +661,31 @@ async function handleRequest(req, res) {
         const body = (await readBody(req, 4096).catch(() => null)) || {};
         res.setHeader("Set-Cookie", auth.signInCookies(req, Date.now(), "guest"));
         return send(res, 200, { ok: true, next: safeNext(body.next) });
+      }
+      // "Continue with Google" (lib/google-login.js): only the e-mails in GOOGLE_ALLOWED_EMAILS get in
+      if (url.pathname === "/auth/providers" && req.method === "GET") return send(res, 200, { google: googleLogin.enabled(process.env) });
+      if (/^\/auth\/google(\/callback)?$/.test(url.pathname) && req.method === "GET") {
+        const secure = req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted ? "; Secure" : "";
+        const redirectUri = String(process.env.GOOGLE_REDIRECT_URI || "").trim() || `${req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted ? "https" : "http"}://${req.headers.host}/auth/google/callback`;
+        const ck = (n) => { const m = String(req.headers.cookie || "").match(new RegExp("(?:^|;\\s*)" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
+        const back = (err) => { res.writeHead(302, { Location: "/login?err=" + encodeURIComponent(err), "Cache-Control": "no-store" }); return res.end(); };
+        if (!googleLogin.enabled(process.env)) return back("Google sign-in is not set up.");
+        if (url.pathname === "/auth/google") {
+          const state = googleLogin.newState();
+          res.writeHead(302, { Location: googleLogin.authUrl({ clientId: String(process.env.GOOGLE_CLIENT_ID).trim(), redirectUri, state }), "Cache-Control": "no-store",
+            "Set-Cookie": [`vd0_gstate=${state}; Path=/auth/google; Max-Age=600; HttpOnly; SameSite=Lax${secure}`, `vd0_gnext=${encodeURIComponent(safeNext(url.searchParams.get("next")))}; Path=/auth/google; Max-Age=600; HttpOnly; SameSite=Lax${secure}`] });
+          return res.end();
+        }
+        const clear = [`vd0_gstate=; Path=/auth/google; Max-Age=0`, `vd0_gnext=; Path=/auth/google; Max-Age=0`];
+        const state = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
+        if (url.searchParams.get("error") || !code || !state || state !== ck("vd0_gstate")) { res.setHeader("Set-Cookie", clear); return back("Google sign-in was cancelled or expired. Try again."); }
+        try {
+          const c = await googleLogin.exchange({ code, clientId: String(process.env.GOOGLE_CLIENT_ID).trim(), clientSecret: String(process.env.GOOGLE_CLIENT_SECRET).trim(), redirectUri });
+          const v = googleLogin.verdict(c, process.env);
+          if (!v.ok) { res.setHeader("Set-Cookie", clear); return back(v.error); }
+          res.writeHead(302, { Location: safeNext(ck("vd0_gnext")), "Cache-Control": "no-store", "Set-Cookie": [...auth.signInCookies(req), ...clear] });
+          return res.end();
+        } catch (e) { res.setHeader("Set-Cookie", clear); return back(e.message || "Google sign-in failed."); }
       }
       if (url.pathname === "/auth/logout") { res.writeHead(302, { "Set-Cookie": auth.signOutCookies(req), Location: "/login", "Cache-Control": "no-store" }); return res.end(); }
       if (url.pathname === "/login" && auth.authed(req) === "owner") { res.writeHead(302, { Location: safeNext(url.searchParams.get("next")) }); return res.end(); }

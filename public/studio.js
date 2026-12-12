@@ -500,6 +500,7 @@
   const fmt = (s) => (s < 90 ? '~' + Math.max(5, Math.round(s / 5) * 5) + ' s' : '~' + Math.round(s / 60) + ' min');
   const learned = (k) => { try { return Number(localStorage.getItem('vdEta.' + k)) || 0; } catch { return 0; } };
   const tagged = [];
+  if (typeof document.createElement !== 'function') return; // (the unit tests run this file without a page)
   const css = document.createElement('style');
   const est = (kind, secs) => learned(kind) || (kind === 'write' ? 12 + (secs || 60) * 0.18 : 12);
   const paint = () => tagged.forEach(([btn, kind, get]) => { if (!btn.isConnected) return; const e = est(kind, get && get()); if (kind === 'write') btn.dataset.eta = fmt(e); else btn.title = btn.title.replace(/ \(about [^)]*\)$/, '') + ' (about ' + fmt(e).slice(1) + ' when it fetches new ideas)'; });

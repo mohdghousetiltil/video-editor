@@ -108,7 +108,7 @@
   allow="clipboard-write; clipboard-read; fullscreen; web-share; autoplay; camera; microphone; picture-in-picture"
   allowfullscreen></iframe></div>
 <noscript>This app needs JavaScript. <a href="/story?noshell">Open it without the frame</a>.</noscript>
-<script src="/music.js"></script>
+<!-- radio switched off for now: <script src="/music.js"></script> -->
 <script>
 (function () {
   var frame = document.getElementById('app'), probe = document.getElementById('probe');
@@ -146,7 +146,7 @@
   var startTo = (function () {
     var t = new URLSearchParams(location.search).get('to') || '/story';
     if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/story' + t.replace(/^\/(index(\.html)?)?/, '');
-    if (t === '/story') t = '/story?format=2.5d';
+    
     return t;
   })();
   frames[keyOf(startTo)] = frame;
@@ -238,7 +238,7 @@
     frame.addEventListener('load', function once() { frame.removeEventListener('load', once); setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(function () { warm(1); }, { timeout: 4000 }); else warm(1); }, 1500); });
   }
   // /shell?to=/story opens that page (inside this site only)
-  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story?format=2.5d';
+  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story';
   // the frame is given the box's real height in pixels (the box is pinned to the screen edges, so this is the whole screen)
   var stage = document.getElementById('stage'), vp = document.getElementById('vp'), vhB = document.getElementById('vh'), lvhB = document.getElementById('lvh'), dvhB = document.getElementById('dvh');
   // How tall the app is. Normally that is the viewport the browser reports. On an iPhone home-screen app the viewport can

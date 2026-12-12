@@ -40,11 +40,11 @@ module.exports = function explainerRoutes(ctx) {
       if (r.ok && !j.error) break;
       if ([401, 402, 429].includes(r.status)) break; // key, money or rate: another model will not help
     }
-    if (!r.ok || j.error) throw Object.assign(new Error(j.error?.message || label + " failed"), { status: r.ok ? 502 : r.status });
+    if (!r.ok || j.error) throw Object.assign(new Error(require("../lib/unreadable").providerWhy(j.error, label + " failed")), { status: r.ok ? 502 : r.status });
     spend.log(label, j.usage?.cost, model);
     const msg = j.choices?.[0]?.message || {}, txt = msg.content || "";
     let data;
-    try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error("The planner returned an unreadable answer. Try again."), { status: 502 }); }
+    try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error(require("../lib/unreadable").unreadable(j, model, txt)), { status: 502 }); }
     return { data: hing.isHinglish(req) ? hing.scrubDeep(data) : data, model, cost: j.usage?.cost ?? null, citations: (msg.annotations || []).filter((a) => a && a.type === "url_citation").map((a) => a.url_citation) };
   }
 
