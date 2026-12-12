@@ -134,6 +134,7 @@
   #scriptPanel .xp.st-box::before,#scriptPanel .xp.st-box::after{display:none !important}
 </style>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/theme-normal.css">
 <script src="/studio.js"></script>
 <script src="/script-kit.js"></script>
 <script src="/icons.js"></script>
@@ -141,6 +142,7 @@
 <script src="/qc.js"></script>
 <script src="/feedback.js"></script>
 <script src="/mood.js"></script>
+<script src="/look-art-normal.js"></script>
 <script src="/explainer.js"></script>
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
@@ -1808,7 +1810,7 @@ S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','b
 if(!XP_PAGE){ (()=>{
   const ta=$('script'), ic=n=>'<svg class="ic" aria-hidden="true"><use href="#i-'+n+'"></use></svg>';
   const w=document.createElement('div');
-  w.innerHTML='<div class="xp-idea st-idea"><label><small>Idea · or paste your full script</small><textarea id="stIdeaText" rows="6" maxlength="24000" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
+  w.innerHTML='<div class="xp-idea st-idea"><label><textarea id="stIdeaText" rows="6" maxlength="24000" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div class="meta" id="stMsg" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">'+window.dice.markup()+'</button></div>'
     +'<div class="actions" style="margin:0 0 10px"><button type="button" class="btn primary" id="stWrite">'+ic('pen')+' Write</button></div>';
   $('scriptPanel').querySelector('.quick-fold').before(w);
   const row=w.querySelector('.actions'); row.classList.add('st-actions'); row.append($('analyse')); // Write and Analyse side by side

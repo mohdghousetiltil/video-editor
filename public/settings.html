@@ -54,6 +54,12 @@
 <body data-title="Settings" data-sub="Models, spending cap and storage.">
 <div class="wrap">
   <div class="panel">
+    <h2>Theme</h2>
+    <label>Look of the app<select id="uiTheme"><option value="neon">Neon</option><option value="normal">Normal</option></select></label>
+    <p class="meta">Saved on this browser only.</p>
+  </div>
+
+  <div class="panel">
     <h2>AI provider</h2>
     <div class="providers">
       <button class="prov" type="button" data-p="default">
@@ -220,6 +226,14 @@ try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}
 $('eggs').addEventListener('change', () => {
   try { localStorage.setItem('eggsOn', $('eggs').checked ? '1' : '0'); } catch { return toast('This browser would not save the choice', 'err'); }
   window.applyEggs?.();
+  $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
+});
+try { $('uiTheme').value = localStorage.getItem('uiTheme') === 'normal' ? 'normal' : 'neon'; } catch {}
+$('uiTheme').addEventListener('change', () => {
+  const v = $('uiTheme').value;
+  try { localStorage.setItem('uiTheme', v); } catch { return toast('This browser would not save the choice', 'err'); }
+  document.documentElement.dataset.uiTheme = v;
+  try { if (window.parent !== window) window.parent.document.documentElement.dataset.uiTheme = v; } catch {}
   $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
 });
 $('screenCheck').addEventListener('click', () => {

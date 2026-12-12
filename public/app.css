@@ -107,7 +107,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;op
     color:var(--acc);background:rgba(3,6,16,.6);border:1.5px solid var(--acc);
     box-shadow:0 0 10px rgba(0,229,255,.55),inset 0 0 10px rgba(0,229,255,.35);transform:scale(0);transition:transform .16s ease-in}
   .radial-x::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:1.5px dashed rgba(0,229,255,.55);border-left-color:transparent;border-right-color:transparent;
-    animation:reticle 6s linear infinite}
+    animation:none}
   .radial-x svg{width:20px;height:20px;stroke-width:1.6;filter:drop-shadow(0 0 4px var(--acc))}
   @keyframes reticle{to{transform:rotate(360deg)}}
   @media(prefers-reduced-motion:reduce){.radial-x::before{animation:none}}
@@ -923,3 +923,24 @@ html body #xpScript #xpApprove{width:100%}
 html body #xpScript details>summary::-webkit-details-marker{display:none}
 html body #xpScript details>summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;flex:none}
 html body #xpScript details[open]>summary::before{transform:rotate(45deg)}
+
+/* Normal theme: soft bottom bar (rounded active pill, calm centre button, no neon edge or glow) */
+@media(max-width:900px){
+html[data-ui-theme="normal"] .tabbar{background:rgba(14,20,29,.94);border-top:1px solid #1f2a38;box-shadow:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html[data-ui-theme="normal"] .tabbar a{border-radius:14px;clip-path:none}
+html[data-ui-theme="normal"] .tabbar a.on{color:#4fd1c5;background:none;box-shadow:none}
+html[data-ui-theme="normal"] .tabbar a:active{background:none}
+html[data-ui-theme="normal"] .tb-orb{background:#1b2533;color:#4fd1c5;box-shadow:0 0 0 1px #2f3d52,0 6px 14px -6px rgba(0,0,0,.8);border:3px solid #0e141d}
+html[data-ui-theme="normal"] .tb-more.on{color:#4fd1c5}
+html[data-ui-theme="normal"] .tb-more.on .tb-orb{box-shadow:0 0 0 2px #4fd1c5,0 6px 14px -6px rgba(0,0,0,.8)}
+html[data-ui-theme="normal"] .radial-open .tb-orb{background:#1b2533;color:#e9eef5}
+}
+/* Normal theme: More menu (scrim, ring, centre close button, page icons) */
+html[data-ui-theme="normal"] .radial-scrim{background:rgba(8,12,18,.82)}
+html[data-ui-theme="normal"] .radial-ring{border:1px solid rgba(255,255,255,.06);box-shadow:none;background:rgba(255,255,255,.02)}
+html[data-ui-theme="normal"] .radial-x{color:#e9eef5;background:rgba(255,255,255,.08);border:1px solid #2a3646;box-shadow:none}
+html[data-ui-theme="normal"] .radial-x::before{display:none}
+html[data-ui-theme="normal"] .radial-x svg{filter:none}
+html[data-ui-theme="normal"] .radial .ro{color:#4fd1c5;background:linear-gradient(180deg,#1a2330,#121923);border:1px solid #2a3646;box-shadow:0 8px 18px -10px #000}
+html[data-ui-theme="normal"] .radial b{font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:12px;letter-spacing:0;text-transform:none;text-shadow:none}
+html[data-ui-theme="normal"] .radial a.on .ro,html[data-ui-theme="normal"] .radial a[aria-current] .ro{border-color:#4fd1c5;box-shadow:0 0 0 1px #4fd1c5}

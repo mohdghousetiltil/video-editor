@@ -170,7 +170,7 @@
     const film = st.film, making = film && film.status === 'running', done = film && film.status === 'done';
     const voiceOn = m && m.narration.enabled;
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="xp-idea"><label><small>Idea · or paste your full script</small><textarea id="stBrief" rows="6" style="height:170px" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="xp-idea"><label><textarea id="stBrief" rows="6" style="height:170px" maxlength="24000" aria-label="Idea or script" placeholder="A topic, a story, or your own script. The Director plans stickman scenes from it.">${esc(st.brief)}</textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="actions"><button type="button" class="btn primary" id="stWrite" title="Turns your idea into a full script you can edit">${icon('pen')} Write</button></div>
       <div class="quick"><label>Shape<select id="stAspect">${info.aspects.map((a) => `<option ${a === st.aspect ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label>Seconds<input id="stSecs" type="number" min="20" max="240" value="${st.seconds}"></label>
@@ -284,7 +284,7 @@
     const o = X.opts, voices = [...$('ttsVoice').options].map((v) => v.value);
     const map = isFilm();
     box.innerHTML = `${looksHTML()}${subHTML()}
-      <div class="xp-idea"><label><small>Idea · or paste your full script</small><textarea id="xpIdeaText" rows="6" maxlength="24000" style="height:170px" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
+      <div class="xp-idea"><label><textarea id="xpIdeaText" rows="6" maxlength="24000" style="height:170px" aria-label="Story idea or script" placeholder="A topic, a question, or your own full script… Write turns it into the script, right here."></textarea></label><div id="xpMsg" class="meta" role="status"></div><button type="button" id="xpDice" aria-label="New idea" title="A new idea (a small paid text request every five taps)">${window.dice.markup()}</button></div>
       <div class="actions"><button type="button" class="btn primary" id="xpWrite">${icon('pen')} Write</button></div>
       <div class="quick">
         <label>Seconds<input id="xpSecs" type="number" min="20" max="${isBook() ? 240 : map ? 90 : 120}" value="${o.seconds}"></label>
@@ -382,9 +382,16 @@
     book: '<defs><linearGradient id="g-book" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12162e"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-book)"/><rect x="10" y="10" width="140" height="70" fill="#f1ede2" opacity=".07" stroke="#f1ede2" stroke-opacity=".5" stroke-width="1.6"/><g fill="none" stroke="#f1ede2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="58" cy="30" r="8"/><path d="M58 38v18M58 44l-11 8M58 44l12 6M58 56l-9 15M58 56l10 15"/></g><path d="M96 70h40M104 60h24" stroke="#ffd54a" stroke-width="3" stroke-linecap="round"/><path d="M104 36c6-8 14-8 20 0M110 44c4-4 10-4 14 0" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M20 75h120" stroke="#f1ede2" stroke-opacity=".3" stroke-width="2"/>',
     estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
+  // Normal theme: softer, scenic drawings (same keys); Neon keeps the HUD drawings above
+  const ART_NORMAL = window.VD0_ART_NORMAL || {};
+
+  const isNormalUi = () => { try { return localStorage.getItem('uiTheme') === 'normal'; } catch { return false; } }; // read straight from storage: this file can run before app.js sets the page's theme
+  const artFor = (k) => (isNormalUi() && ART_NORMAL[k]) || ART[k];
+  // the theme was switched in Settings: redraw the pictures on the cards that are already on screen
+  window.addEventListener('ui-theme-changed', () => document.querySelectorAll('.xp-looks button[data-look]').forEach((b) => { const t = b.querySelector('.xp-thumb'); if (t) t.innerHTML = artFor(b.dataset.look); }));
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
   const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
-    `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
+    `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${artFor(k)}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
   // the picker is rebuilt on every redraw: keep its scroll place (centre the chosen card only when the look changed), so it never jumps
@@ -392,9 +399,11 @@
   // the row slides from where it was to the chosen look (a new page starts from where the last page's row was)
   const slideLooks = (strip, from, to) => {
     const snap = strip.style.scrollSnapType, beh = strip.style.scrollBehavior; strip.style.scrollSnapType = 'none'; strip.style.scrollBehavior = 'auto';
-    const t0 = performance.now(), D = 420;
-    const step = (now) => { const u = Math.min(1, (now - t0) / D); strip.scrollLeft = from + (to - from) * (1 - Math.pow(1 - u, 3)); if (u < 1 && strip.isConnected) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = snap; strip.style.scrollBehavior = beh; } };
-    requestAnimationFrame(step);
+    // wait for the page to finish fading in, then glide (slow in, slow out) so the move is seen instead of looking like a jump
+    const D = 650; let t0 = 0;
+    const ease = (u) => (u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+    const step = (now) => { if (!t0) t0 = now; const u = Math.min(1, (now - t0) / D); strip.scrollLeft = from + (to - from) * ease(u); if (u < 1 && strip.isConnected) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = snap; strip.style.scrollBehavior = beh; } };
+    setTimeout(() => requestAnimationFrame(step), 180);
   };
   // this page was already loaded and is being shown again: its row starts where the page you left had it, then slides to its own chosen card
   function resumeLooks() {

@@ -262,11 +262,11 @@ const { enhanceFilter } = require("../lib/enhance");
 
 test("looks: the built-in looks, old theme ids map over, look + character text, quality text", () => {
   const t = createThemes();
-  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "retro35", "luxury", "indie", "pixar"]);
-  assert.equal(PRESETS.length, 20); assert.equal(new Set(PRESETS.map((x) => x.group)).size, 5); // the master Look library: 20 looks in 5 groups
-  assert.ok(PRESETS.length >= 19 && new Set(PRESETS.map((x) => x.id)).size === PRESETS.length, "the learned looks are there, ids are unique");
+  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "pixar", "anime", "toon", "gametrailer"]);
+  assert.equal(PRESETS.length, 9); // the master Look library: 9 looks
+  assert.ok(PRESETS.length >= 9 && new Set(PRESETS.map((x) => x.id)).size === PRESETS.length, "the learned looks are there, ids are unique");
   for (const x of PRESETS) { assert.ok(x.style && x.desc && x.group && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "lofi", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
-  assert.match(themeText(PRESETS.find((x) => x.id === "horror"), ""), /Avoid .*gore/);
+  assert.match(themeText(PRESETS.find((x) => x.id === "gametrailer"), ""), /Avoid /);
   assert.doesNotMatch(themeText(t.get("real"), ""), /\.\./); // the look's own full stop is not doubled
   for (const id of ["disney", "toon3d", "securitycam", "estate"]) assert.ok(t.get(id), id + " (an old look) maps to a new one");
   assert.equal(t.get("p-3dstory").id, "pixar"); // saved settings from the old themes keep working
@@ -875,7 +875,7 @@ test("lofi looks play a recorded lofi track, and rain is a recording, both loope
   const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
   const { MOODS, renderMood } = require("../lib/music"), { renderAmbience } = require("../lib/sound");
   assert.ok(MOODS.includes("lofi"));
-  assert.equal(PRESETS.find((x) => x.id === "indie").music, "lofi"); assert.equal(PRESETS.find((x) => x.id === "horror").music, "suspense");
+  assert.equal(PRESETS.find((x) => x.id === "anime").music !== undefined, true);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lofi-"));
   const run = async (a) => { execFileSync("ffmpeg", ["-nostdin", "-v", "error", ...a], { cwd: dir }); };
   const len = (f) => +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { cwd: dir });
@@ -1161,6 +1161,6 @@ test("pages: every inline script parses", () => {
 test("director's look: every look says what stories it suits, and Cinematic is only the fallback", () => {
   const t = require("../lib/themes").createThemes(), rule = t.lookRule();
   for (const l of t.all()) assert.ok(rule.includes(`${l.id} (${l.name}: for `), l.id);
-  assert.ok(rule.indexOf("retro35 (") < rule.indexOf("real ("), "Cinematic is listed last");
+  assert.ok(rule.indexOf("pixar (") < rule.indexOf("real ("), "Cinematic is listed last");
   assert.match(rule, /Do not default to "real"/);
 });

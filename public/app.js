@@ -1,4 +1,8 @@
 // Shared shell: sidebar (desktop), tab bar (mobile), page heading, server status, toasts.
+// UI theme (Neon or Normal), this browser's own choice from Settings; for now both look the same. CSS can target html[data-ui-theme="normal"].
+try { document.documentElement.dataset.uiTheme = localStorage.getItem('uiTheme') === 'normal' ? 'normal' : 'neon'; } catch {}
+// Settings changes the theme in another page (all pages sit side by side in the shell): the browser tells the others through a storage event
+window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; document.documentElement.dataset.uiTheme = e.newValue === 'normal' ? 'normal' : 'neon'; window.dispatchEvent(new Event('ui-theme-changed')); });
 (function () {
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
@@ -66,7 +70,7 @@
 
   // Mobile tab bar: 4 main tabs (Story, Shorts | + | Poses, Influencers) + a centre "more" orb that fans the remaining
   // pages out on an arc (Single clip lives there for now). The order of PRIMARY is the order on the bar.
-  const PRIMARY = ['/story', '/shorts', '/motion', '/influencers'];
+  const PRIMARY = ['/story', '/ugc-studio', '/influencers', '/shorts'];
   const prim = PRIMARY.map((p) => items.find((i) => i[0] === p));
   const more = items.filter((i) => !PRIMARY.includes(i[0]) && !FOLD[i[0]]);
   const inMore = more.find((i) => i[0] === navHere);

@@ -9,6 +9,8 @@
     book: '<defs><linearGradient id="g-book" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12162e"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-book)"/><rect x="10" y="10" width="140" height="70" fill="#f1ede2" opacity=".07" stroke="#f1ede2" stroke-opacity=".5" stroke-width="1.6"/><g fill="none" stroke="#f1ede2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="58" cy="30" r="8"/><path d="M58 38v18M58 44l-11 8M58 44l12 6M58 56l-9 15M58 56l10 15"/></g><path d="M96 70h40M104 60h24" stroke="#ffd54a" stroke-width="3" stroke-linecap="round"/><path d="M104 36c6-8 14-8 20 0M110 44c4-4 10-4 14 0" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M20 75h120" stroke="#f1ede2" stroke-opacity=".3" stroke-width="2"/>',
     estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
+  const isNormalUi = () => { try { return localStorage.getItem('uiTheme') === 'normal'; } catch { return false; } };
+  const artFor = (k) => (isNormalUi() && (window.VD0_ART_NORMAL || {})[k]) || ART[k];
   const LOOKS = [['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['estudio', 'Explainer Studio', 'Charts and maps · free']];
   const CSS = `.xp-lookwrap{position:relative;margin-bottom:14px}.xp-looks{position:relative;display:grid;grid-auto-flow:column;--peek:34px;grid-auto-columns:calc((100% - 8px - 2*var(--peek))/2);scroll-padding-left:var(--peek);gap:8px;overflow-x:auto;scroll-snap-type:x proximity;touch-action:pan-x pan-y;overscroll-behavior-x:contain;scrollbar-width:none}.xp-looks::-webkit-scrollbar{display:none}.xp-looks button{scroll-snap-align:start}.xp-looks button{position:relative;display:flex;flex-direction:column;min-width:0;padding:0 0 8px;border:1px solid var(--line2);background:var(--panel);color:var(--mute);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,box-shadow .15s} .xp-thumb{display:block;width:100%;aspect-ratio:21/9;margin-bottom:7px;opacity:.5;filter:saturate(.5);transition:opacity .15s,filter .15s}.xp-looks b,.xp-looks small{display:block;padding:0 9px;line-height:1.3}.xp-looks b{font-size:13px}.xp-looks small{font-size:11.5px} .xp-tick{position:absolute;top:6px;right:6px;display:none;place-items:center;width:22px;height:22px;border-radius:50%;background:#0b0e1a;color:#ffd54a}.xp-looks .xp-tick .ic{width:20px;height:20px} .xp-looks button[aria-checked=true]{border-color:#ffd54a;color:var(--text);box-shadow:0 0 0 1px #ffd54a,0 0 14px rgba(255,213,74,.25)}.xp-looks button[aria-checked=true] .xp-thumb{opacity:1;filter:none}.xp-looks button[aria-checked=true] .xp-tick{display:grid} .xp-looks button:hover .xp-thumb{opacity:.85}.xp-looks button[aria-checked=true]:hover .xp-thumb{opacity:1}.xp-looks button:focus-visible{outline:1px dashed #ffd54a;outline-offset:3px}.xp-looks button{background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border-color:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 18px rgba(0,0,0,.28)}.xp-looks button[aria-checked=true]{background:linear-gradient(160deg,rgba(255,213,74,.14),rgba(255,255,255,.03))}.xp-looks button[aria-checked=true]:not(:hover){box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 0 1px #ffd54a,0 0 16px rgba(255,213,74,.28)}`;
   // host: element to put the picker in (at its start); cur: the look this page is
@@ -16,7 +18,7 @@
     if (!document.getElementById('vd0-looks-css')) { const s = document.createElement('style'); s.id = 'vd0-looks-css'; s.textContent = CSS; document.head.append(s); }
     const box = document.createElement('div');
     box.innerHTML = `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${LOOKS.map(([k, name, sub]) =>
-      `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
+      `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${artFor(k)}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
     const panel = host.closest('.panel'); if (panel) { box.style.margin = '0 0 12px'; panel.before(box); } else host.prepend(box); // above the step panel, like the Story page
     const strip = box.querySelector('.xp-looks'), on = strip.querySelector('[aria-checked=true]');
     if (on) {
@@ -24,9 +26,9 @@
       try { const v = sessionStorage.getItem('vd0LookLeft'); sessionStorage.removeItem('vd0LookLeft'); if (v != null) from = +v; } catch {}
       strip.scrollLeft = to;
       if (from != null && Math.abs(from - to) > 2 && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { // slide from where the last page's row was
-        strip.style.scrollSnapType = 'none'; strip.scrollLeft = from; const t0 = performance.now();
-        const step = (now) => { const u = Math.min(1, (now - t0) / 420); strip.scrollLeft = from + (to - from) * (1 - Math.pow(1 - u, 3)); if (u < 1) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = ''; } };
-        requestAnimationFrame(step);
+        strip.style.scrollSnapType = 'none'; strip.scrollLeft = from; let t0 = performance.now();
+        const step = (now) => { const u = Math.min(1, (now - t0) / 650); strip.scrollLeft = from + (to - from) * (u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2); if (u < 1) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = ''; } };
+        setTimeout(() => { t0 = performance.now(); requestAnimationFrame(step); }, 180);
       }
     }
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
@@ -62,8 +64,8 @@
     const strip = document.querySelector('.xp-looks'), on = strip && strip.querySelector('[aria-checked=true]'); if (!strip || !on || from == null) return;
     const to = Math.min(strip.scrollWidth - strip.clientWidth, Math.max(0, on.offsetLeft - strip.firstElementChild.offsetLeft - (parseFloat(getComputedStyle(strip).getPropertyValue('--peek')) || 0)));
     if (Math.abs(from - to) <= 2 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { strip.scrollLeft = to; return; }
-    strip.style.scrollSnapType = 'none'; strip.scrollLeft = from; const t0 = performance.now();
-    const step = (now) => { const u = Math.min(1, (now - t0) / 420); strip.scrollLeft = from + (to - from) * (1 - Math.pow(1 - u, 3)); if (u < 1) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = ''; } };
-    requestAnimationFrame(step);
+    strip.style.scrollSnapType = 'none'; strip.scrollLeft = from; let t0 = performance.now();
+    const step = (now) => { const u = Math.min(1, (now - t0) / 650); strip.scrollLeft = from + (to - from) * (u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2); if (u < 1) requestAnimationFrame(step); else { strip.scrollLeft = to; strip.style.scrollSnapType = ''; } };
+    setTimeout(() => { t0 = performance.now(); requestAnimationFrame(step); }, 180);
   });
 })();
