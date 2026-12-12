@@ -208,7 +208,10 @@ module.exports = function storyRoutes(ctx) {
         if (own) {
           const vd = await mediaDuration(path.join(dir, `raw${i}.mp4`)), ds = vd.toFixed(3);
           args = ["-y", "-i", `raw${i}.mp4`, "-filter_complex", `[0:v]${vf}[v];anullsrc=r=44100:cl=stereo,atrim=0:${ds}[a]`, "-map", "[v]", "-map", "[a]", "-t", ds, ...enc, `n${i}.mp4`];
-          await run(["-y", "-i", `raw${i}.mp4`, "-vn", "-af", `${keepSound ? LEVEL : ""}aresample=44100,atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
+          // a clip whose sound track has no readable channel layout fails the filter chain ("Cannot select channel layout"):
+          // the same audio is then pulled out as plain stereo first, so one odd clip does not stop the whole stitch
+          const pull = (pre) => run(["-y", "-i", `raw${i}.mp4`, "-vn", ...pre, "-af", `${keepSound ? LEVEL : ""}aresample=44100,atrim=0:${ds}`, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir);
+          try { await pull([]); } catch (e1) { try { await pull(["-ac", "2"]); } catch (e2) { await run(["-y", "-i", `raw${i}.mp4`, "-vn", "-ac", "2", "-ar", "44100", "-t", ds, "-c:a", "aac", "-b:a", "160k", `voice${i}.m4a`], dir); } }
           voiced.push(i);
           said[i] = dlg.lines[i].map((l, k) => ({ who: l.who, kind: "dialogue", text: l.text, source: "model", start: (vd * k) / dlg.lines[i].length, end: (vd * (k + 1)) / dlg.lines[i].length }));
         } else if (line) {

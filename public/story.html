@@ -87,7 +87,7 @@
   /* the run buttons: one main action, a quiet notify toggle, a Stop that says what it saves; same width, one column */
   .runbar{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:10px;margin-top:14px}.runbar>*{grid-column:1/-1}.runbar #gen{grid-column:1}.runbar #notifyBtn{grid-column:2}.runbar:has(#notifyBtn[hidden]) #gen{grid-column:1/-1}
   .runbar .btn{width:100%;margin:0 !important;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
-  .runbar #gen{min-height:58px;font-size:15px;letter-spacing:.12em;line-height:1.25;padding:12px 18px !important}
+  .runbar #gen{min-height:58px;font-size:15px;letter-spacing:.12em;line-height:1.25;padding:12px 18px !important}.runbar #gen .gl{display:block;text-align:center;min-width:0}.runbar #gen .gl small{display:block;margin-top:3px;font-size:11px;font-weight:500;letter-spacing:.04em;text-transform:none;opacity:.85}
   .runbar #notifyBtn{min-height:58px;font-size:0;letter-spacing:0;justify-content:center;padding:0 !important;color:var(--mute) !important;background:transparent !important;border-style:dashed !important}
   .runbar #notifyBtn>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.runbar #notifyBtn .ic{color:var(--acc);flex:none;width:22px;height:22px}
   .runbar #notifyBtn[data-on="1"]{color:var(--text) !important;border-style:solid !important;border-color:rgba(60,220,150,.6) !important;background:rgba(60,220,150,.08) !important}
@@ -1146,7 +1146,7 @@ function useTake(i,id){
   const t=(scenes[i].takes||[]).find(x=>x.id===id); if(!t) return;
   keepTake(i); scenes[i].takes=scenes[i].takes.filter(x=>x.id!==id);
   jobs[i]={i,id:t.id,done:true,failed:false,ownVoice:t.ownVoice}; render(); save(); updateGen();
-  toast('Earlier take put back. Press Re-stitch to rebuild the film (no new video).','ok');
+  toast('Earlier take put back. Press Update the final video to rebuild the film (no new video).','ok');
 }
 function renderTakes(i){
   const box=$('scenes').querySelector('[data-takes="'+i+'"]'); if(!box) return;
@@ -1278,7 +1278,7 @@ async function retry(i,all){
 function pending(){ return scenes.map((_,i)=>jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed?-1:i).filter(i=>i>=0); }
 function updateGen(){
   const left=pending().length, done=scenes.length-left, board=$('pictureFirst').checked&&scenes.some(s=>s.still);
-  $('gen').innerHTML=board&&done===0?'<svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Make my video from these pictures':left===0&&done>0?'<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Re-stitch with the current sound (no new video cost)':done>0?'Make the '+left+' remaining scene'+(left>1?'s':''):'<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
+  $('gen').innerHTML=board&&done===0?'<svg class=ic aria-hidden=true><use href=#i-clapper></use></svg> Make my video from these pictures':left===0&&done>0?'<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> <span class=gl>Update the final video<small>Uses the current sound · no new video cost</small></span>':done>0?'Make the '+left+' remaining scene'+(left>1?'s':''):'<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video';
   $('regen').classList.toggle('hidden',done===0);
   if(typeof previewPanel==='function') previewPanel();
 }
