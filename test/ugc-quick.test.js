@@ -148,3 +148,19 @@ test("an older project (no schema field) opens as a Full Campaign and keeps its 
     assert.equal(again.projects().find((x) => x.id === p.id).production, "campaign");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("blank quick clips do not pile up; clips with any work in them are kept", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const h = studioIn(root), { studio } = h;
+    for (let i = 0; i < 5; i++) await studio.create({ name: "Quick clip", production: "quick" });
+    assert.equal(studio.projects().filter((x) => x.production === "quick").length, 1, "only the newest blank clip stays");
+    const { p } = await quickProject(h);
+    await studio.create({ name: "Campaign", production: "campaign" });
+    await studio.create({ name: "Quick clip", production: "quick" });
+    const list = studio.projects();
+    assert.ok(list.some((x) => x.id === p.id), "a clip with a product and creator is kept");
+    assert.equal(list.filter((x) => x.production === "campaign").length, 1, "campaigns are never pruned");
+    assert.equal(list.filter((x) => x.production === "quick" && x.empty).length, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

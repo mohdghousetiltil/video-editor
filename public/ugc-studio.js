@@ -6,6 +6,7 @@
   const STAGES = [['creator', 'Creator'], ['product', 'Product'], ['director', 'Creative Director'], ['production', 'Production'], ['post', 'Post-production'], ['review', 'Review and export']];
   // Quick Create has its own short list of stages: the creator and product stages are the same ones the campaign uses
   const QUICK_STAGES = [['creator', 'Creator'], ['product', 'Product'], ['quick', 'Create the clip'], ['post', 'Post-production (optional)'], ['review', 'Review and export']];
+  const SHORT = { creator: 'Creator', product: 'Product', director: 'Director', production: 'Produce', post: 'Edit', review: 'Export', quick: 'Clip' };
   const stagesOf = () => (p && p.production === 'quick' ? QUICK_STAGES : STAGES);
   let QC = { concepts: [], plan: '' };
   let meta, creators = [], products = [], list = [], p = null, stage = 'creator', busy = 0, timer = null, editingProduct = false;
@@ -17,7 +18,7 @@
     if (!r.ok) throw Object.assign(new Error(j.error || `Request failed (${r.status}). Restart the server if it was just updated.`), j);
     return j;
   }
-  const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'nearest' }); };
+  const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     busy++; say('');
@@ -33,10 +34,18 @@
   });
 
   // ---------- loading ----------
+  // every project is listed, newest first: quick clips and full campaigns side by side, with a button for each kind of new one
+  // one switch chooses what you are making; saved projects of that kind sit under it
   async function loadList() {
     list = (await api('projects')).projects;
-    const shown = list.filter((x) => !x.empty || x.id === p?.id || x.id === localStorage.getItem('ugcStudio'));
-    $('projects').innerHTML = shown.map((x) => `<button type="button" class="pcard${x.id === p?.id ? ' on' : ''}" data-act="openProject" data-id="${x.id}"><b>${esc(x.name)}</b><small>${x.production === 'quick' && /^quick clip$/i.test(x.name) ? '' : `<span class="k">${x.production === 'quick' ? 'Quick' : 'Campaign'}</span>`}${x.cost ? `<b>${money(x.cost)}</b> spent` : 'not paid yet'}${x.exports ? ' · exported' : ''}</small></button>`).join('') + '<button type="button" class="pcard new" data-act="newQuick" aria-label="New clip"><i aria-hidden="true">+</i> New clip</button>';
+    const mode = p?.production || 'quick';
+    $('modeseg').innerHTML = [['quick', 'Quick clip'], ['campaign', 'Full campaign']].map(([k, name]) => `<button type="button" role="tab" class="${k === mode ? 'on' : ''}" aria-selected="${k === mode}" data-act="setMode" data-mode="${k}"><b>${name}</b></button>`).join('');
+    // a project with progress that is not the one open is offered at the bottom of the screen
+    const resume = list.find((x) => !x.empty && x.production === mode && x.id !== p?.id);
+    const bar = $('resume');
+    bar.hidden = !resume;
+    document.body.classList.toggle('has-resume', !!resume);
+    if (resume) bar.innerHTML = `<button type="button" data-act="openProject" data-id="${resume.id}"><span><small>Pick up where you left off</small><b>${esc(resume.name)}${resume.cost ? ' · ' + money(resume.cost) + ' spent' : ''}</b></span><i aria-hidden="true">Continue →</i></button>`;
   }
   async function open(id) {
     p = await api('projects/' + id);
@@ -52,9 +61,9 @@
     [meta, creators, products] = await Promise.all([api('meta'), api('creators').then((x) => x.creators), api('products').then((x) => x.products)]);
     await loadList();
     let id; try { id = localStorage.getItem('ugcStudio'); } catch {}
-    const quickIds = list.filter((x) => x.production === 'quick').map((x) => x.id);
-    if (!quickIds.includes(id)) id = quickIds[0]; // the page opens on a quick clip; older campaigns are in the project list
-    if (!id) { p = await api('projects', { name: 'Quick clip', production: 'quick' }); await loadList(); id = p.id; }
+    let mode = 'quick'; try { mode = localStorage.getItem('ugcMode') === 'campaign' ? 'campaign' : 'quick'; } catch {}
+    id = list.find((x) => x.production === mode && x.empty)?.id; // the page starts on a blank project; earlier work is offered as Continue
+    if (!id) { p = await api('projects', mode === 'quick' ? { name: 'Quick clip', production: 'quick' } : { name: 'New campaign', production: 'campaign' }); id = p.id; }
     const inf = new URLSearchParams(location.search).get('inf');
     if (inf && creators.some((x) => x.id === inf)) { const v = await api('projects', { name: 'Quick clip', production: 'quick', creatorId: inf }); await loadList(); id = v.id; history.replaceState(null, '', location.pathname); }
     await open(id);
@@ -72,21 +81,27 @@
   const claimFlags = (claims) => claims.filter((c) => c.severity !== 'info').map((c) => `<div class="flag ${c.severity === 'fail' ? 'fail' : ''}">“${esc(c.sentence)}” — ${esc(c.why)}</div>`).join('');
   const modelMap = () => Object.fromEntries(meta.models.map((m) => [m.id, `${m.name} (${m.route})${m.startPicture ? '' : ' · no start picture'}${m.speaks ? '' : ' · silent'}`]));
   const next = (to, label) => (p.production === 'quick' && ['director', 'production'].includes(to) ? next('quick', 'Next: create the clip') : nextRaw(to, label));
-  const nextRaw = (to, label) => `<div class="row" style="justify-content:flex-end"><button class="btn primary" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
+  const nextRaw = (to, label) => {
+    const order = stagesOf().map((x) => x[0]), at = order.indexOf(stage), back = at > 0 ? order[at - 1] : null;
+    if (!/^Next/.test(label)) return `<div class="stagenav"><button class="btn primary go" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
+    return `<div class="stagenav">${back ? `<button class="btn back" type="button" data-act="goto" data-to="${back}"><span aria-hidden="true">←</span> Back</button>` : ''}<button class="btn primary go" type="button" data-act="goto" data-to="${to}">${label.replace(/^Next:\s*/i, '')} <span aria-hidden="true">→</span></button></div>`;
+  };
 
   // ---------- stage 1: creator ----------
   function creatorStage() {
     const c = p.creator;
-    let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No creators yet.</p>'}</div>
-      <details${creators.length ? '' : ' open'}><summary>Add a creator from a picture</summary><div class="grid" data-form="newCreator">${field('Name', 'name', '', 'maxlength="60"')}<label>Picture<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label></div>
-      <div class="row"><button class="btn" type="button" data-act="addCreator">Save creator</button><a class="btn" href="/influencers">Generate one in Influencers</a></div></details></div>`;
+    let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('')}</div>
+      <div class="newcreator"><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3><div data-form="newCreator">
+        <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>Click or drop a clear photo of the person</b><small>Face visible, good light, no sunglasses</small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
+        <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Priya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
+        <p class="meta">or <a href="/influencers">generate one in Influencers</a></p></div></div>`;
     if (!c) return h;
     const state = { approved: '<span class="st Completed">Approved</span>', unapproved: '<span class="st Waiting">Waiting for approval</span>', changed: '<span class="st Requires">Picture changed since approval</span>', 'no-picture': '<span class="st Requires">No picture</span>' }[c.state];
-    h += `<div class="panel"><h2>${esc(c.name)}</h2>${state}
-      <p class="meta">A creator here is an AI character. Approving fixes this exact picture as the identity; if it changes, you are asked again.</p>
-      ${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve this creator</button>' : ''}
+    const face = c.references[0]?.image;
+    h += `<div class="panel"><div class="chead">${face ? `<img src="${face}" alt="">` : ''}<div class="cinfo"><h2>${esc(c.name)}</h2>${state}
+      ${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve</button>' : ''}</div></div>
       <h3>Reference pictures</h3><div class="tiles">${c.references.map((r) => `<div class="tile"><img src="${r.image}" alt="${esc(meta.slots[r.slot])}" loading="lazy"><span>${esc(meta.slots[r.slot])}</span>${r.id.startsWith('studio:') ? `<button type="button" class="x" data-act="dropRef" data-id="${r.id.slice(7)}" aria-label="Remove picture">×</button>` : ''}</div>`).join('')}</div>
-      ${c.missing.length ? `<p class="meta">Not covered yet: ${c.missing.map((s) => esc(meta.slots[s])).join(', ')}. Add photos below, or make body views on the <a href="/influencers">Influencers</a> page.</p>` : ''}`;
+      ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Make the missing views on the <a href="/influencers">Influencers</a> page.</p>` : ''}`;
     if (adv()) {
       const pr = c.profile, v = pr.voice;
       h += `<div class="grid" data-form="newRef">${pick('Shows', 'slot', meta.slots, 'holding_product')}<label>Add a reference photo<input type="file" name="file" accept="image/*" data-change="addRef"></label></div>
@@ -107,7 +122,10 @@
     const pr = editingProduct ? null : p.product;
     const choose = `<div class="grid">${pick('Product', 'productPick', { '': '+ New product', ...Object.fromEntries(products.map((x) => [x.id, x.name])) }, pr?.id || '', 'data-change="pickProduct"')}</div>`;
     const v = pr || { name: '', category: '', description: '', packaging: '', price: '', audience: '', cta: '', place: '', features: [], specs: [], approvedClaims: [], prohibitedClaims: [], unverified: [], links: [], brand: {} };
-    let h = `<div class="panel"><h2>Product</h2>${choose}<div data-form="product"><div class="grid">${field('Name', 'name', v.name, 'maxlength="80"')}${adv() ? field('Category', 'category', v.category) : ''}
+    const imgs = pr ? pr.images || [] : [], front = imgs.find((i) => i.kind === 'front') || imgs[0];
+    let h = `<div class="panel"><h2>Product</h2>${products.length ? choose : ''}<div data-form="product">
+      <label class="drop${front ? ' has' : ''}"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>${front ? 'Change the product photo' : 'Click or drop your product photo'}</b><small>A sharp photo on a plain background works best</small></span>${front ? `<img src="${front.url || front.image}" alt="Product photo">` : ''}<input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
+      <div class="grid">${field('Name', 'name', v.name, 'maxlength="80"')}${adv() ? field('Category', 'category', v.category) : ''}
       ${area('Description', 'description', v.description, 'What it is and what it does')}
       ${adv() ? '' : tick('The description is accurate and I can back it up (it may then be stated as fact)', 'descTrue', !!v.description && v.features.length > 0)}`;
     if (adv()) h += `${area('Verified facts and features, one per line (may be stated)', 'features', v.features, '30 hour battery')}
@@ -142,8 +160,7 @@
       ${pick('Video model', 'model', { '': 'App default', ...modelMap() }, b.model)}
       ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}`;
     h += `</div></div>${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
-      <div class="row"><button class="btn primary" type="button" data-act="write">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div>
-      <p class="meta">The writer (OpenRouter, paid; free Gemini if it fails) only gets the facts you entered. The claim check is keyword based, so read each line yourself.</p></div>`;
+      <div class="row"><button class="btn primary" type="button" data-act="write">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
     if (w) {
       h += `<div class="panel"><h2>Concept</h2><p>${esc(w.concept)}</p><p class="meta">${esc(w.audience)}</p>
         <h3>Opening hook (editable)</h3><label>Pick one<select id="hookPick" data-change="hookPick"><option value="">The script's own opening</option>${w.hooks.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label>
@@ -195,14 +212,14 @@
       ${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"></div></div>` : ''}
       <div class="row"><button class="btn" type="button" data-act="holding">${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div></div>`;
     const todo = p.shots.filter((s) => s.source === 'video' && (!s.clip || s.stale) && !s.blockers.length && s.job?.status !== 'Generating');
-    h += `<div class="panel"><h2>Shots</h2><p class="meta">Talking shots are spoken by the video model, so lips match its own voice. No connected provider can lip-sync to a separate voice track, so voiceover shots have no lip movement.</p>
+    h += `<div class="panel"><h2>Shots</h2>
       ${todo.length > 1 && p.approvedNow ? `<div class="row"><button class="btn primary" type="button" data-act="genAll">Generate ${todo.length} shots · ≈ ${money(todo.reduce((a, s) => a + s.price, 0))}</button></div>` : ''}`;
     h += p.shots.map((s, i) => {
       const st = s.job?.status === 'Generating' ? 'Generating' : s.stale ? 'Requires attention' : (s.source === 'photo' || s.clip) ? 'Completed' : s.job?.status || 'Ready';
       const start = s.start ? { holding: 'creator with product', creator: `creator, ${meta.slots[s.start.slot] || 'picture'}`, product: 'real product photo' }[s.start.kind] : '';
       return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b>${status(st)}</header>
         <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>
-        <p class="meta">${s.source === 'video' ? `${esc(s.model)} via ${esc(s.provider || '?')} · ${s.genSeconds || '?'} s ${s.resolution} · starts from ${esc(start || 'nothing')} · ≈ ${money(s.price)}` : s.source === 'photo' ? 'Your real product photo, animated free at assembly.' : 'Your own clip.'}${p.costs.perShot[s.id] ? ` · spent ${money(p.costs.perShot[s.id])}` : ''}</p>
+        <p class="meta">${s.source === 'video' ? `${s.genSeconds || '?'} s · ${s.resolution} · ≈ ${money(s.price)}` : s.source === 'photo' ? 'Your real product photo, animated free at assembly.' : 'Your own clip.'}${p.costs.perShot[s.id] ? ` · spent ${money(p.costs.perShot[s.id])}` : ''}</p>
         ${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}${s.warnings.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
         ${s.stale ? '<div class="flag">The shot changed after this clip was made. Keep it, or generate again.</div>' : ''}
         ${s.job?.error ? `<div class="flag fail">${esc(s.job.error)}</div>` : ''}${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
@@ -220,7 +237,7 @@
   function postStage() {
     if (!p.plan) return '<div class="panel meta">Make a plan first.</div>';
     const o = p.post, c = o.captions, g = o.grade, r = p.render;
-    let h = `<div class="panel"><h2>Edit settings</h2><p class="meta">Cut every pause over half a second, keep the captions timed to the speech, add two or three real product close-ups, keep the music quiet (about 10% of the voice), export 1080 × 1920.</p><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
+    let h = `<div class="panel"><h2>Edit settings</h2><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
       ${o.preset === 'custom' ? `<label>Width<input type="number" name="width" value="${o.width}"></label><label>Height<input type="number" name="height" value="${o.height}"></label>` : ''}
       ${pick('Music', 'mood', { '': 'As planned', none: 'No music', ...Object.fromEntries(meta.moods.map((m) => [m, m])) }, o.music.mood)}
       ${tick('Captions', 'capOn', c.on)}${tick('Trim silence at the start and end of talking shots (pauses stay)', 'trim', o.trimSilence)}
@@ -230,7 +247,7 @@
       <label>Caption colour<input type="color" name="color" value="${c.color}"></label><label>Outline colour<input type="color" name="outline" value="${c.outline}"></label>
       ${pick('Grade look', 'look', { '': 'As planned', ...meta.looks }, g.look)}<label>Grade strength<input type="number" name="strength" min="0" max="100" value="${g.strength}"></label>
       <label>Music below the voice (dB)<input type="number" name="below" min="8" max="34" value="${o.music.below}"></label>`;
-    h += `</div></div><div class="row"><button class="btn" type="button" data-act="savePost">Save settings</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.file ? 'Assemble again' : 'Assemble video'} · free</button></div></div>`;
+    h += `</div></div><div class="row split"><button class="btn" type="button" data-act="savePost">Save</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.file ? 'Assemble again' : 'Assemble video'} · free</button></div></div>`;
     if (r) h += `<div class="panel"><h2>Assembly</h2>${status(r.stale ? 'Requires attention' : r.status)}${r.stale ? '<p class="meta">Something changed since this was assembled.</p>' : ''}${r.error ? `<div class="flag fail">${esc(r.error)}</div>` : ''}
       ${r.url ? `<video class="out" src="${r.url}" controls playsinline></video><p class="meta">${r.seconds} s · ${r.width}×${r.height} · ${r.fps} fps · music: ${esc(r.music)} · captions: ${r.captions.count} (${esc(r.captions.level)})</p>${r.notes.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}` : ''}</div>${r.url ? next('review', 'Next: review') : ''}`;
     return h;
@@ -277,7 +294,7 @@
           ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
       <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
         ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div></div>`;
-    const who = `<div class="panel"><h2>2 · Influencer</h2><p class="meta">Pick one creator and keep using the same picture as the reference for every video, so the face stays consistent. A candid look works best: a selfie in soft window light, phone at arm\u2019s length, real skin, vertical 9:16.</p><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
+    const who = `<div class="panel"><h2>2 · Influencer</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
     return prod + who + quickStage();
   }
   function quickStage() {
@@ -288,20 +305,18 @@
     let h = `<div class="panel"><h2>3 · Prompt</h2>
       ${missing ? `<div class="flag">${missing}</div>` : ''}
       <h3>Start picture</h3>
-      ${p.holding ? `<img src="${p.holding.url}" alt="Creator with the product" style="width:96px;aspect-ratio:9/16;object-fit:cover;border:1px solid var(--line)">` : '<p class="meta">Optional but recommended: a picture of the creator holding your product, so the model does not invent it.</p>'}
+      ${p.holding ? `<img src="${p.holding.url}" alt="Creator with the product" style="width:96px;aspect-ratio:9/16;object-fit:cover;border:1px solid var(--line)">` : ''}
       <div class="row"><button class="btn" type="button" data-act="holding" ${p.creatorId && p.productId ? '' : 'disabled'}>${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div>
       <h3>Prompt</h3>
-      <p class="meta">Keep it under 20 seconds, about 55 words. A hook in the first 2 seconds, one everyday problem, one verified feature shown working, then a soft call to action. Never claim personal use or results.</p>
       <label class="wide">Idea (optional)<input type="text" id="qIdea" maxlength="600" placeholder="e.g. a calm morning routine"></label>
-      <div class="row"><button class="btn" type="button" data-act="qConcepts" ${p.productId ? '' : 'disabled'}>Give me 4 concepts</button><span class="meta">A small paid text request, shown before it runs.</span></div>
+      <div class="row"><button class="btn" type="button" data-act="qConcepts" ${p.productId ? '' : 'disabled'}>Give me 4 concepts</button></div>
       ${QC.concepts.map((c, i) => `<div class="card"><header><b>${esc(c.title)}</b><button class="btn small" type="button" data-act="qUse" data-i="${i}">Use this</button></header><p style="margin:4px 0">“${esc(c.hook)}”</p><p class="meta">${esc(c.shots)}</p></div>`).join('')}
       <div data-form="quick"><label class="wide">Final prompt (edit freely, sent as written)<textarea name="prompt" style="min-height:110px" placeholder="What happens in the clip, and what the creator says…">${esc(q.prompt || '')}</textarea></label>
-      <h2 style="margin-top:16px">4 · Settings</h2><div class="grid">${pick('Model', 'model', modelMap(), st.model || meta.defaultModel)}${pick('Length', 'duration', Object.fromEntries(durs.map((d) => [d, d + ' s'])), dur)}
+      <details class="settings"${st.model ? '' : ''}><summary><b>4 · Settings</b> <span class="meta">${esc(m?.name || 'Model')} · ${dur} s · ${esc(st.resolution || '720p')} · ${st.audio === false ? 'no sound' : 'sound on'}</span></summary><div class="grid">${pick('Model', 'model', modelMap(), st.model || meta.defaultModel)}${pick('Length', 'duration', Object.fromEntries(durs.map((d) => [d, d + ' s'])), dur)}
         ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, st.resolution || '720p')}${pick('Sound', 'audio', { true: 'On (the creator speaks)', false: 'Off' }, String(st.audio !== false))}
         ${pick('Motion', 'behaviour', BEH, st.behaviour || 'talk')}${pick('Intensity', 'intensity', { low: 'Low', medium: 'Medium', high: 'High' }, 'medium')}${pick('Camera', 'camera', { controlled: 'Controlled', fixed: 'Fixed', handheld: 'Handheld', tracking: 'Tracking' }, 'controlled')}</div>
-      <div class="row"><button class="btn" type="button" data-act="qMotion">Plan the movement</button><span class="meta">Free. Adds a start, action and end pose.</span></div>
+      <div class="row"><button class="btn" type="button" data-act="qMotion">Plan the movement</button><span class="meta">Free. Adds a start, action and end pose.</span></div></details>
       <label class="wide" id="qMoveWrap" ${s?.movement ? '' : 'hidden'}>Movement plan (edit freely)<textarea name="movement" style="min-height:120px">${esc(s?.movement || '')}</textarea></label></div>
-      <p class="meta">Identity lock only changes which pictures and instructions are sent. It cannot guarantee an identical face, and no model here can lip-sync to a supplied voice: a talking clip is spoken by the video model itself.</p>
       <div class="total"><span>Cost for this clip</span><b>${s && s.price ? '≈ ' + money(s.price) : 'Save to see the price'}</b></div>
       ${s?.blockers?.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('') || ''}${(s?.warnings || []).map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
       <div class="row"><button class="btn primary" type="button" data-act="qGenerate" ${missing ? 'disabled' : ''}>${s?.clip ? 'Generate again' : 'Generate the clip'}</button></div></div>`;
@@ -320,15 +335,13 @@
     const open = [...document.querySelectorAll('#main [data-shot] details[open]')].map((d) => d.closest('[data-shot]').dataset.shot);
     $('bar').innerHTML = p.production === 'quick' ? `<details class="popts"><summary>Project · spent ${money(p.costs.total)}${p.costs.reused ? ` · reused ${money(p.costs.reused)}` : ''}</summary>
       <div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename"></div>
-      <div class="row"><button class="btn small" type="button" data-act="duplicate">Duplicate</button><button class="btn small danger" type="button" data-act="delete">Delete</button></div></details>` : `<div class="row"><input type="text" id="pname" class="grow" value="${esc(p.name)}" maxlength="80" aria-label="Project name" data-change="rename">
-      <button class="btn small" type="button" data-act="mode" aria-pressed="${adv()}">${adv() ? 'Advanced mode' : 'Simple mode'}</button><button class="btn small" type="button" data-act="duplicate">Duplicate</button><button class="btn small danger" type="button" data-act="delete">Delete</button></div>
-      <div class="total"><span>Spent <b>${money(p.costs.total)}</b>${p.costs.reused ? ` · reused ${money(p.costs.reused)}` : ''}</span><span>Still to generate ≈ <b>${money(p.costs.toGo)}</b></span></div>`;
+      <div class="row"><button class="btn small" type="button" data-act="duplicate">Duplicate</button><button class="btn small danger" type="button" data-act="delete">Delete</button></div></details>` : '';
     const quick = p.production === 'quick';
     if (quick && !['quick', 'post', 'review'].includes(stage)) stage = 'quick';
     if (!quick && stage === 'quick') stage = 'creator';
-    $('stages').innerHTML = stagesOf().map(([k, label], i) => `<button type="button" data-act="goto" data-to="${k}"${k === stage ? ' aria-current="step"' : ''}><b>${i + 1}. ${label}</b>${status(p.stages[k === 'quick' ? 'production' : k])}</button>`).join('');
+    $('stages').innerHTML = stagesOf().map(([k, label], i) => `<button type="button" data-act="goto" data-to="${k}" class="${(p.stages[k === 'quick' ? 'production' : k] || '').split(' ')[0]}" title="${esc(label)}: ${esc(p.stages[k === 'quick' ? 'production' : k] || '')}"${k === stage ? ' aria-current="step"' : ''}><i>${i + 1}</i><b>${SHORT[k] || label}</b></button>`).join('');
     $('stages').hidden = quick;
-    $('main').innerHTML = quick ? (stage === 'quick' ? quickPage() : `<div class="row"><button class="btn small" type="button" data-act="goto" data-to="quick">← Back to the clip</button></div>${VIEWS[stage]()}`) : VIEWS[stage]();
+    $('main').innerHTML = quick ? (stage === 'quick' ? quickPage() : `<div class="row"><button class="btn small" type="button" data-act="goto" data-to="quick">← Back to the clip</button></div>${VIEWS[stage]()}`) : `<label class="adv-switch"><input type="checkbox" data-change="advToggle"${adv() ? ' checked' : ''}><i aria-hidden="true"></i><span><b>Advanced controls</b><small>${adv() ? 'Showing every setting' : 'Showing the essentials'}</small></span></label>${VIEWS[stage]()}`;
     // keep the current stage's tab fully in view on a narrow screen (sideways only)
     const tab = $('stages').querySelector('[aria-current]');
     if (tab) $('stages').scrollLeft += tab.getBoundingClientRect().left - $('stages').getBoundingClientRect().left;
@@ -362,7 +375,7 @@
 
   const ACTIONS = {
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
-    new: async () => { const v = await api('projects', { production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
+    new: async () => { const v = await api('projects', { name: 'New campaign', production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
     qSaveProduct: async () => {
       const el = $('main').querySelector('[data-form="qproduct"]'), v = values(el), file = el.querySelector('[name=file]').files[0], old = editingProduct ? null : p.product;
       if (!v.name.trim()) throw new Error('Give the product a name.');
@@ -372,8 +385,19 @@
       editingProduct = false;
       await api('projects/' + p.id, { productId: saved.id }); await reloadProducts();
     },
+    setMode: async (el) => {
+      const mode = el.dataset.mode; if (p && p.production === mode) return;
+      const have = list.find((x) => x.production === mode && x.empty);
+      if (have) { stage = mode === 'quick' ? 'quick' : 'creator'; await open(have.id); }
+      else await ACTIONS[mode === 'quick' ? 'newQuick' : 'new']();
+      try { localStorage.setItem('ugcMode', mode); } catch {}
+      await loadList();
+    },
     openProject: async (el) => { await open(el.dataset.id); await loadList(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
-    newQuick: async () => { const v = await api('projects', { name: 'Quick clip', production: 'quick' }); await loadList(); stage = 'quick'; QC = { concepts: [], plan: '' }; await open(v.id); },
+    newQuick: async () => {
+      // a blank quick clip is reused instead of piling up empty ones
+      if (p && p.production === 'quick' && !p.productId && !p.creatorId && !p.plan) { stage = 'quick'; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const v = await api('projects', { name: 'Quick clip', production: 'quick' }); await loadList(); stage = 'quick'; QC = { concepts: [], plan: '' }; await open(v.id); },
     promote: async () => { if (!confirm('Make this a Full Campaign? Your product, creator, picture, clip and costs are kept.')) return; await post('promote'); stage = 'director'; paint(); },
     qConcepts: async () => {
       const idea = [QC.type ? 'Video type: ' + (TYPES[QC.type] || QC.type) + '.' : '', $('qIdea')?.value || ''].join(' ').trim();
@@ -426,7 +450,9 @@
       const body = { ...v, id: old?.id };
       if (!adv()) body.features = v.descTrue ? v.description.split(/(?<=[.!?])\s+|\n+/).filter(Boolean) : [];
       else body.brand = { color: v.color === '#000000' ? '' : v.color, guidelines: v.guidelines };
-      const saved = await api('products', body);
+      const file = body.file; delete body.file; const saved = await api('products', body);
+      const input = $('main').querySelector('[data-form="product"] [name=file]'), pic = input && input.files[0];
+      if (pic) { for (const i of (old?.images || []).filter((x) => x.kind === 'front')) await api(`products/${saved.id}/files/${i.id}`, null, 'DELETE'); await api(`products/${saved.id}/image`, { image: await shrink(pic), kind: 'front' }); }
       editingProduct = false;
       await api('projects/' + p.id, { productId: saved.id }); await reloadProducts();
     },
@@ -496,11 +522,12 @@
       music: { mood: v.mood, below: val('below', o.music.below) } } });
   }
   const CHANGES = {
+    advToggle: async (el) => patch({ mode: el.checked ? 'advanced' : 'simple' }),
     qPreview: async (el) => {
-      const f = el.files[0], zone = $('qDrop'); if (!f || !zone) return;
+      const f = el.files[0], zone = el.closest('.drop'); if (!f || !zone) return;
       let im = zone.querySelector('img'); if (!im) { im = document.createElement('img'); zone.append(im); }
       im.src = URL.createObjectURL(f); zone.classList.add('has');
-      const n = $('main').querySelector('[data-form="qproduct"] [name=name]');
+      const n = el.closest('[data-form]')?.querySelector('[name=name]');
       if (n && !n.value.trim()) n.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 80);
     },
     qAngles: async (el) => { for (const f of [...el.files].slice(0, 6)) await api(`products/${p.productId}/image`, { image: await shrink(f), kind: 'angle' }); await reloadProducts(); },
@@ -516,7 +543,7 @@
   };
 
   for (const ev of ['dragover', 'dragleave', 'drop']) document.addEventListener(ev, (e) => {
-    const z = e.target.closest && e.target.closest('#qDrop'); if (!z) return;
+    const z = e.target.closest && e.target.closest('.drop'); if (!z) return;
     e.preventDefault();
     z.classList.toggle('over', ev === 'dragover');
     if (ev === 'drop' && e.dataTransfer.files[0]) { const i = z.querySelector('input'); i.files = e.dataTransfer.files; i.dispatchEvent(new Event('change', { bubbles: true })); }
