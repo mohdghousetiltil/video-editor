@@ -18,6 +18,7 @@
     if (!r.ok) throw Object.assign(new Error(j.error || `Request failed (${r.status}). Restart the server if it was just updated.`), j);
     return j;
   }
+  const MAKEABLE = { side: 'left', upper_body: 'half', full_body: 'full' }, VIEW_PRICE = 0.04; // creator picture slot -> the Influencers body view that fills it
   const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
     const was = btn && btn.dataset.busy ? btn.innerHTML : null;
@@ -102,7 +103,7 @@
     h += `<div class="panel"><div class="chead">${face ? `<img src="${face}" alt="">` : ''}<div class="cinfo"><h2>${esc(c.name)}</h2>${state}
       ${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve</button>' : ''}</div></div>
       <h3>Reference pictures</h3><div class="tiles">${c.references.map((r) => `<div class="tile"><img src="${r.image}" alt="${esc(meta.slots[r.slot])}" loading="lazy"><span>${esc(meta.slots[r.slot])}</span>${r.id.startsWith('studio:') ? `<button type="button" class="x" data-act="dropRef" data-id="${r.id.slice(7)}" aria-label="Remove picture">×</button>` : ''}</div>`).join('')}</div>
-      ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Make the missing views on the <a href="/influencers">Influencers</a> page.</p>` : ''}`;
+      ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => MAKEABLE[s] && c.hasImage ? `<button type="button" class="mk" data-act="makeView" data-slot="${s}" title="Make this picture from the main one (about ${money(VIEW_PRICE)}). It is saved in the Influencers library.">+ ${esc(meta.slots[s])}</button>` : `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Tap a view to make it. It is saved on the Influencer too. Product and place pictures are added elsewhere.</p>` : ''}`;
     if (adv()) {
       const pr = c.profile, v = pr.voice;
       h += `<div class="grid" data-form="newRef">${pick('Shows', 'slot', meta.slots, 'holding_product')}<label>Add a reference photo<input type="file" name="file" accept="image/*" data-change="addRef"></label></div>
@@ -431,6 +432,22 @@
       const r = await fetch('/api/influencers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, image: await shrink(file) }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not save.');
       await api('projects/' + p.id, { creatorId: j.id }); await reloadCreators();
+    },
+    makeView: async (el) => {
+      const slot = el.dataset.slot, view = MAKEABLE[slot], c = p.creator; if (!view || !c) return;
+      if (!await window.studio.confirmSpend({ title: `Make the ${meta.slots[slot].toLowerCase()} picture?`, total: VIEW_PRICE, rows: [['Picture', 'one image of the same person, made from the main picture']], note: 'It is saved on this influencer, so every project can use it.' })) return;
+      const r = await fetch(`/api/influencers/${c.id}/profiles`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: [view] }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Could not start (${r.status}).`);
+      el.textContent = 'Making…';
+      for (let i = 0; i < 90; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const q = await (await fetch(`/api/influencers/${c.id}/profiles`)).json().catch(() => ({}));
+        if (q.running) continue;
+        if (q.error) throw new Error(q.error);
+        if (q.failed && q.failed.length) throw new Error(`The picture could not be made: ${q.failed[0].error}`);
+        break;
+      }
+      window.dispatchEvent(new Event('spend-changed')); await reloadCreators();
     },
     approveCreator: async () => { await api(`creators/${p.creatorId}/approve`, {}); await reloadCreators(); },
     dropRef: async (el) => { await api(`creators/${p.creatorId}/refs/${el.dataset.id}`, null, 'DELETE'); await reloadCreators(); },
