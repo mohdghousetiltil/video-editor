@@ -286,7 +286,7 @@ const textModelFor = (req) => (hing.isHinglish(req) ? settings.get().directorMod
 // its address spend your OpenRouter credit, so then every /api call is refused until PROXY_KEY is set.
 const PROXY_KEY = (process.env.PROXY_KEY || "").trim().replace(/^["']|["']$/g, "");
 const UNLOCKED = !!PROXY_KEY || !PUBLIC_URL_RAW() || process.env.ALLOW_OPEN === "1";
-const cameraMode = (b) => (b && (b.camera === "locked" || b.camera === "look") ? b.camera : settings.get().camera === "look" ? "look" : "locked");
+const cameraMode = (b) => (b && (b.camera === "locked" || b.camera === "look" || b.camera === "auto") ? b.camera : settings.get().camera === "look" ? "look" : "locked");
 function PUBLIC_URL_RAW() { return (process.env.PUBLIC_URL || "").trim(); }
 // Password screen (APP_PASSWORD): /login page, /auth/login and /auth/logout; see lib/auth.js
 const { createAuth, safeNext } = require("./lib/auth");

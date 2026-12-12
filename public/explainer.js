@@ -383,7 +383,7 @@
     estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
-  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['clips', '2.5D clips', 'AI video'], ['film', 'AI film', 'Story mode'], ['map', 'Map film', 'Documentary'], ['book', 'Stickman', 'Stories · Ink Motion'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
+  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['clips', '2.5D clips', 'AI video'], ['film', 'AI film', 'Story mode'], ['map', 'Map film', 'Documentary'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
     `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k]}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
@@ -982,7 +982,7 @@
   }
 
   const state = () => (X.draft ? { opts: X.opts, idea: X.idea, draft: X.draft, scriptOk: X.scriptOk, plan: X.plan, data: X.data, approved: X.approved, frames: X.frames, map: X.map } : null);
-  function load(saved) { if (!PAGE) return; X = saved ? { ...blank(), ...saved, opts: { ...blank().opts, ...saved.opts } } : { ...blank(), opts: X.opts }; draw(); }
+  function load(saved) { if (!PAGE) return; X = saved ? { ...blank(), ...saved, opts: { ...blank().opts, ...saved.opts } } : { ...blank(), opts: X.opts }; if (X.opts.look === 'book') X.opts.look = 'clips'; draw(); }
   const reset = () => { if (PAGE) store.set('storyExplainer', ''); }; // "Start a new story"
   // a standard plan replaces whatever this format had loaded
   function applied(j) { if (!j.explainer) { X.approved = false; } }
@@ -990,7 +990,7 @@
   function init(p) {
     page = p; setUp();
     if (!PAGE) return;
-    try { const kept = JSON.parse(store.get('storyExplainer') || 'null'); if (kept) X = { ...blank(), ...kept, opts: { ...blank().opts, ...kept.opts } }; } catch {}
+    try { const kept = JSON.parse(store.get('storyExplainer') || 'null'); if (kept) { X = { ...blank(), ...kept, opts: { ...blank().opts, ...kept.opts } }; if (X.opts.look === 'book') X.opts.look = 'clips'; } } catch {}
     { const pick = store.get('storyLookPick'); store.set('storyLookPick', ''); if (pick && pick !== (X.opts.look || 'clips') && ART[pick] && pick !== 'film') { setLook(pick); keep(); } }
     $('ttsModel').addEventListener('change', draw);
     // arriving from the Story page's picker while this page is already loaded: take the look it picked (no reload)

@@ -117,9 +117,15 @@
   .sb-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}.sb-top h2{margin:0}
   .sb-opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px}
   .kf{width:72px;aspect-ratio:9/16;object-fit:cover;margin-top:8px;display:block;border:1px solid var(--line)}
+  /* one box less: the idea, Write and Options sit directly in the Script panel, not in a second frame */
+  /* the model picks the shot for each clip, so the Fixed / Moving cards are not shown here */
+  .story-look .look-cam{display:none !important}
+  #scriptPanel .xp.st-box{border:0 !important;padding:0 !important;margin:6px 0 0 !important;background:none !important;box-shadow:none !important;clip-path:none !important}
+  #scriptPanel .xp.st-box::before,#scriptPanel .xp.st-box::after{display:none !important}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
+<script src="/script-kit.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
 <script src="/qc.js"></script>
@@ -836,7 +842,7 @@ $('ttsVoice').addEventListener('change',()=>{ voiceTouched=true; });
 const autoNote=(html)=>{ $('autoNote').hidden=!html; $('autoNote').innerHTML=html||''; };
 function planBody(extra){
   return Object.assign({script:$('script').value,total:$('quickLen').value==='auto'&&!(extra&&extra.revise)?'auto':+$('total').value,aspect:$('aspect').value,
-    style:lookStyle(),look:'auto',tts_model:$('ttsModel').value,tts_voice:$('ttsVoice').value,character:S.character&&S.character(),influencer_id:$('castInf').value||undefined,coverage:$('coverage').value,camera:S.camera&&S.camera(),speak_all:projVoiceMode==='native'||undefined},extra||{});
+    style:lookStyle(),look:'auto',tts_model:$('ttsModel').value,tts_voice:$('ttsVoice').value,character:S.character&&S.character(),influencer_id:$('castInf').value||undefined,coverage:$('coverage').value,camera:'auto',speak_all:projVoiceMode==='native'||undefined},extra||{});
 }
 // with a story open, the one Make button is under its scenes; the two at the top give way to "Start a new story"
 function openPlan(){ $('planPanel').classList.remove('hidden'); $('auto').hidden=$('plan').hidden=true; $('newStory').hidden=false; }
@@ -1799,6 +1805,9 @@ if(!XP_PAGE){ (()=>{
   idea.style.height='170px';
   let ideas=[], shown=[], typing=false;
   const note=(t,bad)=>{ msg.textContent=t||''; msg.className=bad?'err':'meta'; };
+  // AI Film is a short version of the Scripts page: its ideas are Scripts-style pitches and Write makes a Scripts-style script
+  const scr=async(path,body)=>{ const r=await fetch('/api/scripts'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Request failed ('+r.status+')'); window.dispatchEvent(new Event('spend-changed')); return j; };
+  const pitch=x=>x.title+': '+x.who+' wants '+x.want+', but '+x.obstacle+'. '+x.turn.charAt(0).toUpperCase()+x.turn.slice(1)+'.';
   const post=async(path,body)=>{ const r=await fetch('/api/explainer'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Request failed ('+r.status+')'); window.dispatchEvent(new Event('spend-changed')); return j; };
   let mirroring=false; const setVal=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
   // anything that fills the hidden script box (a saved story, Use in Story mode, Apply) shows in the Idea box too
@@ -1808,8 +1817,8 @@ if(!XP_PAGE){ (()=>{
   dice.onclick=async()=>{
     if(dice.disabled) return; window.dice.start(dice); const t0=Date.now();
     try{
-      if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…'); const j=await post('/idea',{avoid:shown}); ideas=j.ideas; note(''); }
-      const t=ideas.shift(); shown=[...shown,t].slice(-12); ta.value=t; ta.dispatchEvent(new Event('input'));
+      if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…'); const j=await scr('/ideas',{avoid:shown,length:+$('quickLen').value||30}); ideas=j.ideas; note(''); }
+      const x=ideas.shift(), t=pitch(x); shown=[...shown,x.title].slice(-30); ta.value=t; ta.dispatchEvent(new Event('input'));
     }catch(e){ note(e.message,true); }
     finally{ dice.disabled=false; setTimeout(()=>window.dice.stop(dice),Math.max(0,700-(Date.now()-t0))); }
   };
@@ -1827,7 +1836,7 @@ if(!XP_PAGE){ (()=>{
   wr.onclick=async()=>{
     const text=idea.value.trim(); if(!text) return note('Enter a story idea or tap the dice first.',true);
     wr.disabled=true; const old=wr.innerHTML; wr.innerHTML=ic('pen')+' Writing<span class="wdots" aria-hidden="true"></span>'; note('');
-    try{ const len=+$('quickLen').value||60; const j=await post('/script',{idea:text,seconds:len,research:false}); typeIn(j.script||''); }
+    try{ const len=+$('quickLen').value||60; const j=await scr('',{messages:[{role:'user',content:'Write a short film script for this idea. Make it a story with a hook, one clear turn and a payoff. '+text}],length:len,format:'narrated',genre:''}); typeIn(window.scriptKit.spoken(j.reply||'')||j.reply||''); }
     catch(e){ note(e.message,true); }
     finally{ wr.disabled=false; wr.innerHTML=old; }
   };

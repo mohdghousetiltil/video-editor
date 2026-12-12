@@ -81,6 +81,8 @@
   .item .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
   .item .s{color:var(--mute);font-size:11px;white-space:nowrap}
   .none{color:var(--mute);font-size:13px}
+  /* the model picks the shot for each clip, so the Fixed / Moving cards are not shown */
+  .look-cam{display:none !important}
 </style>
 <link rel="stylesheet" href="/app.css">
 <script src="/studio.js"></script>
@@ -309,7 +311,7 @@ async function submitClips(base,n,text){
   try{
     const ids=[];
     for(let i=0;i<n;i++){
-      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...base,...(n>1?{seed:seed0+i,title:`${text.slice(0,120)} (v${i+1}, seed ${seed0+i})`}:{})})});
+      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...base,camera:'auto',...(n>1?{seed:seed0+i,title:`${text.slice(0,120)} (v${i+1}, seed ${seed0+i})`}:{})})});
       const j=await r.json(); if(!r.ok){ if(!ids.length) return fail(j.error||'Request failed'); $('err').textContent=j.error; break; }
       if(j.note) window.toast&&toast(j.note);
       ids.push(j.id); seeds[j.id]=j.seed;
