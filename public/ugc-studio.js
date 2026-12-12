@@ -20,11 +20,12 @@
   }
   const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
-    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    const was = btn && btn.dataset.busy ? btn.innerHTML : null;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); if (was !== null) btn.innerHTML = btn.dataset.busy + '<span class="wdots" aria-hidden="true"></span>'; }
     busy++; say('');
     try { await fn(); } catch (e) { say(e.message); }
     busy--;
-    if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); if (was !== null) btn.innerHTML = was; }
   }
   const shrink = (file, max = 1600) => new Promise((ok, no) => {
     const url = URL.createObjectURL(file), im = new Image();
@@ -160,7 +161,7 @@
       ${pick('Video model', 'model', { '': 'App default', ...modelMap() }, b.model)}
       ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}`;
     h += `</div></div>${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
-      <div class="row"><button class="btn primary" type="button" data-act="write">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
+      <div class="row"><button class="btn primary" type="button" data-act="write" data-busy="Writing… (up to 90 s)">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
     if (w) {
       h += `<div class="panel"><h2>Concept</h2><p>${esc(w.concept)}</p><p class="meta">${esc(w.audience)}</p>
         <h3>Opening hook (editable)</h3><label>Pick one<select id="hookPick" data-change="hookPick"><option value="">The script's own opening</option>${w.hooks.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label>
