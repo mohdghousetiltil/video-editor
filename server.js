@@ -8,6 +8,7 @@ const { spawn } = require("child_process");
 const { glitchFilter } = require("./glitch");
 const crypto = require("crypto");
 const { orFetch } = require("./lib/openrouter");
+const faceMatch = require("./lib/face");
 const { createAiJudge } = require("./lib/ai-judge");
 const { createLimiter } = require("./lib/queue");
 const { createRenderer } = require("./lib/render");
@@ -544,6 +545,7 @@ ctx.intelStill = intelStill;
 const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
+const archiveRoutes = require("./routes/archive")(ctx); // its Archive documentary look
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
@@ -723,6 +725,7 @@ async function handleRequest(req, res) {
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
+    if (await archiveRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;
     if (await inkRoutes(req, res, url)) return;
     if (await estudioRoutes(req, res, url)) return;
@@ -1080,6 +1083,47 @@ async function handleRequest(req, res) {
       return send(res, 200, { size: (await lookSize(b.product)).size });
     }
 
+    // ---- UGC product pictures: design a product from words, or show a real product photo from another side ----
+    if (req.method === "POST" && url.pathname === "/api/product-image") {
+      if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+      const b = await readBody(req, 12e6);
+      const prompt = String(b.prompt || "").trim().slice(0, 1500);
+      if (!prompt) return send(res, 400, { error: "Say what the product is." });
+      const refs = (Array.isArray(b.refs) ? b.refs : []).filter((a) => typeof a === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a) && a.length < 8e6).slice(0, 3);
+      const model = "google/gemini-3.1-flash-image";
+      const asked = { model, prompt, n: 1, aspect_ratio: "3:4", ...(refs.length ? { input_references: refs.map((u) => ({ type: "image_url", image_url: { url: u } })) } : {}) }, t0 = Date.now();
+      try {
+        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { intelStill("UGC product picture", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0 }); return send(res, r.status, { error: j.error?.message || "Picture failed (" + r.status + ")" }); }
+        const d = j.data?.[0];
+        if (!d?.b64_json) { intelStill("UGC product picture", asked, { status: "failed", error: "The image model returned no picture.", cost: j.usage?.cost, latencyMs: Date.now() - t0 }); return send(res, 502, { error: "The image model returned no picture." }); }
+        intelStill("UGC product picture", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
+        logSpend("Images", j.usage?.cost, model);
+        return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: Number(j.usage?.cost) || 0 });
+      } catch (e) { intelStill("UGC product picture", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
+    }
+    // ---- fill the product form for the user: from the photo, from a few words, or both ----
+    if (req.method === "POST" && url.pathname === "/api/product-autofill") {
+      if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
+      const b = await readBody(req, 12e6);
+      const img = typeof b.image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.image) && b.image.length < 8e6 ? b.image : null;
+      const idea = String(b.idea || "").trim().slice(0, 600);
+      if (!img && !idea) return send(res, 400, { error: "Add a photo or a few words first." });
+      const ask = 'Fill in a product listing for a UGC video ad. ' + (idea ? 'The seller says: "' + idea + '". ' : "") + (img ? "Look at the product photo. " : "") + 'Answer with JSON only: {"name":"a short product name, at most 6 words","description":"one or two plain sentences: what it is, what it looks like and what it does, using only what you can see or were told, no invented claims, numbers or ingredients","category":"one or two words"}';
+      try {
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: img ? (process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl") : textModel(), max_tokens: 600, reasoning: { enabled: false }, response_format: { type: "json_object" },
+          messages: [{ role: "user", content: img ? [{ type: "text", text: ask }, { type: "image_url", image_url: { url: img } }] : ask }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Could not fill it in (" + r.status + ")" });
+        logSpend("UGC", j.usage?.cost, "product autofill");
+        let o = {}; try { o = JSON.parse(String(j.choices?.[0]?.message?.content || "").match(/\{[\s\S]*\}/)[0]); } catch {}
+        const clean = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
+        if (!clean(o.name, 80)) return send(res, 502, { error: "Could not read the picture, try another." });
+        return send(res, 200, { name: clean(o.name, 80), description: clean(o.description, 500), category: clean(o.category, 40), cost: Number(j.usage?.cost) || 0 });
+      } catch (e) { return send(res, 502, { error: e.message }); }
+    }
+
     // ---- UGC start frame: saved influencer + uploaded product photo -> one image of them holding it ----
     if (req.method === "POST" && url.pathname === "/api/startframe") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
@@ -1270,7 +1314,8 @@ async function handleRequest(req, res) {
       looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
       look: (p.looks || []).some((l) => l.id === p.look) ? p.look : null,
       refs: (p.refs || []).map((r) => ({ id: r.id, role: r.role, image: `/api/influencers/${p.id}/refs/${r.id}` })),
-      approval: p.approval || {}, analysis: p.analysis?.data || null,
+      approval: p.approval || {}, analysis: p.analysis?.data || null, canMatch: faceMatch.available(),
+      face: Object.fromEntries(Object.entries(p.face || {}).map(([v, m]) => [v, { percent: faceMatch.percent(m.identity), structure: faceMatch.percent(m.structure), verdict: faceMatch.verdict(m.identity), tries: m.tries || 1 }])),
       // Meet: the finished clips made on Poses, newest first
       clips: (p.clips || []).filter((c) => history.get(c.id)?.status === "completed").reverse().map((c) => ({ id: c.id, name: c.name, video: `/api/video/${c.id}`, thumb: `/api/video/${c.id}/thumb.jpg` })),
       voice: p.voice || null, video: p.video ? `/api/video/${p.video}` : null });
@@ -1324,22 +1369,42 @@ async function handleRequest(req, res) {
       const FRAME_MODELS = ["google/gemini-3.1-flash-image", "openai/gpt-image-2", "bytedance-seed/seedream-5-0-lite"];
       const model = FRAME_MODELS.includes(b.model) ? b.model : FRAME_MODELS[0];
       const person = `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
+      // the real pictures the result is compared with: the main picture and the extra photos the user added
+      const realFiles = [f, ...(p.refs || []).map((r) => refFile(p.id, r.id))].filter(Boolean);
+      // views where the face is seen from the front are worth another try when it does not look like the person
+      const TRIES = faceMatch.available() ? { front: 2, half: 2, full: 2 } : {};
       const one = async (v) => {
         // identity first, then the camera angle for this pose (see lib/identity-prompt.js)
         const prompt = viewPrompt(v, p.desc);
-        const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }] }, t0 = Date.now();
-        const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
-        const j = await r.json().catch(() => ({}));
-        const d = j.data?.[0], error = !r.ok ? j.error?.message || `failed (${r.status})` : !d?.b64_json ? "no picture returned" : null;
-        intelStill("Body profile", asked, { ...(error ? { status: "failed", error } : {}), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { view: v } });
-        if (error) throw new Error(error);
-        const ext = /png/.test(d.media_type || "") ? "png" : /webp/.test(d.media_type || "") ? "webp" : "jpg";
+        const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }] };
+        let best = null, cost = 0, lastError = null, tries = 0;
+        for (let k = 0; k < (TRIES[v] || 1); k++) {
+          const t0 = Date.now();
+          const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
+          const j = await r.json().catch(() => ({}));
+          const d = j.data?.[0], error = !r.ok ? j.error?.message || `failed (${r.status})` : !d?.b64_json ? "no picture returned" : null;
+          intelStill("Body profile", asked, { ...(error ? { status: "failed", error } : {}), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { view: v, try: k + 1 } });
+          cost += j.usage?.cost || 0;
+          if (error) { lastError = error; if (best) break; throw new Error(error); }
+          tries++;
+          const ext = /png/.test(d.media_type || "") ? "png" : /webp/.test(d.media_type || "") ? "webp" : "jpg", buf = Buffer.from(d.b64_json, "base64");
+          const [m] = faceMatch.available() ? await faceMatch.scoreBuffers(realFiles, [buf], ext) : [{ error: "off" }];
+          const id = m?.identity ?? -1;
+          if (!best || id > best.id) best = { buf, ext, id, match: m };
+          if (id >= faceMatch.STRONG || m?.error) break; // good enough, or no face to judge (back view): no more tries
+        }
+        if (!best) throw new Error(lastError || "no picture returned");
         fs.mkdirSync(viewDir(p.id), { recursive: true });
         const old = viewFile(p.id, v); if (old) fs.unlinkSync(old);
-        fs.writeFileSync(path.join(viewDir(p.id), `${v}.${ext}`), Buffer.from(d.b64_json, "base64"));
+        fs.writeFileSync(path.join(viewDir(p.id), `${v}.${best.ext}`), best.buf);
         const now = readInf(), me = now.find((x) => x.id === p.id);
-        if (me?.approval?.[v]) { delete me.approval[v]; writeInf(now); }
-        return j.usage?.cost || 0;
+        if (me) {
+          if (me.approval?.[v]) delete me.approval[v];
+          me.face = { ...(me.face || {}) };
+          if (TRIES[v] && best.match && !best.match.error) me.face[v] = { identity: best.match.identity, structure: best.match.structure, tries, t: Date.now() }; else delete me.face[v];
+          writeInf(now);
+        }
+        return cost;
       };
       // Runs in the background: six pictures can take over a minute, and a request held open that long gets
       // dropped between Cloudflare and Railway (the page saw a bare 502). The page polls GET …/profiles instead.
@@ -1413,12 +1478,21 @@ async function handleRequest(req, res) {
     let ident;
     // the movement plan for a clip made on a page with no saved influencer chosen (UGC with an uploaded photo)
     if (req.method === "POST" && url.pathname === "/api/motionplan") return planMotion(req, res, await readBody(req), null, "UGC");
-    if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|approve|refs|motionplan)(?:\/([a-f0-9]{8}))?$/))) {
+    if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|approve|refs|motionplan|facecheck)(?:\/([a-f0-9]{8}))?$/))) {
       const [, id, what, rid] = ident;
       let all = readInf(), p = all.find((x) => x.id === id);
       if (!p) return send(res, 404, { error: "No such influencer." });
       const mimeOf = (f) => "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
       if (what === "identity" && req.method === "GET") return send(res, 200, identity.identityPackage(p, { views: INF_VIEWS.filter((v) => viewFile(id, v)) }));
+      // free: scores every saved profile against the real pictures (no picture is made)
+      if (what === "facecheck" && req.method === "POST") {
+        if (!faceMatch.available()) return send(res, 501, { error: "Face matching is not set up on this server." });
+        const real = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
+        if (!real.length) return send(res, 400, { error: "Save a main picture for this influencer first." });
+        const vs = ["front", "half", "full"].filter((v) => viewFile(id, v)), scores = await faceMatch.score(real, vs.map((v) => viewFile(id, v)));
+        p.face = Object.fromEntries(vs.map((v, i) => [v, scores[i] && !scores[i].error ? { identity: scores[i].identity, structure: scores[i].structure, tries: p.face?.[v]?.tries || 1, t: Date.now() } : null]).filter(([, m]) => m));
+        writeInf(all); return send(res, 200, pub(p));
+      }
       if (what === "refs" && rid && req.method === "GET") {
         const f = refFile(id, rid);
         if (!f) { res.writeHead(404); return res.end("No such photo"); }

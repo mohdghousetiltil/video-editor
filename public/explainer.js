@@ -331,7 +331,7 @@
       } catch (err) { note(err.message, true); } finally { b.disabled = false; setTimeout(() => window.dice.stop(b), Math.max(0, 700 - (Date.now() - rolled))); }
     };
     const bind = (id, key, read) => { $(id).onchange = (e) => { o[key] = read(e.target); keep(); }; };
-    bind('xpSecs', 'seconds', (t) => Math.max(20, Math.min(isBook() ? 240 : isMap() ? 90 : 120, +t.value || 65)));
+    bind('xpSecs', 'seconds', (t) => Math.max(20, Math.min(isBook() ? 240 : isMap() || isArchive() ? 90 : 120, +t.value || 65)));
     bind('xpCut', 'shotsPerClip', (t) => +t.value); bind('xpSound', 'sound', (t) => t.value); bind('xpDir', 'direction', (t) => t.value); bind('xpCaps', 'captions', (t) => t.value); bind('xpSize', 'height', (t) => +t.value); bind('xpFps', 'fps', (t) => +t.value);
     $('xpVoice').onchange = (e) => { $('ttsVoice').value = e.target.value; $('ttsVoice').dispatchEvent(new Event('change')); };
     window.vdEta && (vdEta.tag($('xpWrite'), 'write', () => +(($('xpSecs') || {}).value) || 60), vdEta.tag($('xpDice'), 'dice'));
@@ -350,16 +350,17 @@
   }
 
   // ---------------- the Map documentary look: same idea and sourced script, then one map film, no video models ----------------
-  const isMap = () => X.opts.look === 'map', isBook = () => X.opts.look === 'book', isFilm = () => isMap() || isBook();
+  const isMap = () => X.opts.look === 'map', isBook = () => X.opts.look === 'book', isArchive = () => X.opts.look === 'archive', isFilm = () => isMap() || isBook() || isArchive();
+  const filmApi = () => (isBook() ? '/api/illus' : isArchive() ? '/api/archive' : '/api/mapdoc');
   const mapApi = async (path, body) => {
-    const r = await fetch((isBook() ? '/api/illus' : '/api/mapdoc') + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    const r = await fetch(filmApi() + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'Request failed (' + r.status + ')'), { status: r.status });
     if (body) window.dispatchEvent(new Event('spend-changed'));
     return j;
   };
   const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  let bookInfo = null, mapInfo = null, mapTimer = null, mapState = null; // what the server says about the film being drawn
+  let bookInfo = null, mapInfo = null, archiveInfo = null, mapTimer = null, mapState = null; // what the server says about the film being drawn
   // The dice: an inline die whose pips change while it tumbles (hop, spin, landing squash), and lands on a new face.
   // Only transform and opacity move; with reduced motion it does not tumble, it just dims while it thinks.
   window.dice = window.dice || (() => {
@@ -380,6 +381,7 @@
     film: '<defs><linearGradient id="g-film" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-film)"/><rect x="0" y="10" width="160" height="70" fill="#1b1750"/><circle cx="108" cy="32" r="12" fill="#ff2d95" opacity=".85"/><path d="M0 62 36 44 70 58 110 40 160 56V80H0Z" fill="#2a2266"/><rect y="0" width="160" height="10" fill="#05070f"/><rect y="80" width="160" height="10" fill="#05070f"/><g fill="#1b1750"><rect x="8" y="3" width="8" height="4"/><rect x="28" y="3" width="8" height="4"/><rect x="48" y="3" width="8" height="4"/><rect x="68" y="3" width="8" height="4"/><rect x="88" y="3" width="8" height="4"/><rect x="108" y="3" width="8" height="4"/><rect x="128" y="3" width="8" height="4"/><rect x="8" y="83" width="8" height="4"/><rect x="28" y="83" width="8" height="4"/><rect x="48" y="83" width="8" height="4"/><rect x="68" y="83" width="8" height="4"/><rect x="88" y="83" width="8" height="4"/><rect x="108" y="83" width="8" height="4"/><rect x="128" y="83" width="8" height="4"/></g><circle cx="50" cy="46" r="15" fill="#00e5ff" opacity=".16"/><path d="M45 38v16l14-8z" fill="#00e5ff"/>',
     map: '<defs><linearGradient id="g-map" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1c33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-map)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M6 30 22 18 44 22 52 38 40 54 18 58Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M80 14 112 10 128 26 120 44 94 48 84 32Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M96 58 126 54 150 66 140 82 108 80Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M34 40C56 20 70 64 100 34S124 60 132 68" fill="none" stroke="#ffd54a" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="34" cy="40" r="4" fill="#00e5ff"/><g transform="translate(132 62)"><path d="M0 14C-9 2-9-8 0-8S9 2 0 14Z" fill="#ff2d95"/><circle cx="0" cy="-2" r="3" fill="#0b0e1d"/></g>',
     book: '<defs><linearGradient id="g-book" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12162e"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-book)"/><rect x="10" y="10" width="140" height="70" fill="#f1ede2" opacity=".07" stroke="#f1ede2" stroke-opacity=".5" stroke-width="1.6"/><g fill="none" stroke="#f1ede2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="58" cy="30" r="8"/><path d="M58 38v18M58 44l-11 8M58 44l12 6M58 56l-9 15M58 56l10 15"/></g><path d="M96 70h40M104 60h24" stroke="#ffd54a" stroke-width="3" stroke-linecap="round"/><path d="M104 36c6-8 14-8 20 0M110 44c4-4 10-4 14 0" fill="none" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/><path d="M20 75h120" stroke="#f1ede2" stroke-opacity=".3" stroke-width="2"/>',
+    archive: '<defs><linearGradient id="g-arc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b241d"/><stop offset="1" stop-color="#14100d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-arc)"/><g transform="rotate(-4 80 45)"><rect x="46" y="8" width="68" height="76" fill="#d9bd8a" stroke="#5a4630" stroke-width="1.5"/><rect x="51" y="13" width="58" height="66" fill="none" stroke="#3a2c20" stroke-width="1"/><path d="M57 28h34M57 36h22" stroke="#3a2c20" stroke-width="4" stroke-linecap="round"/><ellipse cx="80" cy="55" rx="20" ry="7" fill="none" stroke="#3a2c20"/><ellipse cx="80" cy="55" rx="11" ry="3.5" fill="none" stroke="#3a2c20"/><rect x="58" y="64" width="30" height="8" fill="#b8861f"/><rect x="92" y="18" width="14" height="8" fill="none" stroke="#b1362b" stroke-width="1.4"/></g><circle cx="110" cy="14" r="3" fill="#3b6fb0"/>',
     estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
   // Normal theme: softer, scenic drawings (same keys); Neon keeps the HUD drawings above
@@ -390,9 +392,9 @@
   // the theme was switched in Settings: redraw the pictures on the cards that are already on screen
   window.addEventListener('ui-theme-changed', () => document.querySelectorAll('.xp-looks button[data-look]').forEach((b) => { const t = b.querySelector('.xp-thumb'); if (t) t.innerHTML = artFor(b.dataset.look); }));
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
-  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
+  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['archive', 'Archive film', 'Documentary · free'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
     `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${artFor(k)}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
-  const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
+  const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap() || isArchive()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
   // the picker is rebuilt on every redraw: keep its scroll place (centre the chosen card only when the look changed), so it never jumps
   let lookLeft = null, lookFor = null;
@@ -638,7 +640,7 @@
     pick.onchange = () => { o.mapArea = pick.value === '_text' ? { text: '' } : pick.value ? { preset: pick.value } : null; keep(); replan(); drawMapOpts(); };
     if ($('xpMapText')) $('xpMapText').onchange = (e) => { o.mapArea = { text: e.target.value.trim() }; keep(); replan(); };
   }
-  const mapBody = () => ({ map: X.opts.mapArea?.preset ? { preset: X.opts.mapArea.preset } : X.opts.mapArea?.text ? X.opts.mapArea.text : null});
+  const mapBody = () => isArchive() ? {} : ({ map: X.opts.mapArea?.preset ? { preset: X.opts.mapArea.preset } : X.opts.mapArea?.text ? X.opts.mapArea.text : null});
   async function planMap() {
     const j = await mapApi('/plan', { title: X.draft.title, script: $('xpText').value, ...mapBody() });
     X.scriptOk = true; X.map = { plan: j.plan, cost: j.cost, id: null };
@@ -651,18 +653,18 @@
     if (!m) { box.innerHTML = ''; return; }
     const making = m.id && mapState?.status !== 'done' && mapState?.status !== 'failed';
     const done = m.id && mapState?.status === 'done';
-    const cannot = mapInfo && !mapInfo.available;
-    box.innerHTML = `<div class="inline-confirm xp-confirm" role="group" aria-label="Map film"><h3>${esc(m.plan.title)}</h3>
+    const cannot = (isArchive() ? archiveInfo : mapInfo) && !(isArchive() ? archiveInfo : mapInfo).available;
+    box.innerHTML = `<div class="inline-confirm xp-confirm" role="group" aria-label="${isArchive() ? 'Archive film' : 'Map film'}"><h3>${esc(m.plan.title)}</h3>
       ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${S.money(m.cost, 2)}</b></div>`}
-      ${done ? `<video class="xp-film" src="/api/mapdoc/${m.id}/final.mp4" poster="/api/mapdoc/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
+      ${done ? `<video class="xp-film" src="${filmApi()}/${m.id}/final.mp4" poster="${filmApi()}/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
       ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
-      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd>${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>City close-ups</dt><dd>${m.plan.beats.filter((b) => b.scene).length ? m.plan.beats.filter((b) => b.scene).length + ' of ' + m.plan.beats.length + ' scenes, plan and target drawn on' : 'none for this story'}</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'epic'))} theme, chosen for the story, free</dd></dl>`}
+      ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>9:16, drawn free</dd>${isArchive() ? `<dt>Look</dt><dd>${esc(cap1(m.plan.world))} desk, paper plates</dd><dt>Drawings</dt><dd>${m.plan.beats.filter((b) => b.diagram).length} diagrams, ${m.plan.beats.filter((b) => b.stamp).length} stamps, ${m.plan.beats.filter((b) => b.date).length} dates</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'mystery'))} theme and paper sounds, free</dd>` : ''}${isArchive() ? '' : `${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>City close-ups</dt><dd>${m.plan.beats.filter((b) => b.scene).length ? m.plan.beats.filter((b) => b.scene).length + ' of ' + m.plan.beats.length + ' scenes, plan and target drawn on' : 'none for this story'}</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'epic'))} theme, chosen for the story, free</dd>`}</dl>`}
       ${mapState?.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
       ${cannot ? `<p class="err">${icon('alert')} This server cannot draw map films yet (Python is missing).</p>` : ''}
-      <div class="cf-act">${done ? `<a class="btn primary" href="/api/mapdoc/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="/api/mapdoc/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
+      <div class="cf-act">${done ? `<a class="btn primary" href="${filmApi()}/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="${filmApi()}/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
         : making ? '' : `<button type="button" class="btn primary" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
-      ${done ? '<p class="meta">Coastlines are simplified. Check every name, date and place before you publish.</p>' : ''}</div>
-      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.scene ? ' · close-up: ' + esc(b.scene.place) + (b.scene.target ? ', target ' + esc(b.scene.target.text) : '') : ''}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+      ${done ? `<p class="meta">${isArchive() ? 'Drawings are illustrations, not documents. Check every name, date and number against the sources before you publish.' : 'Coastlines are simplified. Check every name, date and place before you publish.'}</p>` : ''}</div>
+      <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${isArchive() ? m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b>${b.date ? ' · ' + esc(b.date.text) : ''}${b.diagram ? ' · ' + esc(b.diagram) : ''}${b.stamp ? ' · stamp ' + esc(b.stamp.text) : ''}${b.label ? ' · ' + esc(b.label.text) : ''} · ${esc(b.camera)}, ${esc(b.transition)}</p><p class="meta">${esc(b.text)}</p></div>`).join('') : m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.scene ? ' · close-up: ' + esc(b.scene.place) + (b.scene.target ? ', target ' + esc(b.scene.target.text) : '') : ''}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
     if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
       const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody() });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
@@ -725,7 +727,7 @@
     box.querySelectorAll('[data-url]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.url]; if (/^https?:\/\//.test(el.value.trim())) { s.url = el.value.trim(); keep(); drawScript(); } else if (el.value) note('A source URL starts with http:// or https://', true); });
     box.querySelectorAll('[data-ok]').forEach((el) => el.onchange = () => { const s = d.sources[+el.dataset.ok]; s.status = el.checked ? 'verified' : (s.url && d.researched ? 'found' : 'needs-checking'); keep(); drawScript(); });
     $('xpApprove').onclick = (e) => during(e.currentTarget, 'Planning…', async () => {
-      if (isMap()) return planMap();
+      if (isMap() || isArchive()) return planMap();
       if (isBook()) return planBook();
       const j = await api('/plan', { title: d.title, category: d.category, script: $('xpText').value, tts_model: $('ttsModel').value, ...X.opts });
       X.scriptOk = true; X.plan = j.plan; X.scenes = j.scenes; X.data = j.data; X.approved = false; X.frames = {};
@@ -1010,7 +1012,7 @@
     draw();
     api('', undefined, 'GET').then((j) => { info = j; draw(); }).catch((e) => note(e.message, true));
     S.models().then((v) => { vmInfo = v; if (X.map && isBook()) drawBook(); });
-    Promise.all([fetch('/api/mapdoc').then((r) => r.json()).catch(() => null), fetch('/api/illus').then((r) => r.json()).catch(() => null)]).then(([a, b]) => { mapInfo = a; bookInfo = b; draw(); if (X.map?.id) pollMap(); if (X.map?.anim && Object.values(X.map.anim.jobs || {}).some((j) => j.status === 'pending')) animWait(); });
+    Promise.all([fetch('/api/mapdoc').then((r) => r.json()).catch(() => null), fetch('/api/illus').then((r) => r.json()).catch(() => null), fetch('/api/archive').then((r) => r.json()).catch(() => null)]).then(([a, b, c]) => { mapInfo = a; bookInfo = b; archiveInfo = c; draw(); if (X.map?.id) pollMap(); if (X.map?.anim && Object.values(X.map.anim.jobs || {}).some((j) => j.status === 'pending')) animWait(); });
   }
   window.explainer = { page: PAGE, init, active, selected: () => PAGE, frame, frameCost, generateBody, stitchBody, showResult, state, load, applied, reset };
 })();

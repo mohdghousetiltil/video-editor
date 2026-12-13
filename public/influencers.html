@@ -403,7 +403,8 @@
   <h3>Generated views</h3>
   <p class="meta">A rejected view is never used to make anything.</p>
   <div class="id-g" id="identViews"></div>
-  <div class="cf-act"><button class="btn primary" id="identGo" type="button">Analyse pictures</button></div>
+  <p class="meta" id="faceNote"></p>
+  <div class="cf-act"><button class="btn" id="faceGo" type="button">Check face match</button><button class="btn primary" id="identGo" type="button">Analyse pictures</button></div>
   <p class="meta">One vision model call on your photos, under a cent. Unchanged photos are not charged again.</p>
   <dl id="identFacts"></dl>
 </dialog>
@@ -614,8 +615,8 @@ async function makeProfiles(p,fresh,only){
   // fresh influencer or some missing: make only those; all there already: redo all
   // only: just these poses (Redo in Manage poses); otherwise the missing ones, or all when none is missing
   const views=only&&only.length?only:missing.length?missing:VIEWS.map(v=>v[0]);
-  if(!(await S.confirmSpend({title:(fresh?'Make body profiles for ':'Body profiles for ')+p.name+'?',total:VIEW_PRICE*views.length,
-    rows:[['Profiles',views.map(v=>VIEWS.find(x=>x[0]===v)[1]).join(', ')],['Pictures',views.length+' × ~'+S.money(VIEW_PRICE)],['Model','Gemini 3.1 Flash Image (price not checked)']],
+  if(!(await S.confirmSpend({title:(fresh?'Make body profiles for ':'Body profiles for ')+p.name+'?',total:VIEW_PRICE*(views.length+(p.canMatch?views.filter(v=>['front','half','full'].includes(v)).length:0)),
+    rows:[['Profiles',views.map(v=>VIEWS.find(x=>x[0]===v)[1]).join(', ')],['Pictures',views.length+' × ~'+S.money(VIEW_PRICE)+(p.canMatch?' (front, half and full try once more if the face does not match; you pay for the extra try only then)':'')],['Model','Gemini 3.1 Flash Image (price not checked)']],
     note:'Made from the main picture, so it is the same person from every side. Video and face swap use them to keep the character the same.'}))) return;
   busy[p.id]='Making '+views.length+' profiles, about 20-60 seconds…'; render();
   try{
@@ -799,10 +800,12 @@ function paintIdentity(){
   const tile=(img,label,act='')=>`<div class="id-it"><img src="${img}" alt="${esc(label)}" loading="lazy"><span>${esc(label)}</span>${act}</div>`;
   $('identPhotos').innerHTML=tile(p.image,'Original')+(p.refs||[]).map(r=>tile(r.image,roles[r.role]||r.role,`<button type="button" class="btn" data-refdel="${r.id}">Remove</button>`)).join('');
   const views=VIEWS.filter(([v])=>p.views?.[v]);
-  $('identViews').innerHTML=views.length?views.map(([v,l])=>{ const s=p.approval?.[v];
-    return tile(p.views[v],l+(s?' · '+s:''),`<div class="id-ok"><button type="button" class="btn${s==='approved'?' primary':''}" data-view="${v}" data-s="approved" aria-pressed="${s==='approved'}" aria-label="Approve ${l}">✓</button><button type="button" class="btn${s==='rejected'?' danger':''}" data-view="${v}" data-s="rejected" aria-pressed="${s==='rejected'}" aria-label="Reject ${l}">✕</button></div>`); }).join(''):'<p class="meta">No generated views yet. Make body profiles from the menu.</p>';
+  $('identViews').innerHTML=views.length?views.map(([v,l])=>{ const s=p.approval?.[v], fm=p.face?.[v], fl=fm?' · face '+fm.percent+'%'+(fm.verdict==='strong'?' ✓':fm.verdict==='same'?'':' (weak)'):'';
+    return tile(p.views[v],l+(s?' · '+s:'')+fl,`<div class="id-ok"><button type="button" class="btn${s==='approved'?' primary':''}" data-view="${v}" data-s="approved" aria-pressed="${s==='approved'}" aria-label="Approve ${l}">✓</button><button type="button" class="btn${s==='rejected'?' danger':''}" data-view="${v}" data-s="rejected" aria-pressed="${s==='rejected'}" aria-label="Reject ${l}">✕</button></div>`); }).join(''):'<p class="meta">No generated views yet. Make body profiles from the menu.</p>';
   $('identFacts').innerHTML=p.analysis?Object.entries(p.analysis).map(([k,v])=>`<dt>${esc(k.replace(/_/g,' '))}</dt><dd>${esc(v)}</dd>`).join(''):'';
   $('identGo').textContent=p.analysis?'Analyse again':'Analyse pictures';
+  $('faceGo').hidden=!p.canMatch; $('faceNote').hidden=!p.canMatch||!Object.keys(p.face||{}).length;
+  $('faceNote').textContent='Face % compares the face with your real pictures (front, half and full views). Above 55% is a strong match, about 36% or more is the same person, under that is weak.';
 }
 async function identCall(path,opts){
   const p=items.find(x=>x.id===identFor), r=await fetch('/api/influencers/'+p.id+'/'+path,opts), j=await r.json().catch(()=>({}));
@@ -822,6 +825,12 @@ $('identFile').onchange=async e=>{
   const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ const image=await shrink(f,1536), im=new Image(); im.src=image; await im.decode();
     await identCall('refs',post({image,role:$('identRole').value,w:im.width,h:im.height})); }catch(err){ toast(err.message,'err'); }
+};
+$('faceGo').onclick=async()=>{
+  const b=$('faceGo'); b.disabled=true; b.textContent='Checking…';
+  try{ await identCall('facecheck',post({})); toast('Face match checked. Free.'); }
+  catch(err){ toast(err.message,'err'); }
+  b.disabled=false; b.textContent='Check face match'; paintIdentity();
 };
 $('identGo').onclick=async()=>{
   const b=$('identGo'); b.disabled=true; b.textContent='Analysing…';

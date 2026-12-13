@@ -18,6 +18,15 @@
     if (!r.ok) throw Object.assign(new Error(j.error || `Request failed (${r.status}). Restart the server if it was just updated.`), j);
     return j;
   }
+  const PIC_PRICE = 0.05, ANGLE_KINDS = ['angle', 'packaging', 'detail'], MAX_PICS = 10; // what the product pictures cost each (the server checks the same numbers)
+  const missingAngles = (imgs) => ANGLE_KINDS.filter((k) => !imgs.some((i) => i.kind === k)).slice(0, Math.max(0, MAX_PICS - imgs.length));
+  // the "let the AI do it" panel (a new product) and the "more pictures" buttons (a saved one)
+  const aiDesignPanel = () => `<div class="panel ai-panel"><h2>Or let the AI design one</h2><p class="meta">Say what you want in a few words, or leave it blank. The AI invents the product, writes its name and description and makes the picture. About ${money(PIC_PRICE)}.</p>
+    <div data-form="design"><label>Idea (optional)<input type="text" name="idea" maxlength="200" placeholder="e.g. a matte black insulated water bottle"></label></div>
+    <div class="row"><button class="btn primary" type="button" data-act="designProduct" data-busy="Designing">Design it for me</button></div></div>`;
+  const aiPicturesRow = (pr, canHold) => { const miss = missingAngles(pr.images || []), big = ['table', 'floor', 'vehicle'].includes(pr.place); // a big product is stood beside the creator, a small one is held
+    const mk = (a, busy, label, tip, extra = '') => `<button type="button" class="mk" data-act="${a}" data-busy="${busy}" title="${tip}" ${extra}>+ ${label}</button>`;
+    return `<div class="miss"><b>Make with AI</b>${miss.length ? mk('productAngles', 'Making pictures', `${miss.length} more angle${miss.length > 1 ? 's' : ''}`, 'Side, back and close-up, made from your own photo') : ''}${canHold ? mk('holding', 'Making the picture', p.holding ? 'Make creator picture again' : big ? 'Show the creator with it' : 'Show the creator holding it', p.creatorId ? 'One picture of your creator and the product' : 'Choose a creator first', p.creatorId ? '' : 'disabled') : ''}</div>${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"><span>${big ? 'Creator with it' : 'Creator holding it'}</span></div></div>` : ''}`; };
   const MAKEABLE = { side: 'left', upper_body: 'half', full_body: 'full' }, VIEW_PRICE = 0.04; // creator picture slot -> the Influencers body view that fills it
   const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
@@ -95,13 +104,14 @@
     let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('')}</div>
       <div class="newcreator"><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3><div data-form="newCreator">
         <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>Click or drop a clear photo of the person</b><small>Face visible, good light, no sunglasses</small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
-        <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Priya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
+        <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Maya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
         <p class="meta">or <a href="/influencers">generate one in Influencers</a></p></div></div>`;
     if (!c) return h;
     const state = { approved: '<span class="st Completed">Approved</span>', unapproved: '<span class="st Waiting">Waiting for approval</span>', changed: '<span class="st Requires">Picture changed since approval</span>', 'no-picture': '<span class="st Requires">No picture</span>' }[c.state];
     const face = c.references[0]?.image;
+    const faceLine = (c) => { const e = Object.entries(c.face || {}); if (!e.length) return ''; const n = { front: 'Front', half: 'Half', full: 'Full' }; return `<p class="meta" title="Compared with the real pictures. Above 55% is a strong match.">Face match · ${e.map(([v, m]) => `${n[v] || v} ${m.percent}%${m.verdict === 'strong' ? ' ✓' : m.verdict === 'different' ? ' (weak)' : ''}`).join(' · ')}</p>`; };
     h += `<div class="panel"><div class="chead">${face ? `<img src="${face}" alt="">` : ''}<div class="cinfo"><h2>${esc(c.name)}</h2>${state}
-      ${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve</button>' : ''}</div></div>
+      ${faceLine(c)}${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve</button>' : ''}</div></div>
       <h3>Reference pictures</h3><div class="tiles">${c.references.map((r) => `<div class="tile"><img src="${r.image}" alt="${esc(meta.slots[r.slot])}" loading="lazy"><span>${esc(meta.slots[r.slot])}</span>${r.id.startsWith('studio:') ? `<button type="button" class="x" data-act="dropRef" data-id="${r.id.slice(7)}" aria-label="Remove picture">×</button>` : ''}</div>`).join('')}</div>
       ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => MAKEABLE[s] && c.hasImage ? `<button type="button" class="mk" data-act="makeView" data-slot="${s}" title="Make this picture from the main one (about ${money(VIEW_PRICE)}). It is saved in the Influencers library.">+ ${esc(meta.slots[s])}</button>` : `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Tap a view to make it. It is saved on the Influencer too. Product and place pictures are added elsewhere.</p>` : ''}`;
     if (adv()) {
@@ -125,11 +135,10 @@
     const choose = `<div class="grid">${pick('Product', 'productPick', { '': '+ New product', ...Object.fromEntries(products.map((x) => [x.id, x.name])) }, pr?.id || '', 'data-change="pickProduct"')}</div>`;
     const v = pr || { name: '', category: '', description: '', packaging: '', price: '', audience: '', cta: '', place: '', features: [], specs: [], approvedClaims: [], prohibitedClaims: [], unverified: [], links: [], brand: {} };
     const imgs = pr ? pr.images || [] : [], front = imgs.find((i) => i.kind === 'front') || imgs[0];
-    let h = `<div class="panel"><h2>Product</h2>${products.length ? choose : ''}<div data-form="product">
+    let h = (pr ? '' : aiDesignPanel()) + `<div class="panel"><h2>Product</h2>${products.length ? choose : ''}<div data-form="product">
       <label class="drop${front ? ' has' : ''}"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>${front ? 'Change the product photo' : 'Click or drop your product photo'}</b><small>A sharp photo on a plain background works best</small></span>${front ? `<img src="${front.url || front.image}" alt="Product photo">` : ''}<input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
       <div class="grid">${field('Name', 'name', v.name, 'maxlength="80"')}${adv() ? field('Category', 'category', v.category) : ''}
-      ${area('Description', 'description', v.description, 'What it is and what it does')}
-      ${adv() ? '' : tick('The description is accurate and I can back it up (it may then be stated as fact)', 'descTrue', !!v.description && v.features.length > 0)}`;
+      ${area('Description', 'description', v.description, 'What it is and what it does')}`;
     if (adv()) h += `${area('Verified facts and features, one per line (may be stated)', 'features', v.features, '30 hour battery')}
       ${area('Specifications, verified, one per line', 'specs', v.specs)}
       ${area('Your marketing claims you approve, one per line', 'approvedClaims', v.approvedClaims)}
@@ -143,6 +152,7 @@
     if (pr) {
       h += `<h3>Real product pictures</h3><p class="meta">These are the truth for packaging. Product close-ups can use them directly, free.</p>
         <div class="tiles">${pr.images.map((i) => `<div class="tile"><img src="${i.url}" alt="" loading="lazy"><span>${esc(meta.imageKinds[i.kind])}</span><button type="button" class="x" data-act="dropFile" data-id="${i.id}" aria-label="Remove picture">×</button></div>`).join('') || '<p class="meta">None yet.</p>'}</div>
+        ${aiPicturesRow(pr, true)}
         <div class="grid" data-form="productFile">${pick('Shows', 'kind', meta.imageKinds, pr.images.length ? 'angle' : 'front')}<label>Add pictures<input type="file" accept="image/*" multiple data-change="addImages"></label>
         ${adv() ? '<label>Add a product video (kept for reference)<input type="file" accept="video/*" data-change="addVideo"></label>' : ''}</div>
         ${pr.videos.length ? `<div class="tiles">${pr.videos.map((x) => `<div class="tile"><video src="${x.url}" muted preload="metadata"></video><button type="button" class="x" data-act="dropFile" data-id="${x.id}" aria-label="Remove video">×</button></div>`).join('')}</div>` : ''}`;
@@ -190,7 +200,7 @@
     return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b><span class="meta">${s.duration} s · ${s.source === 'video' ? '≈ ' + money(s.price) : 'free'}</span></header>
       <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}
       <details><summary>Edit shot</summary><div data-form="shot"><div class="grid">${pick('Type', 'type', meta.shotTypes, s.type)}${pick('Made from', 'source', { video: 'Generated video', photo: 'Real product photo (free)', upload: 'Your own clip' }, s.source)}
-      ${pick('Speech', 'speech', speech, s.speech)}<label>Seconds<input type="number" name="duration" min="1" max="30" value="${s.duration}"></label>
+      ${pick('Speech', 'speech', speech, s.speech)}<label>Seconds<input type="number" name="duration" min="1" max="${s.maxSeconds || 30}" value="${Math.min(s.duration, s.maxSeconds || 30)}"></label>
       ${area('Dialogue (said on screen)', 'dialogue', s.dialogue)}${area('Narration (voiceover). [pause 0.5s] adds a pause', 'narration', s.narration)}
       ${field('What happens', 'movement', s.movement)}
       ${adv() ? `${pick('Framing', 'framing', { closeup: 'Close-up', medium: 'Upper body', holding: 'Holding the product', full: 'Full body', side: 'Side', environment: 'Environment' }, s.framing)}
@@ -286,7 +296,7 @@
     const pr = editingProduct ? null : p.product;
     const picks = { '': '+ New product', ...Object.fromEntries(products.map((x) => [x.id, x.name])) };
     const imgs = pr ? pr.images || [] : [], front = imgs.find((i) => i.kind === 'front') || imgs[0];
-    const prod = `<div class="panel"><h2>1 · Product</h2>
+    const prod = (pr ? '' : aiDesignPanel()) + `<div class="panel"><h2>1 · Product</h2>
       ${products.length ? `<div class="grid">${pick('Saved product', 'productPick', picks, pr?.id || '', 'data-change="pickProduct"')}</div>` : ''}
       ${imgs.length > 1 ? `<div class="tiles">${imgs.filter((i) => i !== front).map((i) => `<div class="tile"><img src="${i.url || i.image}" alt="" loading="lazy"><span>${esc(meta.imageKinds[i.kind] || i.kind)}</span></div>`).join('')}</div>` : ''}
       <div data-form="qproduct">
@@ -295,7 +305,7 @@
           ${pick('Video type', 'vtype', TYPES, QC.type || Object.keys(TYPES)[0])}${pick('Real size', 'place', SIZES, pr?.place || '')}
           ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
       <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
-        ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div></div>`;
+        ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div>${pr ? aiPicturesRow(pr, true) : ''}</div>`;
     const who = `<div class="panel"><h2>2 · Influencer</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
     return prod + who + quickStage();
   }
@@ -378,6 +388,19 @@
   const ACTIONS = {
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
     new: async () => { const v = await api('projects', { name: 'New campaign', production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
+    designProduct: async () => {
+      const idea = ($('main').querySelector('[data-form="design"] [name=idea]') || {}).value || '';
+      if (!await window.studio.confirmSpend({ title: 'Design a product with the AI?', total: PIC_PRICE, rows: [['Listing', 'the AI writes the name and description'], ['Picture', 'one front photo of the new product (Gemini image)']] })) return;
+      const saved = await api('products/design', { idea, cost: PIC_PRICE });
+      window.dispatchEvent(new Event('spend-changed'));
+      editingProduct = false; await api('projects/' + p.id, { productId: saved.id }); await reloadProducts();
+    },
+    productAngles: async () => {
+      const miss = missingAngles(p.product?.images || []); if (!miss.length) return;
+      if (!await window.studio.confirmSpend({ title: `Make ${miss.length} more picture${miss.length > 1 ? 's' : ''} of your product?`, total: PIC_PRICE * miss.length, rows: [['Pictures', miss.map((k) => meta.imageKinds[k]).join(', ')], ['Made from', 'your own product photo, same item']] })) return;
+      await api(`products/${p.productId}/angles`, { cost: PIC_PRICE * miss.length });
+      window.dispatchEvent(new Event('spend-changed')); await reloadProducts();
+    },
     qSaveProduct: async () => {
       const el = $('main').querySelector('[data-form="qproduct"]'), v = values(el), file = el.querySelector('[name=file]').files[0], old = editingProduct ? null : p.product;
       if (!v.name.trim()) throw new Error('Give the product a name.');
@@ -466,7 +489,7 @@
     saveProduct: async () => {
       const v = form('product'), old = editingProduct ? null : p.product;
       const body = { ...v, id: old?.id };
-      if (!adv()) body.features = v.descTrue ? v.description.split(/(?<=[.!?])\s+|\n+/).filter(Boolean) : [];
+      if (!adv()) body.features = old?.features || []; // the description is only background for the writer; it is never stated as a proven fact
       else body.brand = { color: v.color === '#000000' ? '' : v.color, guidelines: v.guidelines };
       const file = body.file; delete body.file; const saved = await api('products', body);
       const input = $('main').querySelector('[data-form="product"] [name=file]'), pic = input && input.files[0];
@@ -545,8 +568,19 @@
       const f = el.files[0], zone = el.closest('.drop'); if (!f || !zone) return;
       let im = zone.querySelector('img'); if (!im) { im = document.createElement('img'); zone.append(im); }
       im.src = URL.createObjectURL(f); zone.classList.add('has');
-      const n = el.closest('[data-form]')?.querySelector('[name=name]');
-      if (n && !n.value.trim()) n.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 80);
+      const root = el.closest('[data-form]'), n = root?.querySelector('[name=name]'), d = root?.querySelector('[name=description]');
+      // the AI looks at the photo, fills the name and description and saves the product: nothing to type
+      const guess = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').slice(0, 80);
+      if (n && !n.value.trim()) n.value = guess;
+      if (!root || !['product', 'qproduct'].includes(root.dataset.form)) return;
+      say('Reading your photo…');
+      let ai = null; try { ai = await api('products/autofill', { image: await shrink(f, 1000) }); } catch (e) { say(''); }
+      if (!ai) return;
+      say(''); window.dispatchEvent(new Event('spend-changed'));
+      if (n && (!n.value.trim() || n.value === guess)) n.value = ai.name;
+      if (d && !d.value.trim()) d.value = ai.description;
+      const c = root.querySelector('[name=category]'); if (c && !c.value.trim()) c.value = ai.category;
+      await (root.dataset.form === 'qproduct' ? ACTIONS.qSaveProduct() : ACTIONS.saveProduct());
     },
     qAngles: async (el) => { for (const f of [...el.files].slice(0, 6)) await api(`products/${p.productId}/image`, { image: await shrink(f), kind: 'angle' }); await reloadProducts(); },
     rename: async (el) => { await patch({ name: el.value }); await loadList(); },

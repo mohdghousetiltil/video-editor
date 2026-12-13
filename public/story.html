@@ -84,6 +84,7 @@
   #budgetWarn b,#capWarn b{color:var(--text);font-weight:700}
   #budgetWarn.short,#capWarn{border-color:rgba(255,210,63,.45);border-left-color:var(--warn);background:rgba(255,210,63,.07)}
   #budgetWarn.short .ic,#capWarn .ic{color:var(--warn)}
+  #capWarn>div{flex:1;min-width:0}.capbtns{display:flex;gap:8px;margin-top:10px}.capbtns .btn{flex:1 1 0;min-width:0;padding-left:10px !important;padding-right:10px !important}
   /* the run buttons: one main action, a quiet notify toggle, a Stop that says what it saves; same width, one column */
   .runbar{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:10px;margin-top:14px}.runbar>*{grid-column:1/-1}.runbar #gen{grid-column:1}.runbar #notifyBtn{grid-column:2}.runbar:has(#notifyBtn[hidden]) #gen{grid-column:1/-1}
   .runbar .btn{width:100%;margin:0 !important;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
@@ -569,6 +570,19 @@ function cinePanel(){
     cinePanel(); };
   const ap=$('cineApply'); if(ap) ap.onclick=()=>{ CINE.plan.shots.forEach((x,i)=>{ if(scenes[i]) scenes[i].cam={...x.camera}; if(scenes[i+1]&&x.whipAfter&&!scenes[i+1].continues) scenes[i+1].transition='whip_'+x.whipAfter.direction; }); save(); render(); runRules(); };
 }
+// Normal theme: the scenes are a segmented bar (one segment per scene, as long as its seconds) with numbers under it; the chosen scene's card shows below
+let selScene=0;
+function drawStrip(){
+  let box=$('sceneStrip'); if(!box){ box=document.createElement('div'); box.id='sceneStrip'; $('scenes').before(box); }
+  if(!scenes.length){ box.innerHTML=''; return; }
+  if(selScene>=scenes.length) selScene=scenes.length-1; if(selScene<0) selScene=0;
+  const col=i=>'hsl('+Math.round(172+(scenes.length>1?i/(scenes.length-1):0)*92)+' 72% 64%)'; // one smooth teal-to-violet run across the story
+  box.innerHTML='<div class="sg-track" role="tablist" aria-label="Scenes">'+scenes.map((s,i)=>'<button type="button" role="tab" class="sg-seg'+(i===selScene?' on':'')+(s.key?' key':'')+'" data-go="'+i+'" style="flex:'+Math.max(1,dur(s))+';--k:'+col(i)+'" aria-selected="'+(i===selScene)+'" aria-label="Scene '+(i+1)+(s.key?', key scene':'')+'"></button>').join('')+'</div>'+
+    '<div class="sg-legend">'+scenes.map((s,i)=>'<button type="button" class="sg-no'+(i===selScene?' on':'')+'" data-go="'+i+'" style="--k:'+col(i)+'" title="'+esc(s.title||s.name||('Scene '+(i+1)))+'">'+(i+1)+(s.key?'<i aria-hidden="true"></i>':'')+'</button>').join('')+'</div>';
+  box.classList.toggle('fresh',!box.dataset.drawn); box.dataset.drawn='1'; // the bar slides in once, not on every edit
+  [...$('scenes').children].forEach((el,i)=>el.classList.toggle('sel',i===selScene));
+}
+document.addEventListener('click',e=>{ const g=e.target.closest('#sceneStrip [data-go]'); if(!g) return; selScene=+g.dataset.go; drawStrip(); const c=$('scenes').children[selScene]; if(c) c.scrollIntoView({block:'nearest',behavior:'smooth'}); });
 function render(){
   previewPanel(); castPanel(); cinePanel();
   $('scenes').innerHTML=scenes.map((s,i)=>`
@@ -634,7 +648,7 @@ function render(){
     if(f==='model'||f==='seconds') el.closest('.scene').querySelector('[data-cost]').textContent='$'+price(scenes[i]).toFixed(2);
     totals();
   }));
-  totals(); renderBoard();
+  drawStrip(); totals(); renderBoard();
 }
 const TTS={
   'hexgrad/kokoro-82m':{label:'Kokoro 82M (cheapest)',perSec:.00003,voices:['am_adam','am_michael','am_onyx','am_echo','am_eric','am_fenrir','am_liam','am_puck','am_santa','bm_george','bm_daniel','bm_fable','bm_lewis','af_heart','af_bella','af_nicole','af_alloy','af_aoede','af_jessica','af_kore','af_nova','af_river','af_sarah','af_sky','bf_emma','bf_alice','bf_isabella','bf_lily','hf_alpha','hf_beta','hm_omega','hm_psi']},
@@ -1416,8 +1430,20 @@ function showCapacity(c){
   const w=$('capWarn'); if(!w) return; lastCap=c||null;
   if(!c||c.ok){ w.hidden=true; w.innerHTML=''; return; }
   const opts=[...$('quickLen').options].map(o=>+o.value).filter(Boolean).sort((a,b)=>a-b), pick=opts.find(n=>n>=c.suggest);
-  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>Too long for ${c.asked} s</b> <span>It needs about ${pick||c.suggest} s to show every key event.</span>${pick?`<br><button type="button" class="btn" id="capAgain" style="margin-top:8px">Fix it at ${pick} s</button>`:''}</div>`;
+  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>Too long for ${c.asked} s</b> <span>It needs about ${pick||c.suggest} s to show every key event.</span><span class="capbtns">${pick?`<button type="button" class="btn" id="capAgain">Make it ${pick} s</button>`:''}<button type="button" class="btn" id="capShrink" title="Rewrite the story so it fits in ${c.asked} s">Rewrite</button></span></div>`;
   w.hidden=false;
+  // rewrite the story itself so it fits the length chosen: the writer keeps every key event, cuts the rest, then the scenes are planned again
+  const sh=$('capShrink'); if(sh) sh.onclick=async()=>{
+    sh.disabled=true; sh.innerHTML='Rewriting<span class="wdots" aria-hidden="true"></span>';
+    try{
+      const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Rewrite this story so it can be told in '+c.asked+' seconds. Keep every key event and the ending, keep the same characters, and cut everything else.\n\n'+$('script').value}],length:c.asked,genre:'mix'})});
+      const j=await r.json(); if(!r.ok) throw new Error(j.error||'Could not rewrite it');
+      const m=/STORY:\s*([\s\S]*?)(?:\n\s*VISUALS:|$)/i.exec(String(j.reply||'')), lines=(m?m[1]:String(j.reply||'')).split(/\n+/).map(x=>x.replace(/^\s*\[[^\]]*\]\s*/,'').trim()).filter(Boolean);
+      if(!lines.length) throw new Error('The rewrite came back empty, try again.');
+      $('script').value=lines.join('\n'); $('script').dispatchEvent(new Event('input'));
+      await planScenes();
+    }catch(e){ $('err').textContent=e.message; sh.disabled=false; sh.textContent='Rewrite'; }
+  };
   const b=$('capAgain'); if(!b) return;
   // one press: plan again at the length that fits, and if that is still short, step up to the next length until it fits (no second question)
   b.onclick=async()=>{

@@ -3,6 +3,10 @@ FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
 # Map documentary frames are drawn in Python (assets/mapdoc)
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-numpy python3-opencv python3-pil && rm -rf /var/lib/apt/lists/*
+# Face matching (lib/face) needs OpenCV 4.8+ for its detector model; Debian's python3-opencv is older, so it gets its own small venv
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv && rm -rf /var/lib/apt/lists/* \
+ && python3 -m venv /opt/face && /opt/face/bin/pip install --no-cache-dir numpy opencv-python-headless
+ENV FACE_PYTHON=/opt/face/bin/python
 # Narration figure cards are drawn by HyperFrames in a headless Chrome (lib/narration-graphics.js; FFmpeg if it fails)
 RUN apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*
 ENV HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium

@@ -47,12 +47,15 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
           res.writeHead(200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" }); res.end(audio); return true;
         }
       }
+      if (p === "products/design" && verb === "POST") return done(await studio.designProduct(await readBody(req, 20000), req));
+      if (p === "products/autofill" && verb === "POST") return done(await studio.autofill(await readBody(req, 12e6), req));
       if (p === "products") {
         if (verb === "GET") return done({ products: studio.products() });
         if (verb === "POST") return done(studio.saveProduct(await readBody(req, 100000)));
       }
-      if ((m = p.match(/^products\/([\w-]+)\/(image|video|files)(?:\/([\w-]+))?$/))) {
+      if ((m = p.match(/^products\/([\w-]+)\/(image|video|files|angles)(?:\/([\w-]+))?$/))) {
         if (m[2] === "image" && verb === "POST") { const b = await readBody(req, 12e6); return done(studio.addProductImage(m[1], b.image, b.kind)); }
+        if (m[2] === "angles" && verb === "POST") return done(await studio.productAngles(m[1], await readBody(req, 20000), req));
         if (m[2] === "video" && verb === "POST") return done(await studio.addProductVideo(m[1], await rawBody(req)));
         if (m[2] === "files" && verb === "DELETE" && m[3]) return done(studio.removeProductFile(m[1], m[3]));
       }

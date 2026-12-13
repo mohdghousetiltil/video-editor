@@ -75,7 +75,6 @@ html[data-ui-theme="normal"] .vtabs button.on *{background:none !important;color
 html[data-ui-theme="normal"] .resume button{border:1px solid var(--line2) !important;border-radius:14px !important;background:rgba(20,28,40,.92) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 24px -10px rgba(0,0,0,.7) !important}
 html[data-ui-theme="normal"] .resume small{letter-spacing:0;color:var(--mute)}
 html[data-ui-theme="normal"] .resume i{letter-spacing:0;text-transform:none;font-size:13px;color:var(--acc)}
-html[data-ui-theme="normal"] .resume{bottom:92px}
 /* titles in capitals */
 html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2{text-transform:uppercase !important;letter-spacing:.06em !important}
 /* "too long for N s" notice: one calm card with a single button */
@@ -83,7 +82,9 @@ html[data-ui-theme="normal"] #capWarn,html[data-ui-theme="normal"] #budgetWarn{b
 html[data-ui-theme="normal"] #capWarn .ic,html[data-ui-theme="normal"] #budgetWarn .ic{color:#f2b24c !important}
 html[data-ui-theme="normal"] #capWarn b{display:block;font-size:15px;color:var(--text)}
 html[data-ui-theme="normal"] #capWarn span{font-size:13.5px;color:var(--mute)}
-html[data-ui-theme="normal"] #capWarn .btn{background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;color:#04121a !important;border:0 !important}
+html[data-ui-theme="normal"] #capWarn .btn{background:#18212d !important;color:var(--text) !important;border:1px solid var(--line2) !important;font-size:14.5px}
+html[data-ui-theme="normal"] #capWarn #capAgain{background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;color:#04121a !important;border:0 !important}
+html[data-ui-theme="normal"] #capWarn .capbtns{margin-top:12px}
 /* cost confirmation card (Draw the storyboard? / Generate?): soft card, teal total, calm notice */
 html[data-ui-theme="normal"] .inline-confirm{border:1px solid var(--line) !important;border-radius:16px !important;background:rgba(20,28,40,.7) !important;box-shadow:none !important;clip-path:none !important;padding:16px !important}
 html[data-ui-theme="normal"] .inline-confirm::before{display:none !important}
@@ -208,3 +209,56 @@ html[data-ui-theme="normal"] .btn[aria-busy=true]::before{content:"";width:16px;
 html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
 @keyframes vd0spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .btn[aria-busy=true]::before{animation-duration:2s}}
+
+/* forms: full-width fields, checkbox as a soft card, calm label text */
+html[data-ui-theme="normal"] .grid{gap:14px}
+html[data-ui-theme="normal"] .grid>label input:not([type=checkbox]):not([type=file]),html[data-ui-theme="normal"] .grid>label select,html[data-ui-theme="normal"] .grid>label textarea{width:100%;box-sizing:border-box}
+html[data-ui-theme="normal"] .grid>label textarea{min-height:96px}
+html[data-ui-theme="normal"] label.check{display:flex !important;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03);cursor:pointer;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;line-height:1.4;color:var(--text) !important;transition:border-color .15s,background .15s}
+html[data-ui-theme="normal"] label.check span{text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;color:var(--text)}
+html[data-ui-theme="normal"] label.check:hover{border-color:#35506b}
+html[data-ui-theme="normal"] label.check:has(input:checked){border-color:rgba(79,209,197,.5);background:rgba(79,209,197,.08)}
+html[data-ui-theme="normal"] input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid #3a4b61;border-radius:7px;background:#0b1017;display:inline-grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s}
+html[data-ui-theme="normal"] input[type=checkbox]::after{content:"";width:6px;height:11px;border:solid #06202a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .12s}
+html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#4fd1c5;border-color:#4fd1c5}
+html[data-ui-theme="normal"] input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+html[data-ui-theme="normal"] input[type=checkbox]:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+
+/* "let the AI do it" panel */
+html[data-ui-theme="normal"] .ai-panel{border-color:rgba(79,209,197,.3);background:linear-gradient(180deg,rgba(79,209,197,.07),rgba(79,209,197,.02))}
+
+
+/* prices, small headings and links: teal instead of yellow (real warnings stay amber) */
+html[data-ui-theme="normal"] .sum b,html[data-ui-theme="normal"] .cost b{color:#4fd1c5 !important;text-shadow:none !important;font-family:Jost,Inter,sans-serif;font-weight:700;letter-spacing:0;font-size:22px}
+html[data-ui-theme="normal"] .sum{border-radius:14px 14px 0 0}
+html[data-ui-theme="normal"] #breakdown{border-radius:0 0 14px 14px !important;border-color:var(--line) !important;background:rgba(255,255,255,.02) !important}
+html[data-ui-theme="normal"] .confirm-dlg .cf-total,html[data-ui-theme="normal"] .xp-start-h,html[data-ui-theme="normal"] .xp-modal-in h4,html[data-ui-theme="normal"] #xpIdea small,html[data-ui-theme="normal"] .st-idea label small,html[data-ui-theme="normal"] .st-scriptbox small,html[data-ui-theme="normal"] .xp-idea label small,html[data-ui-theme="normal"] .xp-legacy a{color:#4fd1c5 !important}
+html[data-ui-theme="normal"] .xp-bud-r .btn{color:#4fd1c5 !important;border-color:rgba(79,209,197,.4) !important}
+html[data-ui-theme="normal"] .xp-note.warn,html[data-ui-theme="normal"] .xp-chip.warn{color:#ffc857;border-color:rgba(255,200,87,.45)}
+
+/* Normal: scenes as a segmented progress bar + numbers; only the chosen scene's card shows under it */
+html:not([data-ui-theme="normal"]) #sceneStrip{display:none}
+html[data-ui-theme="normal"]{--sc0:#4fd1c5;--sc1:#4f8cff;--sc2:#a78bfa;--sc3:#f59ec9}
+html[data-ui-theme="normal"] #sceneStrip{margin:14px 0 4px;display:grid;gap:12px}
+html[data-ui-theme="normal"] .sg-track{display:flex;gap:4px;height:14px}
+html[data-ui-theme="normal"] .sg-seg{all:unset;box-sizing:border-box;flex:1;min-width:6px;border-radius:99px;background:var(--k);opacity:.5;cursor:pointer;transform-origin:center;transition:opacity .2s,transform .2s}
+html[data-ui-theme="normal"] #sceneStrip.fresh .sg-seg{animation:sg-in .9s cubic-bezier(.5,0,.2,1) both}
+html[data-ui-theme="normal"] .sg-seg.key{opacity:.72}
+html[data-ui-theme="normal"] .sg-seg:hover{opacity:.85}
+html[data-ui-theme="normal"] .sg-seg.on{opacity:1;transform:scaleY(1.45);box-shadow:0 0 14px -2px var(--k)}
+html[data-ui-theme="normal"] .sg-seg:focus-visible,html[data-ui-theme="normal"] .sg-no:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+html[data-ui-theme="normal"] .sg-legend{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}
+html[data-ui-theme="normal"] .sg-legend::-webkit-scrollbar{display:none}
+html[data-ui-theme="normal"] .sg-no{all:unset;box-sizing:border-box;position:relative;flex:1 0 30px;min-width:30px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font:600 15px Jost,Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+html[data-ui-theme="normal"] .sg-no::before{content:"";position:absolute;left:50%;bottom:4px;width:14px;height:3px;margin-left:-7px;border-radius:3px;background:var(--k);opacity:.9}
+html[data-ui-theme="normal"] .sg-no i{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--k)}
+html[data-ui-theme="normal"] .sg-no:hover{color:var(--text);border-color:#35506b}
+html[data-ui-theme="normal"] .sg-no.on{color:#fff;border-color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent)}
+html[data-ui-theme="normal"] #scenes .scene:not(.sel){display:none}
+@keyframes sg-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .sg-seg{animation:none}}
+html[data-ui-theme="normal"] #scenes .scene.sel>.top:first-child{cursor:pointer}
+html[data-ui-theme="normal"] #scenes .scene .chev{color:#4fd1c5;font-size:13px;padding:0 4px}
+
+/* the toast already says it; the page-head copy stays only for screen readers (errors still show) */
+html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

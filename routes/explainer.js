@@ -7,6 +7,7 @@ const crypto = require("crypto");
 const ex = require("../lib/formats/explainer");
 const illus = require("../lib/formats/illus"); // the Illustrated Story look writes its own kind of script
 const mapdoc = require("../lib/formats/mapdoc"); // the Map film look writes its own kind of script
+const archive = require("../lib/formats/archive"); // so does the Archive film look
 const audio = require("../lib/formats/explainer-sound");
 const gfx = require("../lib/formats/explainer-graphics");
 const orch = require("../lib/orchestrator");
@@ -117,7 +118,7 @@ module.exports = function explainerRoutes(ctx) {
         const opts = ex.options(b);
         const base = ex.scriptPrompt({ idea, seconds: opts.seconds, research: opts.research, hinglish: hing.isHinglish(req) });
         if (b.look === "book") { opts.seconds = Math.max(20, Math.min(240, Math.round(Number(b.seconds)) || 120)); Object.assign(base, ex.scriptPrompt({ idea, seconds: opts.seconds, research: opts.research, hinglish: hing.isHinglish(req) })); } // an illustrated story may run to four minutes
-        const asked = b.look === "map" ? mapdoc.scriptPrompt(base, opts) : b.look === "book" ? illus.scriptPrompt(base, { ...opts, story: b.story === true }) : base;
+        const asked = b.look === "map" ? mapdoc.scriptPrompt(base, opts) : b.look === "archive" ? archive.scriptPrompt(base, opts) : b.look === "book" ? illus.scriptPrompt(base, { ...opts, story: b.story === true }) : base;
         const a = await think(req, asked, "Explainer script", opts.research ? { plugins: [{ id: "web", max_results: 5 }] } : {});
         const script = String(a.data.script || "").replace(/\s+/g, " ").trim().slice(0, 4000);
         if (!script) return done(502, { error: "The planner returned no script. Try again." });
@@ -137,11 +138,12 @@ module.exports = function explainerRoutes(ctx) {
         need(); if (await overCap(res)) return true;
         const AREAS = ["ancient engineering", "the history of mathematics", "space and astronomy", "the human body", "the deep ocean", "lost or forgotten technology", "materials and inventions", "geology and the Earth", "navigation and maps", "medicine's history", "sound and music", "energy and machines", "animals and nature", "famous mistakes and accidents"];
         const map = b.look === "map";
+        const arc = b.look === "archive";
         const book = b.look === "book";
-        const areas = (map ? mapdoc.AREAS : book ? illus.AREAS : AREAS).map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).slice(0, 3).map((x) => x[1]);
+        const areas = (arc ? archive.AREAS : map ? mapdoc.AREAS : book ? illus.AREAS : AREAS).map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).slice(0, 3).map((x) => x[1]);
         const avoid = (Array.isArray(b.avoid) ? b.avoid : []).map((x) => String(x).slice(0, 120)).slice(-12);
         const a = await think(req, {
-          system: map ? mapdoc.IDEAS : book ? illus.IDEAS : "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.",
+          system: arc ? archive.IDEAS : map ? mapdoc.IDEAS : book ? illus.IDEAS : "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.",
           user: `Subject areas to draw from this time: ${areas.join(", ")}.${avoid.length ? ` Do not repeat or closely resemble: ${avoid.join(" | ")}.` : ""}` }, "Explainer ideas", { temperature: 1 });
         const ideas = [...new Set((Array.isArray(a.data.ideas) ? a.data.ideas : []).map((x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))].slice(0, 5);
         if (!ideas.length) return done(502, { error: "No ideas came back. Tap the dice again." });
