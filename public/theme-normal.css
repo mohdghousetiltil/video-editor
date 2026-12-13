@@ -262,3 +262,6 @@ html[data-ui-theme="normal"] #scenes .scene .chev{color:#4fd1c5;font-size:13px;p
 
 /* the toast already says it; the page-head copy stays only for screen readers (errors still show) */
 html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* tick boxes: the all-inputs rule above forces a dark fill, which hid the ticked state */
+html[data-ui-theme="normal"] input[type=checkbox]{background:#0b1017 !important;border:1.5px solid #3a4b61 !important;border-radius:7px !important}
+html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#4fd1c5 !important;border-color:#4fd1c5 !important}

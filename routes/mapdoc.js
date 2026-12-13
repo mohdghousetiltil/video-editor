@@ -14,8 +14,17 @@ const HOME = path.join(__dirname, "..", "assets", "mapdoc");
 // the first Python that has the drawing libraries; null when there is none
 function findPython(env = process.env) {
   const venv = path.join(__dirname, "..", "work", "mapdoc", "venv");
-  const tries = [env.MAPDOC_PYTHON, path.join(venv, "Scripts", "python.exe"), path.join(venv, "bin", "python"), "python3", "python"];
-  return tries.find((p) => p && spawnSync(p, ["-c", "import numpy, cv2, PIL"], { timeout: 30000 }).status === 0) || null;
+  const tries = [env.MAPDOC_PYTHON, path.join(venv, "Scripts", "python.exe"), path.join(venv, "bin", "python"), "/opt/face/bin/python", "python3", "/usr/bin/python3", "python"];
+  const fails = [];
+  for (const p of tries) {
+    if (!p) continue;
+    const r = spawnSync(p, ["-c", "import numpy, cv2, PIL"], { timeout: 60000, encoding: "utf8" });
+    if (r.status === 0) return p;
+    fails.push(`${p}: ${(r.error && r.error.code) || String(r.stderr || "").trim().split("\n").pop() || "exit " + r.status}`);
+  }
+  findPython.why = fails.join("; ").slice(0, 400); // shown with the error, so the cause is visible without the server logs
+  console.error("python probe failed:", findPython.why);
+  return null;
 }
 
 function draw(python, dir, ffmpeg, onProgress) {
@@ -35,7 +44,7 @@ module.exports = function mapdocRoutes(ctx) {
   const ROOT = path.join(STORE, "work", "mapdoc-films");
   const jobs = new Map(); // id -> { status, step, progress, error }
   let python;
-  const py = () => (python === undefined ? (python = (ctx.findPython || findPython)()) : python);
+  const py = () => python || (python = (ctx.findPython || findPython)()); // a failed search is repeated on the next request, a found one is kept
   const drawFilm = ctx.drawFilm || draw;
   const dirOf = (id) => path.join(ROOT, id);
 
@@ -103,7 +112,7 @@ module.exports = function mapdocRoutes(ctx) {
       if (req.method !== "POST" || (p !== "plan" && p !== "render")) return done(404, { error: "Not found." });
       const b = await readBody(req, 200000);
       // nothing is bought for a film this server cannot draw
-      if (!py()) return done(503, { error: "This server cannot draw map films yet: Python with numpy, opencv and pillow is missing." });
+      if (!py()) return done(503, { error: "This server cannot draw map films yet: Python with numpy, opencv and pillow is missing." + (findPython.why ? " (" + findPython.why + ")" : "") });
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });

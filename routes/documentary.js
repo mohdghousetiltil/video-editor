@@ -30,7 +30,7 @@ module.exports = function documentaryRoutes(ctx) {
   const ROOT = path.join(STORE, "work", "documentary-films");
   const jobs = new Map(); // id -> { status, step, progress, error }
   let python;
-  const py = () => (python === undefined ? (python = (ctx.findPython || findPython)()) : python);
+  const py = () => python || (python = (ctx.findPython || findPython)());
   const drawFilm = ctx.drawFilm || draw;
   const dirOf = (id) => path.join(ROOT, id);
 
@@ -139,7 +139,7 @@ module.exports = function documentaryRoutes(ctx) {
       if (req.method !== "POST" || (p !== "plan" && p !== "render")) return done(404, { error: "Not found." });
       const b = await readBody(req, 200000);
       // nothing is bought for a film this server cannot draw
-      if (!py()) return done(503, { error: "This server cannot make documentaries yet: Python with numpy, opencv and pillow is missing." });
+      if (!py()) return done(503, { error: "This server cannot make documentaries yet: Python with numpy, opencv and pillow is missing." + (findPython.why ? " (" + findPython.why + ")" : "") });
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });
