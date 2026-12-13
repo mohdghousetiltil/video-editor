@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const director = require("../lib/ugc/director");
+const life = require("../lib/ugc/life");
 const creatorLib = require("../lib/ugc/creator");
 const { IMAGE_KINDS } = require("../lib/ugc/product");
 const { PRESETS } = require("../lib/ugc/post");
@@ -22,7 +23,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
     const done = (body, code = 200) => { send(res, code, body); return true; };
     let m;
     try {
-      if ((verb === "GET" || verb === "HEAD") && (m = p.match(/^file\/((?:assets|clips|voice|renders)(?:\/[\w-]+)*\/[\w-]+\.(mp4|jpg|png|webp|mp3))$/))) {
+      if ((verb === "GET" || verb === "HEAD") && (m = p.match(/^file\/((?:assets|clips|voice|renders|motion)(?:\/[\w-]+)*\/[\w-]+\.(mp4|jpg|png|webp|mp3))$/))) {
         const file = path.join(studio.root(), m[1]);
         if (!fs.existsSync(file)) return done({ error: "That file is gone." }, 404);
         if (m[2] === "mp4") { serveMp4(req, res, file, url.searchParams.has("download") ? "ugc.mp4" : false); return true; }
@@ -33,7 +34,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
       if (verb === "GET" && p === "meta") {
         const list = Object.values(await models().catch(() => ({}))).map((x) => ({ id: x.id, name: x.name, route: x.route, price: x.price, ...director.capabilities(x) }));
         return done({ formats: director.FORMATS, looks: Object.fromEntries(Object.entries(director.LOOKS).map(([k, v]) => [k, v.label])), durations: Object.keys(director.DURATIONS), shotTypes: director.SHOT_TYPES,
-          slots: creatorLib.SLOTS, locks: creatorLib.LOCKS, imageKinds: IMAGE_KINDS, presets: PRESETS, moods: MOODS, wps: director.DEFAULT_WPS, models: list, defaultModel, voices });
+          slots: creatorLib.SLOTS, locks: creatorLib.LOCKS, imageKinds: IMAGE_KINDS, presets: PRESETS, moods: MOODS, wps: director.DEFAULT_WPS, life: { formats: Object.fromEntries(Object.entries(life.FORMATS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb, places: v.places, seconds: v.seconds, behaviour: v.behaviour, copyMotion: v.copyMotion }])), places: Object.fromEntries(Object.entries(life.PLACES).map(([k, v]) => [k, v.label])) }, models: list, defaultModel, voices });
       }
       if (p === "creators" && verb === "GET") return done({ creators: studio.creators() });
       if ((m = p.match(/^creators\/([\w-]+)(?:\/(approve|refs|preview)(?:\/([\w-]+))?)?$/))) {
@@ -69,6 +70,8 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (!what && verb === "DELETE") return done(studio.remove(pid));
         if (what === "compare" && verb === "GET") return done({ items: studio.compare(pid) });
         if (what === "shot" && action === "upload" && verb === "POST") return done(await studio.uploadClip(pid, sid, await rawBody(req)));
+        if (what === "motion" && verb === "DELETE") return done(studio.removeMotion(pid));
+        if (what === "motion" && verb === "POST") return done(await studio.uploadMotion(pid, await rawBody(req)));
         if (verb !== "POST") return done({ error: "Not found." }, 404);
         const b = await readBody(req, 100000);
         if (!what) return done(await studio.update(pid, b));

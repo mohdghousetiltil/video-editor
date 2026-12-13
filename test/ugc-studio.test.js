@@ -222,3 +222,73 @@ test("production, costs, assembly, QC, export, variation and recovery", { skip, 
     assert.equal(q.creator.state, "changed"); assert.equal(q.approvedNow, false);
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 });
+
+// ---------- Life: no product, places, formats, copying a movement ----------
+const life = require("../lib/ugc/life");
+
+test("life: formats and places are consistent, the writer never mentions a product, the plan has no product shots", () => {
+  assert.ok(Object.keys(life.FORMATS).length >= 6);
+  for (const [k, f] of Object.entries(life.FORMATS)) { assert.ok(director.DURATIONS[f.seconds], k + " length"); for (const pl of f.places) assert.ok(life.PLACES[pl], k + " place " + pl); }
+  const msg = life.writerMessages({ format: "gym", duration: "10-15", topic: "leg day", places: ["gym", "not-a-place"] }, {});
+  assert.match(msg[0].content, /NO product/); assert.match(msg[1].content, /locker_room|gym/); assert.doesNotMatch(msg[1].content, /not-a-place/);
+  const script = director.cleanScript({ title: "Leg day", lines: [{ role: "opening", place: "locker_room", text: "Okay, leg day." }, { role: "activity", place: "gym", text: "", visual: "does a seated leg extension" }, { role: "closing", place: "gym", text: "Done. See you next week." }] });
+  assert.equal(script.lines[1].role, "activity"); assert.equal(script.lines[1].place, "gym");
+  const plan = life.buildPlan({ script, brief: { format: "gym", duration: "10-15" }, model: MODEL.id });
+  assert.equal(plan.kind, "life"); assert.ok(plan.shots.every((s) => s.source === "video" && s.productRef === "none" && !s.insert));
+  assert.ok(!plan.shots.some((s) => s.type === "cta" || director.PRODUCT_ONLY.includes(s.type)));
+  assert.deepEqual(plan.shots.map((s) => s.type), ["talking_head", "activity", "talking_head"]);
+  assert.equal(plan.shots[1].speech, "none"); assert.equal(plan.shots[1].place, "gym"); assert.equal(plan.shots[0].transition, "cut"); assert.equal(plan.shots[1].transition, "dissolve");
+  assert.match(plan.shots[1].environment, /gym/i);
+  const prompt = life.shotPrompt(plan.shots[0], { lockText: "Keep the same face." });
+  assert.doesNotMatch(prompt, /product/i.source.length ? /rigid real object|product \(/i : /x/); assert.match(prompt, /says, in their own voice/);
+  assert.match(life.shotPrompt(plan.shots[1], { copyMotion: true }), /identity only/);
+});
+
+test("life: a project with no product runs from writer to approved plan to a clip, and copying a movement is gated", { skip, timeout: 240000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, calls, picture, clip } = studioIn(root);
+    deps.ask = async () => { calls.ask++; return { text: JSON.stringify({ concept: "Leg day", audience: "gym people", hooks: ["Leg day again."], scripts: [{ title: "Leg day", lines: [{ role: "opening", place: "locker_room", text: "Okay, leg day." }, { role: "activity", place: "gym", text: "Slow and controlled.", visual: "does a seated leg extension" }, { role: "closing", place: "gym", text: "Done. Next week, heavier." }] }] }), cost: 0, provider: "Google Gemini", model: "m" }; };
+    let p = await studio.create({ name: "Leg day", production: "life" });
+    assert.equal(p.production, "life"); assert.equal(p.brief.format, "hi_guys");
+    studio.saveCreator("inf1", { lock: "standard", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", brief: { format: "gym", duration: "10-15", places: ["locker_room", "gym"], topic: "leg day", model: MODEL.id } });
+    assert.deepEqual(p.brief.places, ["locker_room", "gym"]);
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);                    // no product needed
+    assert.equal(p.writing.scripts[0].claims.length, 0);
+    p = await studio.makePlan(p.id, { script: 0 });
+    assert.equal(p.plan.kind, "life"); assert.ok(p.shots.length >= 3); assert.equal(p.claims.length, 0);
+    p = await studio.approve(p.id);
+    assert.ok(p.approvedNow);
+    assert.equal(p.shots.find((s) => s.type === "talking_head").blockers.length, 0, "a talking shot needs nothing but the creator");
+    p = await studio.generate(p.id, p.shots[0].id, { cost: 99 });
+    const sent = calls.generate.at(-1);
+    assert.ok(sent.frame_image.startsWith("data:image/")); assert.ok(!sent.input_references); assert.match(sent.prompt, /locker room/i); assert.doesNotMatch(sent.prompt, /product \(/);
+
+    // copying a movement: clip first, then a model that takes it, then a public address
+    const act = p.shots.find((s) => s.type === "activity");
+    p = await studio.editShot(p.id, act.id, { copyMotion: true });
+    p = await studio.approve(p.id);
+    assert.match(p.shots.find((s) => s.id === act.id).blockers[0], /movement clip/);
+    p = await studio.uploadMotion(p.id, fs.readFileSync(clip));
+    assert.ok(p.motion && p.motion.seconds > 0);
+    assert.match(p.shots.find((s) => s.id === act.id).blockers[0], /can't copy the movement/);
+    const REF = { ...MODEL, tags: ["video-reference"] };
+    deps.models = async () => ({ [MODEL.id]: REF }); deps.cachedModels = () => ({ [MODEL.id]: REF });
+    p = await studio.view(p.id);
+    assert.match(p.shots.find((s) => s.id === act.id).blockers[0], /public address/);
+    deps.publicUrl = () => "https://vd0.example";
+    p = await studio.view(p.id);
+    assert.equal(p.shots.find((s) => s.id === act.id).blockers.length, 0);
+    await studio.generate(p.id, act.id, { cost: 99 });
+    const copy = calls.generate.at(-1);
+    assert.ok(!copy.frame_image, "no start frame goes with a movement clip");
+    assert.deepEqual(copy.input_references.map((r) => r.type), ["image_url", "video_url"]);
+    assert.equal(copy.input_references[1].video_url.url, `https://vd0.example/api/studio/file/motion/${p.id}.mp4`);
+    assert.match(copy.prompt, /identity only/);
+    p = await studio.removeMotion(p.id);
+    assert.equal(p.motion, null); assert.equal(p.shots.find((s) => s.id === act.id).copyMotion, false);
+    await assert.rejects(studio.uploadMotion((await studio.create({ name: "x", production: "campaign" })).id, Buffer.from("x")), /Only a Life/);
+  } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
+});

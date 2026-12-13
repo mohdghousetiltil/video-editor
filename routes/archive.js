@@ -33,10 +33,35 @@ module.exports = function archiveRoutes(ctx) {
   const drawFilm = ctx.drawFilm || draw;
   const dirOf = (id) => path.join(ROOT, id);
 
-    async function plan(b) {
+  const styleOf = (v) => (md.STYLES[v] ? v : "plates");
+  const PICTURE_CAP = 12, PICTURE_GUESS = 0.04; // a rough price per cut-out picture; the real cost is logged as each one is bought
+
+  // the cut-out pictures the plan wants: the main one of each scene first
+  function wantedPictures(filmPlan) {
+    if (filmPlan.style === "plates") return [];
+    const all = [];
+    filmPlan.beats.forEach((b, i) => b.cutouts.forEach((c, k) => { if (c.prompt) all.push({ i, k, prompt: c.prompt, kind: c.kind, rank: k }); }));
+    return all.sort((a, b2) => a.rank - b2.rank || a.i - b2.i).slice(0, PICTURE_CAP);
+  }
+
+  async function buyPicture(dir, w) {
+    const file = path.join(dir, `cut${w.i}_${w.k}.png`);
+    if (fs.existsSync(file)) return;
+    const model = settings.get().imageModel;
+    const prompt = w.kind === "person" ? `${w.prompt}. A vintage black and white archival photograph, head and shoulders, plain background, photographic grain, no text.` : `${w.prompt}. A realistic high quality image of one subject, seen from the side or above, centered, cut out on a plain pure white background, no shadow, no text, no border.`;
+    const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: "1:1" }) }, { safe: false });
+    const j = await r.json().catch(() => ({}));
+    const d = j.data?.[0];
+    if (!r.ok || !d?.b64_json) throw new Error(j.error?.message || `Image failed (${r.status})`);
+    spend.log("Archive documentary", j.usage?.cost, model);
+    fs.writeFileSync(file, Buffer.from(d.b64_json, "base64"));
+  }
+
+  async function plan(b) {
+    const style = styleOf(b.style);
     const lines = md.sentences(b.script), title = String(b.title || "").slice(0, 80);
     const st = settings.get(), model = st.orchestratorModel || st.textModel;
-    const asked = md.planPrompt({ title, lines });
+    const asked = md.planPrompt({ title, lines, style });
     const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(),
       body: JSON.stringify({ model, max_tokens: 12000, reasoning: { effort: "low" }, response_format: { type: "json_object" }, messages: [{ role: "system", content: asked.system }, { role: "user", content: asked.user }] }) });
     const j = await r.json().catch(() => ({}));
@@ -45,16 +70,23 @@ module.exports = function archiveRoutes(ctx) {
     const txt = j.choices?.[0]?.message?.content || "";
     let data;
     try { data = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { throw Object.assign(new Error(require("../lib/unreadable").unreadable(j, model, txt)), { status: 502 }); }
-    return md.cleanPlan(data, { title, lines });
+    return md.cleanPlan(data, { title, lines, style });
   }
 
-  async function make(id, filmPlan, voice) {
+  async function make(id, filmPlan, voice, pictures = false) {
     const job = jobs.get(id), dir = dirOf(id), who = job.who;
     const note = (more) => { try { history && space.run(who, () => history.put("archive-" + id, { kind: "story", url: `/api/archive/${id}/final.mp4`, thumb: `/api/archive/${id}/thumb.jpg`, title: filmPlan.title, ...more })); } catch (e) { console.error("mapdoc history:", e.message); } };
     try {
       note({ status: "pending" });
+      if (pictures) {
+        const want = wantedPictures(filmPlan);
+        for (const [n, w] of want.entries()) {
+          job.step = `Making picture ${n + 1} of ${want.length}`; job.progress = 0.15 * (n / want.length);
+          try { await buyPicture(dir, w); } catch (e) { console.error("archive picture:", e.message); job.note = "Some pictures could not be made and were drawn instead."; }
+        }
+      }
       for (const [i, beat] of filmPlan.beats.entries()) {
-        job.step = `Narrating line ${i + 1} of ${filmPlan.beats.length}`; job.progress = 0.3 * (i / filmPlan.beats.length);
+        job.step = `Narrating line ${i + 1} of ${filmPlan.beats.length}`; job.progress = 0.15 + 0.15 * (i / filmPlan.beats.length);
         fs.writeFileSync(path.join(dir, `${i}.mp3`), await tts({ model: md.MODEL, voice, text: beat.text }));
       }
       job.step = "Waiting for the renderer";
@@ -63,6 +95,7 @@ module.exports = function archiveRoutes(ctx) {
         await drawFilm(py(), dir, ctx.FFMPEG, (p) => (job.progress = 0.3 + 0.7 * p));
       });
       for (let i = 0; i < filmPlan.beats.length; i++) fs.rmSync(path.join(dir, `${i}.mp3`), { force: true });
+      for (const f of fs.readdirSync(dir)) if (/^cut\d+_\d+\.png$/.test(f)) fs.rmSync(path.join(dir, f), { force: true });
       fs.rmSync(path.join(dir, "mix.wav"), { force: true });
       Object.assign(job, { status: "done", progress: 1, step: "Ready" });
       note({ status: "completed", cost: md.voiceCost(filmPlan.beats.map((x) => x.text), TTS_PER_SEC[md.MODEL]) });
@@ -78,12 +111,12 @@ module.exports = function archiveRoutes(ctx) {
     const done = (code, body) => { send(res, code, body); return true; };
     try {
       let m;
-      if (req.method === "GET" && !p) return done(200, { available: !!py(), voices: md.VOICES, worlds: md.V.worlds, perSecond: TTS_PER_SEC[md.MODEL] });
+      if (req.method === "GET" && !p) return done(200, { available: !!py(), voices: md.VOICES, worlds: md.V.worlds, styles: md.STYLES, perSecond: TTS_PER_SEC[md.MODEL] });
       if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg|contact\.jpg))?$/))) {
         const [, id, file] = m, dir = dirOf(id), video = path.join(dir, "final.mp4");
         if (!file) {
           const job = jobs.get(id);
-          if (job) return done(200, { status: job.status, step: job.step, progress: job.progress, error: job.error });
+          if (job) return done(200, { status: job.status, step: job.step, progress: job.progress, error: job.error, note: job.note });
           return fs.existsSync(video) ? done(200, { status: "done", progress: 1 }) : done(404, { error: "That film is no longer being made. Press Make the film again." });
         }
         if (!fs.existsSync(video)) return done(404, { error: "No film." });
@@ -105,7 +138,8 @@ module.exports = function archiveRoutes(ctx) {
         if (lines.length < 3) return done(400, { error: "The script needs at least three sentences." });
         if (String(b.script).length > 3000) return done(400, { error: "The script is too long for an archive film. Keep it under 3000 characters." });
         const out = await plan(b);
-        return done(200, { plan: out, cost: md.voiceCost(lines, TTS_PER_SEC[md.MODEL]) });
+        const pictures = wantedPictures(out).length;
+        return done(200, { plan: out, cost: md.voiceCost(lines, TTS_PER_SEC[md.MODEL]), pictures, pictureEach: PICTURE_GUESS });
       }
       const raw = b.plan || {};
       const lines = (Array.isArray(raw.beats) ? raw.beats : []).slice(0, md.MAX_BEATS).map((x) => String(x?.text || "").slice(0, 600).trim()).filter(Boolean);
@@ -113,11 +147,11 @@ module.exports = function archiveRoutes(ctx) {
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "An archive film is already being made. Wait for it to finish." });
       const id = crypto.randomBytes(6).toString("hex");
       fs.mkdirSync(dirOf(id), { recursive: true });
-      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines });
+      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines, style: styleOf(raw.style) });
       const voice = md.VOICES.includes(b.voice) ? b.voice : md.VOICES[0];
       fs.writeFileSync(path.join(dirOf(id), "plan.json"), JSON.stringify(filmPlan));
       jobs.set(id, { status: "running", step: "Starting", progress: 0, who: space.current() });
-      make(id, filmPlan, voice);
+      make(id, filmPlan, voice, filmPlan.style !== "plates" && b.pictures !== false);
       return done(200, { id });
     } catch (e) {
       return done(e.status || 500, { error: e.message });

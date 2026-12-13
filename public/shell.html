@@ -53,14 +53,27 @@
   @keyframes sweep{from{transform:translateY(0)}to{transform:translateY(100vh)}}
   @keyframes introOut{0%{opacity:1;clip-path:inset(0 0 0 0)}60%{opacity:1;clip-path:inset(49.5% 0 49.5% 0);filter:brightness(2)}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
   @media (prefers-reduced-motion:reduce){#intro,#intro *,#intro::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+  /* Normal theme entry screen: a dusk murmuration of starlings that settles into VD0 (drawn on a canvas, see the script below the screen). Neon keeps the HUD screen above. */
+  #intro .nl,#intro canvas.bd{display:none}
+  html[data-ui-theme="normal"] #intro{background:#03050d;font-family:Jost,Inter,system-ui,sans-serif}
+  html[data-ui-theme="normal"] #intro::before,html[data-ui-theme="normal"] #intro::after,html[data-ui-theme="normal"] #intro .sweep,html[data-ui-theme="normal"] #intro .term{display:none}
+  html[data-ui-theme="normal"] #intro canvas.bd{display:block;position:absolute;inset:0;width:100%;height:100%}
+  html[data-ui-theme="normal"] #intro .nl{display:grid;justify-items:center;gap:12px;position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 6vh)}
+  html[data-ui-theme="normal"] #intro.out{animation:nlOut .5s cubic-bezier(.5,0,.2,1) forwards}
+  #intro .nl-bar{width:min(200px,50vw);height:2px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+  #intro .nl-bar b{display:block;height:100%;width:8%;border-radius:2px;background:#E8EEFF;transition:width .5s cubic-bezier(.3,.7,.2,1)}
+  #intro .nl-sub{font:500 11px/1 Jost,Inter,system-ui,sans-serif;letter-spacing:.28em;text-indent:.28em;text-transform:uppercase;color:#9fb0d8;min-height:11px}
+  @keyframes nlOut{0%{opacity:1}100%{opacity:0}}
 </style>
 <script>
   // published to the pages inside the frame (same origin): the safe-area numbers, and where they report their address
   window.__shell = { insets: { t: 0, r: 0, b: 0, l: 0 }, page: function () {} };
 </script>
+<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body data-shell>
-<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div></div>
+<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><canvas class="bd" aria-hidden="true"></canvas><div class="nl"><div class="nl-bar"><b id="nlBar"></b></div><div class="nl-sub" id="nlSub">Starting</div></div></div>
 <script>
   // The entry screen plays right after the password: the password screen (/login) sets a short-lived vd0_intro cookie on a
   // right password, and the entry screen plays once for it and clears it (not on reloads, new tabs or later visits). Tap to skip.
@@ -78,20 +91,23 @@
     var lines = ['VD0 APPLICATION', 'LINKING NEURAL RENDER CORE ......... OK', 'JACKING IN ' + crew + ' CREW .............. OK', 'CALIBRATING LOOKS ...................... OK', 'LOADING PAGES ......................... ...', ''];
     var term = document.getElementById('introTerm');
     term.innerHTML = lines.map(function (l, i) { return '<div style="--d:' + (i * 600) + 'ms">' + l + '</div>'; }).join('');
-    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : 3200, MAX = 15000;
+    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : (document.documentElement.dataset.uiTheme === 'normal' ? 4600 : 3200), MAX = 15000;
     fetch('/app.js').then(function (r) { return r.text(); }).then(function (t) { var m = /VERSION = '([^']+)'/.exec(t); if (m) rows[0].textContent = 'VD0 APPLICATION v' + m[1]; }).catch(function () {});
     function out() { if (done) return; done = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 600); }
     function check() {
       if (done || !pagesDone || !mainDone) return;
       var wait = Math.max(0, MIN - (Date.now() - started));
       setTimeout(function () {
+        var ns2 = document.getElementById('nlSub'); if (ns2) ns2.textContent = 'Welcome back';
         rows[5].textContent = 'WELCOME BACK, ' + crew; rows[5].style.animationDelay = '0s';
-        setTimeout(out, fast ? 200 : 700);
+        if (window.__introBirds) window.__introBirds.release();
+        setTimeout(out, fast ? 200 : (document.documentElement.dataset.uiTheme === 'normal' ? 1000 : 700));
       }, wait);
     }
     window.__intro = {
       step: function (fin, total) {
         var ok = fin >= total;
+        var nb = document.getElementById('nlBar'), ns = document.getElementById('nlSub'); if (nb) nb.style.width = (ok ? 100 : Math.max(8, Math.round(fin / total * 100))) + '%'; if (ns) ns.textContent = ok ? 'Ready' : 'Loading pages ' + fin + ' / ' + total;
         rows[4].innerHTML = 'LOADING PAGES ' + '.'.repeat(Math.max(3, 24 - String(fin + '/' + total).length)) + ' ' + (ok ? '<span class="ok">OK</span>' : fin + '/' + total);
         if (ok) { pagesDone = true; check(); }
       },
@@ -100,6 +116,96 @@
     setTimeout(function () { pagesDone = mainDone = true; check(); }, MAX); // never held longer than this, whatever a page does
     el.addEventListener('click', out);
   })();
+</script>
+<script>
+// Normal-theme entry screen: a dusk starling murmuration. Birds stream in, wheel as one mass, settle into the letters VD0,
+// hold while the pages load, then pour down into the reeds. Everything is drawn in code; the sky and reeds are painted once.
+(function () {
+  var el = document.getElementById('intro'), cv = el && el.querySelector('canvas.bd');
+  if (!el || !cv || document.documentElement.dataset.uiTheme !== 'normal') return;
+  var ctx = cv.getContext('2d'); if (!ctx) return;
+  var fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var W = innerWidth, H = innerHeight, D = Math.min(2, window.devicePixelRatio || 1), FORM = 1.25, releaseAt = -1, dead = false, last = 0, t0 = 0;
+  cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+  function rng(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function layer() { var c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; var g = c.getContext('2d'); g.scale(D, D); return [c, g]; }
+  var hz = H * 0.8, rb = H * 0.865, r = rng(11), x, i;
+  // sky, low hazy sun, tree line, marsh water
+  var L = layer(), bg = L[0], g = L[1], s = g.createLinearGradient(0, 0, 0, hz);
+  s.addColorStop(0, '#03050d'); s.addColorStop(0.4, '#0a1030'); s.addColorStop(0.75, '#18234d'); s.addColorStop(1, '#2e3b78');
+  g.fillStyle = s; g.fillRect(0, 0, W, hz + 1);
+    for (i = 0; i < 150; i++) { var stx = r() * W, sty = r() * hz * 0.8, sta = 0.2 + r() * 0.6; g.fillStyle = 'rgba(225,232,255,' + sta + ')'; g.fillRect(stx, sty, r() < 0.2 ? 1.6 : 1, r() < 0.2 ? 1.6 : 1); }
+
+  g.fillStyle = 'rgba(6,9,22,.75)'; g.beginPath(); g.moveTo(0, hz);
+  for (x = 0; x <= W + 6; x += 6) g.lineTo(x, hz - (H * 0.012 + (Math.sin(x * 0.021) + Math.sin(x * 0.057 + 2) * 0.6 + r() * 0.5) * H * 0.006));
+  g.lineTo(W + 6, hz); g.fill();
+  var m = g.createLinearGradient(0, hz, 0, rb); m.addColorStop(0, '#323f7c'); m.addColorStop(1, '#1b2550'); g.fillStyle = m; g.fillRect(0, hz, W, rb - hz + 2);
+  // reed bed (drawn over the birds, so the last ones vanish into it)
+  L = layer(); var fg = L[0]; g = L[1]; g.fillStyle = '#04060d'; g.strokeStyle = '#04060d'; g.fillRect(0, rb + H * 0.02, W, H);
+  for (i = 0; i < W / 3.2; i++) {
+    var rx = r() * W, edge = Math.pow(Math.abs(rx / W - 0.5) * 2, 2.2), top = rb + H * 0.012 - r() * H * 0.03 - edge * H * 0.06 * (0.5 + r()), lean = (r() - 0.5) * 7;
+    g.lineWidth = 1 + r() * 0.8; g.beginPath(); g.moveTo(rx, rb + H * 0.05); g.quadraticCurveTo(rx + lean * 0.4, (top + rb) / 2, rx + lean, top); g.stroke();
+    if (r() < 0.45) { g.beginPath(); g.ellipse(rx + lean, top - 3, 1.6, 5, lean * 0.03, 0, 6.3); g.fill(); }
+  }
+  // the letters: points sampled from bold text, one per bird
+  var phone = W < 600, wide = W > H, fs = Math.min(W * (phone ? 0.4 : W < 1100 ? 0.34 : 0.24), H * (wide ? 0.42 : 0.3), 460), tc = document.createElement('canvas'); tc.width = W; tc.height = H;
+  var tg = tc.getContext('2d'); tg.fillStyle = '#000'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.font = '800 ' + fs + 'px Jost, system-ui, sans-serif';
+  if ('letterSpacing' in tg) tg.letterSpacing = Math.round(fs * 0.04) + 'px';
+  tg.fillText('VD0', W / 2, H * (wide ? 0.45 : 0.42));
+  var px = tg.getImageData(0, 0, W, H).data, pts = [];
+  for (var yy = 0; yy < H; yy += 2) for (var xx = 0; xx < W; xx += 2) if (px[(yy * W + xx) * 4 + 3] > 128) pts.push(xx, yy);
+  var np = pts.length / 2, N = Math.max(300, Math.min(phone ? 1900 : W < 1100 ? 2600 : 3600, Math.round(np / 3.2)));
+  var tx = new Float32Array(N), ty = new Float32Array(N), P = new Float32Array(N * 4), ph = new Float32Array(N), dl = new Float32Array(N), ra = new Float32Array(N), an = new Float32Array(N), wv = new Float32Array(N), ha = new Float32Array(N);
+  for (i = 0; i < N; i++) {
+    var k = Math.floor(r() * np); tx[i] = pts[k * 2] + (r() - 0.5) * 1.6; ty[i] = pts[k * 2 + 1] + (r() - 0.5) * 1.6;
+    ph[i] = r(); dl[i] = r(); ra[i] = Math.sqrt(r()) * W * 0.16; an[i] = r() * 6.283; wv[i] = (0.5 + r()) * (r() < 0.5 ? -1 : 1); ha[i] = r() * 6.283;
+    P[i * 4] = W * (1.05 + r() * 0.35); P[i * 4 + 1] = H * (0.12 + r() * 0.35); P[i * 4 + 2] = -W * 0.4; P[i * 4 + 3] = 0;
+  }
+  var P0 = new Float32Array(P);
+  function sm(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
+  function step(t, dt) {
+    var u = Math.min(1, t / 1.6), e = 1 - Math.pow(1 - u, 3), ax = W * (1.25 - 0.75 * e) + Math.sin(t * 1.3) * W * 0.05, ay = H * (0.26 + 0.14 * e) + Math.sin(t * 1.7 + 1) * H * 0.04;
+    var rel = releaseAt >= 0 ? t - releaseAt : -1, maxV = W * (0.7 + 0.5 * (rel > 0 ? 1 : 0));
+    for (var i = 0; i < N; i++) {
+      var j = i * 4, X = P[j], Y = P[j + 1], ang = an[i] + t * wv[i], rr = ra[i] * (0.9 + 0.25 * Math.sin(t * 0.9 + ph[i] * 6));
+      var gx = ax + Math.cos(ang) * rr * 1.35 + rr * 0.25, gy = ay + Math.sin(ang) * rr * 0.62;
+      var dx = (gx - X) * 2.1 + Math.sin(Y * 0.012 + t * 1.8 + ph[i] * 6) * W * 0.07, dy = (gy - Y) * 2.1 + Math.cos(X * 0.011 + t * 1.5 + ph[i] * 6) * H * 0.05;
+      var f = sm((t - FORM - dl[i] * 0.95) / 0.9);
+      if (f > 0) {
+        var jx = Math.cos(t * 2.6 + ph[i] * 40) * 1.2, jy = Math.sin(t * 3.1 + ph[i] * 70) * 1.2;
+        dx += (((tx[i] + jx - X) * 3.4) - dx) * f; dy += (((ty[i] + jy - Y) * 3.4) - dy) * f;
+      }
+      if (rel >= 0) {
+        var q = sm((rel - dl[i] * 0.35) / 0.4);
+        if (q > 0) { dx += (((W * 0.5 + (ph[i] - 0.5) * W * 0.4) - X) * 1.7 - dx) * q; dy += (((H * 0.95) - Y) * 2.6 + H * 0.5 - dy) * q; }
+      }
+      var sp = Math.hypot(dx, dy); if (sp > maxV) { dx *= maxV / sp; dy *= maxV / sp; }
+      var tr = Math.min(1, dt * (3 + f * 5)); P[j + 2] += (dx - P[j + 2]) * tr; P[j + 3] += (dy - P[j + 3]) * tr; P[j] += P[j + 2] * dt; P[j + 1] += P[j + 3] * dt;
+    }
+  }
+  function draw(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); ctx.setTransform(D, 0, 0, D, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(226,234,255,.6)';
+    for (var c = 0; c < 4; c++) {
+      ctx.beginPath();
+      for (var i = c; i < N; i += 4) {
+        var j = i * 4, vx = P[j + 2], vy = P[j + 3], sp = Math.hypot(vx, vy), ux, uy;
+        if (sp > 28) { ux = vx / sp; uy = vy / sp; } else { ux = Math.cos(ha[i]); uy = Math.sin(ha[i]); }
+        var len = 1.6 + 1.5 * Math.abs(Math.sin(t * 9 + ph[i] * 40)), X = P[j], Y = P[j + 1];
+        ctx.moveTo(X - ux * len, Y - uy * len); ctx.lineTo(X + ux * len, Y + uy * len);
+      }
+      ctx.stroke();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fg, 0, 0);
+  }
+  function frame(now) {
+    if (dead) return; if (!document.body.contains(el)) { dead = true; return; }
+    if (!t0) { t0 = now; last = now; }
+    var t = (now - t0) / 1000, dt = Math.min(0.04, (now - last) / 1000 || 0.016); last = now; step(t, dt); draw(t); requestAnimationFrame(frame);
+  }
+  window.__introBirds = { show: function (T, R) { dead = true; P.set(P0); releaseAt = R == null ? -1 : R; for (var q = 0; q < T; q += 0.02) step(q, 0.02); draw(T); }, release: function () { if (releaseAt < 0 && !fast) releaseAt = t0 ? (performance.now() - t0) / 1000 : 0; } };
+  if (fast) { for (var tt = 0; tt < 5; tt += 0.03) step(tt, 0.03); draw(5); } else requestAnimationFrame(frame);
+})();
 </script>
 <div id="probe"></div>
 <div id="vp" aria-hidden="true"></div>
@@ -258,9 +364,14 @@
   }
   window.__shell.fit = fit; fit(); addEventListener('resize', fit); addEventListener('orientationchange', function () { setTimeout(fit, 300); });
   if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
+  // The home-screen app can report its height late (right after launch or coming back from the background) without any resize event,
+  // which left the tab bar short of the bottom edge. So the height is re-measured at those moments and a few times after the start.
+  ['pageshow', 'focus', 'visibilitychange', 'scroll'].forEach(function (ev) { addEventListener(ev, function () { setTimeout(fit, 60); }, { passive: true }); });
+  document.addEventListener('visibilitychange', function () { setTimeout(fit, 60); setTimeout(fit, 500); });
+  [150, 500, 1200, 2500, 5000].forEach(function (ms) { setTimeout(fit, ms); });
   // The screen numbers: a small readout that says which shell version this is and where the frame ends. Turn it on with
   // /shell?debug, or from Settings > "Show screen numbers" (inside the home-screen app there is no address bar).
-  var VERSION = 'shell 6', pre = null, timer = 0;
+  var VERSION = 'shell 7', pre = null, timer = 0;
   function readout() {
     var r = frame.getBoundingClientRect(), st = stage.getBoundingClientRect(), c = frame.contentWindow, doc = c && c.document, tb = doc && doc.querySelector('.tabbar');
     var tr = tb ? tb.getBoundingClientRect() : null;

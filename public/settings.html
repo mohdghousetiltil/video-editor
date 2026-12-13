@@ -51,12 +51,13 @@
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
+<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body data-title="Settings" data-sub="Models, spending cap and storage.">
 <div class="wrap">
   <div class="panel">
     <h2>Theme</h2>
-    <label>Look of the app<select id="uiTheme"><option value="neon">Neon</option><option value="normal">Normal</option></select></label>
+    <label>Look of the app<select id="uiTheme"><option value="neon">Neon</option><option value="normal">Normal</option></select></label>
   </div>
 
   <div class="panel">
@@ -64,11 +65,11 @@
     <div class="providers">
       <button class="prov" type="button" data-p="default">
         <span class="tag">Mix of the best value models</span>
-        <b>Default</b>
+        <b>Default</b>
       </button>
       <button class="prov" type="button" data-p="muse">
         <span class="tag">Meta Superintelligence Labs</span>
-        <b>Muse by Meta</b>
+        <b>Muse by Meta</b>
       </button>
     </div>
     <p class="meta" style="margin:12px 0 0">Uses your OpenRouter key, no extra account.</p>
@@ -226,7 +227,7 @@ $('eggs').addEventListener('change', () => {
   window.applyEggs?.();
   $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
 });
-try { $('uiTheme').value = localStorage.getItem('uiTheme') === 'normal' ? 'normal' : 'neon'; } catch {}
+try { $('uiTheme').value = localStorage.getItem('uiTheme') !== 'neon' ? 'normal' : 'neon'; } catch {}
 $('uiTheme').addEventListener('change', () => {
   const v = $('uiTheme').value;
   try { localStorage.setItem('uiTheme', v); } catch { return toast('This browser would not save the choice', 'err'); }

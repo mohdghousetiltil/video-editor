@@ -608,7 +608,7 @@ function watchClip(id, who, label) {
 }
 const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
-const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
+const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
 if (ROLE === "web") startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id));

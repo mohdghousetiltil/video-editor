@@ -48,3 +48,15 @@ test("archive documentary: the plan prompt lists only names the renderer knows",
   for (const n of [...ar.V.diagrams, ...ar.V.moves, ...ar.V.transitions]) assert.ok(p.system.includes(n), n);
   assert.match(p.user, /3\. c/);
 });
+
+test("archive documentary: Vox map style plans clean, keep maps, ask for pictures", () => {
+  const lines = ["One line here now.", "Two line here now.", "Three line here now."];
+  const p = ar.cleanPlan({ beats: [{ cutouts: [{ kind: "ship", prompt: "RMS Titanic, side view" }, { kind: "nope" }], map: { places: [{ name: "A", lon: 5, lat: 999 }, { name: "B" }] }, counter: { to: "12" }, circle: { word: "x" } }] }, { title: "T", lines, style: "vox" });
+  assert.strictEqual(p.style, "vox");
+  assert.strictEqual(p.beats.length, 3);
+  assert.deepStrictEqual(p.beats[0].map.places, [{ name: "A", lon: 5, lat: 80 }]);
+  assert.strictEqual(p.beats[0].counter.to, 12);
+  assert.ok(p.beats.every((b) => b.cutouts.length >= 1 && ar.V.kinds.includes(b.cutouts[0].kind)), "every scene has a main cutout");
+  assert.deepStrictEqual(ar.cleanPlan(p, { title: "T", lines, style: "vox" }), p);
+  assert.match(ar.planPrompt({ title: "T", lines, style: "vox" }).system, /map/);
+});

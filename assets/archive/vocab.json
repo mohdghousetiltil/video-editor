@@ -120,6 +120,18 @@
   "newsprint",
   "ledger"
  ],
+ "kinds": [
+  "ship",
+  "iceberg",
+  "moon",
+  "person",
+  "building",
+  "plane",
+  "tree",
+  "gear",
+  "tower",
+  "train"
+ ],
  "worldNotes": {
   "rail": "enamel, punched tickets, signal lamp",
   "botany": "tracing paper, leaf veins, graphite",

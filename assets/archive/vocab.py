@@ -14,6 +14,7 @@ v = {
     "moves": list(MOVES),
     "stamps": ["ring", "ring2", "rect", "rect2", "oval", "punch", "banner", "seal", "corner"],
     "papers": ["cream", "vellum", "manila", "parchment", "tracing", "linen", "newsprint", "ledger"],
+    "kinds": ["ship", "iceberg", "moon", "person", "building", "plane", "tree", "gear", "tower", "train"],
     "worldNotes": {k: REG["world"][k]["fn"]()["materials"] for k in REG["world"]},
 }
 Path(__file__).with_name("vocab.json").write_text(json.dumps(v, indent=1), encoding="utf-8")
