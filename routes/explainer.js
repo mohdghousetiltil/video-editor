@@ -146,7 +146,8 @@ module.exports = function explainerRoutes(ctx) {
         const a = await think(req, {
           system: arc ? archive.IDEAS : map ? mapdoc.IDEAS : book ? illus.IDEAS : "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.",
           user: `Subject areas to draw from this time: ${areas.join(", ")}.${avoid.length ? ` Do not repeat or closely resemble: ${avoid.join(" | ")}.` : ""}` }, "Explainer ideas", { temperature: 1, model: settings.get().textModel, max_tokens: 2500 }); // five short lines: the quick everyday model, not the slow planner (a slow answer made the gateway give up with a 502)
-        const ideas = [...new Set((Array.isArray(a.data.ideas) ? a.data.ideas : []).map((x) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))].slice(0, 5);
+        const raw = Array.isArray(a.data.ideas) ? a.data.ideas : Object.values(a.data || {}).find((v) => Array.isArray(v)) || (Array.isArray(a.data) ? a.data : []); // the model may name the list anything
+        const ideas = [...new Set(raw.map((x) => String(typeof x === "string" ? x : x && (x.idea || x.title || x.text || x.question) || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))].slice(0, 5);
         if (!ideas.length) return done(502, { error: "No ideas came back. Tap the dice again." });
         return done(200, { ideas, cost: a.cost, model: a.model });
       }
