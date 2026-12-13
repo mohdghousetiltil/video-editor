@@ -1,0 +1,8 @@
+{"title":"Test","mood":"mystery","beats":[
+{"text":"a","title":"Gulf of Guinea","kind":"card","card":{"type":"map","place":"Gulf of Guinea","caption":"Jascon 4","tag":"Nigeria"}},
+{"text":"b","title":"Dark water","kind":"footage"},
+{"text":"c","title":"Harrison Okene","kind":"card","card":{"type":"badge","name":"Harrison Okene","role":"Professional diver"}},
+{"text":"d","title":"Torch","kind":"footage"},
+{"text":"e","title":"67 hours","kind":"card","card":{"type":"clock","number":"67","unit":"hours earlier"}},
+{"text":"f","title":"Air pocket","kind":"card","card":{"type":"callout","tag":"Air pocket"}},
+{"text":"g","title":"The storm came first","kind":"footage"}]}

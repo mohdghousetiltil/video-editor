@@ -8,6 +8,20 @@
         "server.js"
       ],
       "port": 3100
+    },
+    {
+      "name": "dashboard-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3199,
+      "env": {
+        "PORT": "3199",
+        "SHARE_PORT": "3198",
+        "APP_PASSWORD": "",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/211294985714/scratchpad/preview-data"
+      }
     }
   ]
 }

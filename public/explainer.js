@@ -18,9 +18,17 @@
   let ideas = [], shown = [], qLabel = null, planOpen = false, gfxOpen = false, planSeen = false;
 
   const api = async (path, body, method = 'POST') => {
-    const r = await fetch('/api/explainer' + path, body === undefined && method === 'POST' ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
+    // The server restarts for about a minute after each update, and the gateway answers 502 meanwhile. The dice is a cheap, safe request,
+    // so it waits and tries again by itself instead of showing the gateway's page.
+    const down = (r, j) => !r.ok && (r.status === 503 || r.status === 504 || /not responding|reach the backend/i.test(j.error || ''));
+    let r, j;
+    for (let n = 0; ; n++) {
+      try { r = await fetch('/api/explainer' + path, body === undefined && method === 'POST' ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); j = await r.json().catch(() => ({})); }
+      catch (e) { if (path === '/idea' && n < 4) { await new Promise((ok) => setTimeout(ok, 2500)); continue; } throw new Error('No connection. Check your internet and try again.'); }
+      if (path === '/idea' && down(r, j) && n < 4) { note('The server is restarting, trying again…'); await new Promise((ok) => setTimeout(ok, 2500)); continue; }
+      break;
+    }
+    if (!r.ok) throw new Error(down(r, j) ? 'The server is restarting after an update. Tap the dice again in a few seconds.' : (j.error || 'Request failed (' + r.status + ')'));
     if (method === 'POST') window.dispatchEvent(new Event('spend-changed'));
     return j;
   };
