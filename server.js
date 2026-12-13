@@ -546,6 +546,7 @@ const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
 const archiveRoutes = require("./routes/archive")(ctx); // its Archive documentary look
+const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
@@ -726,6 +727,7 @@ async function handleRequest(req, res) {
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
     if (await archiveRoutes(req, res, url)) return;
+    if (await documentaryRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;
     if (await inkRoutes(req, res, url)) return;
     if (await estudioRoutes(req, res, url)) return;
