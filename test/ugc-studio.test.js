@@ -240,7 +240,7 @@ test("life: formats and places are consistent, the writer never mentions a produ
   assert.equal(plan.shots[1].speech, "none"); assert.equal(plan.shots[1].place, "gym"); assert.equal(plan.shots[0].transition, "cut"); assert.equal(plan.shots[1].transition, "dissolve");
   assert.match(plan.shots[1].environment, /gym/i);
   const prompt = life.shotPrompt(plan.shots[0], { lockText: "Keep the same face." });
-  assert.doesNotMatch(prompt, /product/i.source.length ? /rigid real object|product \(/i : /x/); assert.match(prompt, /says, in their own voice/);
+  assert.doesNotMatch(prompt, /rigid real object|product \(/i); assert.match(prompt, /says, in their own voice/);
   assert.match(life.shotPrompt(plan.shots[1], { copyMotion: true }), /identity only/);
 });
 
@@ -290,5 +290,21 @@ test("life: a project with no product runs from writer to approved plan to a cli
     p = await studio.removeMotion(p.id);
     assert.equal(p.motion, null); assert.equal(p.shots.find((s) => s.id === act.id).copyMotion, false);
     await assert.rejects(studio.uploadMotion((await studio.create({ name: "x", production: "campaign" })).id, Buffer.from("x")), /Only a Life/);
+  } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
+});
+
+test("life: changing a shot's place brings its scene and light along", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, calls } = studioIn(root);
+    deps.ask = async () => { calls.ask++; return { text: JSON.stringify({ concept: "c", hooks: ["h"], scripts: [{ title: "Hi", lines: [{ role: "opening", place: "bedroom", text: "Hi guys, quick hello." }, { role: "closing", place: "bedroom", text: "Talk soon." }] }] }), cost: 0, provider: "x", model: "m" }; };
+    let p = await studio.create({ name: "Hi", production: "life" });
+    p = await studio.update(p.id, { brief: { format: "hi_guys", duration: "10-15", model: MODEL.id } });
+    p = await studio.writeScripts(p.id); p = await studio.makePlan(p.id, { script: 0 });
+    assert.match(p.shots[0].environment, /bedroom/i);
+    p = await studio.editShot(p.id, p.shots[0].id, { place: "cafe" });
+    assert.equal(p.shots[0].place, "cafe"); assert.match(p.shots[0].environment, /cafe/i); assert.match(p.shots[0].lighting, /cafe/i);
+    p = await studio.editShot(p.id, p.shots[0].id, { place: "park", environment: "my own garden" });
+    assert.equal(p.shots[0].environment, "my own garden");
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
 });

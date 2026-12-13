@@ -6,8 +6,10 @@
   const STAGES = [['creator', 'Creator'], ['product', 'Product'], ['director', 'Creative Director'], ['production', 'Production'], ['post', 'Post-production'], ['review', 'Review and export']];
   // Quick Create has its own short list of stages: the creator and product stages are the same ones the campaign uses
   const QUICK_STAGES = [['creator', 'Creator'], ['product', 'Product'], ['quick', 'Create the clip'], ['post', 'Post-production (optional)'], ['review', 'Review and export']];
+  const LIFE_STAGES = [['creator', 'Creator'], ['director', 'Story'], ['production', 'Production'], ['post', 'Post-production'], ['review', 'Review and export']];
+  const NEWP = { quick: { name: 'Quick clip', production: 'quick' }, campaign: { name: 'New campaign', production: 'campaign' }, life: { name: 'Life video', production: 'life' } };
   const SHORT = { creator: 'Creator', product: 'Product', director: 'Director', production: 'Produce', post: 'Edit', review: 'Export', quick: 'Clip' };
-  const stagesOf = () => (p && p.production === 'quick' ? QUICK_STAGES : STAGES);
+  const stagesOf = () => (p && p.production === 'quick' ? QUICK_STAGES : p && p.production === 'life' ? LIFE_STAGES : STAGES);
   let QC = { concepts: [], plan: '' };
   let meta, creators = [], products = [], list = [], p = null, stage = 'creator', busy = 0, timer = null, editingProduct = false;
 
@@ -21,9 +23,9 @@
   const PIC_PRICE = 0.05, ANGLE_KINDS = ['angle', 'packaging', 'detail'], MAX_PICS = 10; // what the product pictures cost each (the server checks the same numbers)
   const missingAngles = (imgs) => ANGLE_KINDS.filter((k) => !imgs.some((i) => i.kind === k)).slice(0, Math.max(0, MAX_PICS - imgs.length));
   // the "let the AI do it" panel (a new product) and the "more pictures" buttons (a saved one)
-  const aiDesignPanel = () => `<div class="panel ai-panel"><h2>Or let the AI design one</h2><p class="meta">Say what you want in a few words, or leave it blank. The AI invents the product, writes its name and description and makes the picture. About ${money(PIC_PRICE)}.</p>
+  const aiDesignPanel = () => `<details class="panel ai-panel"><summary><h2>Or let the AI design one</h2></summary><p class="meta">Say what you want in a few words, or leave it blank. The AI invents the product, writes its name and description and makes the picture. About ${money(PIC_PRICE)}.</p>
     <div data-form="design"><label>Idea (optional)<input type="text" name="idea" maxlength="200" placeholder="e.g. a matte black insulated water bottle"></label></div>
-    <div class="row"><button class="btn primary" type="button" data-act="designProduct" data-busy="Designing">Design it for me</button></div></div>`;
+    <div class="row"><button class="btn primary" type="button" data-act="designProduct" data-busy="Designing">Design it for me</button></div></details>`;
   const aiPicturesRow = (pr, canHold) => { const miss = missingAngles(pr.images || []), big = ['table', 'floor', 'vehicle'].includes(pr.place); // a big product is stood beside the creator, a small one is held
     const mk = (a, busy, label, tip, extra = '') => `<button type="button" class="mk" data-act="${a}" data-busy="${busy}" title="${tip}" ${extra}>+ ${label}</button>`;
     return `<div class="miss"><b>Make with AI</b>${miss.length ? mk('productAngles', 'Making pictures', `${miss.length} more angle${miss.length > 1 ? 's' : ''}`, 'Side, back and close-up, made from your own photo') : ''}${canHold ? mk('holding', 'Making the picture', p.holding ? 'Make creator picture again' : big ? 'Show the creator with it' : 'Show the creator holding it', p.creatorId ? 'One picture of your creator and the product' : 'Choose a creator first', p.creatorId ? '' : 'disabled') : ''}</div>${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"><span>${big ? 'Creator with it' : 'Creator holding it'}</span></div></div>` : ''}`; };
@@ -50,7 +52,7 @@
   async function loadList() {
     list = (await api('projects')).projects;
     const mode = p?.production || 'quick';
-    $('modeseg').innerHTML = [['quick', 'Quick clip'], ['campaign', 'Full campaign']].map(([k, name]) => `<button type="button" role="tab" class="${k === mode ? 'on' : ''}" aria-selected="${k === mode}" data-act="setMode" data-mode="${k}"><b>${name}</b></button>`).join('');
+    $('modeseg').innerHTML = [['quick', 'Quick clip'], ['campaign', 'Full campaign'], ['life', 'Life']].map(([k, name]) => `<button type="button" role="tab" class="${k === mode ? 'on' : ''}" aria-selected="${k === mode}" data-act="setMode" data-mode="${k}"><b>${name}</b></button>`).join('');
     // a project with progress that is not the one open is offered at the bottom of the screen
     const resume = list.find((x) => !x.empty && x.production === mode && x.id !== p?.id);
     const bar = $('resume');
@@ -72,9 +74,9 @@
     [meta, creators, products] = await Promise.all([api('meta'), api('creators').then((x) => x.creators), api('products').then((x) => x.products)]);
     await loadList();
     let id; try { id = localStorage.getItem('ugcStudio'); } catch {}
-    let mode = 'quick'; try { mode = localStorage.getItem('ugcMode') === 'campaign' ? 'campaign' : 'quick'; } catch {}
+    let mode = 'quick'; try { const m = localStorage.getItem('ugcMode'); mode = ['campaign', 'life'].includes(m) ? m : 'quick'; } catch {}
     id = list.find((x) => x.production === mode && x.empty)?.id; // the page starts on a blank project; earlier work is offered as Continue
-    if (!id) { p = await api('projects', mode === 'quick' ? { name: 'Quick clip', production: 'quick' } : { name: 'New campaign', production: 'campaign' }); id = p.id; }
+    if (!id) { p = await api('projects', NEWP[mode]); id = p.id; }
     const inf = new URLSearchParams(location.search).get('inf');
     if (inf && creators.some((x) => x.id === inf)) { const v = await api('projects', { name: 'Quick clip', production: 'quick', creatorId: inf }); await loadList(); id = v.id; history.replaceState(null, '', location.pathname); }
     await open(id);
@@ -91,7 +93,7 @@
   const adv = () => p.mode === 'advanced';
   const claimFlags = (claims) => claims.filter((c) => c.severity !== 'info').map((c) => `<div class="flag ${c.severity === 'fail' ? 'fail' : ''}">“${esc(c.sentence)}” — ${esc(c.why)}</div>`).join('');
   const modelMap = () => Object.fromEntries(meta.models.map((m) => [m.id, `${m.name} (${m.route})${m.startPicture ? '' : ' · no start picture'}${m.speaks ? '' : ' · silent'}`]));
-  const next = (to, label) => (p.production === 'quick' && ['director', 'production'].includes(to) ? next('quick', 'Next: create the clip') : nextRaw(to, label));
+  const next = (to, label) => (p.production === 'quick' && ['director', 'production'].includes(to) ? next('quick', 'Next: create the clip') : p.production === 'life' && to === 'product' ? nextRaw('director', 'Next: story') : nextRaw(to, label));
   const nextRaw = (to, label) => {
     const order = stagesOf().map((x) => x[0]), at = order.indexOf(stage), back = at > 0 ? order[at - 1] : null;
     if (!/^Next/.test(label)) return `<div class="stagenav"><button class="btn primary go" type="button" data-act="goto" data-to="${to}">${label}</button></div>`;
@@ -162,6 +164,7 @@
 
   // ---------- stage 3: director ----------
   function directorStage() {
+    if (p.production === 'life') return lifeStage();
     const b = p.brief, w = p.writing;
     let h = `<div class="panel"><h2>Brief</h2><div data-form="brief"><div class="grid">${pick('Format', 'format', meta.formats, b.format)}${pick('Visual look', 'look', meta.looks, b.look)}
       ${pick('Length', 'duration', Object.fromEntries(meta.durations.map((d) => [d, d + ' s'])), b.duration)}
@@ -173,6 +176,13 @@
       ${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}`;
     h += `</div></div>${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
       <div class="row"><button class="btn primary" type="button" data-act="write" data-busy="Writing">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
+    h += scriptBlocks(w);
+    if (p.plan) h += planView();
+    return h;
+  }
+  // the writer's hooks and scripts, and the box for your own text (shared by product videos and Life)
+  function scriptBlocks(w) {
+    let h = '';
     if (w) {
       h += `<div class="panel"><h2>Concept</h2><p>${esc(w.concept)}</p><p class="meta">${esc(w.audience)}</p>
         <h3>Opening hook (editable)</h3><label>Pick one<select id="hookPick" data-change="hookPick"><option value="">The script's own opening</option>${w.hooks.map((x) => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></label>
@@ -181,14 +191,39 @@
     }
     h += `<div class="panel"><details${w || p.plan ? '' : ' open'}><summary>Write or edit the script yourself</summary><label>One line per shot<textarea id="ownScript" style="min-height:130px">${esc(p.script?.lines.map((l) => l.text).join('\n') || '')}</textarea></label>
       <div class="row"><button class="btn" type="button" data-act="ownPlan">Plan from this text</button></div></details></div>`;
+    return h;
+  }
+  // ---------- Life: no product; what kind of video, where, and a topic ----------
+  function lifeStage() {
+    const b = p.brief, w = p.writing, F = meta.life.formats, f = F[b.format] || F.hi_guys;
+    const chosen = b.places && b.places.length ? b.places : f.places;
+    let h = `<div class="panel"><h2>What kind of video?</h2><p class="meta">No product needed. The creator talks to the audience or shows a part of their life.</p>
+      <div class="pgrid">${Object.entries(F).map(([k, v]) => `<button type="button" class="pcard${k === b.format ? ' on' : ''}" data-act="lifeFormat" data-f="${k}" aria-pressed="${k === b.format}"><span class="k">about ${esc(v.seconds)} s</span><b>${esc(v.label)}</b><small>${esc(v.blurb)}</small></button>`).join('')}</div></div>
+      <div class="panel"><h2>Where?</h2><p class="meta">${b.places && b.places.length ? 'Your places. Tap to add or remove one.' : 'Suggested for this kind of video. Tap to choose your own.'}</p>
+      <div class="plc">${Object.entries(meta.life.places).map(([k, name]) => `<button type="button" class="btn small${chosen.includes(k) ? ' primary' : ''}" data-act="lifePlace" data-k="${k}" aria-pressed="${chosen.includes(k)}">${esc(name)}</button>`).join('')}</div>
+      <div data-form="brief"><div class="grid">${field('Topic or idea (optional)', 'topic', b.topic, 'maxlength="400" placeholder="e.g. leg day, my Sunday reset"')}
+        ${pick('Length', 'duration', Object.fromEntries(meta.durations.map((d) => [d, d + ' s'])), b.duration)}${pick('Visual look', 'look', meta.looks, b.look)}
+        ${adv() ? `<label>Speaking rate, words a second<input type="number" name="wps" min="1.5" max="3.5" step="0.1" value="${b.wps}"></label>${field('Language', 'language', b.language)}
+        ${pick('Video model', 'model', { '': 'App default', ...modelMap() }, b.model)}${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}` : ''}</div></div>
+      ${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
+      <div class="row"><button class="btn primary" type="button" data-act="write" data-busy="Writing">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
+    h += scriptBlocks(w);
     if (p.plan) h += planView();
     return h;
+  }
+  // the clip whose movement a shot can copy (Life only)
+  function motionPanel() {
+    const m = p.motion, wanted = p.shots.filter((s) => s.copyMotion).length;
+    return `<div class="panel"><h2>Movement clip (optional)</h2><p class="meta">Upload a clip of someone doing the movement, such as a leg extension at the gym. Shots with "Copy the movement" on take the movement, timing and camera from it and keep your creator's face, hair and clothes. Use your own or licensed footage. Only models that take a video reference can do this.</p>
+      ${m ? `<video class="out" src="${m.url}" controls playsinline style="max-width:240px"></video><p class="meta">${m.seconds} s · ${wanted} shot${wanted === 1 ? '' : 's'} copy${wanted === 1 ? 's' : ''} it</p><div class="row"><button class="btn small danger" type="button" data-act="removeMotion">Remove the clip</button></div>` : '<label>Choose a clip (up to 30 s)<input type="file" accept="video/*" data-change="uploadMotion"></label>'}
+      ${p.publicUrl ? '' : '<div class="flag">This server has no public address (PUBLIC_URL), so copying a movement is switched off here. It works on the live server.</div>'}
+      ${wanted && !m ? '<div class="flag">A shot is set to copy a movement but there is no clip yet.</div>' : ''}</div>`;
   }
   function planView() {
     const pl = p.plan;
     return `<div class="panel"><h2>Shot plan</h2>
-      <p><b>${esc(pl.concept || pl.title)}</b></p><p class="meta">Hook: ${esc(pl.hook)} · CTA: ${esc(pl.cta || 'none set')} · Music: ${esc(pl.music)} · about ${pl.totalSeconds} s · to generate ≈ ${money(p.costs.toGo)}</p>
-      <p class="meta">Product: ${esc(pl.productRequirements.join('; '))}</p>
+      <p><b>${esc(pl.concept || pl.title)}</b></p><p class="meta">Hook: ${esc(pl.hook)}${p.production === 'life' ? '' : ` · CTA: ${esc(pl.cta || 'none set')}`} · Music: ${esc(pl.music)} · about ${pl.totalSeconds} s · to generate ≈ ${money(p.costs.toGo)}</p>
+      ${p.production === 'life' ? '' : `<p class="meta">Product: ${esc(pl.productRequirements.join('; '))}</p>`}
       ${pl.warnings.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}${claimFlags(p.claims)}
       ${adv() ? `<div class="grid">${pick('Model for every shot', 'allModel', { '': 'Choose…', ...modelMap() }, '', 'data-change="allModel"')}</div>` : ''}
       ${p.shots.map((s, i) => shotEditor(s, i)).join('')}
@@ -199,7 +234,7 @@
     const speech = { native: 'Person speaks (the model’s voice)', voiceover: 'Voiceover (your chosen voice)', none: 'No speech' };
     return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b><span class="meta">${s.duration} s · ${s.source === 'video' ? '≈ ' + money(s.price) : 'free'}</span></header>
       <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}
-      <details><summary>Edit shot</summary><div data-form="shot"><div class="grid">${pick('Type', 'type', meta.shotTypes, s.type)}${pick('Made from', 'source', { video: 'Generated video', photo: 'Real product photo (free)', upload: 'Your own clip' }, s.source)}
+      <details><summary>Edit shot</summary><div data-form="shot"><div class="grid">${pick('Type', 'type', meta.shotTypes, s.type)}${pick('Made from', 'source', p.production === 'life' ? { video: 'Generated video', upload: 'Your own clip' } : { video: 'Generated video', photo: 'Real product photo (free)', upload: 'Your own clip' }, s.source)}${p.production === 'life' ? pick('Place', 'place', meta.life.places, s.place || '') + tick('Copy the movement from my clip (Production)', 'copyMotion', s.copyMotion) : ''}
       ${pick('Speech', 'speech', speech, s.speech)}<label>Seconds<input type="number" name="duration" min="1" max="${s.maxSeconds || 30}" value="${Math.min(s.duration, s.maxSeconds || 30)}"></label>
       ${area('Dialogue (said on screen)', 'dialogue', s.dialogue)}${area('Narration (voiceover). [pause 0.5s] adds a pause', 'narration', s.narration)}
       ${field('What happens', 'movement', s.movement)}
@@ -219,7 +254,8 @@
   function productionStage() {
     if (!p.plan) return `<div class="panel meta">Make and approve a plan first.</div>${next('director', 'Go to Creative Director')}`;
     let h = p.approvedNow ? '' : `<div class="flag">The plan is not approved (or changed since). Approve it before generating.</div>${next('director', 'Review the plan')}`;
-    const needsHolding = p.shots.some((s) => s.source === 'video' && ['medium', 'holding'].includes(s.framing));
+    const needsHolding = p.production !== 'life' && p.shots.some((s) => s.source === 'video' && ['medium', 'holding'].includes(s.framing));
+    if (p.production === 'life') h += motionPanel();
     if (needsHolding) h += `<div class="panel"><h2>Creator with your product</h2><p class="meta">One picture of the creator holding or standing with the real product. Talking and demonstration shots start from it. Check the label and size before using it.</p>
       ${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"></div></div>` : ''}
       <div class="row"><button class="btn" type="button" data-act="holding">${p.holding ? 'Make it again' : 'Make the picture'} · ≈ ${money(p.holdingEstimate)}</button></div></div>`;
@@ -387,6 +423,14 @@
 
   const ACTIONS = {
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+    newLife: async () => { const v = await api('projects', NEWP.life); await loadList(); stage = 'creator'; await open(v.id); },
+    lifeFormat: async (el) => { const f = meta.life.formats[el.dataset.f]; if (!f) return; await api('projects/' + p.id, { brief: { format: el.dataset.f, duration: f.seconds, places: [] } }); set(await api('projects/' + p.id)); },
+    lifePlace: async (el) => {
+      const cur = p.brief.places && p.brief.places.length ? p.brief.places : (meta.life.formats[p.brief.format] || {}).places || [], k = el.dataset.k;
+      const nextPlaces = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k].slice(-6);
+      await api('projects/' + p.id, { brief: { places: nextPlaces } }); set(await api('projects/' + p.id));
+    },
+    removeMotion: async () => { await api(`projects/${p.id}/motion`, null, 'DELETE'); set(await api('projects/' + p.id)); },
     new: async () => { const v = await api('projects', { name: 'New campaign', production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
     designProduct: async () => {
       const idea = ($('main').querySelector('[data-form="design"] [name=idea]') || {}).value || '';
@@ -414,7 +458,7 @@
       const mode = el.dataset.mode; if (p && p.production === mode) return;
       const have = list.find((x) => x.production === mode && x.empty);
       if (have) { stage = mode === 'quick' ? 'quick' : 'creator'; await open(have.id); }
-      else await ACTIONS[mode === 'quick' ? 'newQuick' : 'new']();
+      else await ACTIONS[mode === 'quick' ? 'newQuick' : mode === 'life' ? 'newLife' : 'new']();
       try { localStorage.setItem('ugcMode', mode); } catch {}
       await loadList();
     },
@@ -591,6 +635,7 @@
     hookPick: async (el) => { $('hookText').value = el.value; },
     perform: async (el) => { if (el.value) await post('shot/' + shotId(el), { perform: el.value }); },
     allModel: async (el) => { if (el.value) await post('all', { model: el.value }); },
+    uploadMotion: async (el) => { await api(`projects/${p.id}/motion`, el.files[0]); set(await api('projects/' + p.id)); },
     uploadClip: async (el) => { await api(`projects/${p.id}/shot/${shotId(el)}/upload`, el.files[0]); set(await api('projects/' + p.id)); },
   };
 
