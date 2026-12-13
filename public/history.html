@@ -18,7 +18,8 @@
   label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}
   select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px;font:inherit;width:100%}
   .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:12px}
-  @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}}
+  .filters label{min-width:0}.filters input,.filters select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.filters input[type=date]{-webkit-appearance:none;appearance:none;min-height:44px;font-size:13px;letter-spacing:0;padding-left:10px;padding-right:6px}.filters input[type=date]::-webkit-calendar-picker-indicator{margin:0 0 0 2px;padding:0;width:14px}
+  @media(max-width:900px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters label:first-child{grid-column:1/-1}}
   .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
   .btn:hover{border-color:var(--acc)}
   .btn.danger:hover{border-color:var(--err);color:var(--err)}
@@ -45,10 +46,11 @@
   .row .ti button:hover{color:var(--acc);text-decoration:underline}
   .row .ti button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   .det{width:min(560px,94vw);max-height:90dvh;overflow:auto}
-  .det .dth{position:relative;background:#000;display:grid;place-items:center}
-  .det .dth img{display:block;max-width:100%;max-height:60dvh;object-fit:contain}
-  .det .sd-head h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
-  .det .da{margin-bottom:8px}
+  .det .dth{position:relative;background:#05070d;display:grid;place-items:center;border-radius:16px;overflow:hidden;isolation:isolate;margin-top:4px}
+  .det .dth::before{content:'';position:absolute;inset:-30px;background:var(--bg) center/cover;filter:blur(26px) brightness(.5) saturate(1.2);z-index:-1}
+  .det .dth img{display:block;max-width:100%;max-height:52dvh;object-fit:contain;filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
+  .det .sd-head{align-items:flex-start;gap:12px}.det .sd-head h2{font-size:17px;line-height:1.35;text-transform:none;letter-spacing:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+  .det .da{margin:12px 0 4px}.det .da .btn{flex:1 1 0;min-height:46px;justify-content:center}.det .da .btn.primary{flex:2 1 0}
   .det .sc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
   .det .sc figure{margin:0;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
   .det .sc .th{position:relative;aspect-ratio:3/4;background:#000 center/contain no-repeat}
@@ -61,8 +63,14 @@
   #findBtn svg{margin-left:auto;transform:rotate(90deg);transition:transform .2s}
   #findBtn[aria-expanded="false"] svg{transform:rotate(0)}
   #find.shut{padding-bottom:8px}#find.shut h2{margin-bottom:0}#find.shut .filters{display:none}
-  .det dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:12px 0;font-size:14px}
-  .det dt{color:var(--mute)}.det dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+  .det .chipsrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+  .det .dchip{display:inline-flex;flex-direction:column;gap:1px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:14px;font-weight:700;color:var(--text);min-width:64px}
+  .det .dchip small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--mute)}
+  .det .dchip.ok{border-color:rgba(79,209,197,.5);color:#6fe3d6;background:rgba(79,209,197,.08)}.det .dchip.bad{border-color:rgba(255,77,109,.5);color:#ff7a93;background:rgba(255,77,109,.08)}
+  .det dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 14px;margin:10px 0;font-size:14px}
+  .det dt,.det dd{padding:9px 0;border-top:1px solid var(--line)}.det dl>:nth-child(-n+2){border-top:0}
+  .det dt{color:var(--mute);font-size:12px;letter-spacing:.04em;padding-top:11px}.det dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.45}
+  .det dd.mono{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--mute)}
   .det .da{display:flex;gap:8px;flex-wrap:wrap}
   @media(min-width:701px){.row .th{aspect-ratio:auto;height:240px;background-size:contain}}
   @media(max-width:700px){.rows{gap:8px}.row{padding:6px;gap:6px}.row .th{aspect-ratio:3/4}.row .ti{font-size:13px}.row .mt{font-size:11px;line-height:1.35}
@@ -158,9 +166,11 @@ function details(x){
       ['Length',x.duration?x.duration+' s':m.length?m.length+' s':''],['Resolution',x.res],['Cost',x.cost!=null?S.money(x.cost,3):''],
       ['Made',new Date(x.t).toLocaleString([],{dateStyle:'full',timeStyle:'short'})],['ID',x.id],['Prompt',body.prompt],['Hook',m.hook],['Description',m.description],
       ['Hashtags',(m.hashtags||[]).map(h=>'#'+h).join(' ')],['Voiceover',(m.voiceover||[]).join('\n')],['Thumbnail text',m.thumbnailText],['Warning',m.warning],['Error',x.error]];
-    $('detBody').innerHTML=(done&&x.thumb?`<div class="dth"><img src="${S.esc(x.thumb)}" alt="Thumbnail">${x.url?`<button class="playc" type="button" data-play="${S.esc(x.url)}" aria-label="Play"><svg class=ic aria-hidden=true><use href=#i-play></use></svg></button>`:''}</div>`:'')+
-      `<dl>${rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${S.esc(String(r[1]))}</dd>`).join('')}</dl>`+
-      (done&&x.url?`<div class="da"><a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg> Video</a>${x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Thumbnail</a>`:''}</div>`:'');
+    const chipKeys=['Status','Kind','Length','Resolution','Cost'], chips=rows.filter(r=>r[1]&&chipKeys.includes(r[0])), rest=rows.filter(r=>r[1]&&!chipKeys.includes(r[0]));
+    const acts=done&&x.url?`<div class="da"><a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg> Download video</a>${x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Thumbnail</a>`:''}</div>`:'';
+    $('detBody').innerHTML=(done&&x.thumb?`<div class="dth" style="--bg:url('${S.esc(x.thumb)}')"><img src="${S.esc(x.thumb)}" alt="Thumbnail">${x.url?`<button class="playc" type="button" data-play="${S.esc(x.url)}" aria-label="Play"><svg class=ic aria-hidden=true><use href=#i-play></use></svg></button>`:''}</div>`:'')+
+      acts+`<div class="chipsrow">${chips.map(r=>`<span class="dchip ${r[0]==='Status'?S.esc(String(r[1])==='done'?'ok':String(r[1])==='failed'?'bad':''):''}"><small>${r[0]}</small>${S.esc(String(r[1]))}</span>`).join('')}</div>`+
+      `<dl>${rest.map(r=>`<dt>${r[0]}</dt><dd${r[0]==='ID'?' class="mono"':''}>${S.esc(String(r[1]))}</dd>`).join('')}</dl>`;
   };
   $('detTitle').textContent=x.title||x.id; paint();
   const ids=sceneIds(x);

@@ -265,3 +265,13 @@ html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;
 /* tick boxes: the all-inputs rule above forces a dark fill, which hid the ticked state */
 html[data-ui-theme="normal"] input[type=checkbox]{background:#0b1017 !important;border:1.5px solid #3a4b61 !important;border-radius:7px !important}
 html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#4fd1c5 !important;border-color:#4fd1c5 !important}
+
+/* the segmented switches (Clipper Videos/Pictures, and others): a rounded track that matches the rounded buttons inside it */
+html[data-ui-theme="normal"] .seg:not(.sub){border-radius:16px !important;clip-path:none !important;background:#0b1017 !important;border:1px solid var(--line2) !important;gap:4px !important;padding:4px !important;overflow:hidden}
+html[data-ui-theme="normal"] .seg:not(.sub) .chip,html[data-ui-theme="normal"] .seg:not(.sub) button{border-radius:12px !important;min-height:44px}
+
+/* dialogs (History details and the like): rounded, softer, readable title */
+html[data-ui-theme="normal"] .spend-dlg{border-radius:22px !important;clip-path:none !important;border:1px solid rgba(255,255,255,.1) !important;background:linear-gradient(180deg,#121a27,#0c121c) !important;box-shadow:0 24px 70px -10px rgba(0,0,0,.7) !important}
+html[data-ui-theme="normal"] .spend-dlg .sd-x{border-radius:12px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .det .sd-head h2{text-transform:none !important;letter-spacing:0 !important;font-family:inherit !important;font-weight:700 !important;font-size:17px !important}
+html[data-ui-theme="normal"] .det .da .btn{display:inline-flex !important;flex-direction:row !important;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
