@@ -79,7 +79,7 @@ module.exports = function archiveRoutes(ctx) {
     try {
       note({ status: "pending", error: null, retry: null });
       if (pictures && !again) {
-        const want = wantedPictures(filmPlan);
+        const want = wantedPictures(filmPlan).slice(0, job.pictureCap ?? PICTURE_CAP);
         for (const [n, w] of want.entries()) {
           job.step = `Making picture ${n + 1} of ${want.length}`; job.progress = 0.15 * (n / want.length);
           try { await buyPicture(dir, w); } catch (e) { console.error("archive picture:", e.message); job.note = "Some pictures could not be made and were drawn instead."; }
@@ -162,7 +162,7 @@ module.exports = function archiveRoutes(ctx) {
       const filmPlan = md.cleanPlan(raw, { title: raw.title, lines, style: styleOf(raw.style) });
       const voice = md.VOICES.includes(b.voice) ? b.voice : md.VOICES[0];
       fs.writeFileSync(path.join(dirOf(id), "plan.json"), JSON.stringify(filmPlan));
-      jobs.set(id, { status: "running", step: "Starting", progress: 0, who: space.current() });
+      jobs.set(id, { status: "running", step: "Starting", progress: 0, who: space.current(), pictureCap: Number.isFinite(Number(b.pictureCap)) ? Math.max(0, Math.min(PICTURE_CAP, Math.round(Number(b.pictureCap)))) : PICTURE_CAP }); // the credits slider can buy fewer pictures
       make(id, filmPlan, voice, filmPlan.style !== "plates" && b.pictures !== false);
       return done(200, { id });
     } catch (e) {

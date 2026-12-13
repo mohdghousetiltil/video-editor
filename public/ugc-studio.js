@@ -195,18 +195,24 @@
   }
   // ---------- Life: no product; what kind of video, where, and a topic ----------
   function lifeStage() {
-    const b = p.brief, w = p.writing, F = meta.life.formats, f = F[b.format] || F.hi_guys;
-    const chosen = b.places && b.places.length ? b.places : f.places;
-    let h = `<div class="panel"><h2>What kind of video?</h2><p class="meta">No product needed. The creator talks to the audience or shows a part of their life.</p>
-      <div class="pgrid">${Object.entries(F).map(([k, v]) => `<button type="button" class="pcard${k === b.format ? ' on' : ''}" data-act="lifeFormat" data-f="${k}" aria-pressed="${k === b.format}"><span class="k">about ${esc(v.seconds)} s</span><b>${esc(v.label)}</b><small>${esc(v.blurb)}</small></button>`).join('')}</div></div>
-      <div class="panel"><h2>Where?</h2><p class="meta">${b.places && b.places.length ? 'Your places. Tap to add or remove one.' : 'Suggested for this kind of video. Tap to choose your own.'}</p>
-      <div class="plc">${Object.entries(meta.life.places).map(([k, name]) => `<button type="button" class="btn small${chosen.includes(k) ? ' primary' : ''}" data-act="lifePlace" data-k="${k}" aria-pressed="${chosen.includes(k)}">${esc(name)}</button>`).join('')}</div>
-      <div data-form="brief"><div class="grid">${field('Topic or idea (optional)', 'topic', b.topic, 'maxlength="400" placeholder="e.g. leg day, my Sunday reset"')}
+    const b = p.brief, w = p.writing, F = meta.life.formats, f = F[b.format] || F.hi_guys, ic = (n) => (window.studio && studio.ic ? studio.ic(n) : '');
+    const chosen = b.places && b.places.length ? b.places : f.places, own = !!(b.places && b.places.length);
+    const ICON = { hi_guys: 'hand', chat: 'mic', day_in_life: 'coffee', gym: 'flame', grwm: 'shirt', showcase: 'camera', storytime: 'film' };
+    const GROUPS = [['At home', ['bedroom', 'kitchen', 'living_room', 'bathroom_mirror', 'desk', 'studio']], ['Out and about', ['cafe', 'street', 'park', 'beach', 'car', 'travel', 'shop']], ['Fitness', ['gym', 'locker_room']]];
+    const all = meta.life.places, used = new Set(GROUPS.flatMap((g) => g[1]));
+    const groups = GROUPS.map(([n, ks]) => [n, ks.filter((k) => all[k])]).concat([['More', Object.keys(all).filter((k) => !used.has(k))]]).filter((g) => g[1].length);
+    const chip = (k) => `<button type="button" class="pl${chosen.includes(k) ? ' on' : ''}" data-act="lifePlace" data-k="${k}" aria-pressed="${chosen.includes(k)}">${chosen.includes(k) ? ic('check') : ''}<span>${esc(all[k])}</span></button>`;
+    let h = `<div class="panel life"><h2>What kind of video?</h2><p class="meta">No product needed. The creator talks to the audience or shows a part of their life.</p>
+      <div class="pgrid life-formats">${Object.entries(F).map(([k, v]) => `<button type="button" class="pcard fm${k === b.format ? ' on' : ''}" data-act="lifeFormat" data-f="${k}" aria-pressed="${k === b.format}"><span class="fm-top"><span class="fm-ic">${ic(ICON[k] || 'video')}</span><span class="fm-len">${esc(v.seconds)} s</span></span><b>${esc(v.label)}</b><small>${esc(v.blurb)}</small></button>`).join('')}</div></div>
+      <div class="panel life"><div class="lp-head"><h2>Where?</h2><span class="lp-count">${chosen.length} place${chosen.length === 1 ? '' : 's'}${own ? ' · <button type="button" class="lp-reset" data-act="lifeReset">Use suggested</button>' : ' · suggested'}</span></div>
+      <p class="meta">${own ? 'Your places. Tap to add or remove one.' : 'Suggested for this kind of video. Tap to choose your own.'}</p>
+      ${groups.map(([n, ks]) => `<div class="lp-group"><span class="lp-name">${n}</span><div class="plc">${ks.map(chip).join('')}</div></div>`).join('')}
+      <div data-form="brief"><div class="grid life-form">${field('Topic or idea (optional)', 'topic', b.topic, 'maxlength="400" placeholder="e.g. leg day, my Sunday reset"')}
         ${pick('Length', 'duration', Object.fromEntries(meta.durations.map((d) => [d, d + ' s'])), b.duration)}${pick('Visual look', 'look', meta.looks, b.look)}
         ${adv() ? `<label>Speaking rate, words a second<input type="number" name="wps" min="1.5" max="3.5" step="0.1" value="${b.wps}"></label>${field('Language', 'language', b.language)}
         ${pick('Video model', 'model', { '': 'App default', ...modelMap() }, b.model)}${pick('Resolution', 'resolution', { '480p': '480p', '720p': '720p', '1080p': '1080p' }, b.resolution)}${area('Notes for the writer', 'notes', b.notes)}` : ''}</div></div>
       ${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
-      <div class="row"><button class="btn primary" type="button" data-act="write" data-busy="Writing">${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
+      <div class="row life-go"><button class="btn primary" type="button" data-act="write" data-busy="Writing">${ic('sparkles')} ${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
     h += scriptBlocks(w);
     if (p.plan) h += planView();
     return h;
@@ -425,6 +431,7 @@
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
     newLife: async () => { const v = await api('projects', NEWP.life); await loadList(); stage = 'creator'; await open(v.id); },
     lifeFormat: async (el) => { const f = meta.life.formats[el.dataset.f]; if (!f) return; await api('projects/' + p.id, { brief: { format: el.dataset.f, duration: f.seconds, places: [] } }); set(await api('projects/' + p.id)); },
+    lifeReset: async () => { await api('projects/' + p.id, { brief: { places: [] } }); set(await api('projects/' + p.id)); },
     lifePlace: async (el) => {
       const cur = p.brief.places && p.brief.places.length ? p.brief.places : (meta.life.formats[p.brief.format] || {}).places || [], k = el.dataset.k;
       const nextPlaces = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k].slice(-6);

@@ -66,6 +66,28 @@
   .drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#05070f}.drop:has(img) .dz-hint{position:absolute;left:0;right:0;bottom:0;background:rgba(5,7,16,.78);padding:8px}.drop:has(img) .dz-hint .ic,.drop:has(img) .dz-hint small{display:none}.drop input{display:none}
   .plc{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.plc .btn{white-space:nowrap}
   .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+  /* Life: what kind of video, where, and the form */
+  .life-formats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .pcard.fm{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:12px;border-radius:14px;position:relative;transition:border-color .15s,background .15s,transform .15s}
+  .pcard.fm:hover{border-color:rgba(79,209,197,.55);transform:translateY(-1px)}
+  .pcard.fm .fm-top{display:flex;align-items:center;justify-content:space-between;width:100%}
+  .pcard.fm .fm-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(79,209,197,.12);color:var(--acc)}.pcard.fm .fm-ic svg{width:17px;height:17px}
+  .pcard.fm .fm-len{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+  .pcard.fm b{font-size:14px;white-space:normal}.pcard.fm small{margin:0;font-size:11.5px;line-height:1.4}
+  .pcard.fm.on{border-color:var(--acc);background:linear-gradient(180deg,rgba(79,209,197,.16),rgba(79,209,197,.04));box-shadow:0 0 0 1px var(--acc) inset}
+  .pcard.fm.on .fm-ic{background:var(--acc);color:#04201d}.pcard.fm.on .fm-len{border-color:var(--acc);color:var(--acc)}
+  .lp-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.lp-head h2{margin:0}
+  .lp-count{font-size:12px;color:var(--mute)}.lp-reset{background:none;border:0;padding:0;color:var(--acc);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+  .lp-group{margin:12px 0 0}.lp-name{display:block;margin:0 0 6px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:700}
+  .lp-group .plc{margin:0;gap:7px}
+  .pl{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+  .pl:hover{border-color:rgba(79,209,197,.55)}.pl svg{width:14px;height:14px}
+  .pl.on{background:rgba(79,209,197,.16);border-color:var(--acc);color:var(--acc)}
+  .life-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 4px}
+  .life-form>label:first-child,.life-form>label:has(textarea){grid-column:1/-1}
+  .life-form label{min-width:0}.life-form input,.life-form select{width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}
+  .life-go{margin-top:14px}.life-go .btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;font-size:15px}
+  @media (min-width:700px){.life-formats{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
   .pcard{text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font:inherit;min-width:0}
   .pcard b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcard small{display:block;margin-top:3px;font-size:11px;color:var(--mute)}
   .pcard.new{display:flex;align-items:center;justify-content:center;gap:8px;border-style:dashed;background:transparent;color:var(--acc);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px;min-height:58px}.pcard.new:hover,.pcard.new:focus-visible{border-color:var(--acc);background:var(--panel2)}.pcard.new i{font-style:normal;font-size:20px;line-height:1}.pcard small b{display:inline;font-size:inherit;color:var(--text);font-weight:600}.pcard:hover{border-color:var(--acc)}.pcard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}#bar{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}.pcard.on{border-color:var(--acc);box-shadow:0 0 12px -4px var(--acc)}.pcard .k{display:inline-block;margin-right:6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}

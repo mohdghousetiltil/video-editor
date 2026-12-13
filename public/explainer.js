@@ -337,7 +337,7 @@
       window.dice.start(b); const rolled = Date.now(); // the dice rolls while it thinks, and at least one full roll on every tap
       try {
         if (!ideas.length) { b.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown, look: o.look, archiveStyle: o.archiveStyle }); ideas = j.ideas; note(''); }
-        const t = ideas.shift(); shown = [...shown, t].slice(-12); put(t);
+        const t = ideas.shift(); shown = [...shown, t].slice(-150); put(t);
       } catch (err) { note(err.message, true); } finally { b.disabled = false; setTimeout(() => window.dice.stop(b), Math.max(0, 700 - (Date.now() - rolled))); }
     };
     const bind = (id, key, read) => { $(id).onchange = (e) => { o[key] = read(e.target); keep(); }; };
@@ -657,6 +657,13 @@
     keep(); drawScript(); drawPlan();
     $('xpPlan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
+  // The credits slider on Documentary and Vox films: how many of the paid pieces (footage clips, pictures) to buy; the rest are drawn free.
+  function creditPick(m) {
+    if (isDoc() && m.footage && m.footage.clips > 1) { const n = m.footage.clips, each = m.footage.cost / n; return { n, min: 1, k: Math.max(1, Math.min(n, m.clips ?? n)), each, base: Math.max(0, (m.cost || 0) - m.footage.cost), unit: 'footage clip', rest: 'The other shots become title plates.' }; }
+    if (isVox() && m.pictures > 1) { const n = m.pictures; return { n, min: 0, k: Math.max(0, Math.min(n, m.picks ?? n)), each: m.pictureEach || 0.04, base: m.cost || 0, unit: 'picture', rest: 'Scenes without a picture are drawn free.' }; }
+    return null;
+  }
+  const creditTotal = (m) => { const c = creditPick(m); return c ? c.base + c.k * c.each : m.cost + (isVox() ? (m.pictures || 0) * (m.pictureEach || 0.04) : 0); };
   function drawMap() {
     const box = $('xpPlan'), m = X.map; if (!box) return;
     clearTimeout(mapTimer);
@@ -665,7 +672,8 @@
     const done = m.id && mapState?.status === 'done';
     const infoNow = isDoc() ? docInfo : isArchive() ? archiveInfo : mapInfo, cannot = infoNow && !infoNow.available;
     box.innerHTML = `<div class="inline-confirm xp-confirm" role="group" aria-label="${isDoc() ? 'Documentary' : isArchive() ? 'Archive film' : 'Map film'}"><h3>${esc(m.plan.title)}</h3>
-      ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${S.money(m.cost + (isVox() ? (m.pictures || 0) * (m.pictureEach || 0.04) : 0), 2)}</b></div>`}
+      ${done || making ? '' : `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total" id="xpTotM">${S.money(creditTotal(m), 2)}</b></div>`}
+      ${done || making || !creditPick(m) ? '' : (() => { const c = creditPick(m); return `<div class="cf-slide"><label for="xpCred"><span>Credits to spend</span><output id="xpCredV">${S.money(c.base + c.k * c.each, 2)}</output></label><input type="range" id="xpCred" min="${c.min}" max="${c.n}" step="1" value="${c.k}" aria-label="Credits to spend" style="--p:${((c.k - c.min) / Math.max(1, c.n - c.min)) * 100}%"><div class="cf-ends"><span>${S.money(c.base + c.min * c.each, 2)} · fewest</span><span>${S.money(c.base + c.n * c.each, 2)} · most</span></div><p class="meta" id="xpCredN">${c.k} of ${c.n} ${c.unit}s are made. ${esc(c.rest)}</p></div>`; })()}
       ${done ? `<video class="xp-film" src="${filmApi()}/${m.id}/final.mp4" poster="${filmApi()}/${m.id}/thumb.jpg" controls playsinline preload="metadata"></video>` : ''}
       ${making ? `<div class="xp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((mapState?.progress || 0) * 100)}"><i style="width:${Math.max(2, Math.round((mapState?.progress || 0) * 100))}%"></i></div><p class="meta" id="xpStep">${esc(mapState?.step || 'Starting')}… You can leave this page; the film is also saved to History.</p>` : ''}
       ${done || making ? '' : `<dl class="cf-rows"><dt>Scenes</dt><dd>${m.plan.beats.length}</dd><dt>Picture</dt><dd>${isDoc() ? '16:9' : isVox() ? '9:16, desk and map scenes' : '9:16, drawn free'}</dd>${isVox() ? `<dt>Pictures</dt><dd>${m.pictures || 0} made for the story, about ${S.money((m.pictures || 0) * (m.pictureEach || 0.04), 2)}</dd><dt>Maps</dt><dd>${m.plan.beats.filter((b) => b.map).length} scenes</dd>` : ''}${isDoc() ? `<dt>Footage</dt><dd>${m.footage ? m.footage.clips + ' short clips, about ' + S.money(m.footage.cost, 2) : ''}</dd><dt>Cards</dt><dd>${m.plan.beats.filter((b) => b.kind === 'card').length} paper cards, drawn free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs${m.voice != null ? ', about ' + S.money(m.voice, 2) : ''}</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'mystery'))} theme, free</dd>` : ''}${isArchive() ? `<dt>Look</dt><dd>${esc(cap1(m.plan.world))} desk, paper plates</dd><dt>Drawings</dt><dd>${m.plan.beats.filter((b) => b.diagram).length} diagrams, ${m.plan.beats.filter((b) => b.stamp).length} stamps, ${m.plan.beats.filter((b) => b.date).length} dates</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'mystery'))} theme and paper sounds, free</dd>` : ''}${isArchive() || isDoc() ? '' : `${m.plan.map ? `<dt>Map</dt><dd>${esc(m.plan.map.name)}</dd>` : ''}<dt>Zoom-ins</dt><dd>${m.plan.beats.filter((b) => b.zoom !== 'none').length} of ${m.plan.beats.length} scenes</dd><dt>City close-ups</dt><dd>${m.plan.beats.filter((b) => b.scene).length ? m.plan.beats.filter((b) => b.scene).length + ' of ' + m.plan.beats.length + ' scenes, plan and target drawn on' : 'none for this story'}</dd><dt>Characters</dt><dd>${m.plan.beats.reduce((n, b) => n + (b.figures?.length || 0), 0)} avatars, chosen for you, free</dd><dt>Voice</dt><dd>${esc(cap1(X.opts.mapVoice || 'george'))}, ElevenLabs</dd><dt>Music</dt><dd>${esc(cap1(m.plan.mood || 'epic'))} theme, chosen for the story, free</dd>`}</dl>`}
@@ -675,12 +683,19 @@
         : making ? '' : `${mapState?.status === 'failed' && m.failedId ? `<button type="button" class="btn primary" id="xpRetry">${icon('refresh')} Try again, no new charge</button>` : ''}<button type="button" class="btn${mapState?.status === 'failed' && m.failedId ? '' : ' primary'}" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
       ${done ? `<p class="meta">${isDoc() ? 'The footage is generated as a reconstruction, not real footage, and the cards are illustrations. Check every name, date and number against the sources before you publish, and say it is a reconstruction.' : isArchive() ? 'Drawings are illustrations, not documents. Check every name, date and number against the sources before you publish.' : 'Coastlines are simplified. Check every name, date and place before you publish.'}</p>` : ''}</div>
       <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${isDoc() ? m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${b.kind === 'footage' ? 'footage' : esc(b.card ? b.card.type + ' card' : 'title plate')}</p><p class="meta">${esc(b.text)}</p></div>`).join('') : isArchive() ? m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b>${b.date ? ' · ' + esc(b.date.text) : ''}${b.diagram ? ' · ' + esc(b.diagram) : ''}${b.stamp ? ' · stamp ' + esc(b.stamp.text) : ''}${b.label ? ' · ' + esc(b.label.text) : ''} · ${esc(b.camera)}, ${esc(b.transition)}</p><p class="meta">${esc(b.text)}</p></div>`).join('') : m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.scene ? ' · close-up: ' + esc(b.scene.place) + (b.scene.target ? ', target ' + esc(b.scene.target.text) : '') : ''}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+    if ($('xpCred')) $('xpCred').oninput = (e) => {
+      const c = creditPick(m), k = +e.target.value; if (isDoc()) m.clips = k; else m.picks = k;
+      const tot = c.base + k * c.each;
+      e.target.style.setProperty('--p', `${((k - c.min) / Math.max(1, c.n - c.min)) * 100}%`);
+      $('xpCredV').textContent = S.money(tot, 2); if ($('xpTotM')) $('xpTotM').textContent = S.money(tot, 2);
+      $('xpCredN').textContent = `${k} of ${c.n} ${c.unit}${c.n === 1 ? '' : 's'} are made. ${c.rest}`;
+    };
     if ($('xpRetry')) $('xpRetry').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
       const j = await mapApi('/' + m.failedId + '/retry', {}); // draws the same film again from the voice and pictures it already has
       m.id = j.id; m.failedId = null; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
     });
     if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
-      const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody() });
+      const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody(), ...(isDoc() && m.clips != null ? { footageClips: m.clips } : {}), ...(isVox() && m.picks != null ? { pictureCap: m.picks, pictures: m.picks > 0 } : {}) });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
     });
     if (making) mapTimer = setTimeout(pollMap, 2500);

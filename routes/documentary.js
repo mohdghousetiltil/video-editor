@@ -171,7 +171,7 @@ module.exports = function documentaryRoutes(ctx) {
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A documentary is already being made. Wait for it to finish." });
       const id = crypto.randomBytes(6).toString("hex");
       fs.mkdirSync(dirOf(id), { recursive: true });
-      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines });
+      const filmPlan = md.cleanPlan(raw, { title: raw.title, lines, maxFootage: b.footageClips }); // the page's credits slider can buy fewer clips
       // the footage price is shown before the plan is accepted; stop here when it would pass the spending cap
       const fcost = md.footageCost(filmPlan).cost, over = spend.videoBlock ? spend.videoBlock(fcost, 0) : null;
       if (over) { fs.rmSync(dirOf(id), { recursive: true, force: true }); return done(429, { error: over, limit: true }); }
