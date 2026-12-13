@@ -27,7 +27,7 @@
   select,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px;font:inherit;outline:none}
   textarea{width:100%;min-height:70px;resize:vertical}
   .opts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+  .opts[hidden]{display:none}.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
   .opts label{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0;font-size:12px;color:var(--mute)}
   .opts select{width:100%;min-width:0;min-height:42px;text-overflow:ellipsis}
   .opts .foot-row{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -48,7 +48,7 @@
   @media(hover:hover){.idea:hover{transform:translateY(-2px);border-color:var(--n);box-shadow:0 0 18px -6px var(--n)}}
   .idea:focus-visible{outline:2px solid var(--n);outline-offset:2px}
   @media(max-width:520px){.ideas{grid-template-columns:1fr 1fr}.idea{padding:10px}.idea .ic{width:20px;height:20px}.idea b{font-size:14px}}
-  .ideas-head{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+  .ideas-head{display:flex;align-items:center;gap:8px;margin:0;padding-top:0}
   .ideas-head button{background:none;border:0;color:var(--text);font:600 14px/1 var(--font-ui,Rajdhani,sans-serif);letter-spacing:.08em;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;padding:8px 4px;cursor:pointer;min-height:36px}
   .ideas-head .ic{width:16px;height:16px}
   #ideasTog .ic{transition:transform .2s;transform:rotate(90deg)}
@@ -98,6 +98,7 @@
   .empty{color:var(--mute);font-size:13px;padding:4px 2px}
 </style>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/theme-normal.css">
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/script-kit.js"></script>
@@ -106,11 +107,9 @@
 <body data-title="Scripts" data-sub="Rom-com, comedy, kids and new-gen stories.">
 <div class="wrap">
   <div class="panel">
-    <div class="opts">
-      <label class="genre">Genre<select id="genre"><option value="mix">Mix</option><optgroup label="Main"><option value="romcom">Rom-com</option><option value="comedy">Comedy</option><option value="kids">Kids</option><option value="newgen">New gen</option></optgroup><optgroup label="More"><option value="thriller">Thriller</option><option value="suspense">Suspense / mystery</option><option value="horror">Horror</option></optgroup></select></label>
-      <label>Length<select id="len"><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60" selected>60 s</option><option value="90">90 s</option></select></label>
-      <label>Format<select id="fmt"><option value="narrated">Narrated story</option><option value="pov">POV to camera</option><option value="dialogue">Scene with dialogue</option></select></label>
-      <div class="foot-row"><span class="fits" id="fits"></span><button class="btn" id="clear" type="button"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New chat</button></div>
+    <div class="opts" hidden>
+      <select id="genre" hidden aria-hidden="true"><option value="mix">Mix</option></select><select id="len" hidden aria-hidden="true"><option value="60" selected>60 s</option></select><select id="fmt" hidden aria-hidden="true"><option value="narrated">Narrated story</option></select>
+      <span class="fits" id="fits" hidden></span>
     </div>
     <div class="ideas-head"><button type="button" id="ideasTog" aria-expanded="true" aria-controls="starters"><svg class=ic aria-hidden=true><use href=#i-chevron></use></svg> Ideas <span class="n" id="ideasN"></span></button><button type="button" id="shuffle"><svg class=ic aria-hidden=true><use href=#i-dice></use></svg> Shuffle</button><button type="button" id="freshIdeas" title="Asks the writer for six new ideas, about 1 cent"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> New · 1¢</button></div>
     <div class="ideas" id="starters" aria-label="Ideas to start"></div>
@@ -119,7 +118,7 @@
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
     <textarea id="input" aria-label="Your message" placeholder="What should the story be about? e.g. two rivals get stuck sharing one wedding umbrella"></textarea>
-    <div class="row"><span class="meta" id="meta">About 1 cent per reply.</span><button class="btn primary" id="send" type="button"><svg class=ic aria-hidden=true><use href=#i-pen></use></svg> Write</button></div>
+    <div class="row"><span class="meta" id="meta">About 1 cent per reply.</span><button class="btn" id="clear" type="button" aria-label="New chat" title="New chat"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New chat</button><button class="btn primary" id="send" type="button"><svg class=ic aria-hidden=true><use href=#i-pen></use></svg> Write</button></div>
     <div class="err" id="err"></div>
   </div>
 </div>
@@ -235,7 +234,7 @@ async function send(text,genre){
   $('thinking').scrollIntoView({behavior:'smooth',block:'end'});
   $('send').disabled=true; $('input').value='';
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,format:$('fmt').value,genre})});
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{})}; msgs.push(m); save(); render(true);
     $('meta').textContent='Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
@@ -278,7 +277,8 @@ function showFits(){
   $('fits').innerHTML=`${asked?'Your message asks for ':''}<b>${b.secs} s</b> · up to ${b.maxWords} spoken words, ${b.maxBeats} shots at most`;
 }
 const saveOpts=()=>{ try{ localStorage.setItem('scriptsOpts',JSON.stringify({len:$('len').value,fmt:$('fmt').value,genre:$('genre').value})); }catch{} };
-try{ const o=JSON.parse(localStorage.getItem('scriptsOpts')||'{}'); if(+o.len) setLength(+o.len); if(o.fmt) $('fmt').value=o.fmt; if(o.genre) $('genre').value=o.genre; }catch{}
+// length, genre and format come from the chat itself ("a 40 s thriller"); the writer decides
+
 ['len','fmt','genre'].forEach(id=>$(id).onchange=()=>{ saveOpts(); showFits(); if(id==='genre'){ shown=[]; $('ideasNote').textContent=''; dealIdeas(); } });
 $('input').addEventListener('input',showFits);
 showFits();

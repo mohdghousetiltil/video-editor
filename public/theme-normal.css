@@ -1,5 +1,5 @@
 /* Normal theme: soft dark glass, rounded cards, plain fonts, no neon HUD (html[data-ui-theme="normal"]).
-   Loaded after app.css; story, estudio, ugc-studio and influencers link it. The look cards (.xp-looks pictures) are left as they are. */
+   Loaded after app.css; most pages link it (all but Single clip, Poses and the old UGC page). The look cards (.xp-looks pictures) are left as they are. */
 html[data-ui-theme="normal"]{
   --bg:#0c1118;--panel:#121923;--panel2:#0a0f16;--line:#1f2a38;--line2:#2a3646;--text:#e9eef5;--mute:#8b98ab;
   --acc:#4fd1c5;--acc2:#7ee7de;--radius:14px;--cut:0px;--glow:0 0 0 1px rgba(79,209,197,.35);
@@ -78,3 +78,133 @@ html[data-ui-theme="normal"] .resume i{letter-spacing:0;text-transform:none;font
 html[data-ui-theme="normal"] .resume{bottom:92px}
 /* titles in capitals */
 html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2{text-transform:uppercase !important;letter-spacing:.06em !important}
+/* "too long for N s" notice: one calm card with a single button */
+html[data-ui-theme="normal"] #capWarn,html[data-ui-theme="normal"] #budgetWarn{border:1px solid var(--line2) !important;border-radius:14px !important;background:rgba(255,255,255,.03) !important;padding:12px 14px !important;align-items:center}
+html[data-ui-theme="normal"] #capWarn .ic,html[data-ui-theme="normal"] #budgetWarn .ic{color:#f2b24c !important}
+html[data-ui-theme="normal"] #capWarn b{display:block;font-size:15px;color:var(--text)}
+html[data-ui-theme="normal"] #capWarn span{font-size:13.5px;color:var(--mute)}
+html[data-ui-theme="normal"] #capWarn .btn{background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;color:#04121a !important;border:0 !important}
+/* cost confirmation card (Draw the storyboard? / Generate?): soft card, teal total, calm notice */
+html[data-ui-theme="normal"] .inline-confirm{border:1px solid var(--line) !important;border-radius:16px !important;background:rgba(20,28,40,.7) !important;box-shadow:none !important;clip-path:none !important;padding:16px !important}
+html[data-ui-theme="normal"] .inline-confirm::before{display:none !important}
+html[data-ui-theme="normal"] .inline-confirm h3{font-size:15px !important;letter-spacing:0 !important;text-transform:none !important;color:var(--text) !important;margin-bottom:12px}
+html[data-ui-theme="normal"] .inline-confirm h3::before{display:none !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-hero{border:0 !important;border-radius:12px !important;background:rgba(79,209,197,.1) !important;clip-path:none !important;padding:12px 14px}
+html[data-ui-theme="normal"] .inline-confirm .cf-hero .cf-hl{letter-spacing:0;text-transform:none;font-size:13px}
+html[data-ui-theme="normal"] .inline-confirm .cf-total{color:var(--acc) !important;text-shadow:none !important;letter-spacing:0 !important}
+html[data-ui-theme="normal"] .inline-confirm dt{letter-spacing:0 !important;text-transform:none !important;font-size:13px !important}
+html[data-ui-theme="normal"] .inline-confirm dd{letter-spacing:0 !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-warn{border:0 !important;border-radius:12px !important;background:rgba(255,255,255,.04) !important;padding:10px 12px !important;color:var(--mute)}
+html[data-ui-theme="normal"] .inline-confirm .cf-warn::before{display:none !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-warn b{letter-spacing:0 !important;text-transform:none !important;font:600 13px/1.4 Jost,Inter,sans-serif !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-act .btn{border-radius:12px !important;clip-path:none !important;letter-spacing:0 !important;text-transform:none !important;font-size:14px !important}
+/* mode cards: picture fills the card, the title sits on a dark fade at the bottom and the subtitle rises in on hover (always shown on the picked card, since touch has no hover) */
+html[data-ui-theme="normal"] .xp-looks button{position:relative;isolation:isolate;min-height:124px;justify-content:flex-end;padding:0 0 12px !important;background:#101722 !important}
+html[data-ui-theme="normal"] .xp-thumb{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;margin:0;opacity:1 !important;filter:none !important;z-index:0}
+html[data-ui-theme="normal"] .xp-looks button::before{content:"";position:absolute;left:0;right:0;bottom:0;height:75%;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.78),transparent)}
+html[data-ui-theme="normal"] .xp-looks b,html[data-ui-theme="normal"] .xp-looks small{position:relative;z-index:2;padding:0 14px;color:#fff !important;text-shadow:0 1px 6px rgba(0,0,0,.4) !important;transform:translateY(1.35em);transition:transform .35s ease,opacity .35s ease .08s}
+html[data-ui-theme="normal"] .xp-looks small{opacity:0;font-size:12px}
+html[data-ui-theme="normal"] .xp-looks button:hover b,html[data-ui-theme="normal"] .xp-looks button:hover small,html[data-ui-theme="normal"] .xp-looks button:focus-visible b,html[data-ui-theme="normal"] .xp-looks button:focus-visible small,html[data-ui-theme="normal"] .xp-looks button[aria-checked=true] b,html[data-ui-theme="normal"] .xp-looks button[aria-checked=true] small{transform:translateY(0)}
+html[data-ui-theme="normal"] .xp-looks button:hover small,html[data-ui-theme="normal"] .xp-looks button:focus-visible small,html[data-ui-theme="normal"] .xp-looks button[aria-checked=true] small{opacity:.85}
+html[data-ui-theme="normal"] .xp-tick{z-index:3}
+@media (prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .xp-looks b,html[data-ui-theme="normal"] .xp-looks small{transition:none}}
+/* section headings lose the neon diamond and the glowing rule; selected chips and segments are a soft teal, not violet */
+html[data-ui-theme="normal"] h2::before,html[data-ui-theme="normal"] h2::after{display:none !important}
+html[data-ui-theme="normal"] .chip,html[data-ui-theme="normal"] .seg button{border-radius:12px !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .chip.sel,html[data-ui-theme="normal"] .seg button.sel,html[data-ui-theme="normal"] .seg button.on{background:rgba(79,209,197,.16) !important;border:1px solid rgba(79,209,197,.55) !important;color:var(--text) !important}
+/* Settings: provider cards; Intelligence: tiles; Scripts: idea cards. Rounded, one calm accent, no multi-colour neon. */
+html[data-ui-theme="normal"] .prov{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .prov.on{border-color:var(--acc) !important;box-shadow:0 0 0 1px var(--acc) !important}
+html[data-ui-theme="normal"] .prov.on::after{background:var(--acc);color:#04121a;border-radius:8px;letter-spacing:0;text-transform:none;font:600 11px/1 Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .prov .tag{color:var(--mute) !important;letter-spacing:0 !important;text-transform:none !important}
+html[data-ui-theme="normal"] .prov b{letter-spacing:.04em}
+html[data-ui-theme="normal"] .hero>div,html[data-ui-theme="normal"] .tile{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .tag{border-radius:999px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .idea{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .idea b{color:var(--text) !important;text-shadow:none !important;letter-spacing:0 !important;text-transform:none !important}
+html[data-ui-theme="normal"] .idea .ic{color:var(--acc) !important;filter:none !important}
+html[data-ui-theme="normal"] .idea em{color:var(--acc) !important;letter-spacing:0;text-transform:none}
+
+/* ---- Normal: page layout for PC, tablet and phone (Story, and any page sharing these classes) ---- */
+html[data-ui-theme="normal"] .pagehead::before,html[data-ui-theme="normal"] .pagehead::after{display:none !important}
+html[data-ui-theme="normal"] .pagehead{border-bottom:0;padding-bottom:0;margin-bottom:18px}
+html[data-ui-theme="normal"] .pagehead h1{font-size:24px;letter-spacing:.08em}
+html[data-ui-theme="normal"] .pagehead h1::before,html[data-ui-theme="normal"] .pagehead h1::after{display:none !important}
+html[data-ui-theme="normal"] .pagehead p{margin-top:6px;font-size:15px;color:var(--mute)}
+html[data-ui-theme="normal"] .wrap{max-width:980px !important;margin:0 auto}
+html[data-ui-theme="normal"] .xp-lookwrap{margin-bottom:16px}
+
+/* PC: all four mode cards in one row, no scrolling */
+@media(min-width:900px){
+  html[data-ui-theme="normal"] .xp-looks{--peek:0px;grid-auto-columns:calc((100% - 3*12px)/4);gap:12px;overflow:visible}
+  html[data-ui-theme="normal"] .xp-looks button{min-height:132px}
+  html[data-ui-theme="normal"] .xp-lookwrap>button,html[data-ui-theme="normal"] .xp-lookwrap .xp-nav{display:none !important}
+  html[data-ui-theme="normal"] .wrap{padding-top:34px !important}
+}
+/* Tablet: three cards with the next one peeking */
+@media(min-width:600px) and (max-width:899.98px){
+  html[data-ui-theme="normal"] .xp-looks{--peek:28px;grid-auto-columns:calc((100% - 2*10px - var(--peek))/3);gap:10px}
+  html[data-ui-theme="normal"] .wrap{max-width:720px !important}
+  html[data-ui-theme="normal"] .pagehead h1{font-size:22px}
+}
+/* Phone: tight, big touch targets, buttons stack */
+@media(max-width:599.98px){
+  html[data-ui-theme="normal"] .pagehead{margin-bottom:14px}
+  html[data-ui-theme="normal"] .pagehead h1{font-size:20px}
+  html[data-ui-theme="normal"] .pagehead p{font-size:14px}
+  html[data-ui-theme="normal"] .xp-looks button{min-height:112px}
+  html[data-ui-theme="normal"] .panel{padding:14px}
+  html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{min-height:46px}
+}
+
+/* Normal: only two starter ideas show (Shuffle brings others) */
+html[data-ui-theme="normal"] #starters .idea:nth-child(n+3){display:none}
+
+/* ---- Normal: shared pieces for every page (loaders, progress, stages, toasts, dialogs, buttons) ---- */
+html[data-ui-theme="normal"] .bar{height:8px !important;background:#18212d !important;border:0;border-radius:99px !important;clip-path:none;overflow:hidden}
+html[data-ui-theme="normal"] .fill{border-radius:99px !important;background:linear-gradient(90deg,#6ee7d8,#4f8cff) !important;background-size:100% 100% !important;animation:none;box-shadow:none}
+html[data-ui-theme="normal"] .bar.indet .fill{animation:indet 1.4s ease-in-out infinite}
+html[data-ui-theme="normal"] .prog .stages li{border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font-family:Jost,Inter,sans-serif;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:13px;padding:5px 13px}
+html[data-ui-theme="normal"] .prog .stages li.past{color:#4fd1c5;border-color:rgba(79,209,197,.35);background:rgba(79,209,197,.08)}
+html[data-ui-theme="normal"] .prog .stages li.now{color:#fff;border-color:#4fd1c5;background:rgba(79,209,197,.16);box-shadow:none}
+html[data-ui-theme="normal"] .toast{border-radius:14px;border:1px solid var(--line);border-left-width:1px;background:rgba(18,25,35,.97);box-shadow:0 12px 32px -12px rgba(0,0,0,.6);font-family:Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .toast.ok{border-color:rgba(79,209,197,.5)}html[data-ui-theme="normal"] .toast.err{border-color:rgba(255,107,129,.5)}
+html[data-ui-theme="normal"] .confirm-dlg .cf-total{color:#4fd1c5;font-family:Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .cf-warn{border-radius:12px;border-color:rgba(255,200,87,.35);background:rgba(255,200,87,.07)}
+/* buttons: soft rounded, no cut corners, no capitals */
+html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{clip-path:none;border-radius:12px !important;background:#18212d !important;border:1px solid var(--line) !important;font-family:Jost,Inter,sans-serif;font-weight:600;letter-spacing:.01em;text-transform:none;box-shadow:none}
+html[data-ui-theme="normal"] .btn:hover:not(:disabled){border-color:#35506b !important;background:#1e2a39 !important;color:var(--text) !important;box-shadow:none}
+html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{clip-path:none;border-radius:12px !important;background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;border:0 !important;color:#06202a !important;font-family:Jost,Inter,sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;text-transform:none;box-shadow:0 8px 22px -10px rgba(79,209,197,.55)}
+html[data-ui-theme="normal"] .primary:hover:not(:disabled){background-position:0 0 !important;filter:brightness(1.07);color:#06202a !important;box-shadow:0 10px 26px -10px rgba(79,209,197,.7)}
+html[data-ui-theme="normal"] .btn.danger:hover{border-color:#ff6b81 !important;color:#ff6b81 !important;box-shadow:none}
+html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select{border-radius:12px !important}
+html[data-ui-theme="normal"] .btn:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+/* page-load and cyber effects off */
+html[data-ui-theme="normal"] body::before,html[data-ui-theme="normal"] body::after,html[data-ui-theme="normal"] html::before{animation:none !important}
+
+/* Single clip, Poses and Ink */
+html[data-ui-theme="normal"] .tier{border-radius:99px;padding:2px 9px;font-size:11px;letter-spacing:.03em;text-transform:none;border:1px solid var(--line);color:var(--mute);font-family:Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .tier.hero{color:#4fd1c5;border-color:rgba(79,209,197,.4);background:rgba(79,209,197,.1)}
+html[data-ui-theme="normal"] .model{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important;clip-path:none !important}
+html[data-ui-theme="normal"] .model.sel{border-color:#4fd1c5 !important;background:rgba(79,209,197,.09) !important}
+html[data-ui-theme="normal"] .tabs{clip-path:none !important;border-radius:14px;border:1px solid var(--line);background:#101722;padding:4px;gap:4px}
+html[data-ui-theme="normal"] .tab{border-radius:10px;text-transform:none;letter-spacing:0;font-size:14.5px;font-family:Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .tab:hover{background:rgba(255,255,255,.05)}
+html[data-ui-theme="normal"] .tab.on{clip-path:none !important;color:#06202a;background:linear-gradient(110deg,#6ee7d8,#4f8cff);box-shadow:none}
+html[data-ui-theme="normal"] .badge{border-radius:99px}
+
+/* file pickers: a dashed drop-style box with one clear button, no "No file chosen" text */
+html[data-ui-theme="normal"] input[type=file]{box-sizing:border-box;width:100%;min-height:56px;padding:8px !important;border:1.5px dashed #2c3b4f !important;border-radius:14px !important;background:rgba(255,255,255,.02) !important;color:transparent !important;font-size:0 !important;cursor:pointer;transition:border-color .15s,background .15s}
+html[data-ui-theme="normal"] input[type=file]:hover{border-color:#4fd1c5 !important;background:rgba(79,209,197,.06) !important}
+html[data-ui-theme="normal"] input[type=file]::file-selector-button{margin:0;width:100%;min-height:38px;padding:0 16px;border:0;border-radius:10px;background:rgba(79,209,197,.14);color:#4fd1c5;font:600 15px Jost,Inter,sans-serif;cursor:pointer;transition:background .15s}
+html[data-ui-theme="normal"] input[type=file]:hover::file-selector-button{background:rgba(79,209,197,.24)}
+html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr 1fr;align-items:start;gap:12px}
+html[data-ui-theme="normal"] .grid:has(input[type=file]) select{min-height:56px}
+@media(max-width:420px){html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr}}
+
+/* working button: calm tinted pill with a small spinner, readable text, no faded gradient */
+html[data-ui-theme="normal"] .btn[aria-busy=true],html[data-ui-theme="normal"] .btn.primary[aria-busy=true]{opacity:1 !important;cursor:progress;background:rgba(79,209,197,.14) !important;color:#4fd1c5 !important;border:1px solid rgba(79,209,197,.35) !important;box-shadow:none !important;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+html[data-ui-theme="normal"] .btn[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(79,209,197,.3);border-top-color:#4fd1c5;animation:vd0spin .8s linear infinite;flex:none}
+html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
+@keyframes vd0spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .btn[aria-busy=true]::before{animation-duration:2s}}

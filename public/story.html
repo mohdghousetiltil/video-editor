@@ -1411,13 +1411,25 @@ function showQc(r){
 // Did the film tell its story? Measured from the finished film and the plan; kept apart from the technical score,
 // the AI review and the ratings. It only reports: nothing is remade unless you press a button.
 // the length asked cannot hold every essential event: said plainly, never fixed by quietly dropping one
+let lastCap=null;
 function showCapacity(c){
-  const w=$('capWarn'); if(!w) return;
+  const w=$('capWarn'); if(!w) return; lastCap=c||null;
   if(!c||c.ok){ w.hidden=true; w.innerHTML=''; return; }
   const opts=[...$('quickLen').options].map(o=>+o.value).filter(Boolean).sort((a,b)=>a-b), pick=opts.find(n=>n>=c.suggest);
-  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>This story is too long for ${c.asked} s.</b> <span>${escH(c.message)}</span>${pick?`<br><button type="button" class="btn" id="capAgain" style="margin-top:8px">Plan it again at ${pick} s</button>`:''}</div>`;
+  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>Too long for ${c.asked} s</b> <span>It needs about ${pick||c.suggest} s to show every key event.</span>${pick?`<br><button type="button" class="btn" id="capAgain" style="margin-top:8px">Fix it at ${pick} s</button>`:''}</div>`;
   w.hidden=false;
-  const b=$('capAgain'); if(b) b.onclick=()=>{ $('quickLen').value=String(pick); $('quickLen').dispatchEvent(new Event('change')); $('plan').click(); };
+  const b=$('capAgain'); if(!b) return;
+  // one press: plan again at the length that fits, and if that is still short, step up to the next length until it fits (no second question)
+  b.onclick=async()=>{
+    b.disabled=true; b.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
+    let n=pick;
+    for(let i=0;i<3&&n;i++){
+      $('quickLen').value=String(n); $('quickLen').dispatchEvent(new Event('change')); applyPreset();
+      const ok=await planScenes();
+      if(!ok||!lastCap||lastCap.ok) break;
+      n=opts.find(x=>x>=lastCap.suggest&&x>n)||0;
+    }
+  };
 }
 function showStory(r){
   if(!r||!r.questions||!r.questions.length) return;

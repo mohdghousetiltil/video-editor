@@ -44,13 +44,19 @@
   .hero i{display:block;height:6px;background:var(--line);margin:4px 0 6px}.hero u{display:block;height:100%;width:0;background:var(--acc)}
   .hero small{display:block;color:var(--mute);font-size:12px}
   #tiles{grid-template-columns:repeat(3,1fr)}#tiles .tile{padding:10px;min-width:0}#tiles .tile span{font-size:10px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips .tag{margin:0}
+  .fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.fold>summary::after{content:'+';font-size:20px;color:var(--mute);line-height:1}.fold[open]>summary::after{content:'−'}.fold[open]>summary{margin-bottom:12px}
+  .hlist{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}.hrow{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;font-size:14px}.hrow+.hrow{border-top:1px solid var(--line)}.hrow span{color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hrow small{color:var(--mute);margin-left:4px;font-size:12px}.hrow b{flex:none;white-space:nowrap}#health>p:not(.meta){font-size:14.5px;line-height:1.45;margin:0 0 8px}.hrow b.bad{color:var(--err)}.hrow b.good{color:var(--ok)}
+  .chips{margin-top:12px}.chips .sline{margin:4px 0;color:var(--mute);font-size:14px}.chips .sline b{color:var(--text);font-size:15px}
+  .chips .crow{display:flex;align-items:center;gap:10px;padding:7px 14px;min-height:0;margin:0;font-size:14px}.chips .crow+.crow{border-top:1px solid var(--line)}
+  .chips .crow i{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}.chips .crow.success i,.chips .crow.verified i{background:var(--ok)}.chips .crow.failed i{background:var(--err)}.chips .crow.flagged i{background:var(--warn)}
+  .chips .crow span{flex:1;color:var(--mute)}.chips .crow b{font-size:16px;color:var(--text)}
   details summary{cursor:pointer}
   .bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:8px}
   .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
   .bars i{display:block;width:100%;background:var(--acc);opacity:.7;min-height:1px}
 </style>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/theme-normal.css">
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
@@ -85,12 +91,12 @@
     <p class="meta" id="lessonNote"></p>
     <div id="lessons"></div>
   </div>
-  <div class="panel">
-    <h2>Models, as measured here</h2>
+  <details class="panel fold">
+    <summary><h2>Models, as measured here</h2></summary>
     <div class="scroll" id="models"></div>
-  </div>
-  <div class="panel">
-    <h2>Evidence</h2>
+  </details>
+  <details class="panel fold">
+    <summary><h2>Evidence</h2></summary>
     <p class="meta">From your own videos. Nothing is ranked under 5 rated shots.</p>
     <p class="meta" id="evSources"></p>
     <details open><summary>Best models by kind of shot</summary><div class="scroll" id="evCategory"></div></details>
@@ -100,15 +106,15 @@
     <details><summary>Motion instructions and actions</summary><div class="scroll" id="evMotion"></div></details>
     <details><summary>Remakes, costs and problems</summary><div class="scroll" id="evCost"></div></details>
     <details><summary>Stills, Clipper and face swaps</summary><div class="scroll" id="evWork"></div></details>
-  </div>
-  <div class="panel">
-    <h2>Prompt versions</h2>
+  </details>
+  <details class="panel fold">
+    <summary><h2>Prompt versions</h2></summary>
     <p class="meta">What was really sent, and how it went. Compare two; nothing is promoted or switched by itself, and rules can always be rolled back under Controls.</p>
     <div class="acts"><select id="pvBy" aria-label="Group prompt versions by"><option value="prompt">Each exact prompt</option><option value="template">By how prompts were built</option></select>
       <button class="btn" type="button" id="pvCompare" disabled>Compare the two ticked</button></div>
     <p class="meta" id="pvResult" aria-live="polite"></p>
     <div class="scroll" id="pvList"></div>
-  </div>
+  </details>
   <div class="panel">
     <h2>What goes wrong, and trend</h2>
     <div id="problems"></div>
@@ -119,10 +125,10 @@
     <input id="q" type="search" placeholder="Search your successful shots (words, model, kind)" aria-label="Search successful shots">
     <div id="library" style="margin-top:10px"></div>
   </div>
-  <div class="panel">
-    <h2>Recent shots</h2>
+  <details class="panel fold">
+    <summary><h2>Recent shots</h2></summary>
     <div class="scroll" id="recent"></div>
-  </div>
+  </details>
   <div class="panel" id="controls">
     <h2>Controls</h2>
     <label class="toggle"><input type="checkbox" data-sw="intelLearn"> Remember every shot</label>
@@ -158,8 +164,8 @@ function paintSummary(s) {
   const t = s.totals;
   $('tiles').innerHTML = [['Shots', t.shots], ['Rated', t.success + t.failed], ['Not rated', t.unrated]]
     .map(([l, v]) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('');
-  $('chips').innerHTML = [['success', 'Good', t.success], ['failed', 'Failed', t.failed], ['flagged', 'Flagged', t.flagged], ['', 'Lessons waiting', s.lessons.pending], ['verified', 'Rules in use', s.lessons.verified]]
-    .map(([c, l, v]) => `<span class="tag ${c}">${l} ${v}</span>`).join('');
+  // two plain lines instead of five rows
+  $('chips').innerHTML = `<p class="sline"><b>${t.success}</b> good · <b>${t.failed}</b> failed · <b>${t.flagged}</b> flagged</p><p class="sline"><b>${s.lessons.pending}</b> lessons waiting · <b>${s.lessons.verified}</b> in use</p>`;
   $('score').textContent = s.score || 0; Object.assign($('scoreBar').style || {}, { width: (s.score || 0) + '%' }); $('xp').textContent = s.experience || 0;
   const judged = t.success + t.failed;
   $('note').textContent = (judged < s.minJudged ? `Rate shots in Story or History so it can learn (${judged} of ${s.minJudged} rated).` : 'Learning from your ratings and checks. Free.') +
@@ -288,9 +294,14 @@ async function paintHealth() {
   if (!h || !h.calls || (!h.calls.length && !h.tests)) return;
   const safe = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const line = (v) => '<p class="meta">' + safe(v) + '</p>';
-  $('health').innerHTML = (h.improve.length ? h.improve.map((x) => '<p>' + safe(x) + '</p>').join('') : '<p>Nothing stands out yet.</p>') +
-    h.calls.map((c) => line(c.task + ' · ' + c.model + ' · ' + c.calls + ' calls · ' + c.success + '% answered' + (c.ms != null ? ' · ' + (c.ms / 1000).toFixed(1) + 's' : ''))).join('') +
-    (h.tests ? line('Last test run: ' + h.tests.passed + ' passed, ' + h.tests.failed + ' failed') : '') + line('Saved in ' + (h.from === 'database' ? 'the database' : 'this computer') + '.');
+  // plain words: real model names, no codes
+  const short = (id) => { const n = name(id); return n && n !== id ? n : String(id).split('/').pop(); }; // friendly name, else the id without the maker prefix
+  const WHAT = { text: 'Writing', vision: 'Watching videos', image: 'Pictures', video: 'Video', audio: 'Voice' };
+  const WHY = (t) => t.replace(/HTTP 429/g, 'too many requests').replace(/HTTP 400/g, 'the request was refused').replace(/HTTP 40[13]/g, 'no permission').replace(/HTTP 5\d\d/g, 'the service had a problem').replace(/HTTP \d+/g, 'an error');
+  const plain = (x) => WHY(String(x).replace(/([\w.-]+\/[\w.:-]+)/g, (m) => short(m)).replace(/\s*\((text|vision|image|video|audio)\)/g, '').replace(/ fails (\d+)% of the time, mostly (.*?)\.?$/, ' did not work $1% of the time, mostly because $2.'));
+  const rows = h.calls.map((c) => '<div class="hrow"><span>' + safe(short(c.model)) + ' <small>' + safe(WHAT[c.task] || c.task) + '</small></span><b class="' + (c.success < 80 ? 'bad' : 'good') + '">' + c.success + '%</b></div>').join('');
+  $('health').innerHTML = (h.improve.length ? h.improve.map((x) => '<p>' + safe(plain(x)) + '</p>').join('') : '<p>Everything is working fine.</p>') + (rows ? '<div class="hlist">' + rows + '</div>' : '') +
+    (h.tests ? line(h.tests.failed ? h.tests.failed + ' of the app\'s self-checks failed.' : 'All the app\'s self-checks pass.') : '');
 }
 paintHealth();
 

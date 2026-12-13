@@ -948,3 +948,23 @@ html[data-ui-theme="normal"] .radial a.on .ro,html[data-ui-theme="normal"] .radi
 /* Normal theme font: Jost everywhere (loaded by app.js) */
 html[data-ui-theme="normal"]{--font-hud:Jost,Inter,system-ui,sans-serif;--font-ui:Jost,Inter,system-ui,sans-serif}
 html[data-ui-theme="normal"] body,html[data-ui-theme="normal"] button,html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select,html[data-ui-theme="normal"] .tabbar,html[data-ui-theme="normal"] .radial b{font-family:Jost,Inter,system-ui,sans-serif}
+
+/* Normal theme: desktop sidebar (soft panel, rounded rows, no neon edge or cut corners) */
+html[data-ui-theme="normal"] .sb{background:#0e141d;border-right:1px solid #1f2a38;box-shadow:none}
+html[data-ui-theme="normal"] .sb::after{display:none}
+html[data-ui-theme="normal"] .sb-brand{font-family:Jost,Inter,sans-serif;letter-spacing:.12em}
+html[data-ui-theme="normal"] .sb-brand em{color:#4fd1c5;text-shadow:none}
+html[data-ui-theme="normal"] .sb-logo{clip-path:none;border-radius:12px;background:linear-gradient(135deg,#6ee7d8,#4f8cff);filter:none}
+html[data-ui-theme="normal"] .sb-nav{gap:4px}
+html[data-ui-theme="normal"] .sb-nav a{clip-path:none;border-radius:12px;padding:8px 10px;border:0;transition:background .2s,color .2s}
+html[data-ui-theme="normal"] .sb-nav a:hover{background:rgba(255,255,255,.05);transform:none}
+html[data-ui-theme="normal"] .sb-nav a.on{background:rgba(79,209,197,.12);color:var(--text)}
+html[data-ui-theme="normal"] .sb-nav a.on::before{display:none}
+html[data-ui-theme="normal"] .sb-nav .ic{clip-path:none;border-radius:10px;background:#18212d;color:#8b98ab;width:34px;height:34px}
+html[data-ui-theme="normal"] .sb-nav a.on .ic{background:rgba(79,209,197,.2);color:#4fd1c5;filter:none}
+html[data-ui-theme="normal"] .sb-nav .tx b{font-family:Jost,Inter,sans-serif;font-size:15px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text)}
+html[data-ui-theme="normal"] .sb-nav .tx small{font-size:12px;color:var(--mute)}
+html[data-ui-theme="normal"] .sb-foot{clip-path:none;border-radius:12px;border:1px solid #1f2a38;background:rgba(255,255,255,.03);font-family:Jost,Inter,sans-serif;letter-spacing:.04em}
+html[data-ui-theme="normal"] .spend{clip-path:none;border-radius:12px;border:1px solid #1f2a38;background:rgba(255,255,255,.03);box-shadow:none}
+html[data-ui-theme="normal"] .spend *{letter-spacing:0;text-shadow:none}
+html[data-ui-theme="normal"] .dot.ok{box-shadow:none;animation:none}
