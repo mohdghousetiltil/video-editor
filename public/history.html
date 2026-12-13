@@ -45,12 +45,15 @@
   .row .ti button{all:unset;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   .row .ti button:hover{color:var(--acc);text-decoration:underline}
   .row .ti button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-  .det{width:min(560px,94vw);max-height:90dvh;overflow:auto}
+  .det{width:min(560px,94vw);max-height:92dvh;overflow:hidden;padding:16px !important}.det:has(.dmore[open]){overflow:auto}
+  .det .sd-head{margin-bottom:10px}.det .sd-head h2{-webkit-line-clamp:1 !important;font-size:16px !important}
+  .det .dmeta{margin:8px 0 2px;font-size:12.5px;color:var(--mute)}
+  .det .dmore{margin-top:8px;border-top:1px solid var(--line)}.det .dmore>summary{cursor:pointer;list-style:none;padding:10px 2px;font-size:13px;font-weight:700;color:var(--acc);display:flex;justify-content:space-between}.det .dmore>summary::-webkit-details-marker{display:none}.det .dmore>summary::after{content:'+';font-size:18px;font-weight:400}.det .dmore[open]>summary::after{content:'\2212'}
   .det .dth{position:relative;background:#05070d;display:grid;place-items:center;border-radius:16px;overflow:hidden;isolation:isolate;margin-top:4px}
   .det .dth::before{content:'';position:absolute;inset:-30px;background:var(--bg) center/cover;filter:blur(26px) brightness(.5) saturate(1.2);z-index:-1}
-  .det .dth img{display:block;max-width:100%;max-height:52dvh;object-fit:contain;filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
+  .det .dth img{display:block;max-width:100%;max-height:clamp(180px,calc(92dvh - 330px),460px);object-fit:contain;filter:drop-shadow(0 10px 28px rgba(0,0,0,.55))}
   .det .sd-head{align-items:flex-start;gap:12px}.det .sd-head h2{font-size:17px;line-height:1.35;text-transform:none;letter-spacing:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
-  .det .da{margin:12px 0 4px}.det .da .btn{flex:1 1 0;min-height:46px;justify-content:center}.det .da .btn.primary{flex:2 1 0}
+  .det .da{margin:10px 0 2px;flex-wrap:nowrap}.det .da .btn{flex:1 1 0;min-width:0;min-height:44px;justify-content:center;padding-left:8px !important;padding-right:8px !important}.det .da .btn.primary{flex:2 1 0}
   .det .sc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
   .det .sc figure{margin:0;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
   .det .sc .th{position:relative;aspect-ratio:3/4;background:#000 center/contain no-repeat}
@@ -63,9 +66,9 @@
   #findBtn svg{margin-left:auto;transform:rotate(90deg);transition:transform .2s}
   #findBtn[aria-expanded="false"] svg{transform:rotate(0)}
   #find.shut{padding-bottom:8px}#find.shut h2{margin-bottom:0}#find.shut .filters{display:none}
-  .det .chipsrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
-  .det .dchip{display:inline-flex;flex-direction:column;gap:1px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:14px;font-weight:700;color:var(--text);min-width:64px}
-  .det .dchip small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--mute)}
+  .det .chipsrow{display:flex;flex-wrap:nowrap;gap:6px;margin:10px 0 2px}
+  .det .dchip{display:inline-flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px;font-weight:700;color:var(--text);flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .det .dchip small{font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;font-weight:600;color:var(--mute)}
   .det .dchip.ok{border-color:rgba(79,209,197,.5);color:#6fe3d6;background:rgba(79,209,197,.08)}.det .dchip.bad{border-color:rgba(255,77,109,.5);color:#ff7a93;background:rgba(255,77,109,.08)}
   .det dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 14px;margin:10px 0;font-size:14px}
   .det dt,.det dd{padding:9px 0;border-top:1px solid var(--line)}.det dl>:nth-child(-n+2){border-top:0}
@@ -101,10 +104,13 @@
   <dialog class="spend-dlg det" id="detDlg" aria-labelledby="detTitle">
     <div class="sd-head"><h2 id="detTitle">Details</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
     <div id="detBody"></div>
-    <div id="detQc"></div>
-    <div id="detScenes"></div>
-    <div class="da" id="detRedo"></div>
-    <div id="detEnh"></div>
+    <details class="dmore" id="detMore"><summary>More details</summary>
+      <div id="detInfo"></div>
+      <div id="detQc"></div>
+      <div id="detScenes"></div>
+      <div id="detEnh"></div>
+    </details>
+    <div class="da" id="detRedo" hidden></div>
   </dialog>
   <div class="panel">
     <h2>Results</h2>
@@ -166,11 +172,15 @@ function details(x){
       ['Length',x.duration?x.duration+' s':m.length?m.length+' s':''],['Resolution',x.res],['Cost',x.cost!=null?S.money(x.cost,3):''],
       ['Made',new Date(x.t).toLocaleString([],{dateStyle:'full',timeStyle:'short'})],['ID',x.id],['Prompt',body.prompt],['Hook',m.hook],['Description',m.description],
       ['Hashtags',(m.hashtags||[]).map(h=>'#'+h).join(' ')],['Voiceover',(m.voiceover||[]).join('\n')],['Thumbnail text',m.thumbnailText],['Warning',m.warning],['Error',x.error]];
-    const chipKeys=['Status','Kind','Length','Resolution','Cost'], chips=rows.filter(r=>r[1]&&chipKeys.includes(r[0])), rest=rows.filter(r=>r[1]&&!chipKeys.includes(r[0]));
-    const acts=done&&x.url?`<div class="da"><a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg> Download video</a>${x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Thumbnail</a>`:''}</div>`:'';
+    const chipKeys=['Status','Length','Resolution','Cost'], chips=rows.filter(r=>r[1]&&chipKeys.includes(r[0])), rest=rows.filter(r=>r[1]&&!chipKeys.includes(r[0]));
+    const isRun=/^(pending|in_progress|running|queued)$/.test(x.status);
+    const redoBtn=x.retry&&!isRun?'<button class="btn" type="button" data-r title="Redo"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg><span>Redo</span></button>':'';
+    const acts=(done&&x.url)||redoBtn?`<div class="da">${done&&x.url?`<a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg><span>Download</span></a>`:''}${done&&x.url&&x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg" title="Download the thumbnail"><svg class=ic aria-hidden=true><use href=#i-image></use></svg><span>Cover</span></a>`:''}${redoBtn}</div>`:'';
+    const when=new Date(x.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}), mdl=x.model?(MODELS[x.model]||{}).name||x.model:'';
+    const meta=`<p class="dmeta">${S.esc([KIND[x.kind]||x.kind,mdl,when].filter(Boolean).join(' · '))}</p>`;
     $('detBody').innerHTML=(done&&x.thumb?`<div class="dth" style="--bg:url('${S.esc(x.thumb)}')"><img src="${S.esc(x.thumb)}" alt="Thumbnail">${x.url?`<button class="playc" type="button" data-play="${S.esc(x.url)}" aria-label="Play"><svg class=ic aria-hidden=true><use href=#i-play></use></svg></button>`:''}</div>`:'')+
-      acts+`<div class="chipsrow">${chips.map(r=>`<span class="dchip ${r[0]==='Status'?S.esc(String(r[1])==='done'?'ok':String(r[1])==='failed'?'bad':''):''}"><small>${r[0]}</small>${S.esc(String(r[1]))}</span>`).join('')}</div>`+
-      `<dl>${rest.map(r=>`<dt>${r[0]}</dt><dd${r[0]==='ID'?' class="mono"':''}>${S.esc(String(r[1]))}</dd>`).join('')}</dl>`;
+      acts+`<div class="chipsrow">${chips.map(r=>`<span class="dchip ${r[0]==='Status'?S.esc(String(r[1])==='done'?'ok':String(r[1])==='failed'?'bad':''):''}"><small>${r[0]}</small>${S.esc(String(r[1]))}</span>`).join('')}</div>`+meta;
+    $('detInfo').innerHTML=`<dl>${rest.filter(r=>!['Kind','Model','Made'].includes(r[0])).map(r=>`<dt>${r[0]}</dt><dd${r[0]==='ID'?' class="mono"':''}>${S.esc(String(r[1]))}</dd>`).join('')}</dl>`;
   };
   $('detTitle').textContent=x.title||x.id; paint();
   const ids=sceneIds(x);
@@ -182,7 +192,7 @@ function details(x){
   $('detQc').innerHTML=''; const rep=x.qc?window.qcReport(x.qc):window.qcClip(x.quality); if(rep) $('detQc').append(rep);
   if(done&&x.kind==='story') $('detQc').append(filmRating(x.id,x.rating));
   else if(!['short','influencer'].includes(x.kind)&&!run) $('detQc').append(shotFeedback(x.id));
-  $('detRedo').innerHTML=x.retry&&!run?'<button class="btn" type="button" data-r><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Redo</button>':'';
+  $('detRedo').innerHTML=''; $('detMore').open=false;
   // kept apart from the part above, which is painted again when a Short's caption arrives
   $('detEnh').innerHTML=''; if(done&&x.url&&S.mountEnhance){ const h=document.createElement('div'); h.className='enh-host'; $('detEnh').append(h); S.mountEnhance(h,{src:x.url}); }
   $('detDlg').showModal(); $('detDlg').scrollTop=0;
