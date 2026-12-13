@@ -21,7 +21,7 @@ function draw(python, dir, ffmpeg, onProgress) {
     p.stdout.on("data", (d) => { const m = String(d).match(/PROGRESS ([\d.]+)(?![\s\S]*PROGRESS)/); if (m) onProgress(Number(m[1])); });
     p.stderr.on("data", (d) => (err = (err + d).slice(-2000)));
     p.on("error", (e) => { clearTimeout(timer); reject(e); });
-    p.on("close", (code) => { clearTimeout(timer); if (code === 0) return resolve(); console.error("documentary render:", err); reject(new Error("The documentary could not be put together.")); });
+    p.on("close", (code) => { clearTimeout(timer); if (code === 0) return resolve(); console.error("documentary render:", err); reject(new Error("The documentary could not be put together." + (((err.trim().split(/\r?\n/).filter(Boolean).pop() || "").slice(0, 220)) ? " (" + err.trim().split(/\r?\n/).filter(Boolean).pop().slice(0, 220) + ")" : ""))); });
   });
 }
 
@@ -79,18 +79,18 @@ module.exports = function documentaryRoutes(ctx) {
     }
   }
 
-  async function make(id, filmPlan, voice) {
+  async function make(id, filmPlan, voice, again = false) {
     const job = jobs.get(id), dir = dirOf(id), who = job.who;
     const note = (more) => { try { history && space.run(who, () => history.put("documentary-" + id, { kind: "story", url: `/api/documentary/${id}/final.mp4`, thumb: `/api/documentary/${id}/thumb.jpg`, title: filmPlan.title, ...more })); } catch (e) { console.error("mapdoc history:", e.message); } };
     try {
-      note({ status: "pending" });
-      for (const [i, beat] of filmPlan.beats.entries()) {
+      note({ status: "pending", error: null, retry: null });
+      if (!again) for (const [i, beat] of filmPlan.beats.entries()) {
         job.step = `Narrating line ${i + 1} of ${filmPlan.beats.length}`; job.progress = 0.3 * (i / filmPlan.beats.length);
         fs.writeFileSync(path.join(dir, `${i}.mp3`), await tts({ model: md.MODEL, voice, text: beat.text }));
       }
       const shots = filmPlan.beats.map((b, i) => (b.kind === "footage" ? i : -1)).filter((i) => i >= 0);
       let made = 0;
-      const queue = [...shots];
+      const queue = again ? [] : [...shots]; // a redraw reuses the footage already bought
       // two clips at a time keeps the provider's own limits happy
       await Promise.all([0, 1].map(async () => {
         while (queue.length) {
@@ -100,6 +100,7 @@ module.exports = function documentaryRoutes(ctx) {
           job.progress = 0.3 + 0.45 * (++made / Math.max(1, shots.length));
         }
       }));
+      if (!again) fs.writeFileSync(path.join(dir, "cost.json"), JSON.stringify({ footage: job.footageCost }));
       job.step = "Waiting for the renderer";
       await renderSlot(async () => {
         job.step = "Drawing the film";
@@ -108,10 +109,10 @@ module.exports = function documentaryRoutes(ctx) {
       for (let i = 0; i < filmPlan.beats.length; i++) { fs.rmSync(path.join(dir, `${i}.mp3`), { force: true }); fs.rmSync(path.join(dir, `f${i}.mp4`), { force: true }); }
       fs.rmSync(path.join(dir, "mix.wav"), { force: true });
       Object.assign(job, { status: "done", progress: 1, step: "Ready" });
-      note({ status: "completed", cost: +(md.voiceCost(filmPlan.beats.map((x) => x.text), TTS_PER_SEC[md.MODEL]) + job.footageCost).toFixed(4) });
+      note({ status: "completed", error: null, retry: null, cost: +(md.voiceCost(filmPlan.beats.map((x) => x.text), TTS_PER_SEC[md.MODEL]) + job.footageCost).toFixed(4) });
     } catch (e) {
       Object.assign(job, { status: "failed", error: e.message });
-      note({ status: "failed", error: e.message });
+      note({ status: "failed", error: e.message, retry: { endpoint: `/api/documentary/${id}/retry`, body: {} } }); // the voice and pictures are kept, so a retry only draws again
     }
   }
 
@@ -135,6 +136,19 @@ module.exports = function documentaryRoutes(ctx) {
         res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" });
         fs.createReadStream(path.join(dir, "contact.jpg")).pipe(res);
         return true;
+      }
+      let again;
+      if (req.method === "POST" && (again = p.match(/^([a-f0-9]{12})\/retry$/))) { // draw a failed film again from the voice and pictures it already has: nothing is bought twice
+        const id = again[1], dir = dirOf(id);
+        if (!py()) return done(503, { error: "This server cannot draw films yet." + (findPython.why ? " (" + findPython.why + ")" : "") });
+        if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A film is already being made. Wait for it to finish." });
+        if (!fs.existsSync(path.join(dir, "plan.json")) || !fs.existsSync(path.join(dir, "0.mp3"))) return done(410, { error: "This film's working files are gone, so it cannot be drawn again. Make it again." });
+        let filmPlan; try { filmPlan = JSON.parse(fs.readFileSync(path.join(dir, "plan.json"), "utf8")); } catch { return done(410, { error: "This film's plan is unreadable. Make it again." }); }
+        let foot = 0; try { foot = Number(JSON.parse(fs.readFileSync(path.join(dir, "cost.json"), "utf8")).footage) || 0; } catch {}
+        fs.rmSync(path.join(dir, "final.mp4"), { force: true });
+        jobs.set(id, { status: "running", step: "Starting", progress: 0, who: space.current(), notes: [], footageCost: foot });
+        make(id, filmPlan, undefined, true);
+        return done(200, { id });
       }
       if (req.method !== "POST" || (p !== "plan" && p !== "render")) return done(404, { error: "Not found." });
       const b = await readBody(req, 200000);

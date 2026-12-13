@@ -672,9 +672,13 @@
       ${mapState?.status === 'failed' ? `<p class="err">${icon('alert')} ${esc(mapState.error)}</p>` : ''}
       ${cannot ? `<p class="err">${icon('alert')} This server cannot draw map films yet (Python is missing).</p>` : ''}
       <div class="cf-act">${done ? `<a class="btn primary" href="${filmApi()}/${m.id}/final.mp4?download=1" download>${icon('save')} Download</a><a class="btn" href="${filmApi()}/${m.id}/contact.jpg" target="_blank" rel="noopener">${icon('image')} Check frames</a>`
-        : making ? '' : `<button type="button" class="btn primary" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
+        : making ? '' : `${mapState?.status === 'failed' && m.failedId ? `<button type="button" class="btn primary" id="xpRetry">${icon('refresh')} Try again, no new charge</button>` : ''}<button type="button" class="btn${mapState?.status === 'failed' && m.failedId ? '' : ' primary'}" id="xpMake" ${cannot ? 'disabled' : ''}>${icon('clapper')} Make the film</button>`}</div>
       ${done ? `<p class="meta">${isDoc() ? 'The footage is generated as a reconstruction, not real footage, and the cards are illustrations. Check every name, date and number against the sources before you publish, and say it is a reconstruction.' : isArchive() ? 'Drawings are illustrations, not documents. Check every name, date and number against the sources before you publish.' : 'Coastlines are simplified. Check every name, date and place before you publish.'}</p>` : ''}</div>
       <details class="proc xp-proc"><summary>${icon('image')} Scene plan</summary>${isDoc() ? m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${b.kind === 'footage' ? 'footage' : esc(b.card ? b.card.type + ' card' : 'title plate')}</p><p class="meta">${esc(b.text)}</p></div>`).join('') : isArchive() ? m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b>${b.date ? ' · ' + esc(b.date.text) : ''}${b.diagram ? ' · ' + esc(b.diagram) : ''}${b.stamp ? ' · stamp ' + esc(b.stamp.text) : ''}${b.label ? ' · ' + esc(b.label.text) : ''} · ${esc(b.camera)}, ${esc(b.transition)}</p><p class="meta">${esc(b.text)}</p></div>`).join('') : m.plan.beats.map((b, i) => `<div class="xp-shot"><p><b>${i + 1}. ${esc(b.title)}</b> · ${esc(b.places.map((x) => x.name).join(', '))}${b.zoom === 'none' ? '' : ' · zoom ' + b.zoom}${b.scene ? ' · close-up: ' + esc(b.scene.place) + (b.scene.target ? ', target ' + esc(b.scene.target.text) : '') : ''}${b.terrain?.length ? ' · ' + esc(b.terrain.map((t) => t.name || t.kind).join(', ')) : ''}${b.figures?.length ? ' · ' + esc(b.figures.map((p) => p.label || p.art).join(', ')) : ''}</p><p class="meta">${esc(b.text)}</p></div>`).join('')}</details>`;
+    if ($('xpRetry')) $('xpRetry').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
+      const j = await mapApi('/' + m.failedId + '/retry', {}); // draws the same film again from the voice and pictures it already has
+      m.id = j.id; m.failedId = null; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
+    });
     if ($('xpMake')) $('xpMake').onclick = (e) => during(e.currentTarget, 'Starting…', async () => {
       const j = await mapApi('/render', { plan: m.plan, voice: X.opts.mapVoice || 'george', ...mapBody() });
       m.id = j.id; mapState = { status: 'running', progress: 0, step: 'Starting' }; keep(); drawMap();
@@ -688,7 +692,7 @@
       else { mapTimer = setTimeout(pollMap, 5000); return; } // a dropped connection: ask again
     }
     if (mapState.status === 'pictures') await loadRows();
-    if (mapState.status === 'failed' && !mapState.kept) { m.id = null; keep(); }
+    if (mapState.status === 'failed' && !mapState.kept) { m.failedId = /^[a-f0-9]{12}$/.test(m.id || '') && mapState.error && !/no longer being made/i.test(mapState.error) ? m.id : null; m.id = null; keep(); } // the id is kept so the film can be drawn again from its voice and pictures
     if (mapState.status === 'done' || mapState.status === 'failed') window.dispatchEvent(new Event('spend-changed'));
     isBook() ? drawBook() : drawMap();
   }

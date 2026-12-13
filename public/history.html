@@ -142,6 +142,7 @@ function render(){
         <div class="mt">${new Date(x.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})} <code>· ${S.esc(x.id)}</code>${x.error?`<span class="why" style="color:var(--err);margin-top:2px">${S.esc(x.error.slice(0,200))}</span>`:''}</div></div>
       <div class="ac">
         ${done&&x.url?`<a class="btn primary dl" href="${S.esc(x.url)}${x.kind==='short'?'?dl=1':'?download=1'}" aria-label="Download ${S.esc(x.title||x.id)}" title="Download"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a>`:''}
+        ${x.status==='failed'&&x.retry?`<button class="btn primary" data-rt type="button" aria-label="Retry ${S.esc(x.title||x.id)}" title="Try again"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Retry</button>`:''}
         ${!run?`<button class="btn danger del" data-d type="button" aria-label="Delete ${S.esc(x.title||x.id)}" title="Delete"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button>`:''}
       </div></div>`;}).join(''):'<div class="none">Nothing here yet. Everything you make on any page shows up here.</div>';
 }
@@ -187,6 +188,7 @@ $('rows').addEventListener('click',async e=>{
   const x=items.find(i=>i.id===row.dataset.id);
   const pl=e.target.closest('[data-play]'); if(pl){ S.playVideo(pl.dataset.play, x?x.title||'':''); return; }
   if(e.target.closest('[data-det]')){ details(x); return; }
+  if(e.target.closest('[data-rt]')){ if(x) redo(x); return; }
   if(e.target.closest('[data-d]')){
     if(!confirm(`Delete "${x.title||x.id}" from history${x.kind==='short'?' and the server':''}? The video file kept on the server is removed too. This can't be undone.`)) return;
     const r=x.kind==='short'?await fetch('/api/shorts/'+x.id.replace(/^short-/,''),{method:'DELETE'}):await fetch('/api/history/'+encodeURIComponent(x.id),{method:'DELETE'});
@@ -199,7 +201,8 @@ $('rows').addEventListener('click',async e=>{
 async function redo(x){
     const b=x.retry.body||{}, m=MODELS[b.model];
     const est=m?S.costLine(m,{res:b.resolution,dur:b.duration,audio:b.generate_audio!==false}).total:(x.cost||0);
-    const ok=await S.confirmSpend({title:'Redo "'+(x.title||x.id).slice(0,60)+'"?',total:est,rows:[['Kind',KIND[x.kind]||x.kind],['Model',m?m.name:x.model||''],['Length',b.duration?b.duration+' s':''],['Resolution',b.resolution||'']],
+    const free=/\/retry$/.test(x.retry.endpoint||''); // drawing a failed film again reuses what it already has, so nothing is charged
+    const ok=free||await S.confirmSpend({title:'Redo "'+(x.title||x.id).slice(0,60)+'"?',total:est,rows:[['Kind',KIND[x.kind]||x.kind],['Model',m?m.name:x.model||''],['Length',b.duration?b.duration+' s':''],['Resolution',b.resolution||'']],
       note:x.kind==='short'?'Retries the render with the analysis already done; only the voice is charged again.':'Sends the same request again as a new job.'});
     if(!ok) return;
     const r=await fetch(x.retry.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});

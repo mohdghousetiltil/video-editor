@@ -54,7 +54,7 @@
   @keyframes introOut{0%{opacity:1;clip-path:inset(0 0 0 0)}60%{opacity:1;clip-path:inset(49.5% 0 49.5% 0);filter:brightness(2)}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
   @media (prefers-reduced-motion:reduce){#intro,#intro *,#intro::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
-  /* Normal theme entry screen: a dusk murmuration of starlings that settles into VD0 (drawn on a canvas, see the script below the screen). Neon keeps the HUD screen above. */
+  /* Normal theme entry screen: a dusk murmuration of starlings that roam the sky (drawn on a canvas, see the script below the screen). Neon keeps the HUD screen above. */
   #intro .nl,#intro canvas.bd{display:none}
   html[data-ui-theme="normal"] #intro{background:#03050d;font-family:Jost,Inter,system-ui,sans-serif}
   html[data-ui-theme="normal"] #intro::before,html[data-ui-theme="normal"] #intro::after,html[data-ui-theme="normal"] #intro .sweep,html[data-ui-theme="normal"] #intro .term{display:none}
@@ -118,8 +118,8 @@
   })();
 </script>
 <script>
-// Normal-theme entry screen: a dusk starling murmuration. Birds stream in, wheel as one mass, settle into the letters VD0,
-// hold while the pages load, then pour down into the reeds. Everything is drawn in code; the sky and reeds are painted once.
+// Normal-theme entry screen: a dusk starling murmuration. Birds stream in and wheel as one mass,
+// roaming the sky while the pages load, then pour down into the reeds. Everything is drawn in code; the sky and reeds are painted once.
 (function () {
   var el = document.getElementById('intro'), cv = el && el.querySelector('canvas.bd');
   if (!el || !cv || document.documentElement.dataset.uiTheme !== 'normal') return;
@@ -158,19 +158,19 @@
   var tx = new Float32Array(N), ty = new Float32Array(N), P = new Float32Array(N * 4), ph = new Float32Array(N), dl = new Float32Array(N), ra = new Float32Array(N), an = new Float32Array(N), wv = new Float32Array(N), ha = new Float32Array(N);
   for (i = 0; i < N; i++) {
     var k = Math.floor(r() * np); tx[i] = pts[k * 2] + (r() - 0.5) * 1.6; ty[i] = pts[k * 2 + 1] + (r() - 0.5) * 1.6;
-    ph[i] = r(); dl[i] = r(); ra[i] = Math.sqrt(r()) * W * 0.16; an[i] = r() * 6.283; wv[i] = (0.5 + r()) * (r() < 0.5 ? -1 : 1); ha[i] = r() * 6.283;
+    ph[i] = r(); dl[i] = r(); ra[i] = Math.sqrt(r()) * W * (phone ? 0.2 : 0.17); an[i] = r() * 6.283; wv[i] = (0.5 + r()) * (r() < 0.5 ? -1 : 1); ha[i] = r() * 6.283;
     P[i * 4] = W * (1.05 + r() * 0.35); P[i * 4 + 1] = H * (0.12 + r() * 0.35); P[i * 4 + 2] = -W * 0.4; P[i * 4 + 3] = 0;
   }
   var P0 = new Float32Array(P);
   function sm(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
   function step(t, dt) {
-    var u = Math.min(1, t / 1.6), e = 1 - Math.pow(1 - u, 3), ax = W * (1.25 - 0.75 * e) + Math.sin(t * 1.3) * W * 0.05, ay = H * (0.26 + 0.14 * e) + Math.sin(t * 1.7 + 1) * H * 0.04;
+    var u = Math.min(1, t / 1.6), e = 1 - Math.pow(1 - u, 3), ax = W * (1.25 - 0.75 * e) + Math.sin(t * 1.3) * W * 0.05 + Math.sin(t * 0.55) * W * 0.24 * e, ay = H * (0.26 + 0.14 * e) + Math.sin(t * 1.7 + 1) * H * 0.04 + Math.sin(t * 0.7 + 1.3) * H * 0.07 * e; // after the swoop in, the flock keeps roaming the sky
     var rel = releaseAt >= 0 ? t - releaseAt : -1, maxV = W * (0.7 + 0.5 * (rel > 0 ? 1 : 0));
     for (var i = 0; i < N; i++) {
       var j = i * 4, X = P[j], Y = P[j + 1], ang = an[i] + t * wv[i], rr = ra[i] * (0.9 + 0.25 * Math.sin(t * 0.9 + ph[i] * 6));
       var gx = ax + Math.cos(ang) * rr * 1.35 + rr * 0.25, gy = ay + Math.sin(ang) * rr * 0.62;
       var dx = (gx - X) * 2.1 + Math.sin(Y * 0.012 + t * 1.8 + ph[i] * 6) * W * 0.07, dy = (gy - Y) * 2.1 + Math.cos(X * 0.011 + t * 1.5 + ph[i] * 6) * H * 0.05;
-      var f = sm((t - FORM - dl[i] * 0.95) / 0.9);
+      var f = 0; // the birds only roam: they no longer settle into letters
       if (f > 0) {
         var jx = Math.cos(t * 2.6 + ph[i] * 40) * 1.2, jy = Math.sin(t * 3.1 + ph[i] * 70) * 1.2;
         dx += (((tx[i] + jx - X) * 3.4) - dx) * f; dy += (((ty[i] + jy - Y) * 3.4) - dy) * f;
@@ -220,7 +220,7 @@
   var frame = document.getElementById('app'), probe = document.getElementById('probe');
   function measure() {
     var c = getComputedStyle(probe), px = function (v) { return Math.round(parseFloat(v) || 0); };
-    window.__shell.insets = { t: px(c.paddingTop), r: px(c.paddingRight), b: px(c.paddingBottom), l: px(c.paddingLeft) };
+    window.__shell.insets = { t: px(c.paddingTop), r: px(c.paddingRight), b: window.__shell.short ? 0 : px(c.paddingBottom), l: px(c.paddingLeft) };
   }
   function push() { try { frame.contentWindow.postMessage({ shell: 'insets', insets: window.__shell.insets }, location.origin); } catch (e) {} }
   measure();
@@ -228,6 +228,7 @@
   // never reloads. So the numbers are measured again a few times at launch, whenever a page finishes loading, and
   // whenever the phone could have changed them; the page is told only when they really changed.
   function remeasure() { var was = JSON.stringify(window.__shell.insets); measure(); if (JSON.stringify(window.__shell.insets) !== was) push(); if (window.__shell.fit) window.__shell.fit(); }
+  window.__shell.remeasure = remeasure;
   [100, 400, 1000, 2500, 6000].forEach(function (t) { setTimeout(remeasure, t); });
   frame.addEventListener('load', function () { remeasure(); push(); setTimeout(remeasure, 300); });
   document.addEventListener('visibilitychange', remeasure); addEventListener('pageshow', remeasure); addEventListener('focus', remeasure);
@@ -358,6 +359,12 @@
       var portrait = innerHeight >= innerWidth, scr = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
       if (scr > best && scr - best <= 64) best = scr;
       H = best;
+      // Some phones draw only the visible window (e.g. 879 of 926) and clip everything below it, even though 100vh says 926.
+      // A taller app would have its tab bar cut off there, so the app is only as tall as what is drawn, and the bar drops the
+      // home-indicator padding that lies in the part that is not drawn.
+      var seen = Math.min(innerHeight, window.visualViewport ? visualViewport.height + visualViewport.offsetTop : innerHeight);
+      if (seen > 0 && seen < H - 8 && H - seen <= 64) { H = seen; if (!window.__shell.short) { window.__shell.short = true; try { window.__shell.remeasure(); } catch (e) {} } }
+      else if (window.__shell.short && seen >= H - 8) { window.__shell.short = false; try { window.__shell.remeasure(); } catch (e) {} }
     }
     H = Math.round(H); window.__shell.height = H;
     if (H > 0) { stage.style.bottom = 'auto'; stage.style.height = H + 'px'; frame.style.height = H + 'px'; }
@@ -371,7 +378,7 @@
   [150, 500, 1200, 2500, 5000].forEach(function (ms) { setTimeout(fit, ms); });
   // The screen numbers: a small readout that says which shell version this is and where the frame ends. Turn it on with
   // /shell?debug, or from Settings > "Show screen numbers" (inside the home-screen app there is no address bar).
-  var VERSION = 'shell 7', pre = null, timer = 0;
+  var VERSION = 'shell 8', pre = null, timer = 0;
   function readout() {
     var r = frame.getBoundingClientRect(), st = stage.getBoundingClientRect(), c = frame.contentWindow, doc = c && c.document, tb = doc && doc.querySelector('.tabbar');
     var tr = tb ? tb.getBoundingClientRect() : null;

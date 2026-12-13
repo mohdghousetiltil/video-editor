@@ -140,7 +140,21 @@ def main():
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
            "-af", "loudnorm=I=-15:TP=-1.5,afade=t=out:st=%.2f:d=0.6" % max(0, TOTAL - .7), "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]
     if subprocess.run(cmd).returncode:
-        sys.exit("ffmpeg could not join the shots")
+        # the crossfade join holds every shot open at once and can run a small server out of memory:
+        # cut the shots together one after another instead (a straight cut, one shot in memory at a time)
+        print("crossfade join failed, cutting the shots together instead", file=sys.stderr, flush=True)
+        lst = os.path.join(JOB, "cuts.txt")
+        with open(lst, "w") as fh:
+            for k, sg in enumerate(segs):
+                fh.write("file '%s'\n" % sg.replace("\\", "/").replace("'", "'\\''"))
+                if k < n - 1:
+                    fh.write("outpoint %.3f\n" % DUR[k])
+        post2 = f"noise=alls=6:allf=t,vignette=PI/6,fade=t=in:d=0.6,fade=t=out:st={max(0, TOTAL - .8):.2f}:d=0.8,format=yuv420p"
+        cmd2 = [E.FFMPEG, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", os.path.join(JOB, "mix.wav"), "-vf", post2, "-map", "0:v", "-map", "1:a",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                "-af", "loudnorm=I=-15:TP=-1.5,afade=t=out:st=%.2f:d=0.6" % max(0, TOTAL - .7), "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]
+        if subprocess.run(cmd2).returncode:
+            sys.exit("ffmpeg could not join the shots")
     print("PROGRESS 0.95", flush=True)
     subprocess.run([E.FFMPEG, "-v", "error", "-y", "-i", out, "-vf", f"fps=20/{TOTAL:.2f},scale=384:-1,tile=5x4", "-frames:v", "1", os.path.join(JOB, "contact.jpg")])
     for i in range(n):
