@@ -33,7 +33,9 @@
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (/^\/api\//.test(u.pathname) || /\.(?!html$)[a-z0-9]+$/i.test(u.pathname) || u.searchParams.has('download')) return; // files, not pages
     if (u.pathname === location.pathname && u.search === location.search) return; // same page / #anchor
-    if (sh.go && sh.go(u.href)) e.preventDefault();
+    // a tap in the tab bar, sidebar or + menu is navigation (the Story tab then reopens the Story page you last left)
+    const nav = !!(a.closest && a.closest('nav.tabbar, aside.sb, .sb, .radial'));
+    if (sh.go && sh.go(u.href, nav ? { nav: true } : undefined)) e.preventDefault();
   }, true);
 })();
 

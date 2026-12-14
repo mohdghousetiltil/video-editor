@@ -81,7 +81,18 @@
   .idea small{-webkit-line-clamp:3}.idea small em{display:block;font-style:normal;color:var(--n)}
   .msg.user{align-self:flex-end;max-width:85%;background:rgba(124,92,255,.14);border-color:rgba(124,92,255,.4)}
   .msg.assistant{background:var(--panel)}
-  .msg .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;white-space:normal}
+  .msg .tools{display:flex;gap:4px;margin-top:6px;margin-left:-9px;white-space:normal}
+  html body .msg .tools .btn{width:34px;height:34px;min-height:0 !important;padding:0 !important;border-radius:10px !important;display:inline-flex;align-items:center;justify-content:center;background:transparent !important;border:0 !important;color:#8fa0b6 !important;box-shadow:none !important}
+  html body .msg .tools .btn:hover,html body .msg .tools .btn:active{color:#4fd1c5 !important}
+  .msg .tools .btn .ic{width:16px;height:16px;margin:0 !important}
+  .trk{display:flex;flex-direction:column;gap:8px;margin-top:12px;white-space:normal}
+  .trk1{display:flex;flex-direction:column;gap:4px}
+  .trk1 span{font:600 13px/1.2 var(--font-ui,Jost,sans-serif);color:#9fb0c6;letter-spacing:.04em;text-transform:uppercase}
+  .trk1 span b{color:#4fd1c5}.trk1 span i{font-style:normal;opacity:.7;text-transform:none}
+  .trk1 audio{width:100%;height:36px;color-scheme:dark}
+  .sugs{display:flex;flex-direction:column;gap:8px;margin-top:12px;white-space:normal}
+  .sugs button{text-align:left;padding:10px 14px;border:1px solid #26344a;border-radius:14px;background:rgba(79,209,197,.06);color:#d8f3ef;font:600 14.5px/1.3 var(--font-ui,Jost,sans-serif);cursor:pointer}
+  .sugs button:hover{border-color:#4fd1c5}
   .msg .tools .btn{padding:6px 10px;font-size:12px}
   .msg.thinking{color:var(--mute);font-style:italic}
   .agentbar{margin:2px 0 10px}
@@ -107,6 +118,66 @@
   .err{color:var(--err);font-size:13px;margin-top:6px}
   .empty{color:var(--mute);font-size:13px;padding:4px 2px}
   /* tidy layout: slim ideas bar, 2x2 ability buttons, compact brief bubble, timing above each story line on phones */
+  /* the message box stays on screen, just above the bottom bar */
+  html body .wrap,html[data-ui-theme] body .wrap{padding-bottom:0 !important}
+  html body{padding-bottom:calc(61px + var(--sab,0px)) !important}
+  .pagehead{position:relative}
+  /* the Ideas bar: one slim row */
+  html body .panel.ideasbar{padding:0 6px 0 10px !important;border-radius:14px !important;margin-bottom:10px !important}
+  html body .panel.ideasbar .ideas-head{min-height:44px;padding:0}
+  html body .panel.ideasbar .ideas-head button{min-height:44px;padding:0 6px;font-size:13.5px;letter-spacing:.1em}
+  html body .panel.ideasbar .ideas{margin:0 0 10px !important}
+  /* the box sits right above the bottom bar, no empty band under it */
+  /* full-width chat: messages run edge to edge, the box keeps a slim margin */
+  .chat{margin-left:-16px;margin-right:-16px;gap:0}
+  .chat .msg{border-left:0 !important;border-right:0 !important;border-radius:0 !important;clip-path:none !important;max-width:none !important;align-self:stretch !important;padding-left:18px;padding-right:18px}
+  .chat .msg+.msg{border-top:0}
+  .chat .msg.assistant{background:transparent !important;border-top:1px solid var(--line) !important;border-bottom:0 !important}
+  .chat .msg.user{background:rgba(79,209,197,.07) !important;border-top:1px solid var(--line) !important;border-bottom:0 !important;border-left:3px solid #4fd1c5 !important}
+  .compose{padding:8px 8px 8px !important;border-top:0 !important;box-shadow:none !important}
+  .compose .cbox{border-radius:20px !important}
+  #clear{right:10px}
+  .compose{position:sticky;bottom:calc(64px + var(--sab,0px));z-index:5;margin:0 -16px;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -10px 18px -8px var(--bg)}
+  .compose{bottom:calc(61px + var(--sab,0px));padding:8px 12px 10px}
+  /* one rounded box: the words on top, a slim bar below with New chat on the left and a round send button on the right */
+  .cbox{border:1px solid var(--line);border-radius:18px;background:var(--panel2);padding:10px 8px 8px 14px;transition:border-color .15s,box-shadow .15s}
+  .cbox:focus-within{border-color:var(--acc,#7c5cff);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc,#7c5cff) 22%,transparent)}
+  .compose textarea{display:block;width:100%;height:46px;min-height:0;max-height:26vh;resize:none;margin:0;padding:0 6px 0 0;border:0;background:none;box-shadow:none;outline:none;border-radius:0;font-size:15px;line-height:1.45}
+  .compose .row{display:flex;align-items:center;gap:8px;margin:6px 0 0}
+  .compose .row .meta{display:none}
+  .compose .row{display:contents}
+  /* the prompt box: words on top (one line that grows), a footer row with the round send button on the right */
+  .cbox{position:relative;display:block;padding:14px 12px 10px 16px !important;border-radius:24px !important}
+  .compose textarea{display:block;width:100%;height:24px;min-height:0 !important;max-height:192px;padding:0 !important;line-height:24px !important;font-size:15px;overflow-y:auto;scrollbar-width:thin}
+  .compose .row{display:flex !important;justify-content:flex-end;align-items:center;margin:10px 0 0 !important}
+  .compose #send{width:36px !important;height:36px !important;min-height:0 !important;min-width:0 !important}
+  .cbox #send{background:#2b3547 !important;color:#e9eef5 !important;box-shadow:none !important;filter:none !important}
+  .cbox #send:hover:not(:disabled){background:#364258 !important}
+  .cbox:not(.has) #send{background:#1b2533 !important;color:#7d8aa0 !important}
+  .compose .row{justify-content:space-between !important}
+  #clear{background:#101722 !important;box-shadow:0 4px 14px -4px rgba(0,0,0,.7) !important}
+  .acts{display:flex;gap:6px;align-items:center}
+  .tool{display:inline-flex;align-items:center;gap:6px;height:36px;min-width:36px;padding:0 10px;border:1px solid #26344a;border-radius:999px;background:none;color:#8fa0b6;font:600 13px/1 var(--font-ui,Jost,sans-serif);cursor:pointer;justify-content:center}
+  .tool svg{width:18px;height:18px;flex:none}
+  .tool:hover{color:#e9eef5;border-color:#3a4c68}
+  .tool[aria-pressed="true"]{color:#4fd1c5;border-color:#4fd1c5;background:rgba(79,209,197,.12)}
+  #attach,#web{padding:0;width:36px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.chips[hidden]{display:none}
+  .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 6px 4px 10px;border:1px solid #26344a;border-radius:999px;background:#17202d;font-size:12.5px;color:#cfd8e6}
+  .chip img{width:22px;height:22px;border-radius:6px;object-fit:cover}
+  .chip b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+  .chip button{border:0;background:none;color:#8fa0b6;font-size:16px;line-height:1;padding:2px 6px;cursor:pointer;min-height:0}
+  /* a clearer, rounder font in the box, the same as the conversation */
+  .compose textarea{font-family:var(--font-ui,Jost,Inter,sans-serif) !important;font-size:16.5px !important;font-weight:500 !important;letter-spacing:.01em}
+  .compose textarea::placeholder{color:#6f7f96;font-weight:500}
+  .cbox .fly{position:absolute;left:16px;right:12px;top:14px;overflow:visible;pointer-events:none;font-size:15px;line-height:24px;white-space:pre-wrap;overflow-wrap:anywhere;z-index:3}
+  .cbox .fly span{display:inline-block}
+  #clear{position:absolute;top:2px;right:0;z-index:2;flex:none;display:inline-flex;align-items:center;gap:5px;margin:0;padding:3px 10px;min-height:0;height:28px;font-size:12px;font-weight:600;border-radius:999px;background:none;border:1px solid var(--line);color:var(--mute);box-shadow:none}
+  #clear .ic{width:15px;height:15px}
+  .compose #send{flex:none;width:38px;height:38px;min-width:0;margin:0;padding:0;border-radius:50%;display:grid;place-items:center;font-size:0}
+  .compose #send .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .compose #send svg{width:19px;height:19px;stroke-width:2.4}
+  .compose .err{margin:6px 4px 0}.compose .err:empty{display:none}
   .panel.ideasbar{padding:4px 10px;border-radius:12px;margin-bottom:10px}
   .panel.ideasbar .ideas-head{min-height:40px}
   #ideasN{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px}
@@ -151,8 +222,11 @@
   <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div></div>
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
-    <textarea id="input" aria-label="Your message" placeholder="Ask anything: a story, what is going viral, how your competitors are doing, what to make next"></textarea>
-    <div class="row"><span class="meta" id="meta">About 1 cent per reply.</span><button class="btn" id="clear" type="button" aria-label="New chat" title="New chat"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New chat</button><button class="btn primary" id="send" type="button"><svg class=ic aria-hidden=true><use href=#i-pen></use></svg> Write</button></div>
+    <div class="cbox">
+    <textarea id="input" aria-label="Your message" placeholder="Ask for a story"></textarea>
+    <div class="chips" id="chips" hidden></div>
+    <div class="row"><span class="acts"><button type="button" class="tool" id="attach" aria-label="Attach pictures, a video or a text file" title="Attach pictures, a video (up to 4 files) or a text file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button><input type="file" id="file" hidden accept=".txt,.md,.srt,.vtt,.csv,text/plain,image/*,video/*" multiple><button type="button" class="tool" id="web" aria-pressed="false" aria-label="Search the web first" title="Search the web first (about 2 cents more)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></button></span><span class="meta" id="meta">About 1 cent per reply.</span><button class="btn" id="clear" type="button" aria-label="New chat" title="New chat"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New chat</button><button class="btn primary" id="send" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span class="sr">Write</span></button></div>
+    </div>
     <div class="err" id="err"></div>
   </div>
 </div>
@@ -221,7 +295,7 @@ const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(w
 // how the script measures against the length it was written for
 function fitTag(t,m){ const s=m.secs&&K.check(t,m.secs); return s?` <span class="gtag${s.long||s.short?' off':''}">${m.secs} s · ${s.words}/${s.maxWords} words${s.long?' · long':s.short?' · short':m.trimmed?' · cut to fit':''}</span>`:''; }
 function readable(t,m={}){
-  const x=K.parts(t); if(!x) return esc(t);
+  const x=K.parts(t); if(!x) return esc(clean(splitNext(t).body));
   const get=re=>x.head.map(l=>l.match(re)).find(Boolean)?.[1]||'';
   const title=get(/^TITLE\s*:\s*(.+)/i), genre=get(/^GENRE\s*:\s*(.+)/i);
   return `<div class="script">${title?`<h3>${esc(title)}</h3>`:''}${genre?`<span class="gtag">${esc(genre)}</span>`:''}${fitTag(t,m)}
@@ -230,7 +304,10 @@ function readable(t,m={}){
     ${x.foot.length?`<div class="foot">${x.foot.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`:''}</div>`;
 }
 // while it types, only the story shows (the shot list would get in the way)
-const typed=t=>{ const x=K.parts(t); return x?x.story.map(b=>b[1]).join('\n'):t; };
+// plain answers: no markdown marks on screen, and the NEXT: suggestions become tap buttons
+const splitNext=t=>{ const m=String(t).match(/\n?[ \t]*\**NEXT\**\s*:\**[ \t]*\n?([\s\S]*)$/i); if(!m) return {body:String(t).trim(),next:[]}; return {body:String(t).slice(0,m.index).trim(),next:m[1].split('\n').map(l=>l.replace(/^[\s\-*•\d.)]+/,'').replace(/\*+/g,'').trim()).filter(Boolean).slice(0,3)}; };
+const clean=t=>String(t).replace(/^\s*#{1,6}\s*/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,;:!?]|$)/g,'$1$2').replace(/^\s*[-*]\s+/gm,'• ').replace(/^\s*[-_]{3,}\s*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+const typed=t=>{ t=splitNext(t).body; const x=K.parts(t); return x?x.story.map(b=>b[1]).join('\n'):clean(t); };
 // the newest reply is typed out like someone writing it (a few seconds, however long it is); tap it to show it all
 function typeOut(el, m){
   let text=m.content;
@@ -262,7 +339,7 @@ function agentLine(m){
   return `<details class="astep"><summary>${ic('sparkles')} ${esc(m.studied||'The Agent looked things up.')}</summary><ul>${st.map(x=>`<li class="${x.error?'bad':''}">${esc(x.label)}${x.input?` <em>${esc(x.input)}</em>`:''}${x.found!=null?` · ${x.found} found`:''}${x.error?` · ${esc(x.error)}`:''}</li>`).join('')}</ul>${taught?`<a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a>`:''}</details>`;
 }
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(m.content,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(K.parts(m.content)?`<div class="tools"><button class="btn" data-story="${i}">${ic('film')} Use in Story mode</button><button class="btn" data-copy="${i}">${ic('check')} Copy</button><button class="btn" data-more="${i}">${(MORE[m.genre]||MORE.mix)[0]}</button><button class="btn" data-twist="${i}">Different ending</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}">${ic('check')} Copy</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
 }
 async function send(text,genre){
@@ -270,19 +347,22 @@ async function send(text,genre){
   // an idea or a rewrite keeps its own genre; typed requests use the Genre box
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
-  msgs.push({role:'user',content:text}); save(); render();
+  // a file attached in the box travels with the typed message
+  const fromBox=$('input').value.trim()===text, att=fromBox?attached:null, sendMedia=fromBox?media:[]; if(fromBox&&(att||sendMedia.length)){ attached=null; media=[]; paintChips(); }
+  msgs.push({role:'user',content:(att?text+'\n\n[Attached file: '+att.name+']\n'+att.text:text)+(sendMedia.length?'\n\n[Attached: '+sendMedia.map(m=>(m.kind==='video'?'video ':'picture ')+m.name).join(', ')+']':'')}); save(); render();
   $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Researching and writing<span class="wdots" aria-hidden="true"></span></div>');
   $('thinking').scrollIntoView({behavior:'smooth',block:'end'});
-  $('send').disabled=true; $('input').value='';
+  if($('input').value.trim()===text) fly($('input').value);
+  $('send').disabled=true; $('input').value=''; fit();
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre})});
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{})}; msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{})}; msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     last?.scrollIntoView({behavior:'smooth',block:'start'});
     if(last) await typeOut(last,m);
-  }catch(e){ msgs.pop(); save(); render(); $('input').value=text; $('err').textContent=e.message; }
+  }catch(e){ msgs.pop(); save(); render(); $('input').value=text; if(fromBox&&(att||sendMedia.length)){ attached=att; media=sendMedia; paintChips(); } $('err').textContent=e.message; }
   $('send').disabled=false;
 }
 // what the Agent can do, one tap each (the first three just ask it, the last one is for your own idea)
@@ -300,19 +380,61 @@ fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ c
 $('ideasTog').onclick=()=>setIdeas($('starters').hidden,true);
 $('shuffle').onclick=()=>{ $('ideasNote').textContent=''; dealIdeas(); };
 $('freshIdeas').onclick=newIdeas;
+// the box starts as one line and grows with the words, up to about five lines
+const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()); };
+$('input').addEventListener('input',fit); fit();
+// the placeholder changes every few seconds while the box is empty
+const HINTS=['Ask for a story','What is going viral right now?','How are my competitors doing?','What should I make next?'];
+let hi=0; setInterval(()=>{ const t=$('input'); if(!t.value&&document.activeElement!==t){ hi=(hi+1)%HINTS.length; t.placeholder=HINTS[hi]; } },3200);
+// on send the words rise out of the box, toward the thread where the message lands
+function fly(text){
+  const box=$('input').closest('.cbox'); if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches||text.length>600) return;
+  const g=document.createElement('div'); g.className='fly'; g.setAttribute('aria-hidden','true');
+  g.innerHTML=text.split(/(\s+)/).map(w=>w.trim()?'<span>'+esc(w)+'</span>':w).join('');
+  box.appendChild(g); const ws=[...g.querySelectorAll('span')], step=Math.min(0.03,0.3/Math.max(ws.length,1));
+  Promise.all(ws.map((w,i)=>w.animate([{transform:'translateY(0)',opacity:1,filter:'blur(0)'},{transform:'translateY(-32px)',opacity:0,filter:'blur(4px)'}],{duration:400,delay:i*step*1000,easing:'cubic-bezier(.32,.72,0,1)',fill:'both'}).finished)).then(()=>g.remove(),()=>g.remove());
+}
+// attach a text file (its words are sent with the message) and switch web search on or off
+let attached=null, media=[], webOn=false; try{ webOn=localStorage.getItem('scriptsWeb')==='1'; }catch{}
+const paintWeb=()=>{ $('web').setAttribute('aria-pressed',String(webOn)); };
+const paintChips=()=>{ const c=$('chips'), n=(attached?1:0)+media.length; c.hidden=!n;
+  c.innerHTML=(attached?`<span class="chip"><b>${esc(attached.name)}</b><button type="button" data-rm="text" aria-label="Remove file">×</button></span>`:'')+media.map((m,i)=>`<span class="chip">${m.thumb?`<img src="${m.thumb}" alt="">`:''}<b>${esc(m.name)}</b><button type="button" data-rm="${i}" aria-label="Remove ${esc(m.name)}">×</button></span>`).join(''); };
+paintWeb();
+$('web').onclick=()=>{ webOn=!webOn; try{ localStorage.setItem('scriptsWeb',webOn?'1':'0'); }catch{} paintWeb(); };
+$('attach').onclick=()=>$('file').click();
+// a picture becomes one small JPEG; a video becomes up to 6 small frames in time order plus its length, size and shape
+const jpeg=(src,w,h,max,q)=>{ const k=Math.min(1,max/Math.max(w,h)), c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c.toDataURL('image/jpeg',q); };
+const readImage=f=>new Promise((ok,no)=>{ const u=URL.createObjectURL(f), im=new Image(); im.onload=()=>{ const d=jpeg(im,im.naturalWidth,im.naturalHeight,1024,.8); URL.revokeObjectURL(u); ok({kind:'image',name:f.name,width:im.naturalWidth,height:im.naturalHeight,mb:+(f.size/1e6).toFixed(1),frames:[d],thumb:jpeg(im,im.naturalWidth,im.naturalHeight,56,.6)}); }; im.onerror=()=>no(new Error('That picture could not be read.')); im.src=u; });
+const readVideo=f=>new Promise((ok,no)=>{ const u=URL.createObjectURL(f), v=document.createElement('video'); v.muted=true; v.preload='auto'; v.playsInline=true;
+  const fail=()=>{ URL.revokeObjectURL(u); no(new Error('That video could not be read here. Try an MP4.')); }; v.onerror=fail;
+  v.onloadedmetadata=async()=>{ try{ const dur=v.duration||0, n=dur>30?6:dur>10?5:4, frames=[]; let thumb='';
+    for(let i=0;i<n;i++){ v.currentTime=Math.min(dur-.05,Math.max(0,dur*(i+.5)/n)); await new Promise(r=>{ v.onseeked=r; setTimeout(r,2500); }); frames.push(jpeg(v,v.videoWidth,v.videoHeight,640,.7)); if(!i) thumb=jpeg(v,v.videoWidth,v.videoHeight,56,.6); }
+    URL.revokeObjectURL(u); ok({kind:'video',name:f.name,seconds:+dur.toFixed(1),width:v.videoWidth,height:v.videoHeight,mb:+(f.size/1e6).toFixed(1),frames,thumb}); }catch(e){ fail(); } }; v.src=u; });
+$('file').onchange=async e=>{ const list=[...e.target.files]; e.target.value=''; $('err').textContent='';
+  for(const f of list){
+    try{
+      if(/^image\//.test(f.type)){ if(media.length>=4) throw new Error('Up to 4 pictures or videos at a time.'); if(f.size>25e6) throw new Error('That picture is too large (25 MB at most).'); media.push(await readImage(f)); }
+      else if(/^video\//.test(f.type)){ if(media.length>=4) throw new Error('Up to 4 pictures or videos at a time.'); if(f.size>400e6) throw new Error('That video is too large (400 MB at most).'); $('err').textContent='Reading the video…'; media.push(await readVideo(f)); $('err').textContent=''; }
+      else if(f.size<=2e6&&(/\.(txt|md|srt|vtt|csv)$/i.test(f.name)||/^text\//.test(f.type))){ let t=(await f.text()).replace(/\r/g,'').trim(); const cut=t.length>5000; t=t.slice(0,5000); attached={name:f.name,text:t,cut}; if(cut) $('err').textContent='Only the first 5,000 characters of that file are sent.'; }
+      else throw new Error('Attach pictures, a video, or a plain text file (.txt .md .srt .vtt .csv).');
+    }catch(x){ $('err').textContent=x.message; }
+  }
+  paintChips(); };
+$('chips').onclick=e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; if(b.dataset.rm==='text') attached=null; else media.splice(+b.dataset.rm,1); paintChips(); $('err').textContent=''; };
 $('send').onclick=()=>send($('input').value);
 $('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) send($('input').value); });
 $('starters').onclick=e=>{ const b=e.target.closest('[data-k]'); if(b&&!$('send').disabled){ const x=cards[b.dataset.k]; setIdeas(false); send(ideaPrompt(x),x.genre); } };
 $('clear').onclick=()=>{ if(msgs.length&&!confirm('Start a new chat? This one will be cleared.')) return; msgs=[]; save(); render(); $('err').textContent=''; setIdeas(true,true); dealIdeas(); };
 $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
-  if(b.dataset.story){ const m=msgs[b.dataset.story]; try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); if(m.secs) sessionStorage.setItem('scriptToStoryLen',m.secs); else sessionStorage.removeItem('scriptToStoryLen'); }catch{} const sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go('/story',{reload:true}))) location.href='/story'; } // Story reloads so it picks up the script
+  if(b.dataset.sug){ send(b.dataset.sug); return; }
+  if(b.dataset.story){ const m=msgs[b.dataset.story]; try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); if(m.secs) sessionStorage.setItem('scriptToStoryLen',m.secs); else sessionStorage.removeItem('scriptToStoryLen'); const tip=[...msgs].slice(0,+b.dataset.story+1).reverse().find(x=>x.music&&x.music.length); if(tip) sessionStorage.setItem('scriptToStoryTip','The Agent suggests a '+tip.music[0].mood+' music bed'); else sessionStorage.removeItem('scriptToStoryTip'); }catch{} const sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go('/story',{reload:true}))) location.href='/story'; } // Story reloads so it picks up the script
   else if(b.dataset.copy){
-    const ok=await copyText(plain(msgs[b.dataset.copy].content));
-    if(ok) b.innerHTML=ic('check')+' Copied';
+    const cm=msgs[b.dataset.copy].content, ok=await copyText(plain(K.parts(cm)?cm:clean(splitNext(cm).body)));
+    if(ok){ b.innerHTML=ic('check'); b.style.color='#4fd1c5'; b.title='Copied'; setTimeout(()=>{b.innerHTML=ic('copy');b.style.color='';b.title='Copy';},1600); }
     else { // last resort: select the reply so the phone's own Copy works
       const t=b.closest('.msg').querySelector('.txt'), r=document.createRange(); r.selectNodeContents(t);
-      const s=getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent='Selected, tap Copy';
+      const s=getSelection(); s.removeAllRanges(); s.addRange(r); b.title='Selected: use your phone\'s Copy';
     }
   }
   else if(b.dataset.more){ const {genre:g,secs}=msgs[b.dataset.more]; if(secs) setLength(secs); send((MORE[g]||MORE.mix)[1],g); }
@@ -336,6 +458,12 @@ $('input').addEventListener('input',showFits);
 showFits();
 dealIdeas();
 render();
+// an open earlier chat shows its end (the newest message), not its top
+// New chat sits in the page header, top right, and scrolls away with it
+const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(h&&$('clear').parentNode!==h) h.appendChild($('clear')); };
+homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
+const toEnd=()=>{ if(msgs.length) window.scrollTo(0,document.documentElement.scrollHeight); };
+toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd,350); setTimeout(toEnd,1200);
 </script>
 <script src="/app.js"></script>
 </body>

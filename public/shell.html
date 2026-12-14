@@ -54,17 +54,48 @@
   @keyframes introOut{0%{opacity:1;clip-path:inset(0 0 0 0)}60%{opacity:1;clip-path:inset(49.5% 0 49.5% 0);filter:brightness(2)}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
   @media (prefers-reduced-motion:reduce){#intro,#intro *,#intro::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
-  /* Normal theme entry screen: a dusk murmuration of starlings that roam the sky (drawn on a canvas, see the script below the screen). Neon keeps the HUD screen above. */
-  #intro .nl,#intro canvas.bd{display:none}
-  html[data-ui-theme="normal"] #intro{background:#03050d;font-family:Jost,Inter,system-ui,sans-serif}
+  /* Normal theme entry screen: the Play-V mark draws itself over a slow teal and violet aurora with drifting dust, a wordmark rises under it, then it opens out into the app. Neon keeps the HUD screen above. */
+  #intro .fx,#intro .nl{display:none}
+  html[data-ui-theme="normal"] #intro{background:#05070f;font-family:Jost,Inter,system-ui,sans-serif}
   html[data-ui-theme="normal"] #intro::before,html[data-ui-theme="normal"] #intro::after,html[data-ui-theme="normal"] #intro .sweep,html[data-ui-theme="normal"] #intro .term{display:none}
-  html[data-ui-theme="normal"] #intro canvas.bd{display:block;position:absolute;inset:0;width:100%;height:100%}
-  html[data-ui-theme="normal"] #intro .nl{display:grid;justify-items:center;gap:12px;position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 6vh)}
-  html[data-ui-theme="normal"] #intro.out{animation:nlOut .5s cubic-bezier(.5,0,.2,1) forwards}
-  #intro .nl-bar{width:min(200px,50vw);height:2px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
-  #intro .nl-bar b{display:block;height:100%;width:8%;border-radius:2px;background:#E8EEFF;transition:width .5s cubic-bezier(.3,.7,.2,1)}
+  html[data-ui-theme="normal"] #intro .fx{display:block;position:absolute;inset:0;overflow:hidden}
+  html[data-ui-theme="normal"] #intro .nl{display:grid;justify-items:center;gap:14px;position:absolute;left:0;right:0;top:50%;margin-top:clamp(70px,16vmin,110px)}
+  html[data-ui-theme="normal"] #intro.out{animation:nlOut .6s cubic-bezier(.5,0,.2,1) forwards}
+  #intro .au{position:absolute;width:90vmax;height:90vmax;border-radius:50%;opacity:0;animation:auIn 1.6s ease .1s forwards}
+  #intro .au i{position:absolute;inset:0;border-radius:50%}
+  #intro .au.a{left:-30vmax;top:-45vmax}#intro .au.a i{background:radial-gradient(circle,rgba(45,212,191,.30),transparent 62%);animation:auA 14s ease-in-out infinite alternate}
+  #intro .au.b{right:-35vmax;bottom:-50vmax}#intro .au.b i{background:radial-gradient(circle,rgba(124,92,255,.34),transparent 62%);animation:auB 17s ease-in-out infinite alternate}
+  #intro canvas.bd{position:absolute;inset:0;width:100%;height:100%}
+  #intro .mark{position:absolute;left:50%;top:50%;width:min(36vmin,190px);aspect-ratio:1;margin:calc(min(36vmin,190px) / -2 - clamp(40px,8vmin,70px)) 0 0 calc(min(36vmin,190px) / -2)}
+  #intro .mark svg{position:relative;width:100%;height:100%;overflow:visible;animation:mkFloat 5s ease-in-out 1.6s infinite}
+  #intro .mark .tile{transform-origin:100px 100px;transform:scale(.55);opacity:0;animation:tileIn .7s cubic-bezier(.2,1.3,.4,1) .15s forwards}
+  #intro .mark .vee{fill:#0F1720;fill-opacity:0;stroke:#0F1720;stroke-width:12.5;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100;animation:veeDraw .9s cubic-bezier(.6,0,.3,1) .5s forwards,veeFill .4s ease 1.25s forwards}
+  #intro .mark .pl{fill:#2DD4BF;stroke:#2DD4BF;stroke-width:6;stroke-linejoin:round;transform-origin:100px 93px;transform:scale(0);animation:plIn .55s cubic-bezier(.2,1.5,.4,1) 1.45s forwards}
+  #intro .mark .ring{position:absolute;inset:0;border-radius:22%;border:2px solid rgba(45,212,191,.7);opacity:0;animation:ringPulse 2.6s ease-out 1.9s infinite}
+  #intro .mark .ring.r2{animation-delay:3.2s;border-color:rgba(124,92,255,.7)}
+  #intro .word{position:absolute;left:0;right:0;top:50%;margin-top:clamp(52px,12vmin,100px);display:flex;justify-content:center;gap:.18em;font:500 clamp(22px,5.4vmin,34px)/1 Jost,Inter,system-ui,sans-serif;letter-spacing:.32em;text-indent:.32em;color:#EAF0FF}
+  #intro .word span{opacity:0;transform:translateY(14px);animation:wdIn .6s cubic-bezier(.2,.8,.2,1) forwards}
+  #intro .word span:nth-child(1){animation-delay:1.7s}#intro .word span:nth-child(2){animation-delay:1.8s}#intro .word span:nth-child(3){animation-delay:1.9s}
+  #intro .nl-bar{width:min(220px,54vw);height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+  #intro .nl-bar b{display:block;height:100%;width:8%;border-radius:3px;background:linear-gradient(90deg,#2DD4BF,#7C5CFF);transition:width .5s cubic-bezier(.3,.7,.2,1)}
   #intro .nl-sub{font:500 11px/1 Jost,Inter,system-ui,sans-serif;letter-spacing:.28em;text-indent:.28em;text-transform:uppercase;color:#9fb0d8;min-height:11px}
+  #intro.go .mark svg{animation:mkGo .9s cubic-bezier(.5,0,.2,1) forwards}
+  #intro.go .word,#intro.go .nl{animation:wdOut .5s ease forwards}
+  #intro.go .au{animation:auGo .9s ease forwards}
   @keyframes nlOut{0%{opacity:1}100%{opacity:0}}
+  @keyframes auIn{to{opacity:1}}
+  @keyframes auA{to{transform:translate(14vmax,10vmax) scale(1.15)}}
+  @keyframes auB{to{transform:translate(-12vmax,-8vmax) scale(1.1)}}
+  @keyframes tileIn{to{transform:scale(1);opacity:1}}
+  @keyframes veeDraw{to{stroke-dashoffset:0}}
+  @keyframes veeFill{to{fill-opacity:1}}
+  @keyframes plIn{to{transform:scale(1)}}
+  @keyframes mkFloat{50%{transform:translateY(-6px)}}
+  @keyframes ringPulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
+  @keyframes wdIn{to{opacity:1;transform:none}}
+  @keyframes wdOut{to{opacity:0;transform:translateY(8px)}}
+  @keyframes mkGo{to{transform:scale(1.35);opacity:0}}
+  @keyframes auGo{to{opacity:.0;transform:scale(1.25)}}
 </style>
 <script>
   // published to the pages inside the frame (same origin): the safe-area numbers, and where they report their address
@@ -73,7 +104,7 @@
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body data-shell>
-<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><canvas class="bd" aria-hidden="true"></canvas><div class="nl"><div class="nl-bar"><b id="nlBar"></b></div><div class="nl-sub" id="nlSub">Starting</div></div></div>
+<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><div class="fx" aria-hidden="true"><div class="au a"><i></i></div><div class="au b"><i></i></div><canvas class="bd"></canvas><div class="mark"><div class="ring"></div><div class="ring r2"></div><svg viewBox="0 0 200 200"><rect class="tile" width="200" height="200" rx="44" fill="#2DD4BF"/><polygon class="vee" pathLength="100" points="43,53 157,53 100,154.5"/><polygon class="pl" points="86.3,77.7 86.3,108.5 116.8,93"/></svg></div></div><div class="nl"><div class="nl-bar"><b id="nlBar"></b></div><div class="nl-sub" id="nlSub">Starting</div></div></div></div>
 <script>
   // The entry screen plays right after the password: the password screen (/login) sets a short-lived vd0_intro cookie on a
   // right password, and the entry screen plays once for it and clears it (not on reloads, new tabs or later visits). Tap to skip.
@@ -100,7 +131,7 @@
       setTimeout(function () {
         var ns2 = document.getElementById('nlSub'); if (ns2) ns2.textContent = 'Welcome back';
         rows[5].textContent = 'WELCOME BACK, ' + crew; rows[5].style.animationDelay = '0s';
-        if (window.__introBirds) window.__introBirds.release();
+        if (window.__introFx) window.__introFx.release();
         setTimeout(out, fast ? 200 : (document.documentElement.dataset.uiTheme === 'normal' ? 1000 : 700));
       }, wait);
     }
@@ -118,93 +149,35 @@
   })();
 </script>
 <script>
-// Normal-theme entry screen: a dusk starling murmuration. Birds stream in and wheel as one mass,
-// roaming the sky while the pages load, then pour down into the reeds. Everything is drawn in code; the sky and reeds are painted once.
+// Normal-theme entry screen, the drifting dust: a few hundred soft teal and violet specks rise slowly behind the mark,
+// then rush outward when the app is ready. The mark, aurora and wordmark are CSS (see the styles above).
 (function () {
   var el = document.getElementById('intro'), cv = el && el.querySelector('canvas.bd');
   if (!el || !cv || document.documentElement.dataset.uiTheme !== 'normal') return;
   var ctx = cv.getContext('2d'); if (!ctx) return;
   var fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var W = innerWidth, H = innerHeight, D = Math.min(2, window.devicePixelRatio || 1), FORM = 1.25, releaseAt = -1, dead = false, last = 0, t0 = 0;
+  var W = innerWidth, H = innerHeight, D = Math.min(2, window.devicePixelRatio || 1), go = -1, dead = false, last = 0, t0 = 0, i;
   cv.width = Math.round(W * D); cv.height = Math.round(H * D);
-  function rng(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  function layer() { var c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; var g = c.getContext('2d'); g.scale(D, D); return [c, g]; }
-  var hz = H * 0.8, rb = H * 0.865, r = rng(11), x, i;
-  // sky, low hazy sun, tree line, marsh water
-  var L = layer(), bg = L[0], g = L[1], s = g.createLinearGradient(0, 0, 0, hz);
-  s.addColorStop(0, '#03050d'); s.addColorStop(0.4, '#0a1030'); s.addColorStop(0.75, '#18234d'); s.addColorStop(1, '#2e3b78');
-  g.fillStyle = s; g.fillRect(0, 0, W, hz + 1);
-    for (i = 0; i < 150; i++) { var stx = r() * W, sty = r() * hz * 0.8, sta = 0.2 + r() * 0.6; g.fillStyle = 'rgba(225,232,255,' + sta + ')'; g.fillRect(stx, sty, r() < 0.2 ? 1.6 : 1, r() < 0.2 ? 1.6 : 1); }
-
-  g.fillStyle = 'rgba(6,9,22,.75)'; g.beginPath(); g.moveTo(0, hz);
-  for (x = 0; x <= W + 6; x += 6) g.lineTo(x, hz - (H * 0.012 + (Math.sin(x * 0.021) + Math.sin(x * 0.057 + 2) * 0.6 + r() * 0.5) * H * 0.006));
-  g.lineTo(W + 6, hz); g.fill();
-  var m = g.createLinearGradient(0, hz, 0, rb); m.addColorStop(0, '#323f7c'); m.addColorStop(1, '#1b2550'); g.fillStyle = m; g.fillRect(0, hz, W, rb - hz + 2);
-  // reed bed (drawn over the birds, so the last ones vanish into it)
-  L = layer(); var fg = L[0]; g = L[1]; g.fillStyle = '#04060d'; g.strokeStyle = '#04060d'; g.fillRect(0, rb + H * 0.02, W, H);
-  for (i = 0; i < W / 3.2; i++) {
-    var rx = r() * W, edge = Math.pow(Math.abs(rx / W - 0.5) * 2, 2.2), top = rb + H * 0.012 - r() * H * 0.03 - edge * H * 0.06 * (0.5 + r()), lean = (r() - 0.5) * 7;
-    g.lineWidth = 1 + r() * 0.8; g.beginPath(); g.moveTo(rx, rb + H * 0.05); g.quadraticCurveTo(rx + lean * 0.4, (top + rb) / 2, rx + lean, top); g.stroke();
-    if (r() < 0.45) { g.beginPath(); g.ellipse(rx + lean, top - 3, 1.6, 5, lean * 0.03, 0, 6.3); g.fill(); }
-  }
-  // the letters: points sampled from bold text, one per bird
-  var phone = W < 600, wide = W > H, fs = Math.min(W * (phone ? 0.4 : W < 1100 ? 0.34 : 0.24), H * (wide ? 0.42 : 0.3), 460), tc = document.createElement('canvas'); tc.width = W; tc.height = H;
-  var tg = tc.getContext('2d'); tg.fillStyle = '#000'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.font = '800 ' + fs + 'px Jost, system-ui, sans-serif';
-  if ('letterSpacing' in tg) tg.letterSpacing = Math.round(fs * 0.04) + 'px';
-  tg.fillText('VD0', W / 2, H * (wide ? 0.45 : 0.42));
-  var px = tg.getImageData(0, 0, W, H).data, pts = [];
-  for (var yy = 0; yy < H; yy += 2) for (var xx = 0; xx < W; xx += 2) if (px[(yy * W + xx) * 4 + 3] > 128) pts.push(xx, yy);
-  var np = pts.length / 2, N = Math.max(300, Math.min(phone ? 1900 : W < 1100 ? 2600 : 3600, Math.round(np / 3.2)));
-  var tx = new Float32Array(N), ty = new Float32Array(N), P = new Float32Array(N * 4), ph = new Float32Array(N), dl = new Float32Array(N), ra = new Float32Array(N), an = new Float32Array(N), wv = new Float32Array(N), ha = new Float32Array(N);
-  for (i = 0; i < N; i++) {
-    var k = Math.floor(r() * np); tx[i] = pts[k * 2] + (r() - 0.5) * 1.6; ty[i] = pts[k * 2 + 1] + (r() - 0.5) * 1.6;
-    ph[i] = r(); dl[i] = r(); ra[i] = Math.sqrt(r()) * W * (phone ? 0.2 : 0.17); an[i] = r() * 6.283; wv[i] = (0.5 + r()) * (r() < 0.5 ? -1 : 1); ha[i] = r() * 6.283;
-    P[i * 4] = W * (1.05 + r() * 0.35); P[i * 4 + 1] = H * (0.12 + r() * 0.35); P[i * 4 + 2] = -W * 0.4; P[i * 4 + 3] = 0;
-  }
-  var P0 = new Float32Array(P);
-  function sm(u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
-  function step(t, dt) {
-    var u = Math.min(1, t / 1.6), e = 1 - Math.pow(1 - u, 3), ax = W * (1.25 - 0.75 * e) + Math.sin(t * 1.3) * W * 0.05 + Math.sin(t * 0.55) * W * 0.24 * e, ay = H * (0.26 + 0.14 * e) + Math.sin(t * 1.7 + 1) * H * 0.04 + Math.sin(t * 0.7 + 1.3) * H * 0.07 * e; // after the swoop in, the flock keeps roaming the sky
-    var rel = releaseAt >= 0 ? t - releaseAt : -1, maxV = W * (0.7 + 0.5 * (rel > 0 ? 1 : 0));
+  var N = Math.max(40, Math.min(110, Math.round(W * H / 14000))), X = [], Y = [], R = [], V = [], A = [], C = [], T = [];
+  for (i = 0; i < N; i++) { X[i] = Math.random() * W; Y[i] = Math.random() * H; R[i] = 0.6 + Math.random() * 1.8; V[i] = 6 + Math.random() * 22; A[i] = 0.15 + Math.random() * 0.5; C[i] = Math.random() < 0.55 ? '45,212,191' : '150,125,255'; T[i] = Math.random() * 6.283; }
+  function draw(t, dt) {
+    ctx.setTransform(D, 0, 0, D, 0, 0); ctx.clearRect(0, 0, W, H);
+    var rel = go >= 0 ? t - go : -1, cx = W / 2, cy = H / 2 - 30;
     for (var i = 0; i < N; i++) {
-      var j = i * 4, X = P[j], Y = P[j + 1], ang = an[i] + t * wv[i], rr = ra[i] * (0.9 + 0.25 * Math.sin(t * 0.9 + ph[i] * 6));
-      var gx = ax + Math.cos(ang) * rr * 1.35 + rr * 0.25, gy = ay + Math.sin(ang) * rr * 0.62;
-      var dx = (gx - X) * 2.1 + Math.sin(Y * 0.012 + t * 1.8 + ph[i] * 6) * W * 0.07, dy = (gy - Y) * 2.1 + Math.cos(X * 0.011 + t * 1.5 + ph[i] * 6) * H * 0.05;
-      var f = 0; // the birds only roam: they no longer settle into letters
-      if (f > 0) {
-        var jx = Math.cos(t * 2.6 + ph[i] * 40) * 1.2, jy = Math.sin(t * 3.1 + ph[i] * 70) * 1.2;
-        dx += (((tx[i] + jx - X) * 3.4) - dx) * f; dy += (((ty[i] + jy - Y) * 3.4) - dy) * f;
-      }
-      if (rel >= 0) {
-        var q = sm((rel - dl[i] * 0.35) / 0.4);
-        if (q > 0) { dx += (((W * 0.5 + (ph[i] - 0.5) * W * 0.4) - X) * 1.7 - dx) * q; dy += (((H * 0.95) - Y) * 2.6 + H * 0.5 - dy) * q; }
-      }
-      var sp = Math.hypot(dx, dy); if (sp > maxV) { dx *= maxV / sp; dy *= maxV / sp; }
-      var tr = Math.min(1, dt * (3 + f * 5)); P[j + 2] += (dx - P[j + 2]) * tr; P[j + 3] += (dy - P[j + 3]) * tr; P[j] += P[j + 2] * dt; P[j + 1] += P[j + 3] * dt;
+      if (rel >= 0) { var dx = X[i] - cx, dy = Y[i] - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, rel / 0.3) * (260 + V[i] * 14); X[i] += dx / d * k * dt; Y[i] += dy / d * k * dt; }
+      else { Y[i] -= V[i] * dt; X[i] += Math.sin(t * 0.6 + T[i]) * 5 * dt; if (Y[i] < -4) { Y[i] = H + 4; X[i] = Math.random() * W; } }
+      var tw = 0.65 + 0.35 * Math.sin(t * 1.6 + T[i] * 3), a = A[i] * tw * (rel >= 0 ? Math.max(0, 1 - rel / 0.8) : 1);
+      if (a <= 0.01) continue;
+      ctx.fillStyle = 'rgba(' + C[i] + ',' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(X[i], Y[i], R[i], 0, 6.283); ctx.fill();
     }
-  }
-  function draw(t) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); ctx.setTransform(D, 0, 0, D, 0, 0);
-    ctx.lineCap = 'round'; ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(226,234,255,.6)';
-    for (var c = 0; c < 4; c++) {
-      ctx.beginPath();
-      for (var i = c; i < N; i += 4) {
-        var j = i * 4, vx = P[j + 2], vy = P[j + 3], sp = Math.hypot(vx, vy), ux, uy;
-        if (sp > 28) { ux = vx / sp; uy = vy / sp; } else { ux = Math.cos(ha[i]); uy = Math.sin(ha[i]); }
-        var len = 1.6 + 1.5 * Math.abs(Math.sin(t * 9 + ph[i] * 40)), X = P[j], Y = P[j + 1];
-        ctx.moveTo(X - ux * len, Y - uy * len); ctx.lineTo(X + ux * len, Y + uy * len);
-      }
-      ctx.stroke();
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fg, 0, 0);
   }
   function frame(now) {
     if (dead) return; if (!document.body.contains(el)) { dead = true; return; }
     if (!t0) { t0 = now; last = now; }
-    var t = (now - t0) / 1000, dt = Math.min(0.04, (now - last) / 1000 || 0.016); last = now; step(t, dt); draw(t); requestAnimationFrame(frame);
+    var t = (now - t0) / 1000, dt = Math.min(0.04, (now - last) / 1000 || 0.016); last = now; draw(t, dt); requestAnimationFrame(frame);
   }
-  window.__introBirds = { show: function (T, R) { dead = true; P.set(P0); releaseAt = R == null ? -1 : R; for (var q = 0; q < T; q += 0.02) step(q, 0.02); draw(T); }, release: function () { if (releaseAt < 0 && !fast) releaseAt = t0 ? (performance.now() - t0) / 1000 : 0; } };
-  if (fast) { for (var tt = 0; tt < 5; tt += 0.03) step(tt, 0.03); draw(5); } else requestAnimationFrame(frame);
+  window.__introFx = { release: function () { if (go < 0) go = t0 ? (performance.now() - t0) / 1000 : 0; el.classList.add('go'); } };
+  if (fast) draw(0, 0); else requestAnimationFrame(frame);
 })();
 </script>
 <div id="probe"></div>
@@ -304,10 +277,18 @@
     frames[k] = f; stageEl.appendChild(f); f.src = u.pathname + u.search + u.hash;
     return f;
   }
+  // Story mode is a family of pages (AI film, 2.5D clips, Explainer Studio). The app opens on AI film; after that, tapping the
+  // Story tab returns to whichever of them you were last on, instead of always jumping back to AI film.
+  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio', '/ink': '/ink' };
+  var lastStory = STORY_KEYS[keyOf(startTo)] ? keyOf(startTo) : '/story';
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
     if (u.origin !== location.origin) return false;
-    var k = keyOf(u.href), f = frames[k];
+    var k = keyOf(u.href);
+    // a tap on the Story tab (the bare /story link in the bars) reopens the Story page you last left
+    if (opts && opts.nav && k === '/story' && !u.search && lastStory !== '/story') { u = new URL(STORY_KEYS[lastStory], location.href); k = lastStory; }
+    if (STORY_KEYS[k]) lastStory = k;
+    var f = frames[k];
     if (!f) f = make(k, u);
     else {
       var cur = null; try { cur = f.contentWindow.location; } catch (e) {}

@@ -237,9 +237,9 @@ async function scriptCall(model, messages, ms, extra = {}) {
 }
 // the Scripts agent's model call: like scriptCall, but it may be offered tools and answers the whole message (with any tool calls)
 const cleanScript = (t) => hing.scrub(t || "").replace(/%20/g, " ").replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").trim();
-async function agentCall(model, messages, ms, tools) {
+async function agentCall(model, messages, ms, tools, extra = {}) {
   const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(Math.max(1000, ms)),
-    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.8, reasoning: { effort: "low" }, messages, ...(tools ? { tools, tool_choice: "auto" } : {}) }) });
+    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.8, reasoning: { effort: "low" }, messages, ...(tools ? { tools, tool_choice: "auto" } : {}), ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error?.message || "The writer failed, try again."), { status: r.status });
   logSpend("Scripts", j.usage?.cost, model);
@@ -550,6 +550,7 @@ const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "appl
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
   readInf, imgFile, viewFile: okViewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
 const shortsRoutes = shorts.handle;
+const agentMemory = require("./lib/agent-memory").createMemory(DATA); // what the Agent remembers about its owner
 const agentNotes = require("./lib/agent-notes").createNotes(DATA); // what the Agent suggests Intelligence should learn (waits for approval)
 const trends = require("./lib/trends")(DATA, { providers: [require("./lib/trends/providers/monid").createMonid()] }); // viral-post collection (read-only)
 const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
@@ -1301,7 +1302,7 @@ async function handleRequest(req, res) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
       const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
-        .slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) }));
+        .slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 9000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return send(res, 400, { error: "Write a message first." });
       // a length asked for in the message ("15 sec") wins over the page's Length choice
       const asked = scriptKit.askedSecs(msgs[msgs.length - 1].content);
@@ -1309,20 +1310,101 @@ async function handleRequest(req, res) {
       const model = settings.get().directorModel || "google/gemini-3.5-flash";
       const sys = scriptWriter.systemPrompt({ genre: b.genre, format: b.format, secs }) +
         (hing.isHinglish(req) ? "\n" + hing.RULE + " The layout labels (TITLE, GENRE, HOOK, STORY, VISUALS, ENDING, TITLE IDEAS) and the [0-5 s] times stay exactly as shown." : "");
+      // web search is a tool the agent may call (a few cents each), offered only when the page's Search is on
+      const webOn = b.web === true && !space.isGuest();
+      const webSearch = async (query) => {
+        if (!query) return { error: "Say what to search for." };
+        const wr = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(45000),
+          body: JSON.stringify({ model, max_tokens: 700, temperature: 0.2, reasoning: { effort: "low" }, plugins: [{ id: "web", max_results: 4 }],
+            messages: [{ role: "system", content: "Answer from the web results in under 160 words. Give concrete facts only and say if the results disagree or are thin." }, { role: "user", content: query }] }) });
+        const wj = await wr.json().catch(() => ({}));
+        if (!wr.ok) return { error: String(wj.error?.message || "The web search failed.").slice(0, 160) };
+        logSpend("Agent web search", wj.usage?.cost, model);
+        const m = wj.choices?.[0]?.message || {}, srcs = (m.annotations || []).map((x) => x.url_citation).filter(Boolean).slice(0, 5);
+        return { answer: cleanScript(m.content).slice(0, 1400), sources: srcs.map((x) => ({ title: String(x.title || "").slice(0, 90), url: String(x.url || "").slice(0, 160) })), count: srcs.length };
+      };
+      // pictures and video frames the owner attached (the page sends small JPEGs): they go to the model with the last message
+      const media = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, 4).map((a) => ({
+        kind: a && a.kind === "video" ? "video" : "image", name: String((a && a.name) || "file").slice(0, 80), seconds: Number(a && a.seconds) || null, width: Number(a && a.width) || null, height: Number(a && a.height) || null, mb: Number(a && a.mb) || null,
+        frames: (Array.isArray(a && a.frames) ? a.frames : []).filter((f) => typeof f === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(f) && f.length < 700000).slice(0, 6),
+      })).filter((a) => a.frames.length);
+      const withMedia = (messages) => {
+        if (!media.length) return messages;
+        const out = messages.slice(), i = out.map((m) => m.role).lastIndexOf("user"); if (i < 0) return messages;
+        const parts = [{ type: "text", text: typeof out[i].content === "string" ? out[i].content : "" }];
+        let n = 0; for (const a of media) {
+          parts.push({ type: "text", text: a.kind === "video" ? `[Attached VIDEO "${a.name}"${a.seconds ? `, ${a.seconds} s` : ""}${a.width ? `, ${a.width}x${a.height}` : ""}${a.mb ? `, ${a.mb} MB` : ""}. The next ${a.frames.length} picture(s) are frames of it in time order.]` : `[Attached PICTURE "${a.name}"${a.width ? `, ${a.width}x${a.height}` : ""}.]` });
+          for (const f of a.frames) { parts.push({ type: "image_url", image_url: { url: f } }); n++; }
+        }
+        out[i] = { ...out[i], content: parts }; return out;
+      };
+      // what the page knows: the options on screen and what was attached, so the agent answers for this story
+      const ctxLine = `PAGE CONTEXT: genre ${b.genre && b.genre !== "mix" ? b.genre : "not fixed (mix)"}; length ${secs} seconds${asked ? " (asked in the message)" : ""}; format ${b.format || "narrated story"}; web search ${webOn ? "ON (web_search is available)" : "OFF"}; ` +
+        (media.length ? "attached: " + media.map((a) => (a.kind === "video" ? "a video" : "a picture") + ` "${a.name}"`).join(", ") : "nothing attached") + ".";
+      // price a story film the way the Director does, and the cheaper ways to make it (free: no AI call)
+      const estimateFilm = async ({ seconds, scenes, aspect }) => {
+        const secs = Math.max(6, Math.min(300, Math.round(seconds))), n = Math.max(2, Math.min(40, scenes || Math.round(secs / 5))), per = secs / n;
+        const catalog = Object.fromEntries(Object.entries(await liveModels()).map(([id, m]) => [id, m]));
+        const reqBase = { page: "story", aspect: aspect || "9:16", scenes: Array.from({ length: n }, (_, i) => ({ title: "Scene " + (i + 1), prompt: "", seconds: per, key: i === 0 || i === n - 1 })) };
+        const cands = director.candidates(catalog, reqBase, (m) => m.live !== false);
+        if (!cands.length) return { error: "No video model is available for that shape." };
+        const cr = (usd) => Math.round(usd * 100);
+        const price = (res, budget, cut, pictureFirst) => {
+          const req2 = { ...reqBase, resolution: res, budget, scenes: reqBase.scenes.slice(0, Math.max(1, Math.round(n * cut))).map((s) => ({ ...s })) };
+          const plan = director.rulesStory(req2, cands);
+          plan.pictureFirst = pictureFirst; if (!pictureFirst) plan.scenes.forEach((s) => { s.picture = false; });
+          const c = director.costStory(plan, catalog, req2);
+          const names = [...new Set(plan.scenes.map((s) => (catalog[s.model] || {}).name).filter(Boolean))].slice(0, 3).join(", ");
+          return { credits: cr(c.total), models: names, scenes: plan.scenes.length };
+        };
+        const best = price("720p", null, 1, true);
+        const opts = [
+          { name: "Best quality, 720p, picture-first (the default)", ...best },
+          { name: "Same story at 480p with free Enhance to 720p", ...price("480p", null, 1, true) },
+          { name: "Without storyboard pictures (more face drift)", ...price("720p", null, 1, false) },
+          { name: "Shorter cut, about 70% of the scenes", ...price("720p", null, 0.7, true) },
+          { name: "Budget cap of half the default price", ...price("720p", best.credits / 200, 1, true) },
+        ].map((o) => ({ ...o, saves_credits: Math.max(0, best.credits - o.credits) }));
+        return { seconds: secs, scenes: n, aspect: reqBase.aspect, note: "Estimates from the live price table; the final plan is made on the Story page.", options: opts };
+      };
+      // six frames of a finished video go to the vision model for an honest edit review
+      const visionReview = async (frames, facts) => {
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(50000),
+          body: JSON.stringify({ model, max_tokens: 700, temperature: 0.3, messages: [
+            { role: "system", content: "You review a finished short video from six frames in time order plus its file facts. Be honest and specific, plain words, no markdown. Give: one line on what works, then at most 3 fixes (hook, faces or hands drifting, repeated shots, text or captions, pacing, look). Under 110 words." },
+            { role: "user", content: [{ type: "text", text: "File facts: " + JSON.stringify(facts) }, ...frames.map((f) => ({ type: "image_url", image_url: { url: f } }))] }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(String(j.error?.message || "The review failed.").slice(0, 160));
+        logSpend("Agent video review", j.usage?.cost, model);
+        return cleanScript(j.choices?.[0]?.message?.content || "");
+      };
+      const extras = {}; // things the page shows beside the reply (the suggested music tracks)
+      const web = {};
       try {
         // Agent mode: the writer may study what is going viral (saved posts, a live search, a transcript) before it writes.
         // Off when the page says agent:false, or when there is no trend data and no provider to get any.
-        const st = trends.status(), useAgent = b.agent !== false && (st.posts > 0 || st.providers.some((p) => p.configured));
+        const st = trends.status(), useAgent = b.agent !== false; // always: credits, video checks, pictures and the web need no trend data
         let steps = [], first = true;
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
-          const r = await scriptAgent.runAgent({ chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools), messages, deps: { trends, history, intel, spend, notes: agentNotes, guest: space.isGuest() }, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : undefined, limit: ms });
+          const r = await scriptAgent.runAgent({ chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
+            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
+            tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps; return { text: r.text, cost: r.cost };
-        } : (messages, ms) => scriptCall(model, messages, ms);
-        const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") : sys, messages: msgs, secs });
-        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
+        } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
+        const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "") : sys, messages: msgs, secs });
+        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
       } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
+    }
+    // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)
+    if (req.method === "GET" && url.pathname === "/api/music/preview") {
+      const mood = String(url.searchParams.get("mood") || ""), music = require("./lib/music");
+      if (!music.MOODS.includes(mood)) return send(res, 400, { error: "Unknown music mood." });
+      const dir = path.join(DATA, "music-preview"); fs.mkdirSync(dir, { recursive: true });
+      const f = path.join(dir, mood === "lofi" ? "music-lofi.m4a" : `music-${mood === "pad" ? "chill" : mood}.m4a`);
+      try { if (!fs.existsSync(f)) await music.renderMood(run, mood, dir, 14); } catch (e) { return send(res, 500, { error: "Could not make the sample." }); }
+      return serveMp4(req, res, f);
     }
     // new story ideas from the writer, each with a character, a want, an obstacle and a turn
     if (req.method === "POST" && url.pathname === "/api/scripts/ideas") {

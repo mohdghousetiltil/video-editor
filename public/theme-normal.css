@@ -281,3 +281,26 @@ html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]{backgro
 html[data-ui-theme="normal"] .inline-confirm .cf-slide{background:transparent;border-color:rgba(255,255,255,.1);border-radius:12px}
 html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#4fd1c5 var(--p),rgba(255,255,255,.16) var(--p))}
 html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-thumb{width:20px;height:20px;margin-top:-7.5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+
+/* the + on the bottom bar is a plain icon like the others: no circle, no raised orb */
+html[data-ui-theme="normal"] .tabbar .tb-more{align-self:stretch;justify-content:center;padding:6px 2px;min-height:44px;color:var(--mute)}
+html[data-ui-theme="normal"] .tabbar .tb-orb{width:auto;height:auto;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;animation:none}
+html[data-ui-theme="normal"] .tabbar .tb-orb svg{width:24px;height:24px;stroke-width:1.8}
+html[data-ui-theme="normal"] .tabbar .tb-more.on,html[data-ui-theme="normal"] .tabbar .tb-more.on .tb-orb{color:#4fd1c5;box-shadow:none}
+html[data-ui-theme="normal"] .radial-open .tabbar .tb-orb{background:none;color:#e9eef5}
+
+/* Agent page message box in the Normal theme: one rounded box, teal focus, round teal-to-blue send button */
+html[data-ui-theme="normal"] .cbox{background:#111823;border-color:#26344a;border-radius:18px;clip-path:none}
+html[data-ui-theme="normal"] .cbox:focus-within{border-color:#4fd1c5;box-shadow:0 0 0 3px rgba(79,209,197,.18)}
+html[data-ui-theme="normal"] .compose textarea{background:none !important;border:0 !important;box-shadow:none !important;clip-path:none}
+html[data-ui-theme="normal"] .compose #send{border-radius:50% !important;width:38px;height:38px;padding:0 !important;clip-path:none !important}
+html[data-ui-theme="normal"] .compose #send:disabled{opacity:.45;box-shadow:none !important}
+html[data-ui-theme="normal"] #clear{clip-path:none !important;border-radius:999px !important;background:#101722 !important;box-shadow:0 4px 14px -4px rgba(0,0,0,.8) !important;border:1px solid #26344a !important;color:#8fa0b6 !important}
+html[data-ui-theme="normal"] #clear:hover{color:#e9eef5 !important;border-color:#4fd1c5 !important}
+html[data-ui-theme="normal"] .compose{background:#0c1118}
+
+/* Agent page: New chat as a neat compact pill at the top right */
+html[data-ui-theme="normal"] #clear{height:34px !important;padding:0 13px 0 11px !important;gap:7px !important;font:600 13.5px/1 Jost,Inter,system-ui,sans-serif !important;letter-spacing:.01em;color:#a9b9cf !important;background:rgba(14,21,31,.92) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid #2a3a52 !important;box-shadow:0 6px 16px -8px rgba(0,0,0,.85) !important;top:2px !important;right:0 !important;transition:color .15s,border-color .15s,background .15s}
+html[data-ui-theme="normal"] #clear .ic{width:15px;height:15px;color:#4fd1c5}
+html[data-ui-theme="normal"] #clear:hover,html[data-ui-theme="normal"] #clear:focus-visible{color:#e9eef5 !important;border-color:#4fd1c5 !important;background:rgba(79,209,197,.12) !important}
+html[data-ui-theme="normal"] #clear:active{transform:scale(.96)}

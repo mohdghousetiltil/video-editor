@@ -575,10 +575,15 @@ test("ideas: the dice asks the model for five fresh ideas, never repeats the one
   const a = api(root, () => next);
   const r = await a.call("POST", "/idea", { avoid: ["Old idea one"] });
   assert.equal(r.code, 200, JSON.stringify(r.obj));
-  assert.deepEqual(r.obj.ideas, ["How did a bronze box predict eclipses?", "Why did Roman concrete outlast every modern road?"], "duplicates and fragments dropped");
-  assert.match(a.calls[0].body.messages[1].content, /Old idea one/); assert.equal(a.spent.length, 1);
+  assert.deepEqual(r.obj.ideas.slice(0, 2), ["How did a bronze box predict eclipses?", "Why did Roman concrete outlast every modern road?"], "duplicates and fragments dropped");
+  assert.equal(new Set(r.obj.ideas).size, r.obj.ideas.length, "no repeats, even after the free story bank tops the list up");
+  assert.ok(!r.obj.ideas.includes("x"));
+  assert.match(a.calls[0].body.messages[1].content, /Old idea one/); assert.ok(a.spent.length >= 1, "every model call is costed (a second ask runs when fewer than three came back)");
   next = chat({ ideas: [] });
-  assert.equal((await a.call("POST", "/idea", {})).code, 502);
+  const empty = await a.call("POST", "/idea", {}); // the model gave nothing: the free story bank still hands out ideas
+  assert.equal(empty.code, 200); assert.ok(empty.obj.ideas.length >= 3);
+  const typed = await a.call("POST", "/idea", { text: "a lighthouse keeper and a storm at sea" }); // typed words are never answered from the bank
+  assert.equal(typed.code, 502);
 }));
 
 test("graphics by model: the cheap and the best model each propose, the same rules keep only what the narration says", () => temp(async (root) => {
