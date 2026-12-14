@@ -124,8 +124,8 @@ const FF_TIMEOUT = (Number(process.env.FFMPEG_TIMEOUT_MIN) || 10) * 60000;
 // a 14 second sample of each music mood, for the Agent's chat. It runs beside the video queue (not in it), so a film that is
 // building never makes the sample wait; each sample is made once, kept on disk and shared by everyone who asks at the same time.
 const sampleJobs = new Map();
-const sampleRun = (args) => new Promise((resolve, reject) => {
-  const p = spawn(FFMPEG, ["-hide_banner", "-nostats", ...args.slice(0, -1), "-threads", "2", args[args.length - 1]]);
+const sampleRun = (args, cwd) => new Promise((resolve, reject) => {
+  const p = spawn(FFMPEG, ["-hide_banner", "-nostats", ...args.slice(0, -1), "-threads", "2", args[args.length - 1]], { cwd }); // the output name is relative to cwd
   let err = ""; const kill = setTimeout(() => { try { p.kill("SIGKILL"); } catch {} }, 60000);
   p.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
   p.on("error", (e) => { clearTimeout(kill); reject(e); });
