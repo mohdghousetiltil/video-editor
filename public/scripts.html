@@ -85,10 +85,17 @@
   html body .msg .tools .btn{width:34px;height:34px;min-height:0 !important;padding:0 !important;border-radius:10px !important;display:inline-flex;align-items:center;justify-content:center;background:transparent !important;border:0 !important;color:#8fa0b6 !important;box-shadow:none !important}
   html body .msg .tools .btn:hover,html body .msg .tools .btn:active{color:#4fd1c5 !important}
   .msg .tools .btn .ic{width:16px;height:16px;margin:0 !important}
+  .prop{margin-top:14px;padding:14px;border:1px solid #2a3a52;border-left:3px solid #4fd1c5;border-radius:14px;background:rgba(79,209,197,.05);white-space:normal}
+  .prop-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#e9eef5;font-size:15px}.prop-h .ic{width:18px;height:18px;color:#4fd1c5}
+  .prop-r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px;color:#8fa0b6}.prop-r b{color:#e9eef5;font-weight:600}
+  .prop-a{display:flex;gap:10px;margin-top:12px}.prop-a .btn{flex:1;min-height:44px}
+  .prop-n{margin-top:10px;font-size:12.5px;color:#8fa0b6;line-height:1.4}
+  .prop.sent{border-left-color:#4fd1c5;opacity:.85}
   .trk{display:flex;flex-direction:column;gap:8px;margin-top:12px;white-space:normal}
   .trk1{display:flex;flex-direction:column;gap:4px}
   .trk1 span{font:600 13px/1.2 var(--font-ui,Jost,sans-serif);color:#9fb0c6;letter-spacing:.04em;text-transform:uppercase}
   .trk1 span b{color:#4fd1c5}.trk1 span i{font-style:normal;opacity:.7;text-transform:none}
+  .trk1.bad::after{content:'Could not load this sample. Press play to try again.';font-size:12.5px;color:#e0a15a}
   .trk1 audio{width:100%;height:36px;color-scheme:dark}
   .sugs{display:flex;flex-direction:column;gap:8px;margin-top:12px;white-space:normal}
   .sugs button{text-align:left;padding:10px 14px;border:1px solid #26344a;border-radius:14px;background:rgba(79,209,197,.06);color:#d8f3ef;font:600 14.5px/1.3 var(--font-ui,Jost,sans-serif);cursor:pointer}
@@ -122,6 +129,14 @@
   html body .wrap,html[data-ui-theme] body .wrap{padding-bottom:0 !important}
   html body{padding-bottom:calc(61px + var(--sab,0px)) !important}
   .pagehead{position:relative}
+  /* idea cards show the title and the genre only: the line of text under the genre is hidden */
+  html body .idea small{font-size:0 !important;line-height:0 !important;display:block !important;overflow:visible !important;-webkit-line-clamp:unset !important;text-overflow:clip !important}
+  html body .idea small em{font-size:12px;line-height:1.35;display:block;font-style:normal;color:var(--n)}
+  html body .cbox textarea,html body .cbox textarea:focus,html body .cbox textarea:focus-visible{outline:none !important;box-shadow:none !important;border:0 !important}
+  /* an empty chat still puts the message box at the bottom of the screen, right above the tab bar */
+  html body .wrap{display:flex !important;flex-direction:column;min-height:calc(100vh - 61px - var(--sab,0px))}
+  html body .wrap>.compose{margin-top:auto}
+  html body .wrap>.chat{flex:none}
   /* the Ideas bar: one slim row */
   html body .panel.ideasbar{padding:0 6px 0 10px !important;border-radius:14px !important;margin-bottom:10px !important}
   html body .panel.ideasbar .ideas-head{min-height:44px;padding:0}
@@ -215,7 +230,7 @@
       <select id="genre" hidden aria-hidden="true"><option value="mix">Mix</option></select><select id="len" hidden aria-hidden="true"><option value="60" selected>60 s</option></select><select id="fmt" hidden aria-hidden="true"><option value="narrated">Narrated story</option></select>
       <span class="fits" id="fits" hidden></span>
     </div>
-    <div class="ideas-head"><button type="button" id="ideasTog" aria-expanded="true" aria-controls="starters"><svg class=ic aria-hidden=true><use href=#i-chevron></use></svg> Ideas <span class="n" id="ideasN"></span></button><button type="button" id="shuffle"><svg class=ic aria-hidden=true><use href=#i-dice></use></svg> Shuffle</button><button type="button" id="freshIdeas" title="Asks the writer for six new ideas, about 1 cent"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> New · 1¢</button></div>
+    <div class="ideas-head"><button type="button" id="ideasTog" aria-expanded="true" aria-controls="starters"><svg class=ic aria-hidden=true><use href=#i-chevron></use></svg> Ideas <span class="n" id="ideasN"></span></button><button type="button" id="shuffle"><svg class=ic aria-hidden=true><use href=#i-dice></use></svg> Shuffle</button><button type="button" id="freshIdeas" title="Asks the writer for six new ideas, about 1 cent"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> New</button></div>
     <div class="ideas" id="starters" aria-label="Ideas to start"></div>
     <div class="ideas-note" id="ideasNote" role="status"></div>
   </div>
@@ -294,6 +309,15 @@ const save=()=>{ try{ localStorage.setItem('scriptsChat',JSON.stringify(msgs.sli
 const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(when.replace(/[\[\]]/g,''))}</span>`:''}<span>${esc(line)}</span></p>`).join('');
 // how the script measures against the length it was written for
 function fitTag(t,m){ const s=m.secs&&K.check(t,m.secs); return s?` <span class="gtag${s.long||s.short?' off':''}">${m.secs} s · ${s.words}/${s.maxWords} words${s.long?' · long':s.short?' · short':m.trimmed?' · cut to fit':''}</span>`:''; }
+function propCard(p,i){
+  const sent=p.state==='sent', cr=n=>Number(n).toLocaleString();
+  return `<div class="prop${sent?' sent':''}"><div class="prop-h">${ic('film')}<b>${sent?'Sent to the Director and Orchestrator':'Ready to make'}</b></div>
+    <div class="prop-r"><span>Length</span><b>${p.seconds} s · ${p.shots} shots</b></div>
+    <div class="prop-r"><span>Planned price</span><b>${cr(p.estimate)} credits</b></div>
+    <div class="prop-r"><span>Your cap</span><b>${cr(p.cap)} credits</b></div>
+    ${p.music?`<div class="prop-r"><span>Music</span><b>${esc(p.music)}</b></div>`:''}
+    ${sent?'<div class="prop-n">The Story page is building it now.</div>':`<div class="prop-a"><button type="button" class="btn primary" data-make="${i}">Make it</button><button type="button" class="btn" data-nomake="${i}">Not yet</button></div><div class="prop-n">Spends up to ${cr(p.cap)} credits on the Story page. Nothing is charged until you tap Make it.</div>`}</div>`;
+}
 function readable(t,m={}){
   const x=K.parts(t); if(!x) return esc(clean(splitNext(t).body));
   const get=re=>x.head.map(l=>l.match(re)).find(Boolean)?.[1]||'';
@@ -339,7 +363,7 @@ function agentLine(m){
   return `<details class="astep"><summary>${ic('sparkles')} ${esc(m.studied||'The Agent looked things up.')}</summary><ul>${st.map(x=>`<li class="${x.error?'bad':''}">${esc(x.label)}${x.input?` <em>${esc(x.input)}</em>`:''}${x.found!=null?` · ${x.found} found`:''}${x.error?` · ${esc(x.error)}`:''}</li>`).join('')}</ul>${taught?`<a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a>`:''}</details>`;
 }
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="auto" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
 }
 async function send(text,genre){
@@ -357,7 +381,7 @@ async function send(text,genre){
   try{
     const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{})}; msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{})}; msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     last?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -428,6 +452,11 @@ $('clear').onclick=()=>{ if(msgs.length&&!confirm('Start a new chat? This one wi
 $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.sug){ send(b.dataset.sug); return; }
+  if(b.dataset.nomake){ const m=msgs[b.dataset.nomake]; if(m&&m.proposal){ delete m.proposal; save(); render(); } return; }
+  if(b.dataset.make){ const m=msgs[b.dataset.make]; if(!m||!m.proposal||m.proposal.state==='sent') return;
+    try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); sessionStorage.setItem('scriptToStoryLen',m.proposal.seconds); sessionStorage.setItem('scriptToStoryAuto',JSON.stringify({credits:m.proposal.cap,t:Date.now()})); sessionStorage.removeItem('scriptToStoryTip'); }catch{}
+    m.proposal.state='sent'; save(); render();
+    const sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go('/story',{reload:true}))) location.href='/story'; return; }
   if(b.dataset.story){ const m=msgs[b.dataset.story]; try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); if(m.secs) sessionStorage.setItem('scriptToStoryLen',m.secs); else sessionStorage.removeItem('scriptToStoryLen'); const tip=[...msgs].slice(0,+b.dataset.story+1).reverse().find(x=>x.music&&x.music.length); if(tip) sessionStorage.setItem('scriptToStoryTip','The Agent suggests a '+tip.music[0].mood+' music bed'); else sessionStorage.removeItem('scriptToStoryTip'); }catch{} const sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go('/story',{reload:true}))) location.href='/story'; } // Story reloads so it picks up the script
   else if(b.dataset.copy){
     const cm=msgs[b.dataset.copy].content, ok=await copyText(plain(K.parts(cm)?cm:clean(splitNext(cm).body)));

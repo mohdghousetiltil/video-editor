@@ -121,6 +121,24 @@ const renderSlot = createRenderer({
 });
 // one ffmpeg step may run 10 minutes at most; a hung one is killed instead of holding its slot forever
 const FF_TIMEOUT = (Number(process.env.FFMPEG_TIMEOUT_MIN) || 10) * 60000;
+// a 14 second sample of each music mood, for the Agent's chat. It runs beside the video queue (not in it), so a film that is
+// building never makes the sample wait; each sample is made once, kept on disk and shared by everyone who asks at the same time.
+const sampleJobs = new Map();
+const sampleRun = (args) => new Promise((resolve, reject) => {
+  const p = spawn(FFMPEG, ["-hide_banner", "-nostats", ...args.slice(0, -1), "-threads", "2", args[args.length - 1]]);
+  let err = ""; const kill = setTimeout(() => { try { p.kill("SIGKILL"); } catch {} }, 60000);
+  p.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
+  p.on("error", (e) => { clearTimeout(kill); reject(e); });
+  p.on("close", (c) => { clearTimeout(kill); c === 0 ? resolve(err) : reject(new Error("ffmpeg " + c + ": " + err.slice(-300))); });
+});
+function musicSample(mood) {
+  const dir = path.join(DATA, "music-preview"); fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, mood === "lofi" ? "music-lofi.m4a" : `music-${mood === "pad" ? "chill" : mood}.m4a`);
+  if (fs.existsSync(f) && fs.statSync(f).size > 5000) return Promise.resolve(f);
+  if (!sampleJobs.has(mood)) sampleJobs.set(mood, require("./lib/music").renderMood(sampleRun, mood, dir, 14).then((x) => { if (!x || !fs.existsSync(x)) throw new Error("no sample"); return x; }).finally(() => sampleJobs.delete(mood)));
+  return sampleJobs.get(mood);
+}
+if (ROLE === "web") setTimeout(async () => { for (const m of require("./lib/music").MOODS) { try { await musicSample(m); } catch {} } }, 20000).unref(); // all samples ready before anyone asks
 const run = (args, cwd) => ffSlot(() =>
   new Promise((resolve, reject) => {
     // -nostats: no "frame= … speed=" progress lines, so a failure shows ffmpeg's real error instead of them.
@@ -463,10 +481,10 @@ async function serveThumb(res, video, thumb) {
     fs.createReadStream(thumb).pipe(res);
   } catch (e) { send(res, 500, { error: "Thumbnail failed: " + e.message.slice(-200) }); }
 }
-function serveMp4(req, res, f, download) {
+function serveMp4(req, res, f, download, type) {
   if (!f || !fs.existsSync(f)) { res.writeHead(404); return res.end("Not found"); }
   const size = fs.statSync(f).size, rg = (req.headers.range || "").match(/bytes=(\d*)-(\d*)/);
-  const h = { "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400" };
+  const h = { "Content-Type": type || "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400" };
   if (req.method === "HEAD") { res.writeHead(200, { ...h, "Content-Length": size }); return res.end(); }
   if (download) h["Content-Disposition"] = `attachment; filename="${typeof download === "string" ? download : "motion-source.mp4"}"`;
   if (rg && (rg[1] || rg[2])) {
@@ -1394,17 +1412,14 @@ async function handleRequest(req, res) {
           steps = r.steps; return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
         const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "") : sys, messages: msgs, secs });
-        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
+        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
       } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)
     if (req.method === "GET" && url.pathname === "/api/music/preview") {
       const mood = String(url.searchParams.get("mood") || ""), music = require("./lib/music");
       if (!music.MOODS.includes(mood)) return send(res, 400, { error: "Unknown music mood." });
-      const dir = path.join(DATA, "music-preview"); fs.mkdirSync(dir, { recursive: true });
-      const f = path.join(dir, mood === "lofi" ? "music-lofi.m4a" : `music-${mood === "pad" ? "chill" : mood}.m4a`);
-      try { if (!fs.existsSync(f)) await music.renderMood(run, mood, dir, 14); } catch (e) { return send(res, 500, { error: "Could not make the sample." }); }
-      return serveMp4(req, res, f);
+      try { return serveMp4(req, res, await musicSample(mood), false, "audio/mp4"); } catch (e) { console.error("music preview:", e.message); return send(res, 500, { error: "Could not make the sample." }); }
     }
     // new story ideas from the writer, each with a character, a want, an obstacle and a turn
     if (req.method === "POST" && url.pathname === "/api/scripts/ideas") {

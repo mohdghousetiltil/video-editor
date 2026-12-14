@@ -297,7 +297,11 @@
   // rows: [[label, value], ...]; total: dollars. Resolves true (go) or false.
   // slider (optional): { label, min, max, step, value, hint, update(v) -> { total, rows, note } , cancel() }: lets the person trade credits for
   // length and quality inside the confirmation itself; update() re-plans and the card repaints, cancel() puts everything back.
+  // the Agent's "Make it" tap approved up to a credit cap: each spend question inside it is answered yes, never beyond the cap
+  S.agentApproval = null;
   S.confirmSpend = async ({ title = 'Start this generation?', rows = [], total = 0, note = '', slider = null } = {}) => {
+    const ap = S.agentApproval;
+    if (ap && Date.now() < ap.until && total >= 0 && total <= ap.left + 1e-9) { ap.left = +(ap.left - total).toFixed(4); return true; }
     const st = await settings();
     const first = !ls.get('paidOk', false);
     if (!first && total > 0 && total < (+st.confirmUnder || 0) && !slider) return true;

@@ -120,3 +120,15 @@ test("ask_orchestrator and ask_director talk to the app's own planner and Direct
     assert.ok(seen.some((u) => /\/api\/director$/.test(u)));
   } finally { global.fetch = orig; }
 });
+
+test("propose_film only offers a film that was planned, directed, within budget and affordable", async () => {
+  const spend = { openrouter: async () => ({ balance: 5 }) };
+  const base = () => ({ extras: { plan: { scenes: [], music: "chill" }, directed: { credits: 120, shots: 4, models: ["Model One"], resolution: "720p" } }, spend });
+  assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, { extras: {}, spend })).error, /ask_orchestrator and then ask_director/);
+  assert.match((await tools.run("propose_film", { budget_credits: 2, seconds: 20 }, base())).error, /how many credits/);
+  const over = base(); over.extras.directed.credits = 200;
+  assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, over)).error, /over their 150/);
+  assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, { ...base(), spend: { openrouter: async () => ({ balance: 0.5 }) } })).error, /only have 50/);
+  const ok = base(), r = await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, ok);
+  assert.equal(r.card_shown, true); assert.deepEqual(ok.extras.proposal, { cap: 150, estimate: 120, seconds: 20, shots: 4, models: ["Model One"], resolution: "720p", music: "chill", balance: 500 });
+});

@@ -83,6 +83,7 @@
   #intro.go .word,#intro.go .nl{animation:wdOut .5s ease forwards}
   #intro.go .au{animation:auGo .9s ease forwards}
   @keyframes nlOut{0%{opacity:1}100%{opacity:0}}
+  html[data-ui-theme="normal"] #intro .mark,html[data-ui-theme="normal"] #intro .nl{display:none}
   @keyframes auIn{to{opacity:1}}
   @keyframes auA{to{transform:translate(14vmax,10vmax) scale(1.15)}}
   @keyframes auB{to{transform:translate(-12vmax,-8vmax) scale(1.1)}}
@@ -166,7 +167,7 @@
     for (var i = 0; i < N; i++) {
       if (rel >= 0) { var dx = X[i] - cx, dy = Y[i] - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, rel / 0.3) * (260 + V[i] * 14); X[i] += dx / d * k * dt; Y[i] += dy / d * k * dt; }
       else { Y[i] -= V[i] * dt; X[i] += Math.sin(t * 0.6 + T[i]) * 5 * dt; if (Y[i] < -4) { Y[i] = H + 4; X[i] = Math.random() * W; } }
-      var tw = 0.65 + 0.35 * Math.sin(t * 1.6 + T[i] * 3), a = A[i] * tw * (rel >= 0 ? Math.max(0, 1 - rel / 0.8) : 1);
+      var a = A[i] * (rel >= 0 ? Math.max(0, 1 - rel / 0.8) : 1);
       if (a <= 0.01) continue;
       ctx.fillStyle = 'rgba(' + C[i] + ',' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(X[i], Y[i], R[i], 0, 6.283); ctx.fill();
     }

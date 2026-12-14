@@ -44,7 +44,7 @@ test("a plain reply with no tools is returned as is, and the tool list is read-o
   const r = await runAgent({ chat: async () => ({ message: { content: "just text" }, cost: 0.1 }), messages: [], deps: {} });
   assert.equal(r.text, "just text"); assert.equal(summary(r.steps), "");
   const names = TOOLS.map((t) => t.function.name).sort();
-  assert.deepEqual(names, ["already_made", "ask_director", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "measure_script", "my_best", "my_credits", "my_spend", "my_videos", "read_transcript", "remember", "review_video", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check"]);
+  assert.deepEqual(names, ["already_made", "ask_director", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "measure_script", "my_best", "my_credits", "my_spend", "my_videos", "propose_film", "read_transcript", "remember", "review_video", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check"]);
   assert.equal(names.some((n) => /post|publish|delete|approve|set_/.test(n)), false); // nothing that posts, deletes or approves
 });
 

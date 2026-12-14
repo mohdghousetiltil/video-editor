@@ -1087,7 +1087,7 @@ $('auto').onclick=async()=>{
       const n=boardScenes().length, sheet=$('lock').checked?LOCK_SHEET:0;
       if(await S.confirmSpend({title:`Draw the storyboard (${n} pictures)?`,total:n*STILL_COST+sheet,rows:[['Pictures',`${n} × about ${S.money(STILL_COST)}`],['Character sheet',sheet?S.money(sheet):'off'],['Video','not yet: you approve the pictures first']]})){
         showProcess(); try{ await drawBoard(boardScenes(),true); }catch(e){ $('err').textContent=e.message; }
-        toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
+        if(S.agentApproval&&Date.now()<S.agentApproval.until){ toast('Storyboard drawn: making the video now.'); setTimeout(()=>$('gen').click(),300); } else toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
       }
       b.disabled=false; if($('planPanel').classList.contains('hidden')) $('plan').hidden=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video'; return;
     }
@@ -1910,7 +1910,11 @@ if(!XP_PAGE){ (()=>{
 // a look's own models are not saved with the form, so a fresh visit starts on Auto
 if($('preset').value==='custom') $('preset').value='auto';
 // a script sent from the Scripts page (Use in Story mode), with the length it was written for
-try{ const inc=!XP_PAGE&&sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } const tip=sessionStorage.getItem('scriptToStoryTip'); sessionStorage.removeItem('scriptToStoryTip'); toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. '+(tip?tip+'. ':'')+'Pick a look and press Make my video.'); } }catch{}
+try{ const inc=!XP_PAGE&&sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } const tip=sessionStorage.getItem('scriptToStoryTip'); sessionStorage.removeItem('scriptToStoryTip'); let auto=null; try{ auto=JSON.parse(sessionStorage.getItem('scriptToStoryAuto')||'null'); }catch{} sessionStorage.removeItem('scriptToStoryAuto');
+    if(auto&&auto.credits>0&&Date.now()-auto.t<120000){
+      // the owner tapped Make it in the Agent: plan, direct and build within the credits they agreed to
+      S.directorBudget('story').catch(()=>0).then(()=>{ S.agentApproval={left:auto.credits/100,until:Date.now()+45*60000}; $('autoBudget').value=(auto.credits/100).toFixed(2); $('preset').value='auto'; $('preset').dispatchEvent(new Event('change')); $('autoBudget').value=(auto.credits/100).toFixed(2); setTimeout(()=>$('auto').click(),400); try{ toast('Sent from the Agent: building within '+auto.credits+' credits.'); }catch{} });
+    } else toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. '+(tip?tip+'. ':'')+'Pick a look and press Make my video.'); } }catch{}
 S.presetChips($('fmtPresets'),p=>{
   $('quickLen').value=String(p.len); $('aspect').value=p.aspect; if($('preset').value==='budget'||$('preset').value==='custom') $('preset').value='balanced';
   ['quickLen','preset'].forEach(id=>{ $(id).dispatchEvent(new Event('change')); });
