@@ -45,6 +45,14 @@
   .saved{position:sticky;bottom:16px;display:flex;justify-content:flex-end;pointer-events:none}
   .saved span{pointer-events:auto;padding:8px 14px;border:1px solid var(--line2,#2b3768);background:rgba(6,8,17,.95);font-size:13px;color:var(--ok);opacity:0;transition:opacity .2s}
   .saved span.show{opacity:1}
+  .bal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .bal{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);min-width:0}
+  .bal-n{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+  .bal-v{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
+  .bal-s{line-height:1.4}
+  .bal-a{margin-top:4px;font-size:13px;color:var(--acc,#4fd1c5);text-decoration:none}.bal-a:hover{text-decoration:underline}
+  .bal.low{border-color:rgba(255,138,138,.55)}.bal.low .bal-v{color:#ff8a8a}
+  @media(max-width:520px){.bal-grid{grid-template-columns:1fr 1fr;gap:8px}.bal{padding:10px 11px}.bal-v{font-size:20px}}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -101,6 +109,15 @@
       <label>Per pose clip ($)<input data-db="poses" inputmode="decimal"></label>
       <label>Copy motion ($)<input data-db="motion" inputmode="decimal"></label>
     </div>
+  </div>
+
+  <div class="panel" id="balances">
+    <h2>Available credit</h2>
+    <div class="bal-grid">
+      <div class="bal" id="balOr"><span class="bal-n">OpenRouter</span><b class="bal-v">…</b><span class="meta bal-s"></span><a class="bal-a" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">Add credit</a></div>
+      <div class="bal" id="balFal"><span class="bal-n">fal.ai</span><b class="bal-v">…</b><span class="meta bal-s"></span><a class="bal-a" href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">Add credit</a></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button type="button" class="btn" id="balRefresh">Refresh</button><span class="meta" id="balNote"></span></div>
   </div>
 
   <div class="panel">
@@ -185,6 +202,21 @@ fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
   $('voice').innerHTML = (j.voices || []).map((v) => `<option value="${esc(v.voice)}">${esc(v.label)}</option>`).join('');
   if (S) $('voice').value = S.voice;
 }).catch(() => {});
+// how much credit is left at each provider (OpenRouter and fal.ai), read from their own accounts
+async function paintBalances(fresh) {
+  $('balNote').textContent = fresh ? 'Checking…' : '';
+  try {
+    const j = await (await fetch('/api/spend' + (fresh ? '?fresh=1' : ''))).json();
+    const fmt = (n) => (n == null ? 'not available' : '$' + Number(n).toFixed(2));
+    const show = (id, v, sub, low) => { const el = $(id); el.querySelector('.bal-v').textContent = v; el.querySelector('.bal-s').textContent = sub; el.classList.toggle('low', !!low); };
+    const or = j.openrouter, fal = j.fal;
+    show('balOr', or ? fmt(or.balance) : 'not connected', or ? (or.keyRemaining != null ? 'This key may still spend ' + fmt(or.keyRemaining) + '. ' : '') + (or.month != null ? 'Used this month: ' + fmt(or.month) : '') : 'Add OPENROUTER_API_KEY', or && or.balance != null && or.balance < 2);
+    show('balFal', fal ? fmt(fal.balance) : 'not connected', fal ? (fal.month != null ? 'Used this month: ' + fmt(fal.month) : 'Add FAL_ADMIN_KEY to also see monthly use') : 'Add FAL_KEY', fal && fal.balance != null && fal.balance < 2);
+    $('balNote').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch { $('balNote').textContent = 'Could not check just now.'; }
+}
+$('balRefresh').onclick = () => paintBalances(true);
+paintBalances(false);
 fetch('/api/spend').then((r) => r.json()).then((j) => {
   $('spendNow').textContent = 'Since the 9th: $' + (j.capUsed || 0).toFixed(2) + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
   const L = j.limits; if (L) $('videoNote').textContent = 'Video today: $' + (L.today + L.pending).toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '') + ' · this week: $' + (L.week + L.pending).toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');

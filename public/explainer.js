@@ -16,6 +16,10 @@
   let X = blank(), page = null, info = null, busy = false;
   // ideas made by the text model when the dice is tapped (five at a time, kept for the next taps); the ones already shown are not asked for again
   let ideas = [], shown = [], qLabel = null, planOpen = false, gfxOpen = false, planSeen = false;
+  const DICE_KEY = 'vd0_dice_'; // what the dice handed out before, per look, kept on this device
+  let shownFor = null; // which look the queued ideas and the shown list belong to: switching look starts a fresh queue (ideas made for one look never show in another)
+  const switchTo = (look) => { if (shownFor !== look) { shownFor = look; ideas = []; shown = loadShown(look); } };
+  const loadShown = (look) => { try { return JSON.parse(localStorage.getItem(DICE_KEY + look) || '[]').filter((x) => typeof x === 'string').slice(-150); } catch { return []; } };
 
   const api = async (path, body, method = 'POST') => {
     // The server restarts for about a minute after each update, and the gateway answers 502 meanwhile. The dice is a cheap, safe request,
@@ -215,8 +219,9 @@
       const d = e.currentTarget; if (d.disabled) return;
       window.dice.start(d); const rolled = Date.now();
       try {
-        if (!ideas.length) { d.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown, look: 'book' }); ideas = j.ideas; note(''); }
-        const t = ideas.shift(); shown = [...shown, t].slice(-12); st.brief = t; $('stBrief').value = t; keep();
+        switchTo('book');
+        if (!ideas.length) { d.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown.slice(-40), look: 'book', text: $('stBrief').value }); ideas = Array.isArray(j.ideas) ? j.ideas : []; if (!ideas.length) throw new Error('No new ideas came back. Tap the dice again.'); note(''); }
+        const t = ideas.shift(); shown = [...shown, t].slice(-150); try { localStorage.setItem(DICE_KEY + 'book', JSON.stringify(shown)); } catch {} st.brief = t; $('stBrief').value = t; keep();
       } catch (err) { note(err.message, true); } finally { d.disabled = false; setTimeout(() => window.dice.stop(d), Math.max(0, 700 - (Date.now() - rolled))); }
     };
     bind('stAspect', (e) => { st.aspect = e.target.value; keep(); if (st.manifest && st.template) rebuildTemplate(); else if (st.manifest) { st.manifest.aspect = st.aspect; st.film = null; sValidate().then(draw); } });
@@ -336,8 +341,10 @@
       const b = e.currentTarget; if (b.disabled) return;
       window.dice.start(b); const rolled = Date.now(); // the dice rolls while it thinks, and at least one full roll on every tap
       try {
-        if (!ideas.length) { b.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown, look: o.look, archiveStyle: o.archiveStyle }); ideas = j.ideas; note(''); }
-        const t = ideas.shift(); shown = [...shown, t].slice(-150); put(t);
+        switchTo(o.look);
+        // the idea box's own words go with the request, so the dice stays on that subject; ideas already handed out are remembered between visits
+        if (!ideas.length) { b.disabled = true; note('Thinking of new ideas…'); const j = await api('/idea', { avoid: shown.slice(-40), look: o.look, archiveStyle: o.archiveStyle, text: $('xpIdeaText').value, seconds: o.seconds }); ideas = Array.isArray(j.ideas) ? j.ideas : []; if (!ideas.length) throw new Error('No new ideas came back. Tap the dice again.'); note(''); }
+        const t = ideas.shift(); shown = [...shown, t].slice(-150); try { localStorage.setItem(DICE_KEY + o.look, JSON.stringify(shown)); } catch {} put(t);
       } catch (err) { note(err.message, true); } finally { b.disabled = false; setTimeout(() => window.dice.stop(b), Math.max(0, 700 - (Date.now() - rolled))); }
     };
     const bind = (id, key, read) => { $(id).onchange = (e) => { o[key] = read(e.target); keep(); }; };

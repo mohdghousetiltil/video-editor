@@ -262,8 +262,8 @@ const { enhanceFilter } = require("../lib/enhance");
 
 test("looks: the built-in looks, old theme ids map over, look + character text, quality text", () => {
   const t = createThemes();
-  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "pixar", "anime", "toon", "gametrailer"]);
-  assert.equal(PRESETS.length, 9); // the master Look library: 9 looks
+  assert.deepEqual(PRESETS.slice(0, 5).map((x) => x.id), ["real", "folktale", "pixar", "anime", "toon"]);
+  assert.equal(PRESETS.length, 10); // the master Look library: 10 looks (Folk-tale sits second, after Cinematic)
   assert.ok(PRESETS.length >= 9 && new Set(PRESETS.map((x) => x.id)).size === PRESETS.length, "the learned looks are there, ids are unique");
   for (const x of PRESETS) { assert.ok(x.style && x.desc && x.group && x.models && x.voice, x.id + " is complete"); assert.ok(["upbeat", "suspense", "cinematic", "chill", "epic", "funny", "pad", "lofi", "none"].includes(x.music), x.id + " music mood"); assert.match(themeText(x, ""), /Style:/); }
   assert.match(themeText(PRESETS.find((x) => x.id === "gametrailer"), ""), /Avoid /);

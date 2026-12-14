@@ -104,10 +104,10 @@
   function creatorStage() {
     const c = p.creator;
     let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('')}</div>
-      <div class="newcreator"><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3><div data-form="newCreator">
+      <details class="newcreator" ${!creators.length || window.__ncOpen ? 'open' : ''} ontoggle="window.__ncOpen=this.open"><summary><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3></summary><div data-form="newCreator">
         <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>Click or drop a clear photo of the person</b><small>Face visible, good light, no sunglasses</small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
         <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Maya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
-        <p class="meta">or <a href="/influencers">generate one in Influencers</a></p></div></div>`;
+        <p class="meta">or <a href="/influencers">generate one in Influencers</a></p></details></div>`;
     if (!c) return h;
     const state = { approved: '<span class="st Completed">Approved</span>', unapproved: '<span class="st Waiting">Waiting for approval</span>', changed: '<span class="st Requires">Picture changed since approval</span>', 'no-picture': '<span class="st Requires">No picture</span>' }[c.state];
     const face = c.references[0]?.image;
@@ -204,9 +204,9 @@
     const chip = (k) => `<button type="button" class="pl${chosen.includes(k) ? ' on' : ''}" data-act="lifePlace" data-k="${k}" aria-pressed="${chosen.includes(k)}">${chosen.includes(k) ? ic('check') : ''}<span>${esc(all[k])}</span></button>`;
     let h = `<div class="panel life"><h2>What kind of video?</h2><p class="meta">No product needed. The creator talks to the audience or shows a part of their life.</p>
       <div class="pgrid life-formats">${Object.entries(F).map(([k, v]) => `<button type="button" class="pcard fm${k === b.format ? ' on' : ''}" data-act="lifeFormat" data-f="${k}" aria-pressed="${k === b.format}"><span class="fm-top"><span class="fm-ic">${ic(ICON[k] || 'video')}</span><span class="fm-len">${esc(v.seconds)} s</span></span><b>${esc(v.label)}</b><small>${esc(v.blurb)}</small></button>`).join('')}</div></div>
-      <div class="panel life"><div class="lp-head"><h2>Where?</h2><span class="lp-count">${chosen.length} place${chosen.length === 1 ? '' : 's'}${own ? ' · <button type="button" class="lp-reset" data-act="lifeReset">Use suggested</button>' : ' · suggested'}</span></div>
-      <p class="meta">${own ? 'Your places. Tap to add or remove one.' : 'Suggested for this kind of video. Tap to choose your own.'}</p>
-      ${groups.map(([n, ks]) => `<div class="lp-group"><span class="lp-name">${n}</span><div class="plc">${ks.map(chip).join('')}</div></div>`).join('')}
+      <div class="panel life"><details class="lp-det"${window.__lpOpen ? ' open' : ''} ontoggle="window.__lpOpen=this.open"><summary class="lp-head"><h2>Where?</h2><span class="lp-count">${chosen.map((k) => esc(meta.life.places[k]?.label || meta.life.places[k] || k)).join(', ')}${own ? '' : ' · suggested'}</span></summary>
+      <p class="meta">${own ? 'Your places. Tap to add or remove one. <button type="button" class="lp-reset" data-act="lifeReset">Use suggested</button>' : 'Suggested for this kind of video. Tap to choose your own.'}</p>
+      ${groups.map(([n, ks]) => `<div class="lp-group"><span class="lp-name">${n}</span><div class="plc">${ks.map(chip).join('')}</div></div>`).join('')}</details>
       <div data-form="brief"><div class="grid life-form">${field('Topic or idea (optional)', 'topic', b.topic, 'maxlength="400" placeholder="e.g. leg day, my Sunday reset"')}
         ${pick('Length', 'duration', Object.fromEntries(meta.durations.map((d) => [d, d + ' s'])), b.duration)}${pick('Visual look', 'look', meta.looks, b.look)}
         ${adv() ? `<label>Speaking rate, words a second<input type="number" name="wps" min="1.5" max="3.5" step="0.1" value="${b.wps}"></label>${field('Language', 'language', b.language)}
@@ -424,13 +424,43 @@
     await post(`shot/${s.id}/generate`, { cost: s.price, again: !!s.clip && !s.stale });
     window.dispatchEvent(new Event('spend-changed'));
   }
-  const confirmShots = (shots) => window.studio.confirmSpend({ title: shots.length > 1 ? `Generate ${shots.length} shots?` : 'Generate this shot?', total: shots.reduce((a, s) => a + s.price, 0),
-    rows: shots.map((s) => [`${meta.shotTypes[s.type]} · ${s.genSeconds} s`, `${s.model} (${s.provider}) ≈ ${money(s.price)}`]), note: 'Nothing is retried or switched to another model by itself.' });
+  // Life videos: a credits slider on the confirm card. Every step down the slider lowers the picture size of all the shots (480p, 720p, 1080p, never above the plan),
+  // so the person decides what to spend before anything starts. Nothing is saved until Confirm.
+  const RES_ORDER = ['480p', '720p', '1080p'];
+  async function lifeCredits(shots) {
+    if (!p || p.production !== 'life' || !shots.length) return null;
+    const { map } = await window.studio.models();
+    const info = shots.map((s) => ({ s, m: map && map[s.model] }));
+    if (info.some((x) => !x.m || !x.m.price || !x.s.genSeconds)) return null;
+    const common = info.map((x) => x.m.res || []).reduce((a, b) => a.filter((r) => b.includes(r)));
+    const cur = shots[0].resolution;
+    if (shots.some((s) => s.resolution !== cur)) return null;
+    const opts = RES_ORDER.filter((r) => common.includes(r) && RES_ORDER.indexOf(r) <= RES_ORDER.indexOf(cur));
+    const priceAt = (r) => info.reduce((a, { s, m }) => { const row = m.price[r] || []; return a + s.genSeconds * (row[s.speech === 'native' ? 0 : 1] ?? row[0] ?? 0); }, 0);
+    if (opts.length < 2 || !opts.includes(cur) || Math.abs(priceAt(cur) - shots.reduce((a, s) => a + s.price, 0)) > 0.01) return null; // only when the card's own numbers agree
+    return { opts, priceAt, cur };
+  }
+  async function confirmShots(shots) {
+    const title = shots.length > 1 ? `Generate ${shots.length} shots?` : 'Generate this shot?', note = 'Nothing is retried or switched to another model by itself.';
+    const lc = await lifeCredits(shots);
+    if (!lc) return (await window.studio.confirmSpend({ title, total: shots.reduce((a, s) => a + s.price, 0), rows: shots.map((s) => [`${meta.shotTypes[s.type]} · ${s.genSeconds} s`, `${s.model} (${s.provider}) ≈ ${money(s.price)}`]), note })) ? { res: null } : false;
+    let chosen = lc.cur;
+    const at = (r) => ({ total: lc.priceAt(r), rows: shots.map((s) => [`${meta.shotTypes[s.type]} · ${s.genSeconds} s`, `${s.model} (${s.provider})`]).concat([['Picture size', r]]), note: r === lc.cur ? note : `Lower picture size to stay inside your credits. ${note}` });
+    const ok = await window.studio.confirmSpend({ title, ...at(chosen), slider: { label: 'Credits to spend', min: +lc.priceAt(lc.opts[0]).toFixed(2), max: +lc.priceAt(lc.cur).toFixed(2), step: 0.01, value: +lc.priceAt(lc.cur).toFixed(2),
+      loText: lc.opts[0] + ', smallest picture', hiText: lc.cur + ', as planned',
+      update: (v) => { chosen = [...lc.opts].reverse().find((r) => lc.priceAt(r) <= v + 0.005) || lc.opts[0]; return at(chosen); } } });
+    return ok ? { res: chosen === lc.cur ? null : chosen } : false;
+  }
+  // after Confirm: the chosen picture size is saved and the plan approved again (it is the same plan), then the shots are read fresh so the prices match
+  async function applyChoice(c, shots) {
+    if (c && c.res) { const was = p.approvedNow; await api(`projects/${p.id}/all`, { resolution: c.res }); if (was) await api(`projects/${p.id}/approve`, {}); set(await api('projects/' + p.id)); }
+    return shots.map((s) => p.shots.find((x) => x.id === s.id) || s);
+  }
 
   const ACTIONS = {
     goto: async (el) => { stage = el.dataset.to; say(''); paint(); $('stages').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
     newLife: async () => { const v = await api('projects', NEWP.life); await loadList(); stage = 'creator'; await open(v.id); },
-    lifeFormat: async (el) => { const f = meta.life.formats[el.dataset.f]; if (!f) return; await api('projects/' + p.id, { brief: { format: el.dataset.f, duration: f.seconds, places: [] } }); set(await api('projects/' + p.id)); },
+    lifeFormat: async (el) => { const f = meta.life.formats[el.dataset.f]; if (!f) return; const sc = el.closest('.life-formats'), left = sc ? sc.scrollLeft : 0; await api('projects/' + p.id, { brief: { format: el.dataset.f, duration: f.seconds, places: [] } }); set(await api('projects/' + p.id)); const nsc = document.querySelector('.life-formats'); if (nsc) nsc.scrollLeft = left; },
     lifeReset: async () => { await api('projects/' + p.id, { brief: { places: [] } }); set(await api('projects/' + p.id)); },
     lifePlace: async (el) => {
       const cur = p.brief.places && p.brief.places.length ? p.brief.places : (meta.life.formats[p.brief.format] || {}).places || [], k = el.dataset.k;
@@ -561,11 +591,11 @@
       if (!await window.studio.confirmSpend({ title: 'Make the creator-with-product picture?', total: p.holdingEstimate, rows: [['Image model', 'Gemini image, via OpenRouter']] })) return;
       await post('holding', { cost: p.holdingEstimate }); window.dispatchEvent(new Event('spend-changed'));
     },
-    gen: async (el) => { const s = p.shots.find((x) => x.id === shotId(el)); if (await confirmShots([s])) await generate(s); },
+    gen: async (el) => { const s = p.shots.find((x) => x.id === shotId(el)); const c = await confirmShots([s]); if (c) await generate((await applyChoice(c, [s]))[0]); },
     genAll: async () => {
       const todo = p.shots.filter((s) => s.source === 'video' && (!s.clip || s.stale) && !s.blockers.length && s.job?.status !== 'Generating');
-      if (!await confirmShots(todo)) return;
-      for (const s of todo) await generate(s); // stops at the first refusal
+      const c = await confirmShots(todo); if (!c) return;
+      for (const s of await applyChoice(c, todo)) await generate(s); // stops at the first refusal
     },
     voice: async (el) => {
       const url = `shot/${shotId(el)}/voice`;

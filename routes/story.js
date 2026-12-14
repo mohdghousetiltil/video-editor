@@ -4,6 +4,8 @@ const fs = require("fs");
 const camera = require("../lib/camera");
 const rulebook = require("../lib/rulebook");
 const captions = require("../lib/captions");
+const folktale = require("../lib/formats/folktale");
+const isFolk = (b, themeId) => themeId === "folktale" || !!(b && (b.theme_id === "folktale" || (typeof b.style === "string" && b.style.includes("flat 2D hand-drawn animated short in a French indie"))));
 const path = require("path");
 const crypto = require("crypto");
 const { mixStory, AMBIENCES, EFFECTS, EFFECT_HELP } = require("../lib/sound");
@@ -371,7 +373,7 @@ module.exports = function storyRoutes(ctx) {
         if (cues.length) {
           step("Adding the captions");
           try {
-            const made = await captions.draw({ cues, W, H, aspect: ["9:16", "16:9", "1:1"].includes(b.aspect) ? b.aspect : W < H ? "9:16" : "16:9", run, dir, input: "joined.mp4", output: "captioned.mp4" });
+            const made = await captions.draw({ cues, W, H, aspect: ["9:16", "16:9", "1:1"].includes(b.aspect) ? b.aspect : W < H ? "9:16" : "16:9", ...(isFolk(b, settings.get().themeId) ? { style: folktale.CAPTIONS } : {}), run, dir, input: "joined.mp4", output: "captioned.mp4" });
             const chk = await stitch.checkFinal(path.join(dir, "captioned.mp4"), { FFMPEG: ctx.FFMPEG, width: W, height: H, duration: planned.total, allow: allowed(planned) });
             if (!chk.ok) throw new Error(chk.problems.join("; "));
             fs.renameSync(path.join(dir, "captioned.mp4"), path.join(dir, "joined.mp4"));
@@ -584,6 +586,7 @@ module.exports = function storyRoutes(ctx) {
         "NARRATOR: output \"narrator\": \"female\" or \"male\" ONLY when the script itself identifies who is telling the story (for example 'I am a mother...', 'the narrator, an old man'); the gender of characters in the story does not count. Otherwise \"neutral\".",
         "MAIN CHARACTER: when the request names a MAIN CHARACTER, that person IS the story's protagonist: cast them as the script's hero and use their name for the hero, describe them in the bible with exactly the words given (never change their look, age or gender), and show them in most scenes.",
         "REVISE: when the request gives a CURRENT PLAN and a CHANGE, return the whole plan again in the same format, keeping the story, characters, bible, titles, narration and wording wherever they still fit, and changing only what the change needs: for a new length add, merge or drop scenes and adjust seconds and narration to the new total; for a new look rewrite the visual words (medium, light, colours, texture, style tag) and the bible's Look sentence, keeping every action and character.",
+        ...(isFolk(b, settings.get().themeId) ? [folktale.PLAN_RULES] : []),
         "Reply with ONLY valid JSON, no markdown: " + orch.SHAPE,
       ].join("\n");
       const r = await orFetch(`${API}/chat/completions`, {
@@ -624,6 +627,7 @@ module.exports = function storyRoutes(ctx) {
         plan.voices = screenplay.castVoices(plan.characters, String(b.tts_model || ""), { narratorVoice: plan.narratorVoice || String(b.tts_voice || "") });
         plan.look = typeof plan.look === "string" && ctx.themes.get(plan.look) ? ctx.themes.get(plan.look).id : null;
         shots.fitLength(plan, cap || total, cap ? false : autoLen, { budget: !!cap || b.coverage !== "cinematic" });
+        if (isFolk(b, settings.get().themeId)) folktale.fitSeconds(plan); // each scene as long as its 2-second shots, never over 10
         // can the length asked hold every essential event? Said plainly; nothing is silently removed, and the price is shown before anything is paid
         const asked = cap || (autoLen ? null : total);
         try { const c = narrative.capacity(plan, asked || plan.len); if (c) { plan.capacity = c; if (!c.ok) (plan.notes || (plan.notes = [])).push(c.message); } } catch (e) { console.error("capacity:", e.message); }

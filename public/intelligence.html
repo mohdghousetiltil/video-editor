@@ -44,6 +44,7 @@
   .hero i{display:block;height:6px;background:var(--line);margin:4px 0 6px}.hero u{display:block;height:100%;width:0;background:var(--acc)}
   .hero small{display:block;color:var(--mute);font-size:12px}
   #tiles{grid-template-columns:repeat(3,1fr)}#tiles .tile{padding:10px;min-width:0}#tiles .tile span{font-size:10px}
+  .nrow{padding:12px 0;border-top:1px solid var(--line);white-space:normal;overflow-wrap:anywhere}.nrow b{display:block;font-weight:600;line-height:1.45}.nrow small{display:block;margin-top:6px;line-height:1.5}.nrow .acts{display:flex;gap:8px;margin-top:10px}.nrow .acts .btn{padding:7px 14px}
   .fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.fold>summary::after{content:'+';font-size:20px;color:var(--mute);line-height:1}.fold[open]>summary::after{content:'−'}.fold[open]>summary{margin-bottom:12px}
   .hlist{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}.hrow{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;font-size:14px}.hrow+.hrow{border-top:1px solid var(--line)}.hrow span{color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hrow small{color:var(--mute);margin-left:4px;font-size:12px}.hrow b{flex:none;white-space:nowrap}#health>p:not(.meta){font-size:14.5px;line-height:1.45;margin:0 0 8px}.hrow b.bad{color:var(--err)}.hrow b.good{color:var(--ok)}
   .chips{margin-top:12px}.chips .sline{margin:4px 0;color:var(--mute);font-size:14px}.chips .sline b{color:var(--text);font-size:15px}
@@ -129,6 +130,11 @@
   <details class="panel fold">
     <summary><h2>Recent shots</h2></summary>
     <div class="scroll" id="recent"></div>
+  </details>
+  <details class="panel fold" id="agent">
+    <summary><h2>Suggested by the Agent <span class="meta" id="agentN"></span></h2></summary>
+    <p class="meta">What the Agent found in viral posts and competitors. Nothing is used until you approve it; approved lessons go into the Agent's instructions.</p>
+    <div id="agentNotes"></div>
   </details>
   <div class="panel" id="controls">
     <h2>Controls</h2>
@@ -312,9 +318,30 @@ async function load() {
     paintSummary(s); paintLessons(l);
     $('recent').innerHTML = e.items.length ? table(['Result', 'Model', 'Shot', 'Cost', 'Made'], shotRows(e.items)) : none('Nothing yet.');
     document.querySelectorAll('[data-sw]').forEach((el) => { el.checked = 'off' in el.dataset ? set.settings[el.dataset.sw] === true : set.settings[el.dataset.sw] !== false; });
-    await Promise.all([library(), paintJudge(), paintEvidence(), paintVersions()]);
+    await Promise.all([library(), paintJudge(), paintEvidence(), paintVersions(), paintAgent()]);
   } catch (err) { $('note').textContent = err.message; }
 }
+// the Agent's suggested lessons: approve, reject or remove each
+async function paintAgent() {
+  const box = $('agentNotes');
+  try {
+    const { notes } = await get('/api/agent/notes');
+    const by = (st) => notes.filter((n) => n.status === st), pend = by('pending');
+    $('agentN').textContent = pend.length ? `· ${pend.length} waiting` : '';
+    if (pend.length && !document.querySelector('#agent').dataset.seen) { document.querySelector('#agent').open = true; document.querySelector('#agent').dataset.seen = '1'; }
+    const row = (n, btns) => `<div class="nrow"><b>${esc(n.text)}</b>${n.evidence ? `<small class="meta">${esc(n.evidence)}</small>` : ''}<div class="acts">${btns}</div></div>`;
+    const btn = (id, a, t, cls = '') => `<button type="button" class="btn ${cls}" data-note="${id}" data-act="${a}">${t}</button>`;
+    box.innerHTML = (pend.length ? '<h3>Waiting for you</h3>' + pend.map((n) => row(n, btn(n.id, 'approve', 'Approve', 'primary') + btn(n.id, 'reject', 'No'))).join('') : none('Nothing waiting. Ask the Agent about what is viral or about your competitors and it may suggest lessons.')) +
+      (by('approved').length ? '<h3>In use by the Agent</h3>' + by('approved').map((n) => row(n, btn(n.id, 'delete', 'Remove'))).join('') : '');
+  } catch (err) { box.innerHTML = none(esc(err.message)); }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-note]'); if (!b) return;
+  b.disabled = true;
+  try { await post('/api/agent/notes/decide', { id: b.dataset.note, action: b.dataset.act }); } catch (err) { $('note').textContent = err.message; }
+  paintAgent();
+});
+if (location.hash === '#agent') document.querySelector('#agent').open = true;
 const count = (n) => `${n} shot${n === 1 ? '' : 's'}`;
 let judging = false;
 // requests that were sent and never priced: not in the spend total, but held against the cap

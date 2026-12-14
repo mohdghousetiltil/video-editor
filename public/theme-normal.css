@@ -275,3 +275,9 @@ html[data-ui-theme="normal"] .spend-dlg{border-radius:22px !important;clip-path:
 html[data-ui-theme="normal"] .spend-dlg .sd-x{border-radius:12px !important;clip-path:none !important}
 html[data-ui-theme="normal"] .det .sd-head h2{text-transform:none !important;letter-spacing:0 !important;font-family:inherit !important;font-weight:700 !important;font-size:17px !important}
 html[data-ui-theme="normal"] .det .da .btn{display:inline-flex !important;flex-direction:row !important;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+
+/* credits slider on confirm cards: Normal theme gives every input a dark box, so the range input is reset here */
+html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important;min-height:22px !important;height:22px !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-slide{background:transparent;border-color:rgba(255,255,255,.1);border-radius:12px}
+html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#4fd1c5 var(--p),rgba(255,255,255,.16) var(--p))}
+html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-thumb{width:20px;height:20px;margin-top:-7.5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}

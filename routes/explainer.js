@@ -142,19 +142,42 @@ module.exports = function explainerRoutes(ctx) {
         const arc = b.look === "archive";
         const book = b.look === "book";
         const areas = (arc ? archive.AREAS : map ? mapdoc.AREAS : book ? illus.AREAS : AREAS).map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).slice(0, 3).map((x) => x[1]);
-        const avoid = (Array.isArray(b.avoid) ? b.avoid : []).map((x) => String(x).slice(0, 120)).slice(-12);
-        if (arc) { // Archive and Documentary: five stories nobody has seen yet from the bank of 120+ distinct true stories, free and instant
-          const seen = new Set((Array.isArray(b.avoid) ? b.avoid : []).map((x) => String(x).trim().toLowerCase()));
-          const fresh = require("../lib/formats/archive_ideas").BANK.filter((x) => !seen.has(x.toLowerCase())).map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-          if (fresh.length >= 5) return done(200, { ideas: fresh.slice(0, 5), cost: 0, model: "story bank" });
+        const dice = require("../lib/dice");
+        const avoid = dice.avoidList(b.avoid, 40), mine = dice.started(b.text); // what was shown before, and what the person has already written
+        const BANK = require("../lib/formats/archive_ideas").BANK;
+        const fromBank = (n) => dice.fresh(BANK.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), { avoid: b.avoid, current: b.text }).slice(0, n);
+        if (arc && !mine) { // Archive and Documentary: five stories nobody has seen yet from the bank of 120+ distinct true stories, free and instant
+          const bank = fromBank(5);
+          if (bank.length >= 5) return done(200, { ideas: bank, cost: 0, model: "story bank" });
         }
-        const a = await think(req, {
-          system: arc ? archive.IDEAS : map ? mapdoc.IDEAS : book ? illus.IDEAS : "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.",
-          user: `Subject areas to draw from this time: ${areas.join(", ")}.${avoid.length ? ` Do not repeat or closely resemble: ${avoid.join(" | ")}.` : ""}` }, "Explainer ideas", { temperature: 1, model: settings.get().textModel, max_tokens: 2500 }); // five short lines: the quick everyday model, not the slow planner (a slow answer made the gateway give up with a 502)
-        const raw = Array.isArray(a.data.ideas) ? a.data.ideas : Object.values(a.data || {}).find((v) => Array.isArray(v)) || (Array.isArray(a.data) ? a.data : []); // the model may name the list anything
-        const ideas = [...new Set(raw.map((x) => String(typeof x === "string" ? x : x && (x.idea || x.title || x.text || x.question) || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))].slice(0, 5);
-        if (!ideas.length) return done(502, { error: "No ideas came back. Tap the dice again." });
-        return done(200, { ideas, cost: a.cost, model: a.model });
+        const ideaSystem = arc ? archive.IDEAS : map ? mapdoc.IDEAS : book ? illus.IDEAS : "You suggest topics for narrated 20 to 60 second explainer shorts. Each is one true, surprising, checkable story with one clear question or mystery that a short film can answer, shown with an object, a place and a person. Reply only as JSON {\"ideas\":[\"...\"]}: five ideas, each one sentence of at most 14 words, phrased as a question or a hook, never a generic subject.";
+        let a;
+        try {
+          a = await think(req, {
+          system: ideaSystem,
+          user: `${mine ? "" : `Subject areas to draw from this time: ${areas.join(", ")}.`}${avoid.length ? ` Do not repeat or closely resemble: ${avoid.join(" | ")}.` : ""}${dice.context({ text: b.text, secs: Number(b.seconds) || null })}${mine ? " Every idea must be about a real, checkable event or fact on that subject: never invent names, dates or numbers; if unsure, keep it general." : ""}` }, "Explainer ideas", { temperature: 1, model: settings.get().textModel, max_tokens: 2500 }); // five short lines: the quick everyday model, not the slow planner (a slow answer made the gateway give up with a 502)
+        } catch (e) { // the model could not answer (no credit, no network): the free bank still gives ideas, unless the person is steering by their own words
+          const bank = mine ? [] : fromBank(5);
+          if (!bank.length) throw e;
+          return done(200, { ideas: bank, cost: 0, model: "story bank", offline: true });
+        }
+        // the answer is checked before it is shown: any list shape, short real lines, nothing like what was shown or like the person's own words
+        const pickIdeas = (data) => {
+          const raw = Array.isArray(data && data.ideas) ? data.ideas : Object.values(data || {}).find((v) => Array.isArray(v)) || (Array.isArray(data) ? data : []); // the model may name the list anything
+          const lines = [...new Set(raw.map((x) => String(typeof x === "string" ? x : x && (x.idea || x.title || x.text || x.question) || "").replace(/\s+/g, " ").trim().slice(0, 140)).filter((x) => x.length > 8))];
+          return dice.fresh(lines, { avoid: b.avoid, current: b.text });
+        };
+        let ideas = pickIdeas(a.data), cost = a.cost, model = a.model;
+        if (ideas.length < 3) { // too few new ones: one more ask, naming what to stay away from
+          try {
+            const a2 = await think(req, { system: ideaSystem, user: `Five more, clearly different from these: ${[...avoid, ...ideas].slice(-30).join(" | ")}.${dice.context({ text: b.text })}` }, "Explainer ideas", { temperature: 1, model: settings.get().textModel, max_tokens: 2500 });
+            ideas = dice.fresh([...ideas, ...pickIdeas(a2.data)], { avoid: b.avoid, current: b.text }); cost = (cost || 0) + (a2.cost || 0);
+          } catch (e) { /* the first answer is still used */ }
+        }
+        if (ideas.length < 5 && !mine) ideas = [...ideas, ...fromBank(5 - ideas.length)]; // the free bank fills any gap
+        ideas = ideas.slice(0, 5);
+        if (!ideas.length) return done(502, { error: "No new ideas came back. Tap the dice again." });
+        return done(200, { ideas, cost, model });
       }
 
       if (p === "plan") {

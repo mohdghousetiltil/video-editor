@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <meta name="apple-mobile-web-app-title" content="VD0">
-<title>Scripts</title>
+<title>Agent</title>
 <style>
   :root{--bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff;--acc2:#b39bff;--ok:#34d399;--err:#ff6b6b}
   *{box-sizing:border-box}
@@ -84,6 +84,16 @@
   .msg .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;white-space:normal}
   .msg .tools .btn{padding:6px 10px;font-size:12px}
   .msg.thinking{color:var(--mute);font-style:italic}
+  .agentbar{margin:2px 0 10px}
+  .abil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}.abil::-webkit-scrollbar{display:none}
+  .abil button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+  .abil button:hover{border-color:var(--acc,#7c5cff)}.abil button svg{width:15px;height:15px}
+  .pend{display:block;margin:0 0 8px;padding:9px 12px;border:1px solid rgba(79,209,197,.45);color:#4fd1c5;font-size:13px;text-decoration:none}
+  .astep{margin:0 0 8px;font-size:12.5px;color:var(--mute);white-space:normal}
+  .astep summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.astep summary::-webkit-details-marker{display:none}
+  .astep summary svg{width:14px;height:14px;flex:0 0 auto;color:var(--acc,#7c5cff)}
+  .astep ul{margin:6px 0 4px 20px;padding:0}.astep li{margin:2px 0}.astep li em{font-style:normal;opacity:.75}.astep li.bad{color:#ff8a8a}
+  .astep .ask{display:inline-block;margin-top:4px;color:var(--acc,#7c5cff)}
   /* the app's theme font for the conversation */
   .msg{font-family:var(--font-ui,Rajdhani,Inter,sans-serif);font-size:16.5px;font-weight:500;letter-spacing:.01em}
   .msg.assistant .txt{display:inline}
@@ -96,6 +106,28 @@
   .compose .row .meta{flex:1;font-size:12px;color:var(--mute)}
   .err{color:var(--err);font-size:13px;margin-top:6px}
   .empty{color:var(--mute);font-size:13px;padding:4px 2px}
+  /* tidy layout: slim ideas bar, 2x2 ability buttons, compact brief bubble, timing above each story line on phones */
+  .panel.ideasbar{padding:4px 10px;border-radius:12px;margin-bottom:10px}
+  .panel.ideasbar .ideas-head{min-height:40px}
+  #ideasN{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px}
+  .abil{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible}
+  .abil button{justify-content:center;min-height:42px;white-space:normal;text-align:center;padding:8px 10px}
+  @media(min-width:640px){.abil{grid-template-columns:repeat(4,1fr)}}
+  .agentbar{margin:0 0 14px}
+  .chat{gap:14px}
+  .msg.user{max-width:100%;align-self:stretch;font-size:14.5px;line-height:1.5;padding:10px 12px 10px 14px;border-left:3px solid var(--acc,#7c5cff);position:relative}
+  .msg.user::before{content:"You";display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc2,#b39bff);margin-bottom:3px}
+  .msg.user.clip:not(.open) .txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .msg.user.clip{cursor:pointer}
+  .msg.user.clip::after{content:"Show all";display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--acc,#7c5cff)}
+  .msg.user.clip.open::after{content:"Show less"}
+  .msg.assistant{padding:14px 16px}
+  .script h3{font-size:20px;margin-bottom:8px}
+  .script .story p{font-size:16px;line-height:1.6;margin:0 0 12px}
+  .script .story p{flex-direction:column;gap:2px}
+  .script .when{flex:none;padding:0;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--acc,#7c5cff)}
+  .script h4{margin-top:16px}
+  @media(min-width:640px){.script .story p{flex-direction:row;gap:12px}.script .when{flex:0 0 56px;padding-top:4px}}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -105,9 +137,9 @@
 <script src="/script-ideas.js"></script>
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
-<body data-title="Scripts" data-sub="Rom-com, comedy, kids and new-gen stories.">
+<body data-title="Agent" data-sub="Studies what is going viral, then writes your story.">
 <div class="wrap">
-  <div class="panel">
+  <div class="panel ideasbar">
     <div class="opts" hidden>
       <select id="genre" hidden aria-hidden="true"><option value="mix">Mix</option></select><select id="len" hidden aria-hidden="true"><option value="60" selected>60 s</option></select><select id="fmt" hidden aria-hidden="true"><option value="narrated">Narrated story</option></select>
       <span class="fits" id="fits" hidden></span>
@@ -116,9 +148,10 @@
     <div class="ideas" id="starters" aria-label="Ideas to start"></div>
     <div class="ideas-note" id="ideasNote" role="status"></div>
   </div>
+  <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div></div>
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
-    <textarea id="input" aria-label="Your message" placeholder="What should the story be about? e.g. two rivals get stuck sharing one wedding umbrella"></textarea>
+    <textarea id="input" aria-label="Your message" placeholder="Ask anything: a story, what is going viral, how your competitors are doing, what to make next"></textarea>
     <div class="row"><span class="meta" id="meta">About 1 cent per reply.</span><button class="btn" id="clear" type="button" aria-label="New chat" title="New chat"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> New chat</button><button class="btn primary" id="send" type="button"><svg class=ic aria-hidden=true><use href=#i-pen></use></svg> Write</button></div>
     <div class="err" id="err"></div>
   </div>
@@ -182,6 +215,7 @@ async function copyText(text){
   let ok=false; try{ ok=document.execCommand('copy'); }catch{}
   ta.remove(); return ok;
 }
+document.getElementById('chat').addEventListener('click',e=>{ const u=e.target.closest('.msg.user.clip'); if(u) u.classList.toggle('open'); });
 const save=()=>{ try{ localStorage.setItem('scriptsChat',JSON.stringify(msgs.slice(-30))); }catch{} };
 const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(when.replace(/[\[\]]/g,''))}</span>`:''}<span>${esc(line)}</span></p>`).join('');
 // how the script measures against the length it was written for
@@ -221,8 +255,14 @@ const MORE={ mix:['Make it punchier','Rewrite it punchier: a stronger hook, tigh
   comedy:['Make it funnier','Rewrite it funnier: bigger escalation, sharper punchlines and a callback at the end.'], kids:['Make it more fun','Rewrite it more fun for kids: a playful repeated line, more wonder and a warm happy ending.'],
   newgen:['More relatable','Rewrite it more relatable: truer to how young people talk and live now, without forced slang.'], thriller:['Raise the stakes','Rewrite it with higher stakes, a tighter ticking clock and a sharper final turn.'],
   suspense:['More mystery','Rewrite it with a deeper mystery: fairer clues and a more surprising reveal.'], horror:['Make it scarier','Rewrite it scarier: more dread and a nastier final line, with no gore.'] };
+// what the Agent did before answering: one line, tap to see each step
+function agentLine(m){
+  const st=(m.steps||[]).filter(x=>x.tool!=='measure_script'); if(!st.length) return '';
+  const taught=st.filter(x=>x.tool==='suggest_lesson'&&!x.error).length;
+  return `<details class="astep"><summary>${ic('sparkles')} ${esc(m.studied||'The Agent looked things up.')}</summary><ul>${st.map(x=>`<li class="${x.error?'bad':''}">${esc(x.label)}${x.input?` <em>${esc(x.input)}</em>`:''}${x.found!=null?` · ${x.found} found`:''}${x.error?` · ${esc(x.error)}`:''}</li>`).join('')}</ul>${taught?`<a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a>`:''}</details>`;
+}
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(m.content,m):esc(m.content)}</span>${m.role==='assistant'?`<div class="tools"><button class="btn" data-story="${i}">${ic('film')} Use in Story mode</button><button class="btn" data-copy="${i}">${ic('check')} Copy</button><button class="btn" data-more="${i}">${(MORE[m.genre]||MORE.mix)[0]}</button><button class="btn" data-twist="${i}">Different ending</button></div>`:''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(m.content,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(K.parts(m.content)?`<div class="tools"><button class="btn" data-story="${i}">${ic('film')} Use in Story mode</button><button class="btn" data-copy="${i}">${ic('check')} Copy</button><button class="btn" data-more="${i}">${(MORE[m.genre]||MORE.mix)[0]}</button><button class="btn" data-twist="${i}">Different ending</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}">${ic('check')} Copy</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
 }
 async function send(text,genre){
@@ -231,20 +271,31 @@ async function send(text,genre){
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
   msgs.push({role:'user',content:text}); save(); render();
-  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Writing<span class="wdots" aria-hidden="true"></span> (10-30 seconds)</div>');
+  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Researching and writing<span class="wdots" aria-hidden="true"></span></div>');
   $('thinking').scrollIntoView({behavior:'smooth',block:'end'});
   $('send').disabled=true; $('input').value='';
   try{
     const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{})}; msgs.push(m); save(); render(true);
-    $('meta').textContent='Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{})}; msgs.push(m); save(); render(true);
+    $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     last?.scrollIntoView({behavior:'smooth',block:'start'});
     if(last) await typeOut(last,m);
   }catch(e){ msgs.pop(); save(); render(); $('input').value=text; $('err').textContent=e.message; }
   $('send').disabled=false;
 }
+// what the Agent can do, one tap each (the first three just ask it, the last one is for your own idea)
+const ABIL=[
+  ['flame','What is viral','What is going viral right now for my kind of videos? Show the strongest patterns (hooks, lengths, story shapes) with examples, and tell me what to make next.'],
+  ['target','Competitors','Scan my competitors and tell me what they post, how it performs and what I can do better.'],
+  ['brain','My channel','Look at the videos I have made and what Intelligence has learnt. What is working, what is not, and what should I make next?'],
+  ['pen','Write a story',null]
+];
+$('abil').innerHTML=ABIL.map((x,i)=>`<button type="button" data-a="${i}">${ic(x[0])} ${esc(x[1])}</button>`).join('');
+$('abil').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=ABIL[b.dataset.a]; if(x[2]) send(x[2],'mix'); else { setIdeas(true,true); $('input').focus(); } };
+// suggestions the Agent made for Intelligence that wait for a yes or no
+fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in Intelligence →'; } }).catch(()=>{});
 { let saved=null; try{ saved=localStorage.getItem('ideasOpen'); }catch{} setIdeas(saved===null?!msgs.length:saved==='1'); }
 $('ideasTog').onclick=()=>setIdeas($('starters').hidden,true);
 $('shuffle').onclick=()=>{ $('ideasNote').textContent=''; dealIdeas(); };

@@ -31,6 +31,7 @@ const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
 const scriptKit = require("./public/script-kit");
+const scriptAgent = require("./lib/script-agent"); // the Scripts writer's tools: viral trends, live search, measuring its draft
 const { startCleanup } = require("./lib/cleanup");
 const modelsLib = require("./lib/models");
 const { createHistory } = require("./lib/history");
@@ -233,6 +234,17 @@ async function scriptCall(model, messages, ms, extra = {}) {
   // plain spaces only: models sometimes send %20, non-breaking or zero-width spaces, which paste as %20 or junk
   const text = hing.scrub(j.choices?.[0]?.message?.content || "").replace(/%20/g, " ").replace(/[  -   　]/g, " ").replace(/[​-‍⁠﻿]/g, "").trim();
   return { text, cost: j.usage?.cost || 0 };
+}
+// the Scripts agent's model call: like scriptCall, but it may be offered tools and answers the whole message (with any tool calls)
+const cleanScript = (t) => hing.scrub(t || "").replace(/%20/g, " ").replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").trim();
+async function agentCall(model, messages, ms, tools) {
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(Math.max(1000, ms)),
+    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.8, reasoning: { effort: "low" }, messages, ...(tools ? { tools, tool_choice: "auto" } : {}) }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || "The writer failed, try again."), { status: r.status });
+  logSpend("Scripts", j.usage?.cost, model);
+  const m = j.choices?.[0]?.message || {};
+  return { message: { ...m, content: cleanScript(m.content) }, cost: j.usage?.cost || 0 };
 }
 const prices = createPrices({ API, getKey: () => KEY });
 const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
@@ -538,7 +550,9 @@ const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "appl
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
   readInf, imgFile, viewFile: okViewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
 const shortsRoutes = shorts.handle;
-const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
+const agentNotes = require("./lib/agent-notes").createNotes(DATA); // what the Agent suggests Intelligence should learn (waits for approval)
+const trends = require("./lib/trends")(DATA, { providers: [require("./lib/trends/providers/monid").createMonid()] }); // viral-post collection (read-only)
+const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
 ctx.intelStill = intelStill;
@@ -608,6 +622,8 @@ function watchClip(id, who, label) {
 }
 const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
+const trendRoutes = require("./routes/trends")(ctx);
+const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, isGuest: () => space.isGuest() });
 const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
@@ -721,6 +737,8 @@ async function handleRequest(req, res) {
     if (await castRoutes(req, res, url)) return;
     if (await systemRoutes(req, res, url)) return;
     if (await themeRoutes(req, res, url)) return;
+    if (await trendRoutes(req, res, url)) return;
+    if (await agentRoutes(req, res, url)) return;
     if (await studioRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
@@ -793,7 +811,9 @@ async function handleRequest(req, res) {
       const st = settings.get();
       const theme = b.no_theme || explainer ? null : themes.get(typeof b.theme_id === "string" ? b.theme_id : st.themeId);
       const charDesc = b.no_theme || explainer ? "" : typeof b.character === "string" ? b.character : st.character;
-      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" && !camPick }) + qualityText({ booster: !explainer && b.quality !== false, negative: b.negative }) + (explainer ? "" : APPEAL_SHORT) + CONTINUITY;
+      let extra = MODELS[model]?.bare ? "" : themeText(theme, charDesc, { fixed: strictCamera && cameraMode(b) === "locked" && !camPick }) + qualityText({ booster: !explainer && b.quality !== false, negative: b.negative }) + (explainer ? "" : APPEAL_SHORT) + CONTINUITY +
+        // Folk-tale look: sound effects only (models slip music in), and the guide's negatives
+        (theme && theme.id === "folktale" ? " AUDIO: sound effects only that fit each shot. " + require("./lib/formats/folktale").NO_MUSIC + " " + require("./lib/formats/folktale").NEGATIVE : "");
       // Single clip: the Orchestrator writes the whole prompt from the idea, the Look, the character and the camera
       // choice (in the background; the long rule blocks above are then not needed). Story scenes are already written
       // by it, so they are left alone. Any failure falls back to the old assembly, so a clip is never blocked.
@@ -1290,23 +1310,50 @@ async function handleRequest(req, res) {
       const sys = scriptWriter.systemPrompt({ genre: b.genre, format: b.format, secs }) +
         (hing.isHinglish(req) ? "\n" + hing.RULE + " The layout labels (TITLE, GENRE, HOOK, STORY, VISUALS, ENDING, TITLE IDEAS) and the [0-5 s] times stay exactly as shown." : "");
       try {
-        const out = await scriptWriter.write({ call: (messages, ms) => scriptCall(model, messages, ms), system: sys, messages: msgs, secs });
-        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model }) : send(res, 502, { error: "The writer returned nothing, try again." });
+        // Agent mode: the writer may study what is going viral (saved posts, a live search, a transcript) before it writes.
+        // Off when the page says agent:false, or when there is no trend data and no provider to get any.
+        const st = trends.status(), useAgent = b.agent !== false && (st.posts > 0 || st.providers.some((p) => p.configured));
+        let steps = [], first = true;
+        const call = useAgent ? async (messages, ms) => {
+          if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
+          first = false;
+          const r = await scriptAgent.runAgent({ chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools), messages, deps: { trends, history, intel, spend, notes: agentNotes, guest: space.isGuest() }, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : undefined, limit: ms });
+          steps = r.steps; return { text: r.text, cost: r.cost };
+        } : (messages, ms) => scriptCall(model, messages, ms);
+        const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") : sys, messages: msgs, secs });
+        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
       } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // new story ideas from the writer, each with a character, a want, an obstacle and a turn
     if (req.method === "POST" && url.pathname === "/api/scripts/ideas") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
-      const avoid = (Array.isArray(b.avoid) ? b.avoid : []).filter((t) => typeof t === "string").slice(-30);
+      const dice = require("./lib/dice");
+      const avoid = dice.avoidList(b.avoid, 40);
       const secs = Number(b.length) ? scriptKit.clampSecs(Number(b.length)) : 30;
       const model = settings.get().directorModel || "google/gemini-3.5-flash";
       const q = scriptWriter.ideasRequest({ genre: b.genre, secs, avoid });
       const sys = q.system + (hing.isHinglish(req) ? "\n" + hing.RULE + " The JSON keys and genre keys stay English." : "");
+      // what the page knows: the look chosen, the main character, the picture shape, and what the person has already written
+      const lk = b.look && typeof b.look === "object" ? { id: String(b.look.id || "").slice(0, 30), name: String(b.look.name || "").slice(0, 40), desc: String(b.look.desc || "").slice(0, 160) } : null;
+      const ctx = dice.context({ text: b.text, look: lk, character: typeof b.character === "string" ? b.character : "", aspect: b.aspect });
+      const mine = dice.started(b.text);
+      // the page's context outranks the random genre, place and thing the request lists: a typed idea or a chosen look must be followed
+      const ctxBlock = ctx ? "\nPAGE CONTEXT. This takes priority over the genre, place and thing listed above wherever they clash; keep to the typed idea or the look, and use the list only to vary the details:\n" + ctx : "";
+      const idText = (x) => [x.title, x.hook, x.who, x.want].filter(Boolean).join(" ");
       try {
-        const r = await scriptCall(model, [{ role: "system", content: sys }, { role: "user", content: q.user }], 60000, { max_tokens: 2500, response_format: { type: "json_object" } });
-        const ideas = scriptWriter.cleanIdeas(r.text, { genre: b.genre, avoid });
-        return ideas.length ? send(res, 200, { ideas, cost: r.cost, model }) : send(res, 502, { error: "No good ideas came back, try again." });
+        const ask = (user) => scriptCall(model, [{ role: "system", content: sys }, { role: "user", content: user }], 60000, { max_tokens: 2500, response_format: { type: "json_object" } });
+        const r = await ask(q.user + ctxBlock);
+        let ideas = dice.fresh(scriptWriter.cleanIdeas(r.text, { genre: b.genre, avoid }), { avoid, current: b.text, text: idText }), cost = r.cost || 0;
+        if (ideas.length < 3) { // too few new ones: one more ask, naming what to stay away from
+          try {
+            const q2 = scriptWriter.ideasRequest({ genre: b.genre, secs, avoid: [...avoid, ...ideas.map((x) => x.title), ...(mine ? [mine.slice(0, 60)] : [])] });
+            const r2 = await ask(q2.user + ctxBlock);
+            ideas = dice.fresh([...ideas, ...scriptWriter.cleanIdeas(r2.text, { genre: b.genre, avoid })], { avoid, current: b.text, text: idText }); cost += r2.cost || 0;
+          } catch { /* the first answer is still used */ }
+        }
+        ideas = ideas.slice(0, 6);
+        return ideas.length ? send(res, 200, { ideas, cost, model }) : send(res, 502, { error: "No new ideas came back, try again." });
       } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
 

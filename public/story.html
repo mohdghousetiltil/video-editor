@@ -120,6 +120,8 @@
   .quick label[hidden]{display:none}
   .advrows{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   #presetNote:empty{display:none}
+  /* the price line under the options and the "scenes will be updated" note are not shown: the price is confirmed on the card before anything is charged */
+  #presetNote,#autoNote{display:none !important}
   .opts{margin-top:14px;border:1px solid var(--line2);background:var(--panel2)}
   .opts>summary{cursor:pointer;padding:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:13px;color:var(--acc)}
   .opts>div{padding:0 12px 12px}
@@ -1860,7 +1862,9 @@ if(!XP_PAGE){ (()=>{
   const idea=$('stIdeaText'), dice=$('xpDice'), wr=$('stWrite'), msg=$('stMsg');
   if(window.vdEta){ vdEta.tag(wr,'write',()=>+(($('seconds')||$('secs')||{}).value)||60); vdEta.tag(dice,'dice'); }
   idea.style.height='170px';
-  let ideas=[], shown=[], typing=false;
+  // what the dice has already handed out is remembered between visits (newest last), so a new visit does not start over with the same ideas
+  const SHOWN_KEY='vd0_dice_story'; let ideas=[], typing=false, shown=[];
+  try{ shown=JSON.parse(localStorage.getItem(SHOWN_KEY)||'[]').filter(x=>typeof x==='string').slice(-60); }catch{ shown=[]; }
   const note=(t,bad)=>{ msg.textContent=t||''; msg.className=bad?'err':'meta'; };
   // AI Film is a short version of the Scripts page: its ideas are Scripts-style pitches and Write makes a Scripts-style script
   const scr=async(path,body)=>{ const r=await fetch('/api/scripts'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Request failed ('+r.status+')'); window.dispatchEvent(new Event('spend-changed')); return j; };
@@ -1874,8 +1878,13 @@ if(!XP_PAGE){ (()=>{
   dice.onclick=async()=>{
     if(dice.disabled) return; window.dice.start(dice); const t0=Date.now();
     try{
-      if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…'); const j=await scr('/ideas',{avoid:shown,length:+$('quickLen').value||30}); ideas=j.ideas; note(''); }
-      const x=ideas.shift(), t=pitch(x); shown=[...shown,x.title].slice(-30); ta.value=t; ta.dispatchEvent(new Event('input'));
+      if(!ideas.length){ dice.disabled=true; note('Thinking of new ideas…');
+        // the page's context: the look, the main character, the picture shape, and whatever is already written in the box
+        const th=window.studio&&studio.theme&&studio.theme(), ch=window.studio&&studio.character&&studio.character(), asp=($('aspect')||{}).value;
+        const j=await scr('/ideas',{avoid:shown,length:+$('quickLen').value||30,text:idea.value||ta.value||'',look:th?{id:th.id,name:th.name,desc:th.desc}:undefined,character:ch||'',aspect:asp});
+        ideas=Array.isArray(j.ideas)?j.ideas:[]; if(!ideas.length) throw new Error('No new ideas came back. Tap the dice again.'); note(''); }
+      const x=ideas.shift(), t=pitch(x); shown=[...shown,x.title,t.slice(0,100)].slice(-60); try{ localStorage.setItem(SHOWN_KEY,JSON.stringify(shown)); }catch{}
+      ta.value=t; ta.dispatchEvent(new Event('input'));
     }catch(e){ note(e.message,true); }
     finally{ dice.disabled=false; setTimeout(()=>window.dice.stop(dice),Math.max(0,700-(Date.now()-t0))); }
   };

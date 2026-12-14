@@ -309,7 +309,7 @@
           `<div class="cf-hero"><span class="cf-hl">Estimated total</span><b class="cf-total">${money(cur.total)}</b></div>` +
           (slider ? `<div class="cf-slide"><label><span>${esc(slider.label || 'Credits to spend')}</span><output>${money(+(keep ? keep.v : slider.value))}</output></label>` +
             `<input type="range" min="${slider.min}" max="${slider.max}" step="${slider.step || 0.05}" value="${keep ? keep.v : slider.value}" aria-label="${esc(slider.label || 'Credits to spend')}">` +
-            `<div class="cf-ends"><span>${money(slider.min)} · fewer, shorter clips</span><span>${money(slider.max)} · as planned</span></div>` +
+            `<div class="cf-ends"><span><b>${money(slider.min)}</b>${esc(slider.loText || 'fewer, shorter clips')}</span><span><b>${money(slider.max)}</b>${esc(slider.hiText || 'as planned')}</span></div>` +
             `</div>` : '') +
           `<dl class="cf-rows">${cur.rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
           (first ? '<p class="cf-warn" role="alert"><b>Uses credits.</b> Your monthly cap in Settings still applies.</p>' : '') +

@@ -135,11 +135,16 @@
     'Views by weekday for a small channel: Mon 42K, Tue 51K, Wed 47K, Thu 58K, Fri 66K, Sat 94K, Sun 81K. Saturday wins.',
     'A phone is designed in California, its chip is made in Taiwan, it is assembled in Shenzhen and sold in Mumbai. Show the journey.',
     'A channel grew from 1K subscribers to 100K in 18 months: 5K in month 3, 12K in month 6, 30K in month 12 and 100K in month 18.'
-  ], ideaAt = Math.floor(Math.random() * IDEAS.length);
+  ], order = [], lastIdea = -1; // a shuffled walk: every idea once before any repeats, and never the same one twice in a row or the one already in the box
+  function nextIdea() {
+    if (!order.length) { order = IDEAS.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; }); if (order.length > 1 && order[0] === lastIdea) order.push(order.shift()); }
+    var i = order.shift(); if (IDEAS[i] === $('brief').value.trim() && order.length) { var j = order.shift(); order.push(i); i = j; }
+    lastIdea = i; return IDEAS[i];
+  }
   if (window.dice) $('xpDice').innerHTML = window.dice.markup();
   $('xpDice').onclick = function () {
     var d = this; if (!window.dice) return; window.dice.start(d);
-    setTimeout(function () { ideaAt = (ideaAt + 1) % IDEAS.length; $('brief').value = IDEAS[ideaAt]; grow(); ready(); window.dice.stop(d); }, 650);
+    setTimeout(function () { $('brief').value = nextIdea(); grow(); ready(); window.dice.stop(d); }, 650);
   };
   var info = null, M = null, timer = null, job = null, facts = [];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
