@@ -142,6 +142,10 @@
   @keyframes caret{50%{opacity:.25}}
   .msg.thinking::after{content:none}
   .compose{background:var(--bg);padding-top:6px}
+  .jump{position:absolute;right:14px;top:-48px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--panel,#18212e);color:var(--text,#e8eef7);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:0;transition:opacity .2s,transform .2s}
+  .jump[hidden]{display:none}
+  .jump svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .jump:active{transform:scale(.94)}
   .compose .row{display:flex;gap:8px;align-items:center;margin-top:8px}
   .compose .row .meta{flex:1;font-size:12px;color:var(--mute)}
   .err{color:var(--err);font-size:13px;margin-top:6px}
@@ -260,6 +264,7 @@
   <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div><div id="plan"></div></div>
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
+    <button type="button" class="jump" id="jump" aria-label="Scroll to the newest message" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <div class="cbox">
     <textarea id="input" aria-label="Your message" placeholder="Ask for a story"></textarea>
     <div class="chips" id="chips" hidden></div>
@@ -423,6 +428,7 @@ function paintLive(ev){
 function render(typeLast){
   $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
+  setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
 async function send(text,genre){
   text=(text||'').trim(); if(!text||$('send').disabled) return; $('err').textContent='';
@@ -561,6 +567,11 @@ homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setT
 // one instant move to the newest message, and only when the page is not already there (a second scroll moved the fixed tab bar on phones)
 let atEnd=false;
 const toEnd=()=>{ if(!msgs.length||atEnd) return; const se=document.scrollingElement||document.documentElement, goal=se.scrollHeight-se.clientHeight; if(goal>1&&Math.abs(se.scrollTop-goal)>1){ se.scrollTop=goal; } atEnd=true; };
+// the round button above the message box: shown when there is more chat below, takes you to the newest message
+const jumpBtn=$('jump'), seEl=()=>document.scrollingElement||document.documentElement;
+const paintJump=()=>{ const se=seEl(); jumpBtn.hidden=!(msgs.length&&se.scrollHeight-se.clientHeight-se.scrollTop>160); };
+jumpBtn.onclick=()=>{ const se=seEl(); se.scrollTo({top:se.scrollHeight,behavior:'smooth'}); };
+addEventListener('scroll',paintJump,{passive:true}); addEventListener('resize',paintJump); setTimeout(paintJump,400); setTimeout(paintJump,1500);
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ atEnd=false; requestAnimationFrame(toEnd); } }); // scroll to the newest message when the page is shown, not while it loads hidden
 </script>
 <script src="/app.js"></script>
