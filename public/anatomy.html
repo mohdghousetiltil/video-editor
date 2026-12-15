@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#05060d">
+<title>Physic</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;line-height:1.5}
+  .wrap{max-width:720px;margin:0 auto;padding:18px 16px 90px}
+  .panel{padding:16px;margin-bottom:16px}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute);min-width:0}
+  textarea,select,input[type=text]{width:100%;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px;font:inherit}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .meta{color:var(--mute);font-size:13px;margin:6px 0}
+  .btn{padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;min-height:40px}
+  .meta a{color:var(--acc);text-decoration:underline}
+  .err{color:var(--err);font-size:13px;margin:8px 0}
+  .prog{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin:10px 0}
+  .prog i{display:block;height:100%;background:var(--acc);width:2%}
+  video.out{width:100%;max-height:70vh;display:block;background:#000;margin:8px auto}
+  img.sheet{width:100%;display:block;border-radius:6px;margin-top:8px}
+  #lines{font-family:inherit;line-height:1.6}
+</style>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/theme-normal.css">
+<script src="/studio.js"></script>
+<script src="/icons.js"></script>
+<script src="/theme.js"></script>
+<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
+</head>
+<body data-title="Story" data-sub="Anime muscle explainers drawn in code. Only the voice costs.">
+<div class="wrap">
+  <div class="panel">
+    <h2>1 · The idea</h2>
+    <div class="xp st-box" id="ideaBox">
+      <div class="xp-idea st-idea"><label><textarea id="topic" rows="3" maxlength="200" aria-label="Muscle or topic" placeholder="A muscle or a question, e.g. Why your quads are bigger than you think"></textarea></label><button type="button" id="xpDice" aria-label="New idea" title="An example idea (free, no request is made)"></button></div>
+      <div class="actions"><button class="btn primary" type="button" id="write" title="Writes the whole episode: lines, shots and labels. You can edit the lines after."><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Write the episode</button></div>
+      <p class="meta">About 1 to 3 cr for the writing. Or <a href="#" id="sample">open the example episode</a>, free.</p>
+    </div>
+  </div>
+  <div class="panel" id="edit" hidden>
+    <h2>2 · The lines</h2>
+    <label>One line per row. Start a word with + for gold, - for red, ^ for the accent colour.<textarea id="lines" rows="10"></textarea></label>
+    <p class="meta" id="count"></p>
+    <div class="grid">
+      <label>Narrator<select id="voice"></select></label>
+    </div>
+    <div class="row"><button class="btn" type="button" id="preview">Preview the shots (free)</button><button class="btn primary" type="button" id="make">Make the film</button></div>
+    <p class="meta" id="cost"></p>
+    <div class="err" id="err" role="alert"></div>
+    <div id="sheet"></div>
+    <div id="out"></div>
+  </div>
+  <div class="err" id="err0" role="alert"></div>
+</div>
+<script src="/look-art-normal.js"></script>
+<script src="/looks.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var info = null, plan = null, timer = null;
+  var IDEAS = [
+    'Why your quads are bigger than you think and what to train them with.',
+    'The three heads of the shoulder: why side raises and rear flies matter.',
+    'Why your biceps is the smaller half of your upper arm.',
+    'Your chest has two parts. Which exercise trains the upper one?',
+    'The hamstrings: the muscle that decides how you squat and jump.',
+    'Your abs are not six muscles. What the core really does.',
+    'Lats, traps and rear delts: the back muscles that fix your posture.',
+    'Calves are slow to grow. Here is what they respond to.'
+  ], order = [], lastIdea = -1; // a shuffled walk: every idea once before any repeats
+  function nextIdea() {
+    if (!order.length) { order = IDEAS.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; }); if (order.length > 1 && order[0] === lastIdea) order.push(order.shift()); }
+    var i = order.shift(); if (IDEAS[i] === $('topic').value.trim() && order.length) { var j = order.shift(); order.push(i); i = j; }
+    lastIdea = i; return IDEAS[i];
+  }
+  if (window.dice) $('xpDice').innerHTML = window.dice.markup();
+  $('xpDice').onclick = function () {
+    var d = this; if (!window.dice) return; window.dice.start(d);
+    setTimeout(function () { $('topic').value = nextIdea(); window.dice.stop(d); }, 650);
+  };
+  if (window.VD0Looks) { VD0Looks.styles(); VD0Looks.mount($('ideaBox'), 'physic'); }
+  function api(path, body) {
+    return fetch('/api/anatomy' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j; }); });
+  }
+  function err(m) { $('err').textContent = m || ''; $('err0').textContent = m || ''; }
+  function cost() {
+    if (!plan || !info) return;
+    var chars = plan.beats.map(function (b) { return b.tts || b.say; }).join(' ').length;
+    $('cost').textContent = 'The picture, music and sound effects are free. The narrator costs about ' + Math.max(1, Math.round(chars / 15 * (info.perSecond || 0.0005) * 100)) + ' cr.';
+  }
+  function show(p, shots) {
+    plan = p; $('edit').hidden = false;
+    $('lines').value = p.beats.map(function (b) { return b.say; }).join('\n');
+    $('sheet').innerHTML = ''; $('out').innerHTML = ''; err('');
+    count(); cost();
+  }
+  function lines() { return $('lines').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
+  function count() {
+    var n = lines().length;
+    $('count').textContent = n === plan.beats.length ? n + ' lines, each with its own picture.' : 'The episode has ' + plan.beats.length + ' lines with pictures. Keep the same number of lines (' + n + ' now), or write a new episode.';
+  }
+  function current() {
+    var l = lines();
+    if (l.length !== plan.beats.length) throw new Error('Keep ' + plan.beats.length + ' lines: each line has a picture. You have ' + l.length + '.');
+    var p = JSON.parse(JSON.stringify(plan));
+    p.beats.forEach(function (b, i) { b.say = l[i]; delete b.tts; });
+    return p;
+  }
+  api('').then(function (j) {
+    info = j;
+    $('voice').innerHTML = j.voices.map(function (v) { return '<option value="' + v + '">' + v + '</option>'; }).join('');
+  }).catch(function (e) { err(e.message); });
+  $('lines').oninput = function () { if (plan) count(); };
+  $('sample').onclick = function (e) { e.preventDefault(); if (info && info.example) show(info.example); };
+  $('write').onclick = function () {
+    err(''); var b = $('write'); b.disabled = true; b.textContent = 'Writing…';
+    api('/write', { topic: $('topic').value }).then(function (j) { show(j.plan); }).catch(function (e) { err(e.message); }).then(function () { b.disabled = false; b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg> Write the episode'; });
+  };
+  $('preview').onclick = function () {
+    err(''); var b = $('preview'); b.disabled = true; b.textContent = 'Drawing…';
+    var p; try { p = current(); } catch (e) { err(e.message); b.disabled = false; b.textContent = 'Preview the shots (free)'; return; }
+    api('/preview', { plan: p }).then(function (j) { $('sheet').innerHTML = '<img class="sheet" alt="One picture per shot" src="' + j.sheet + '">'; }).catch(function (e) { err(e.message); }).then(function () { b.disabled = false; b.textContent = 'Preview the shots (free)'; });
+  };
+  function poll(id) {
+    api('/' + id).then(function (s) {
+      if (s.status === 'done') { $('out').innerHTML = '<video class="out" controls playsinline src="/api/anatomy/' + id + '/final.mp4" poster="/api/anatomy/' + id + '/thumb.jpg"></video><div class="row"><a class="btn" href="/api/anatomy/' + id + '/final.mp4?download=1" download>Download</a></div>'; $('make').disabled = false; return; }
+      if (s.status === 'failed') { err(s.error || 'The film failed.'); $('out').innerHTML = ''; $('make').disabled = false; return; }
+      $('out').innerHTML = '<div class="prog"><i style="width:' + Math.max(2, Math.round((s.progress || 0) * 100)) + '%"></i></div><p class="meta">' + (s.step || 'Working') + '…</p>';
+      timer = setTimeout(function () { poll(id); }, 2500);
+    }).catch(function () { timer = setTimeout(function () { poll(id); }, 5000); });
+  }
+  $('make').onclick = function () {
+    err('');
+    var p; try { p = current(); } catch (e) { err(e.message); return; }
+    $('make').disabled = true; $('out').innerHTML = '<p class="meta">Starting…</p>';
+    api('/render', { plan: p, voice: $('voice').value }).then(function (j) { poll(j.id); }).catch(function (e) { err(e.message); $('make').disabled = false; $('out').innerHTML = ''; });
+  };
+})();
+</script>
+<script src="/app.js"></script>
+</body>
+</html>

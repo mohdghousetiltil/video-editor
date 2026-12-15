@@ -114,6 +114,31 @@ function studioIn(root) {
   return { studio: createStudio(deps), deps, calls, state, history, picture, clip };
 }
 
+test("a shot still marked Generating is released when you replace it with your own clip", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, picture } = studioIn(root);
+    let p = await studio.create({ name: "Bottle ad" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    const talk = p.shots[0];
+    p = await studio.holdingPicture(p.id, { cost: 0.07 });
+    await studio.generate(p.id, talk.id, { cost: 99 }); // sent, never refreshed: still Generating
+    p = await studio.view(p.id);
+    assert.equal(p.shots[0].job.status, "Generating");
+    p = await studio.uploadClip(p.id, talk.id, fs.readFileSync(path.join(root, "clip.mp4")));
+    assert.notEqual(p.shots[0].job.status, "Generating", "the replaced request no longer holds the shot as busy");
+    assert.notEqual(p.stages.production, "Generating");
+    assert.match(p.shots[0].job.error, /Replaced by your own clip/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("production, costs, assembly, QC, export, variation and recovery", { skip, timeout: 240000 }, async () => {
   const root = tmp();
   try {
@@ -307,4 +332,55 @@ test("life: changing a shot's place brings its scene and light along", { skip, t
     p = await studio.editShot(p.id, p.shots[0].id, { place: "park", environment: "my own garden" });
     assert.equal(p.shots[0].environment, "my own garden");
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 }); }
+});
+
+test("scripts and talking shots follow what real creators do: calm face, full stops, no platform asks", () => {
+  assert.deepEqual(director.scriptWarnings("It holds ice for a day. The lid clicks shut."), []);
+  assert.match(director.scriptWarnings("Hit like and share this video.").join(), /likes, shares/);
+  assert.match(director.scriptWarnings("It is light, it is cold, it is tough, and it fits in every single bag you will ever own, honestly.").join(), /full stops/);
+  assert.match(director.scriptWarnings('She said "wow" out loud.').join(), /Quote marks/);
+  assert.match(director.writerMessages(require("../lib/ugc/product").cleanProduct(PRODUCT), { duration: "20-30" })[0].content, /real full stop/);
+  assert.match(require("../lib/ugc/life").writerMessages({ duration: "20-30" })[0].content, /real full stop/);
+  const talk = { type: "talking_head", speech: "native", dialogue: "Hi there.", role: "opening", expression: "calm", body: "upright", gestures: "", startPose: "a", endPose: "b", camera: "c", continuity: "d" };
+  const prof = { voice: {}, gestures: "", environments: "", lighting: "" }, product = { name: "Bottle", features: [] };
+  assert.doesNotMatch(director.shotPrompt(talk, { profile: prof, product }), /no tilting/, "a shot made before has the same prompt as before");
+  assert.match(director.shotPrompt({ ...talk, direction: director.TALK_DIRECTION }, { profile: prof, product }), /no tilting or leaning/);
+  const say = (n, secs) => ({ speech: "native", duration: secs, dialogue: Array(n).fill("word").join(" ") });
+  assert.equal(director.paceWarning(say(28, 10)), null);
+  assert.match(director.paceWarning(say(45, 10)), /too fast/);
+  assert.match(director.paceWarning(say(10, 10)), /halting/);
+  assert.equal(director.paceWarning(say(3, 2)), null, "a very short shot is not judged");
+  assert.doesNotMatch(JSON.stringify(director.PERFORMANCE), /eyebrows lifting|leans in|smiling/);
+});
+
+test("ElevenLabs: a clip's words are checked against the script and its speech can be re-voiced, then restored", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, picture } = studioIn(root);
+    let p = await studio.create({ name: "Bottle ad" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    const talk = p.shots.find((s) => s.speech === "native");
+    p = await studio.uploadClip(p.id, talk.id, fs.readFileSync(path.join(root, "clip.mp4")));
+    await assert.rejects(studio.checkWords(p.id, talk.id), /ELEVENLABS_API_KEY/);
+    const eleven = require("../lib/elevenlabs");
+    deps.eleven = { available: () => true, compareWords: eleven.compareWords, scribe: async () => [{ text: "Hello", start: 0, end: 0.4 }], speechToSpeech: async ({ voiceId, audio }) => { assert.equal(voiceId, "voice123456"); assert.ok(audio.length > 100); return audio; } };
+    p = await studio.checkWords(p.id, talk.id);
+    const sh = p.shots.find((s) => s.id === talk.id);
+    assert.equal(sh.clipCheck.ok, false); assert.match(sh.clipCheck.problems[0], /Not said/);
+    await assert.rejects(studio.swapVoice(p.id, talk.id), /voice ID/);
+    studio.saveCreator("inf1", { voice: { elevenId: "voice123456" } });
+    p = await studio.swapVoice(p.id, talk.id);
+    const swapped = p.shots.find((s) => s.id === talk.id);
+    assert.equal(swapped.clipVoice, "voice123456"); assert.equal(swapped.clipOriginal, true); assert.equal(swapped.clipCheck, null);
+    assert.ok(await hasAudio(path.join(studio.root(), p.assets[talk.id].file)), "the re-voiced clip still has sound");
+    p = await studio.revertVoice(p.id, talk.id);
+    assert.equal(p.shots.find((s) => s.id === talk.id).clipVoice, null);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

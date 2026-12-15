@@ -401,6 +401,7 @@
     archive: '<defs><linearGradient id="g-arc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b241d"/><stop offset="1" stop-color="#14100d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-arc)"/><g transform="rotate(-4 80 45)"><rect x="46" y="8" width="68" height="76" fill="#d9bd8a" stroke="#5a4630" stroke-width="1.5"/><rect x="51" y="13" width="58" height="66" fill="none" stroke="#3a2c20" stroke-width="1"/><path d="M57 28h34M57 36h22" stroke="#3a2c20" stroke-width="4" stroke-linecap="round"/><ellipse cx="80" cy="55" rx="20" ry="7" fill="none" stroke="#3a2c20"/><ellipse cx="80" cy="55" rx="11" ry="3.5" fill="none" stroke="#3a2c20"/><rect x="58" y="64" width="30" height="8" fill="#b8861f"/><rect x="92" y="18" width="14" height="8" fill="none" stroke="#b1362b" stroke-width="1.4"/></g><circle cx="110" cy="14" r="3" fill="#3b6fb0"/>',
     estudio: '<defs><linearGradient id="g-est" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1a30"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-est)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M16 74H146" stroke="#f1ede2" stroke-opacity=".4" stroke-width="2"/><rect x="24" y="52" width="16" height="22" fill="#00e5ff" opacity=".85"/><rect x="48" y="38" width="16" height="36" fill="#00e5ff" opacity=".85"/><rect x="72" y="46" width="16" height="28" fill="#00e5ff" opacity=".85"/><rect x="96" y="26" width="16" height="48" fill="#ffd54a"/><path d="M20 44 46 30 72 36 104 16 142 24" fill="none" stroke="#ff2d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="104" cy="16" r="3.5" fill="#ff2d95"/><circle cx="142" cy="24" r="3.5" fill="#ff2d95"/>',
   };
+  ART.physic = '<defs><linearGradient id="g-phy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a3c"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-phy)"/><circle cx="80" cy="20" r="8" fill="#e9e6f2"/><path d="M52 34Q80 24 108 34L100 58H60Z" fill="#e9e6f2"/><path d="M50 36Q56 30 66 34L64 48Q54 50 48 46Z M110 36Q104 30 94 34L96 48Q106 50 112 46Z" fill="#c596ff"/><path d="M62 58H98L94 86H66Z" fill="#11864a"/><path d="M118 22H146M118 30H138" stroke="#c596ff" stroke-width="3" stroke-linecap="round"/>';
   // Normal theme: softer, scenic drawings (same keys); Neon keeps the HUD drawings above
   const ART_NORMAL = window.VD0_ART_NORMAL || {};
 
@@ -409,7 +410,7 @@
   // the theme was switched in Settings: redraw the pictures on the cards that are already on screen
   window.addEventListener('ui-theme-changed', () => document.querySelectorAll('.xp-looks button[data-look]').forEach((b) => { const t = b.querySelector('.xp-thumb'); if (t) t.innerHTML = artFor(b.dataset.look); }));
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
-  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['archive', 'Archive film', 'Paper or footage'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
+  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['archive', 'Archive film', 'Paper or footage'], ['estudio', 'Explainer Studio', 'Charts and maps · free'], ['physic', 'Physic', 'Muscle explainers · anime']].map(([k, name, sub]) =>
     `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${artFor(k)}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap() || isArchive() || isDoc()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
@@ -502,6 +503,7 @@
       if (busy) return;
       if (b.dataset.look === 'film') { keep(); goTo('/story'); return; } // AI film is the Story page's own form
       if (b.dataset.look === 'estudio') { keep(); goTo('/estudio'); return; }
+      if (b.dataset.look === 'physic') { keep(); goTo('/anatomy'); return; }
       if ((X.opts.look || 'clips') === b.dataset.look) return;
       setLook(b.dataset.look); keep(); draw();
     });
@@ -517,6 +519,7 @@
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
       if (b.dataset.look === 'film') return;
       if (b.dataset.look === 'estudio') { goTo('/estudio'); return; }
+      if (b.dataset.look === 'physic') { goTo('/anatomy'); return; }
       store.set('storyLookPick', b.dataset.look); goTo('/story?format=2.5d');
     });
   }

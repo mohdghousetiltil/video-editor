@@ -34,7 +34,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
       if (verb === "GET" && p === "meta") {
         const list = Object.values(await models().catch(() => ({}))).map((x) => ({ id: x.id, name: x.name, route: x.route, price: x.price, ...director.capabilities(x) }));
         return done({ formats: director.FORMATS, looks: Object.fromEntries(Object.entries(director.LOOKS).map(([k, v]) => [k, v.label])), durations: Object.keys(director.DURATIONS), shotTypes: director.SHOT_TYPES,
-          slots: creatorLib.SLOTS, locks: creatorLib.LOCKS, imageKinds: IMAGE_KINDS, presets: PRESETS, moods: MOODS, wps: director.DEFAULT_WPS, life: { formats: Object.fromEntries(Object.entries(life.FORMATS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb, places: v.places, seconds: v.seconds, behaviour: v.behaviour, copyMotion: v.copyMotion }])), places: Object.fromEntries(Object.entries(life.PLACES).map(([k, v]) => [k, v.label])) }, models: list, defaultModel, voices });
+          eleven: require("../lib/elevenlabs").available(), slots: creatorLib.SLOTS, locks: creatorLib.LOCKS, imageKinds: IMAGE_KINDS, presets: PRESETS, moods: MOODS, wps: director.DEFAULT_WPS, life: { formats: Object.fromEntries(Object.entries(life.FORMATS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb, places: v.places, seconds: v.seconds, behaviour: v.behaviour, copyMotion: v.copyMotion }])), places: Object.fromEntries(Object.entries(life.PLACES).map(([k, v]) => [k, v.label])) }, models: list, defaultModel, voices });
       }
       if (p === "creators" && verb === "GET") return done({ creators: studio.creators() });
       if ((m = p.match(/^creators\/([\w-]+)(?:\/(approve|refs|preview)(?:\/([\w-]+))?)?$/))) {
@@ -93,6 +93,9 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "shot" && sid && !action) return done(await studio.editShot(pid, sid, b));
         if (what === "shot" && action === "generate") return done(await studio.generate(pid, sid, b, req));
         if (what === "shot" && action === "voice") return done(await studio.makeVoice(pid, sid, b));
+        if (what === "shot" && action === "check") return done(await studio.checkWords(pid, sid));
+        if (what === "shot" && action === "swap") return done(await studio.swapVoice(pid, sid));
+        if (what === "shot" && action === "revert") return done(studio.revertVoice(pid, sid));
       }
       return done({ error: "Not found." }, 404);
     } catch (e) {

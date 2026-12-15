@@ -1,0 +1,61 @@
+{
+  "title": "Your biceps is the smaller half",
+  "voice": "Daniel",
+  "rate": 188,
+  "accent": "#ffb04a",
+  "group": { "number": 2, "of": 6, "name": "Arms" },
+  "character": { "shorts": "#2a2f45" },
+  "beats": [
+    {
+      "say": "Want +bigger arms? -Stop doing only curls.",
+      "shot": {
+        "view": "curl", "tempo": 1.2,
+        "camera": [{ "on": "biceps", "zoom": 3.4 }, { "on": "biceps", "zoom": 2.3 }],
+        "light": ["biceps"], "marks": [{ "to": "biceps", "kind": "x", "at": "stop", "dx": 90 }]
+      }
+    },
+    {
+      "say": "Your biceps is the -smaller muscle.",
+      "shot": { "view": "lineup", "light": ["biceps"], "title": { "text": "Arms", "kicker": "Muscle group 2" } }
+    },
+    {
+      "say": "The +triceps, on the back of your arm, is bigger.",
+      "shot": {
+        "view": "back", "place": "left",
+        "camera": [{ "on": "triceps", "zoom": 2.2 }, { "on": "triceps", "zoom": 3 }],
+        "leaders": [{ "to": "triceps", "sub": "3 heads" }]
+      }
+    },
+    {
+      "say": "It's about +two-thirds of your upper arm.",
+      "shot": {
+        "view": "side", "place": "left", "hud": true,
+        "camera": [{ "on": "triceps", "zoom": 2.4 }, { "on": "triceps", "zoom": 2.9 }],
+        "light": ["triceps"], "stat": { "value": "2/3", "label": "of your upper arm", "at": "two-thirds" }
+      }
+    },
+    {
+      "say": "So +presses and +dips grow your arms the most.",
+      "shot": { "view": "press", "camera": ["upper", { "on": "triceps", "zoom": 2.9 }], "light": ["triceps"], "tempo": 1.25 }
+    },
+    {
+      "say": "Curls still build the +peak.",
+      "shot": {
+        "view": "curl", "place": "left", "tempo": 1.3,
+        "camera": "upper", "leaders": [{ "to": "biceps", "label": "Biceps", "at": "curls" }]
+      }
+    },
+    {
+      "say": "Your +forearms grow from heavy +carries.",
+      "shot": {
+        "view": "front", "place": "left",
+        "camera": [{ "on": "forearms", "zoom": 2 }, { "on": "forearms", "zoom": 2.6 }],
+        "leaders": [{ "to": "forearms", "label": "Forearm" }], "arrow": { "to": "forearms", "at": "grow" }
+      }
+    },
+    {
+      "say": "Train all +three, and your sleeves get -tight.",
+      "shot": { "view": "lineup", "scan": true, "light": ["biceps", "triceps", "forearms"], "zoomFrom": 1.25, "title": { "text": "Press. Curl. Carry.", "kicker": "3 muscles, 3 moves", "at": "three" } }
+    }
+  ]
+}

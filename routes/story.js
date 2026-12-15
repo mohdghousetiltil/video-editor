@@ -129,6 +129,21 @@ module.exports = function storyRoutes(ctx) {
         spend.log(label, j.usage?.cost, model);
         return j.choices?.[0]?.message?.content || "";
       };
+      // A narration line longer than its finished shot is made shorter (same meaning, same voice), so the picture never has to be
+      // slowed down or frozen to wait for the voice. null when it can't be shortened (the film then falls back to the gentle fit).
+      const shorten = async (text, words, seconds) => {
+        try {
+          const model = settings.get().textModel;
+          const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 300, reasoning: { effort: "low" }, response_format: { type: "json_object" },
+            messages: [{ role: "system", content: "You tighten one line of film narration so it can be spoken inside a shot. Keep the meaning, the key fact and the tone. Do not describe what the picture shows: say what the picture cannot. Plain spoken words, real full stops, no quote marks. Reply with JSON only: {\"text\":\"...\"}" },
+              { role: "user", content: `The shot lasts ${seconds.toFixed(1)} seconds. Rewrite this line in at most ${words} words:\n${text}` }] }), signal: AbortSignal.timeout(60000) }, { retries: 1 });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) return null;
+          spend.log("Narration fit", j.usage?.cost, model);
+          const out = String(JSON.parse((j.choices?.[0]?.message?.content || "").replace(/^[^{]*|[^}]*$/g, "")).text || "").replace(/\s+/g, " ").trim();
+          return out && out.split(/\s+/).length < text.split(/\s+/).length ? out : null;
+        } catch { return null; }
+      };
       // a shot made with the model's own voices: listen to it and compare with the script
       const listen = async (i, lines) => {
         const kept = path.join(QC, `heard-${clipcheck.hashFile(path.join(dir, `raw${i}.mp4`))}.json`);
@@ -221,7 +236,7 @@ module.exports = function storyRoutes(ctx) {
           // each speaker's part is bought once (cached) and trimmed; the parts follow each other with a short pause,
           // so nobody talks over anybody; every line must come out, or the stitch stops (clips stay, nothing re-bought)
           const reuse = attempt > 1 && fs.existsSync(path.join(dir, `nar${i}.mp3`)) && fs.statSync(path.join(dir, `nar${i}.mp3`)).size > 0;
-          if (!reuse) {
+          const buildVoice = async () => {
             const segs = [];
             for (let k = 0; k < speech.length; k++) {
               const p = speech[k], raw = `sp${i}_${k}.mp3`, cut = `spt${i}_${k}.mp3`;
@@ -238,8 +253,28 @@ module.exports = function storyRoutes(ctx) {
             const parts = segs.map((_, k) => `[${k}:a]aresample=44100,aformat=channel_layouts=mono,apad=pad_dur=${k < segs.length - 1 ? 0.3 : 0}[s${k}]`);
             parts.push(`${segs.map((_, k) => `[s${k}]`).join("")}concat=n=${segs.length}:v=0:a=1,adelay=${hasLines ? 150 : 60}:all=1[o]`);
             await run(["-y", ...segs.flatMap((f) => ["-i", f]), "-filter_complex", parts.join(";"), "-map", "[o]", "-c:a", "libmp3lame", "-q:a", "2", `nar${i}.mp3`], dir);
+          };
+          if (!reuse) await buildVoice();
+          const vd = await mediaDuration(path.join(dir, `raw${i}.mp4`));
+          let ad = await mediaDuration(path.join(dir, `nar${i}.mp3`));
+          // The shot is finished and its real length is known. If the narrator needs clearly more than the shot, the line is
+          // shortened to fit it and recorded again (one retry), instead of slowing the picture down or freezing its last frame.
+          if (!reuse && !xp && !hasLines && speech.length === 1 && speech[0].who === "narrator" && ad + BREATH > vd * 1.08) {
+            const was = speech[0].text, wasWords = was.trim().split(/\s+/).length;
+            const target = Math.max(3, Math.floor(wasWords * Math.max(0.3, ((vd - BREATH) * 0.96) / ad)));
+            const shorter = await shorten(was, target, vd);
+            if (shorter) {
+              speech[0] = { ...speech[0], text: shorter };
+              try {
+                await buildVoice();
+                const ad2 = await mediaDuration(path.join(dir, `nar${i}.mp3`));
+                if (ad2 > 0.2 && ad2 < ad) { st.warnings.push(`Scene ${i + 1}: the narration was shortened from ${wasWords} to ${shorter.split(/\s+/).length} words so it fits the ${vd.toFixed(1)} s shot (the voice needed ${ad.toFixed(1)} s). The picture was not slowed down.`); ad = ad2; }
+                else speech[0] = { ...speech[0], text: was };
+              } catch { speech[0] = { ...speech[0], text: was }; }
+              if (speech[0].text === was) await buildVoice().catch(() => {}); // the first recording is back, so the film uses what it had
+              ad = await mediaDuration(path.join(dir, `nar${i}.mp3`));
+            }
           }
-          const vd = await mediaDuration(path.join(dir, `raw${i}.mp4`)), ad = await mediaDuration(path.join(dir, `nar${i}.mp3`));
           // The whole line is always heard: the scene is made long enough for it, never cut off. In order:
           // 1. the voice is sped up a touch (at most 1.12x, still sounds natural),
           // 2. the clip is slowed a little (at most 1.3x, 1.5x in budget mode),
@@ -583,6 +618,7 @@ module.exports = function storyRoutes(ctx) {
         // (the camera rule above follows the Fixed shot / Moving shot choice)
         ctx.themes.lookRule(),
         "TOTAL LENGTH: when the request says TOTAL LENGTH: auto, work out the real running time this script needs from its actions and spoken words: any whole number of seconds that fits (such as 23, 38, 52 or 71), never rounded to a standard 15, 30, 45 or 60. Do not pad a short idea and do not rush a long one. Output it as \"len\" and make the shots add up to it. Otherwise \"len\" is the given total.",
+        "NARRATION FITS ITS SHOT: the narration \"v\" of a shot is spoken inside that shot, so it must take less time than the shot: at most 2.3 words for every second of the shot's s, minus 1 second (a 5 s shot carries at most 9 words, never more). Narration never describes what the picture already shows: it adds what the picture cannot (why, what it means, what is coming). If a moment needs more words, give it a longer shot or move the idea to another shot; never leave narration longer than its shot.",
         "NARRATOR: output \"narrator\": \"female\" or \"male\" ONLY when the script itself identifies who is telling the story (for example 'I am a mother...', 'the narrator, an old man'); the gender of characters in the story does not count. Otherwise \"neutral\".",
         "MAIN CHARACTER: when the request names a MAIN CHARACTER, that person IS the story's protagonist: cast them as the script's hero and use their name for the hero, describe them in the bible with exactly the words given (never change their look, age or gender), and show them in most scenes.",
         "REVISE: when the request gives a CURRENT PLAN and a CHANGE, return the whole plan again in the same format, keeping the story, characters, bible, titles, narration and wording wherever they still fit, and changing only what the change needs: for a new length add, merge or drop scenes and adjust seconds and narration to the new total; for a new look rewrite the visual words (medium, light, colours, texture, style tag) and the bible's Look sentence, keeping every action and character.",
@@ -597,6 +633,7 @@ module.exports = function storyRoutes(ctx) {
             (b.look === "auto" || !b.style ? " LOOK: auto." : " Visual style: " + b.style) +
             (hero ? `\nMAIN CHARACTER: ${hero.name}, exactly: ${hero.desc || "the person in their saved picture"}` : typeof b.character === "string" && b.character.trim() ? `\nMain character from the Look bar: ${b.character.trim().slice(0, 1200)}` : "") +
             (revise ? `\nCURRENT PLAN: ${JSON.stringify({ title: revise.title || "", bible: revise.bible || "", ...(Array.isArray(revise.beats) && revise.beats.length ? { bt: revise.beats.slice(0, 24).map((x) => ({ pu: x.purpose, ev: x.event, mo: x.why, ac: x.action, ob: x.object, in: x.info, em: x.feeling, fr: x.after, nx: x.sets, ch: (x.changes || []).map((c) => ({ it: c.item, b: c.before, a: c.after })) })) } : {}), sc: revise.scenes.slice(0, 40).map((x) => ({ ...(x.beat ? { b: x.beat } : {}), sn: x.scene, st: x.shot, a: x.from || undefined, z: x.to || undefined, rx: x.reaction || undefined, dl: x.lines && x.lines.length ? x.lines.map((l) => ({ w: l.who, t: l.text, e: l.feel, f: l.face, b: l.body })) : undefined, h: x.title, p: x.prompt, s: x.seconds, v: x.narration, ...(x.key ? { k: 1 } : {}), ...(x.continues ? { c: 1 } : {}), ...(x.transition && x.transition !== "cut" ? { tr: x.transition } : {}), ...(x.text ? { ts: x.textStyle, tx: x.text } : {}), ...(x.sfx && x.sfx.length ? { fx: x.sfx.map((e) => e.fx + (e.at && e.at !== "cut" ? "@" + e.at : "")) } : {}) })) }).slice(0, 16000)}\nCHANGE: ${String(revise.change || "").slice(0, 300)}` : "") +
+            (!autoLen && !cap ? `\nFIT THE LENGTH: the finished video is exactly ${total} seconds and must look as good as possible. If the script holds more story than ${total} seconds can carry well, REWRITE the story to ${total} seconds like a good editor instead of cramming it: keep the hook, the one conflict and a clear ending, merge or drop the weakest beats, use fewer and better shots (quality over quantity), and cut narration to what each shot can say. Quoted dialogue stays word for word only if it fits; otherwise keep the strongest lines. The shots must add up to ${total}, and the story must still feel complete, never cut off.` : "") +
             (cap ? `\nBUDGET LIMIT: the user's budget pays for at most ${cap} seconds of video (this overrides the total length and never dropping parts of the script). Adapt the story to it like a good editor: keep the hook, the conflict and a clear ending, merge or drop the weakest beats, use fewer shots, and tighten narration and any lines the script does not quote. It must still feel complete, not cut off.` : "") +
             "\n\nSCRIPT:\n" + b.script.trim() }] }),
       });

@@ -116,7 +116,7 @@ html[data-ui-theme="normal"] .chip.sel,html[data-ui-theme="normal"] .seg button.
 /* Settings: provider cards; Intelligence: tiles; Scripts: idea cards. Rounded, one calm accent, no multi-colour neon. */
 html[data-ui-theme="normal"] .prov{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .prov.on{border-color:var(--acc) !important;box-shadow:0 0 0 1px var(--acc) !important}
-html[data-ui-theme="normal"] .prov.on::after{background:var(--acc);color:#04121a;border-radius:8px;letter-spacing:0;text-transform:none;font:600 11px/1 Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .prov.on::after{content:none !important;display:none !important}
 html[data-ui-theme="normal"] .prov .tag{color:var(--mute) !important;letter-spacing:0 !important;text-transform:none !important}
 html[data-ui-theme="normal"] .prov b{letter-spacing:.04em}
 html[data-ui-theme="normal"] .hero>div,html[data-ui-theme="normal"] .tile{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}

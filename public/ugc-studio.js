@@ -79,6 +79,8 @@
     if (!id) { p = await api('projects', NEWP[mode]); id = p.id; }
     const inf = new URLSearchParams(location.search).get('inf');
     if (inf && creators.some((x) => x.id === inf)) { const v = await api('projects', { name: 'Quick clip', production: 'quick', creatorId: inf }); await loadList(); id = v.id; history.replaceState(null, '', location.pathname); }
+    const want = new URLSearchParams(location.search).get('project'); // the Agent opens the project it made
+    if (want && list.some((x) => x.id === want)) { id = want; const st = new URLSearchParams(location.search).get('stage'); const prod = list.find((x) => x.id === want).production; p = null; await open(id); if (st && stagesOf().some((x) => x[0] === st)) stage = st; history.replaceState(null, '', location.pathname); paint(); return; }
     await open(id);
   }
 
@@ -122,7 +124,7 @@
       <h3>Profile</h3><div data-form="profile"><div class="grid">${['face', 'body', 'wardrobe', 'makeup', 'environments', 'lighting', 'personality', 'gestures'].map((k) => field(k[0].toUpperCase() + k.slice(1), k, pr[k], 'maxlength="400"')).join('')}
       ${pick('Identity lock', 'lock', meta.locks, pr.lock)}
       ${pick('Voice (voiceover shots)', 'voice', { '': 'App default', ...Object.fromEntries(meta.voices.map((x) => [x.voice, x.label])) }, v.voice)}
-      ${field('Language', 'language', v.language)}${field('Accent', 'accent', v.accent)}
+      ${meta.eleven ? field('ElevenLabs voice ID (re-voices talking clips)', 'elevenId', v.elevenId || '', 'maxlength="40"') : ''}${field('Language', 'language', v.language)}${field('Accent', 'accent', v.accent)}
       <label>Pace (0.8 to 1.25)<input type="number" name="pace" min="0.8" max="1.25" step="0.05" value="${v.pace}"></label>
       ${area('Pronunciation, one per line: word = how to say it', 'pron', v.pronunciation.map((x) => `${x.word} = ${x.say}`), 'Vero = Veh-roh')}</div></div>
       <p class="meta">Identity lock only changes which pictures and instructions are sent. It cannot guarantee an identical face.</p>
@@ -277,9 +279,11 @@
         ${s.blockers.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')}${s.warnings.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
         ${s.stale ? '<div class="flag">The shot changed after this clip was made. Keep it, or generate again.</div>' : ''}
         ${s.job?.error ? `<div class="flag fail">${esc(s.job.error)}</div>` : ''}${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
+        ${s.clipCheck ? (s.clipCheck.ok ? '<div class="flag">Words check: every word was said.</div>' : s.clipCheck.problems.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')) : ''}${s.clipVoice ? '<div class="flag">Voice: the creator\u2019s ElevenLabs voice.</div>' : ''}
         ${s.clip ? `<video class="out" src="${s.clip}" controls playsinline preload="metadata"></video>` : ''}
         <div class="row">${s.source === 'video' ? `<button class="btn small" type="button" data-act="gen" ${!p.approvedNow || s.blockers.length || st === 'Generating' ? 'disabled' : ''}>${s.clip ? 'Generate again' : st === 'Failed' ? 'Try again' : 'Generate'}</button>` : ''}
           ${s.clip ? `<a class="btn small" href="${s.clip}?download=1">Download this clip</a>` : ''}
+          ${meta.eleven && s.clip && s.speech === 'native' ? `<button class="btn small" type="button" data-act="checkWords">Check the words</button><button class="btn small" type="button" data-act="swapVoice" title="Uses your ElevenLabs credits. The lips stay in sync.">Use the creator's voice</button>${s.clipOriginal ? '<button class="btn small" type="button" data-act="revertVoice">Original voice</button>' : ''}` : ''}
           <label class="btn small">Upload a clip<input type="file" accept="video/*" data-change="uploadClip" hidden></label></div>
         ${s.speech === 'voiceover' && s.narration ? `<div class="row"><button class="btn small" type="button" data-act="voice" ${p.approvedNow ? '' : 'disabled'}>${s.voiceTrack ? 'Make voice again' : 'Make voice'}</button>${s.voiceTrack ? `<a class="btn small" href="${s.voiceTrack.url}?download=1">Download audio</a>` : ''}</div>
           ${s.voiceTrack ? `<audio controls preload="none" src="${s.voiceTrack.url}"></audio><p class="meta">${s.voiceTrack.seconds.toFixed(1)} s${s.voiceTrack.stale ? ' · made from an earlier wording' : ''}: ${s.voiceTrack.timing.map((t) => `${t.from.toFixed(1)}–${t.to.toFixed(1)} “${esc(t.text.slice(0, 30))}”`).join(' · ')}</p>` : ''}` : ''}</div>`;
@@ -291,7 +295,10 @@
   function postStage() {
     if (!p.plan) return '<div class="panel meta">Make a plan first.</div>';
     const o = p.post, c = o.captions, g = o.grade, r = p.render;
-    let h = `<div class="panel"><h2>Edit settings</h2><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
+    // a voiceover shot with no voice yet stops the assembly: say so here, where the user is, and let them make it
+    const noVoice = p.shots.map((s, i) => ({ s, i })).filter(({ s }) => s.speech === 'voiceover' && s.narration && !s.voiceTrack);
+    let h = noVoice.map(({ s, i }) => `<div class="panel" data-shot="${s.id}"><div class="flag fail">Shot ${i + 1} (${esc(meta.shotTypes[s.type])}) has no voice yet, so the video can't be assembled.</div><p class="meta">${esc(s.narration)}</p><div class="row"><button class="btn small primary" type="button" data-act="voice" ${p.approvedNow ? '' : 'disabled'}>Make the voice for shot ${i + 1}</button></div></div>`).join('');
+    h += `<div class="panel"><h2>Edit settings</h2><div data-form="post"><div class="grid">${pick('Export preset', 'preset', Object.fromEntries(Object.entries(meta.presets).map(([k, v]) => [k, v.label])), o.preset)}
       ${o.preset === 'custom' ? `<label>Width<input type="number" name="width" value="${o.width}"></label><label>Height<input type="number" name="height" value="${o.height}"></label>` : ''}
       ${pick('Music', 'mood', { '': 'As planned', none: 'No music', ...Object.fromEntries(meta.moods.map((m) => [m, m])) }, o.music.mood)}
       ${tick('Captions', 'capOn', c.on)}${tick('Trim silence at the start and end of talking shots (pauses stay)', 'trim', o.trimSilence)}
@@ -558,7 +565,7 @@
     saveProfile: async () => {
       const v = form('profile');
       const pronunciation = v.pron.split('\n').map((l) => l.split('=')).filter((x) => x.length === 2).map(([word, s]) => ({ word: word.trim(), say: s.trim() }));
-      await api('creators/' + p.creatorId, { ...v, voice: { voice: v.voice, model: meta.voices.find((x) => x.voice === v.voice)?.model || '', language: v.language, accent: v.accent, pace: v.pace, pronunciation } });
+      await api('creators/' + p.creatorId, { ...v, voice: { voice: v.voice, model: meta.voices.find((x) => x.voice === v.voice)?.model || '', language: v.language, accent: v.accent, pace: v.pace, pronunciation, elevenId: v.elevenId ?? (p.creator?.profile?.voice?.elevenId || '') } });
       await reloadCreators();
     },
     hearVoice: async () => {
@@ -604,6 +611,9 @@
         if (await window.studio.confirmSpend({ title: 'Make this voice line?', total: e.price, rows: [['Words', 'the narration of this shot']] })) { await post(url, { confirm: true }); window.dispatchEvent(new Event('spend-changed')); }
       }
     },
+    checkWords: async (el) => post(`shot/${shotId(el)}/check`),
+    swapVoice: async (el) => { if (!confirm('Re-voice this clip with the creator\u2019s ElevenLabs voice? It uses your ElevenLabs credits (the app shows no price for them).')) return; await post(`shot/${shotId(el)}/swap`); },
+    revertVoice: async (el) => post(`shot/${shotId(el)}/revert`),
     savePost: async () => savePost(),
     assemble: async () => { await savePost(); await post('assemble'); },
     decide: async (el) => {

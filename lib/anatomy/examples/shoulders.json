@@ -1,0 +1,68 @@
+{
+  "title": "The three heads of the shoulder",
+  "voice": "Daniel",
+  "rate": 188,
+  "accent": "#cfacff",
+  "group": { "number": 1, "of": 6, "name": "Shoulders" },
+  "character": { "shorts": "#11864a" },
+  "beats": [
+    {
+      "say": "If your shoulders look +narrow from the side,",
+      "shot": { "view": "front", "camera": ["head", "upper"], "scan": true, "light": ["shoulders"] }
+    },
+    {
+      "say": "you're missing +two of the three heads.",
+      "shot": { "view": "side", "camera": ["upper", "shoulders"], "light": ["shoulders"] }
+    },
+    {
+      "say": "Your shoulder is -not one muscle.",
+      "shot": { "view": "lineup", "light": ["shoulders"], "title": { "text": "Shoulders", "kicker": "Muscle group 1" } }
+    },
+    {
+      "say": "It's called the +deltoid, and it wraps the joint like a cap.",
+      "shot": {
+        "view": "side", "place": "left",
+        "camera": [{ "on": "shoulders", "zoom": 2.6 }, { "on": "shoulders", "zoom": 3.6 }],
+        "light": ["shoulders"], "ring": { "to": "shoulders", "at": "wraps" },
+        "leaders": [{ "to": "shoulders", "label": "Deltoid", "sub": "3 heads" }]
+      }
+    },
+    {
+      "say": "The +front head lifts your arm forward.",
+      "shot": {
+        "view": "side", "place": "left", "hud": true, "ease": "drift",
+        "camera": [{ "on": "shoulders", "zoom": 3.9 }, { "on": "shoulders", "zoom": 4.6 }],
+        "leaders": [
+          { "to": "front-delt", "label": "Front" },
+          { "to": "side-delt", "label": "Side" },
+          { "to": "rear-delt", "label": "Rear" }
+        ]
+      }
+    },
+    { "say": "The +side head lifts it out wide." },
+    { "say": "And the +rear head pulls it back." },
+    {
+      "say": "Presses train the +front.",
+      "shot": { "view": "press", "camera": ["upper", { "on": "shoulders", "zoom": 3 }], "light": ["shoulders"], "tempo": 1.3 }
+    },
+    {
+      "say": "Lateral raises train the +side.",
+      "shot": { "view": "raise", "camera": "upper", "light": ["shoulders"], "tempo": 1.5 }
+    },
+    {
+      "say": "And rear flies train the +back.",
+      "shot": {
+        "view": "back", "place": "left", "camera": [{ "on": "shoulders", "zoom": 2.2 }, { "on": "shoulders", "zoom": 2.8 }],
+        "light": ["shoulders"], "leaders": [{ "to": "shoulders", "label": "Rear delt", "at": "rear" }]
+      }
+    },
+    {
+      "say": "Most people only press, so two heads stay -small.",
+      "shot": { "view": "lineup", "light": ["shoulders"], "marks": [{ "to": "shoulders", "figure": 1, "kind": "x", "at": "two" }] }
+    },
+    {
+      "say": "Train all +three and you look +wide from the front, the side and the back.",
+      "shot": { "view": "lineup", "light": ["shoulders"], "zoomFrom": 1.25, "title": { "text": "Press. Raise. Fly.", "kicker": "3 heads, 3 moves", "at": "three" } }
+    }
+  ]
+}
