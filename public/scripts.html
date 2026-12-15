@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#05060d">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
-<title>Agent</title>
+<title>Core</title>
 <style>
   :root{--bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff;--acc2:#b39bff;--ok:#34d399;--err:#ff6b6b}
   html{background:#05060d;color-scheme:dark}
@@ -104,7 +104,19 @@
   .sugs button{text-align:left;padding:10px 14px;border:1px solid #26344a;border-radius:14px;background:rgba(79,209,197,.06);color:#d8f3ef;font:600 14.5px/1.3 var(--font-ui,Jost,sans-serif);cursor:pointer}
   .sugs button:hover{border-color:#4fd1c5}
   .msg .tools .btn{padding:6px 10px;font-size:12px}
-  .msg.thinking{color:var(--mute);font-style:italic}
+  .msg.thinking{color:var(--mute);font-style:normal}
+  /* "Thought for 12s": a small header, and the Agent's steps under it behind a thin line (open while it works, folded after) */
+  .think-head{display:inline-flex;align-items:center;gap:.45em;font-size:.95em;font-weight:500;color:var(--mute)}
+  .think-head svg{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .think-head .chev{width:1em;height:1em;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+  .think.open .chev,details[open]>summary .chev{transform:rotate(90deg)}
+  .live{margin:.6em 0 .1em .55em;padding-left:.9em;border-left:1px solid color-mix(in srgb,currentColor 18%,transparent);display:grid;gap:.35em;font-size:.9em;line-height:1.5}
+  .live .lv{color:color-mix(in srgb,currentColor 58%,transparent);animation:lvin .4s cubic-bezier(.2,.8,.2,1) both;transition:color .3s}
+  .live .lv.now{color:var(--text,#e8eef7);animation:lvin .4s cubic-bezier(.2,.8,.2,1) both,lvpulse 1.6s ease-in-out .4s infinite}
+  .live .lv.bad{color:#ff8a8a}
+  @keyframes lvin{from{opacity:0;transform:translateY(-.3em);filter:blur(.15em)}}
+  @keyframes lvpulse{50%{opacity:.55}}
+  @media (prefers-reduced-motion:reduce){.live .lv,.live .lv.now{animation:none!important}}
   .plan{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:rgba(24,33,46,.5);overflow:hidden}
   .plan>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:600;font-size:14px}.plan>summary::-webkit-details-marker{display:none}
   .plan>summary small{margin-left:auto;font-weight:500;color:var(--mute);font-size:12px}
@@ -117,10 +129,10 @@
   .abil button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
   .abil button:hover{border-color:var(--acc,#7c5cff)}.abil button svg{width:15px;height:15px}
   .pend{display:block;margin:0 0 8px;padding:9px 12px;border:1px solid rgba(79,209,197,.45);color:#4fd1c5;font-size:13px;text-decoration:none}
-  .astep{margin:0 0 8px;font-size:12.5px;color:var(--mute);white-space:normal}
-  .astep summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}.astep summary::-webkit-details-marker{display:none}
-  .astep summary svg{width:14px;height:14px;flex:0 0 auto;color:var(--acc,#7c5cff)}
-  .astep ul{margin:6px 0 4px 20px;padding:0}.astep li{margin:2px 0}.astep li em{font-style:normal;opacity:.75}.astep li.bad{color:#ff8a8a}
+  .astep{margin:0 0 8px;font-size:.92em;color:var(--mute);white-space:normal}
+  .astep summary{cursor:pointer;list-style:none}.astep summary::-webkit-details-marker{display:none}
+  .astep summary.think-head{display:inline-flex}
+  .astep ul{list-style:none;margin:.6em 0 .3em .55em;padding:0 0 0 .9em;border-left:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:.95em;line-height:1.5}.astep li{margin:.2em 0;color:color-mix(in srgb,currentColor 80%,transparent)}.astep li em{font-style:normal;opacity:.75}.astep li.bad{color:#ff8a8a}
   .astep .ask{display:inline-block;margin-top:4px;color:var(--acc,#7c5cff)}
   /* the app's theme font for the conversation */
   .msg{font-family:var(--font-ui,Rajdhani,Inter,sans-serif);font-size:16.5px;font-weight:500;letter-spacing:.01em}
@@ -128,7 +140,7 @@
   .msg.typing .txt::after{content:"";display:inline-block;width:.55em;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--acc,#7c5cff);animation:caret 1.1s ease-in-out infinite}
   .msg.typing{cursor:pointer}
   @keyframes caret{50%{opacity:.25}}
-  .msg.thinking::after{content:"";display:inline-block;width:.55em;height:1em;margin-left:4px;vertical-align:-.1em;background:var(--acc,#7c5cff);animation:caret 1.1s ease-in-out infinite}
+  .msg.thinking::after{content:none}
   .compose{background:var(--bg);padding-top:6px}
   .compose .row{display:flex;gap:8px;align-items:center;margin-top:8px}
   .compose .row .meta{flex:1;font-size:12px;color:var(--mute)}
@@ -157,6 +169,7 @@
   .chat{margin-left:0;margin-right:0;gap:12px}
   .chat .msg{border:1px solid var(--line) !important;clip-path:none !important;padding:11px 14px}
   .chat .msg.assistant{align-self:flex-start !important;max-width:min(92%,640px) !important;background:rgba(24,33,46,.72) !important;border-radius:4px 18px 18px 18px !important}
+  .chat .msg.assistant.thinking{background:none !important;border:0 !important;padding:2px 4px !important}
   .chat .msg.user{align-self:flex-end !important;max-width:min(84%,560px) !important;background:rgba(79,209,197,.12) !important;border-color:rgba(79,209,197,.35) !important;border-radius:18px 4px 18px 18px !important;text-align:left}
   .chat .msg.assistant:has(.script),.chat .msg.assistant:has(.prop){max-width:100% !important}
   .compose{padding:8px 8px 8px !important;border-top:0 !important;box-shadow:none !important}
@@ -233,7 +246,7 @@
 <script src="/script-ideas.js"></script>
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
-<body data-title="Agent" data-sub="Studies what is going viral, then writes your story.">
+<body data-title="Core" data-sub="Studies what is going viral, then writes your story.">
 <div class="wrap">
   <div class="panel ideasbar">
     <div class="opts" hidden>
@@ -300,7 +313,9 @@ function setIdeas(open, remember){
 let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem('scriptsChat')||'[]'); }catch{}
 // copied text is plain text with normal spaces (no %20, non-breaking or zero-width spaces, no page styling)
 const plain=t=>window.studio.unpercent(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
-msgs=msgs.map(m=>({...m,content:plain(m.content)}));
+// the chat is kept for a month: every message carries the time it was made, and older ones are dropped
+const KEEP=30*24*3600e3, fresh=a=>a.filter(m=>!m.at||Date.now()-m.at<KEEP);
+msgs=fresh(msgs.map(m=>({...m,content:plain(m.content),at:m.at||Date.now()})));
 document.addEventListener('copy',e=>{
   const sel=String(getSelection()||''); if(!sel||!e.clipboardData) return;
   e.clipboardData.setData('text/plain',plain(sel)); e.preventDefault();
@@ -315,7 +330,7 @@ async function copyText(text){
   ta.remove(); return ok;
 }
 document.getElementById('chat').addEventListener('click',e=>{ const u=e.target.closest('.msg.user.clip'); if(u) u.classList.toggle('open'); });
-const save=()=>{ try{ localStorage.setItem('scriptsChat',JSON.stringify(msgs.slice(-30))); }catch{} };
+const save=()=>{ msgs.forEach(m=>{ if(!m.at) m.at=Date.now(); }); msgs=fresh(msgs); try{ localStorage.setItem('scriptsChat',JSON.stringify(msgs.slice(-200))); }catch{} };
 const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(when.replace(/[\[\]]/g,''))}</span>`:''}<span>${esc(line)}</span></p>`).join('');
 // how the script measures against the length it was written for
 function fitTag(t,m){ const s=m.secs&&K.check(t,m.secs); return s?` <span class="gtag${s.long||s.short?' off':''}">${m.secs} s · ${s.words}/${s.maxWords} words${s.long?' · long':s.short?' · short':m.trimmed?' · cut to fit':''}</span>`:''; }
@@ -386,10 +401,27 @@ const MORE={ mix:['Make it punchier','Rewrite it punchier: a stronger hook, tigh
 function agentLine(m){
   const st=(m.steps||[]).filter(x=>x.tool!=='measure_script'); if(!st.length) return '';
   const taught=st.filter(x=>x.tool==='suggest_lesson'&&!x.error).length;
-  return `<details class="astep"><summary>${ic('sparkles')} ${esc(m.studied||'The Agent looked things up.')}</summary><ul>${st.map(x=>`<li class="${x.error?'bad':''}">${esc(x.label)}${x.input?` <em>${esc(x.input)}</em>`:''}${x.found!=null?` · ${x.found} found`:''}${x.error?` · ${esc(x.error)}`:''}</li>`).join('')}</ul>${taught?`<a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a>`:''}</details>`;
+  // the finished answer shows no "thought for": only a pointer when the Agent suggested a lesson for you to approve
+  return taught?`<div class="astep"><a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a></div>`:'';
+}
+// what the Agent is doing right now: finished steps get a tick, the one in progress pulses
+function paintLive(ev){
+  const box=$('live'); if(!box||!ev.length) return;
+  const rows=ev.filter(e=>e.phase==='tool'||e.phase==='think'||e.phase==='next'||e.phase==='write'), want=[];
+  rows.forEach((e,i)=>{ const tool=e.phase==='tool', last=i===rows.length-1;
+    if(!tool&&!last) return; // a thinking line goes away once something else happened
+    const done=tool&&e.done;
+    want.push({k:tool?'t'+i:'x',cls:done?(e.error?'bad':''):'now',text:(done?(e.label||e.text):e.text)+(done&&e.error?' · failed':'')}); });
+  want.splice(0,Math.max(0,want.length-1)); // only the step in progress is shown; finished ones are hidden
+  const keep=new Set(want.map(w=>w.k));
+  [...box.children].forEach(c=>{ if(!keep.has(c.dataset.k)) c.remove(); });
+  want.forEach(w=>{ let el=[...box.children].find(c=>c.dataset.k===w.k);
+    if(!el){ el=document.createElement('div'); el.dataset.k=w.k; box.appendChild(el); }
+    el.className='lv '+w.cls; if(el.textContent!==w.text) el.textContent=w.text; });
+  $('thinking')?.scrollIntoView({block:'end'});
 }
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="auto" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
 }
 async function send(text,genre){
@@ -400,19 +432,21 @@ async function send(text,genre){
   // a file attached in the box travels with the typed message
   const fromBox=$('input').value.trim()===text, att=fromBox?attached:null, sendMedia=fromBox?media:[]; if(fromBox&&(att||sendMedia.length)){ attached=null; media=[]; paintChips(); }
   msgs.push({role:'user',content:(att?text+'\n\n[Attached file: '+att.name+']\n'+att.text:text)+(sendMedia.length?'\n\n[Attached: '+sendMedia.map(m=>(m.kind==='video'?'video ':'picture ')+m.name).join(', ')+']':'')}); save(); render();
-  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking">Researching and writing<span class="wdots" aria-hidden="true"></span></div>');
+  const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking"><div class="think open"><div class="think-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="tlabel">Working</span><span id="tsec">0s</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></div><div class="live" id="live"><div class="lv now" data-k="x">Reading your request</div></div></div></div>');
   $('thinking').scrollIntoView({behavior:'smooth',block:'end'});
+  const t0=Date.now(); const poll=setInterval(async()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-t0)/1000)+'s'; try{ const r=await fetch('/api/scripts/progress?id='+pid); const j=await r.json(); paintLive(j.events||[]); }catch{} },900);
   if($('input').value.trim()===text) fly($('input').value);
   $('send').disabled=true; $('input').value=''; fit();
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
-    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
+    clearInterval(poll); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     last?.scrollIntoView({behavior:'smooth',block:'start'});
     if(last) await typeOut(last,m);
-  }catch(e){ msgs.pop(); save(); render(); $('input').value=text; if(fromBox&&(att||sendMedia.length)){ attached=att; media=sendMedia; paintChips(); } $('err').textContent=e.message; }
+  }catch(e){ clearInterval(poll); msgs.pop(); save(); render(); $('input').value=text; if(fromBox&&(att||sendMedia.length)){ attached=att; media=sendMedia; paintChips(); } $('err').textContent=e.message; }
   $('send').disabled=false;
 }
 // what the Agent can do, one tap each (the first three just ask it, the last one is for your own idea)
@@ -526,6 +560,7 @@ const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(h&&$('clea
 homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
 const toEnd=()=>{ if(msgs.length) window.scrollTo(0,document.documentElement.scrollHeight); };
 requestAnimationFrame(toEnd);
+addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ requestAnimationFrame(toEnd); setTimeout(toEnd,250); } }); // scroll to the newest message when the page is shown, not while it loads hidden
 </script>
 <script src="/app.js"></script>
 </body>

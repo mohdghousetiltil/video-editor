@@ -24,7 +24,7 @@
      inside it at 100%. A fixed frame sized with width/height 100% stopped well short of the bottom edge on an iPhone
      home-screen app, leaving dead space under the tab bar. */
   #stage{position:fixed;top:0;right:0;bottom:0;left:0;background:#05060d}
-  #stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;display:block;background:#05060d} /* every page's frame */
+  #stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;display:block;background:#05060d;-webkit-transform:translateZ(0);transform:translateZ(0);will-change:opacity;-webkit-backface-visibility:hidden;backface-visibility:hidden} /* every page's frame */
   /* measuring boxes (invisible): #vp is pinned to all four edges of the viewport, the others are 100vh / 100lvh / 100dvh tall */
   #vp,#vh,#lvh,#dvh{position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none}
   #vp{bottom:0}
@@ -244,7 +244,6 @@
     var go = function () {
       if (f !== frame) return;
       try { var w = f.contentWindow, y = w.pageYOffset || 0; w.scrollTo(0, y + 1); w.scrollTo(0, y); } catch (e) {}
-      f.style.transform = 'translateZ(0)'; requestAnimationFrame(function () { f.style.transform = ''; });
     };
     [0, 120, 420, 1000].forEach(function (ms) { setTimeout(go, ms); });
   }
@@ -269,10 +268,10 @@
     clearTimeout(waiting); clearTimeout(tidying);
     only(seen, f);
     f.style.transition = 'none'; f.style.display = 'block'; f.style.visibility = '';
-    if (f !== seen) { f.style.opacity = '0'; f.style.zIndex = ++layer; f.style.pointerEvents = 'none'; } // taps reach the page still on screen
+    if (f !== seen) { f.style.opacity = '0.01'; f.style.zIndex = ++layer; f.style.pointerEvents = 'none'; } // taps reach the page still on screen
     frame = f; fit(); push();
     if (f === seen) { f.style.opacity = '1'; f.style.pointerEvents = ''; only(f); kick(f); }
-    else waiting = setTimeout(function () { reveal(f); }, f.__ready ? 30 : 1500); // a page that never reports is shown anyway
+    else waiting = setTimeout(function () { reveal(f); }, f.__ready ? 30 : 4000); // a page still loading is not shown blank: the one on screen stays until it is ready (a page that never reports is shown after 4 s anyway)
     if (!f.__ready) return; // still loading: it reports its own address when it is there
     try {
       var w = f.contentWindow, d = w.document;

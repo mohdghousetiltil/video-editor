@@ -161,3 +161,13 @@ test("tools: track_video, my_tracked, save_week_plan and prepare_life_video answ
   } finally { srv.close(); }
   assert.equal((await runTool("track_video", { url: "https://youtu.be/dQw4w9WgXcQ" }, { ...deps, guest: true }, {})).error, "Not available here."); // guests never reach these tools
 });
+
+test("runAgent reports what it is doing, step by step, while it works", async () => {
+  const sa = require("../lib/script-agent");
+  const seen = []; let n = 0;
+  const chat = async () => n++ === 0 ? { message: { content: "", tool_calls: [{ id: "1", function: { name: "my_credits", arguments: "{}" } }] } } : { message: { content: "done" } };
+  const out = await sa.runAgent({ chat, messages: [{ role: "user", content: "hi" }], deps: {}, onProgress: (e) => seen.push(e.phase + ":" + e.text) });
+  assert.equal(out.text, "done");
+  assert.deepEqual(seen.slice(0, 3), ["think:Reading your request", "tool:Checking your credits", "done:Checking your credits"]);
+  assert.equal(seen[seen.length - 1], "write:Writing the answer");
+});

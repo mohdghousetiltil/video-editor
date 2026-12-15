@@ -585,6 +585,7 @@ const archiveRoutes = require("./routes/archive")(ctx); // its Archive documenta
 const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
+const scriptProgress = new Map(); // progress id -> { events, at }: live steps of one Agent reply
 const anatomyRoutes = require("./routes/anatomy")(ctx); // Anime Anatomy: muscle explainers drawn in code
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
 const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
@@ -1321,6 +1322,11 @@ async function handleRequest(req, res) {
     }
 
     // ---- Scripts: a chat with a story writer (genres and craft in lib/script-writer.js) ----
+    // what the Agent is doing right now (the chat page asks every second while it waits for the answer)
+    if (req.method === "GET" && url.pathname === "/api/scripts/progress") {
+      const p = scriptProgress.get(String(url.searchParams.get("id") || "").slice(0, 40));
+      return send(res, 200, { events: p ? p.events : [] }), true;
+    }
     if (req.method === "POST" && url.pathname === "/api/scripts") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
@@ -1408,10 +1414,13 @@ async function handleRequest(req, res) {
         // Off when the page says agent:false, or when there is no trend data and no provider to get any.
         const st = trends.status(), useAgent = b.agent !== false; // always: credits, video checks, pictures and the web need no trend data
         let steps = [], first = true;
+        const pid = /^[\w-]{6,40}$/.test(String(b.progressId || "")) ? String(b.progressId) : null, track = pid ? { events: [], at: Date.now() } : null;
+        if (track) { scriptProgress.set(pid, track); setTimeout(() => scriptProgress.delete(pid), 10 * 60000).unref(); }
+        const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
-          const r = await scriptAgent.runAgent({ chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
+          const r = await scriptAgent.runAgent({ onProgress: trackProgress, chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
             deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
             tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps; return { text: r.text, cost: r.cost };
