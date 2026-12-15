@@ -368,9 +368,9 @@ test("ElevenLabs: a clip's words are checked against the script and its speech c
     p = await studio.approve(p.id);
     const talk = p.shots.find((s) => s.speech === "native");
     p = await studio.uploadClip(p.id, talk.id, fs.readFileSync(path.join(root, "clip.mp4")));
-    await assert.rejects(studio.checkWords(p.id, talk.id), /ELEVENLABS_API_KEY/);
+    await assert.rejects(studio.checkWords(p.id, talk.id), /OpenRouter key/); // no checker wired: nothing is guessed
     const eleven = require("../lib/elevenlabs");
-    deps.eleven = { available: () => true, compareWords: eleven.compareWords, scribe: async () => [{ text: "Hello", start: 0, end: 0.4 }], speechToSpeech: async ({ voiceId, audio }) => { assert.equal(voiceId, "voice123456"); assert.ok(audio.length > 100); return audio; } };
+    deps.eleven = { available: () => true, canCheck: () => true, compareWords: eleven.compareWords, scribe: async () => [{ text: "Hello", start: 0, end: 0.4 }], speechToSpeech: async ({ voiceId, audio }) => { assert.equal(voiceId, "voice123456"); assert.ok(audio.length > 100); return audio; } };
     p = await studio.checkWords(p.id, talk.id);
     const sh = p.shots.find((s) => s.id === talk.id);
     assert.equal(sh.clipCheck.ok, false); assert.match(sh.clipCheck.problems[0], /Not said/);
