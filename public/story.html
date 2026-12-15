@@ -84,7 +84,11 @@
   #budgetWarn b,#capWarn b{color:var(--text);font-weight:700}
   #budgetWarn.short,#capWarn{border-color:rgba(255,210,63,.45);border-left-color:var(--warn);background:rgba(255,210,63,.07)}
   #budgetWarn.short .ic,#capWarn .ic{color:var(--warn)}
-  #capWarn>div{flex:1;min-width:0}.capbtns{display:flex;gap:8px;margin-top:10px}.capbtns .btn{flex:1 1 0;min-width:0;padding-left:10px !important;padding-right:10px !important}
+  .mk-track{margin:2px 0 10px}.mk-track .bars{display:flex;gap:6px}.mk-track .bars i{flex:1;height:8px;border-radius:99px;background:var(--line2);transition:background .3s}
+  .mk-track .bars i.done{background:var(--acc)}.mk-track .bars i.cur{background:var(--acc);animation:mkblink 1s ease-in-out infinite}
+  .mk-track .lab{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;color:var(--text)}.mk-track .lab small{color:var(--mute);font-size:12px}
+  @keyframes mkblink{0%,100%{opacity:1}50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.mk-track .bars i.cur{animation:none}}
+  #capWarn>div{flex:1;min-width:0}.capbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.capbtns .btn{min-width:0;min-height:44px;padding-left:10px !important;padding-right:10px !important;line-height:1.2}
   /* the run buttons: one main action, a quiet notify toggle, a Stop that says what it saves; same width, one column */
   .runbar{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:10px;margin-top:14px}.runbar>*{grid-column:1/-1}.runbar #gen{grid-column:1}.runbar #notifyBtn{grid-column:2}.runbar:has(#notifyBtn[hidden]) #gen{grid-column:1/-1}
   .runbar .btn{width:100%;margin:0 !important;display:flex;align-items:center;justify-content:center;gap:10px;text-align:center}
@@ -904,7 +908,7 @@ async function applyPlan(j,{fresh}){
   projMain=j.mainCharacter||null;
   const notes=[];
   if(j.look&&S.theme&&(!S.theme()||S.theme().id!==j.look)&&fresh){ autoLooking=true; try{ await S.setLook(j.look); }finally{ setTimeout(()=>{ autoLooking=false; },400); } }
-  if(fresh&&j.look){ const t=S.themeState&&S.themeState().themes.find(x=>x.id===j.look); notes.push('Look <b>'+escH(t?t.name:j.look)+'</b>'); }
+  if(fresh&&j.look&&!(S.lookIsPicked&&S.lookIsPicked())){ const t=S.themeState&&S.themeState().themes.find(x=>x.id===j.look); notes.push('Look <b>'+escH(t?t.name:j.look)+'</b>'); }
   if(fresh&&$('quickLen').value==='auto'&&j.len) notes.push('<b>'+j.len+' s</b>');
   if(projMain) notes.push('<b>'+escH(projMain.name)+'</b> as the main character');
   if(projNotes.length) setTimeout(()=>toast(projNotes[projNotes.length-1]),600);
@@ -1374,6 +1378,34 @@ function ensureVoice(){
   $('narOn').checked=true; $('narGrid').style.opacity=1; save();
   $('err').innerHTML='<svg class=ic aria-hidden=true><use href=#i-mic></use></svg> Narration was switched on: '+silent.length+' scene'+(silent.length>1?'s use a model':' uses a model')+' with no sound ('+[...new Set(silent.map(s=>NAME(useModel(s))))].join(', ')+'), so the film would be silent without it.';
 }
+// while a video is being made (the button is switched off) it says Making… instead of keeping the old words
+(()=>{ const g=$('gen'), BUSY='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Making<span class="wdots" aria-hidden="true"></span>'; let busy=false;
+  const sync=()=>{ if(busy) return; busy=true; try{ if(g.disabled){ if(g.dataset.busy!=='1'||!g.innerHTML.includes('Making')){ g.dataset.busy='1'; g.innerHTML=BUSY; } } else if(g.dataset.busy==='1'){ g.dataset.busy=''; if(g.innerHTML.includes('Making')) updateGen(); } }finally{ busy=false; } };
+  new MutationObserver(sync).observe(g,{attributes:true,attributeFilter:['disabled'],childList:true}); })();
+// the Final video panel: one bar per step (drawing, starting, generating, voicing, merging, editing); the step being worked on blinks. It follows the status
+// line the page already writes, so every path that makes a video (here or on the server) is covered
+(()=>{ const f=$('final'); if(!f) return; const STEPS=['Drawing','Starting','Generating','Voicing','Merging','Editing'];
+  const track=document.createElement('div'); track.className='mk-track'; track.hidden=true; f.parentNode.insertBefore(track,f);
+  const stage=(t)=>{ t=String(t||'');
+    if(/^\s*done\b|stopped|failed|not finished|restarted|no longer|nothing was stitched|not generated yet/i.test(t)) return -1;
+    if(/character sheet|storyboard|drawing/i.test(t)) return 0;
+    if(/^\s*(starting|preparing the scenes)/i.test(t)) return 1;
+    if(/voic|listening|narrat(or|ion)/i.test(t)&&!/timeline/i.test(t)) return 3;
+    if(/^\s*editing/i.test(t)) return 5;
+    if(/stitch|download|cutting|clip \d|joining|merg/i.test(t)) return 4;
+    if(/edit|caption|glitch|timeline|render|figures|checking the|reviewing|review sheets/i.test(t)) return 5;
+    if(/generating|making your film|scenes? done|scene \d/i.test(t)) return 2;
+    return null; };
+  let last=-1, busy=false;
+  const sync=()=>{ if(busy) return; busy=true; try{
+    if(f.querySelector('video')){ track.hidden=true; last=-1; return; }
+    const t=f.textContent, i=stage(t);
+    if(i===null) return; if(i===-1){ track.hidden=true; last=-1; return; }
+    last=Math.max(i,last>=0&&i<last&&i>=2?last:i);
+    const n=/(\d+)\s*(?:\/|of)\s*(\d+)/.exec(t), more=n&&last>=2&&last!==5?` <small>${+n[1]} of ${+n[2]}</small>`:'';
+    track.innerHTML='<div class="bars" aria-hidden="true">'+STEPS.map((_,k)=>`<i class="${k<last?'done':k===last?'cur':''}"></i>`).join('')+`</div><div class="lab" role="status"><span>${STEPS[last]}${more}</span><small>${last+1} of ${STEPS.length}</small></div>`;
+    track.hidden=false; }finally{ busy=false; } };
+  new MutationObserver(sync).observe(f,{childList:true,characterData:true,subtree:true}); })();
 $('gen').onclick=async()=>{
   if(Object.keys(pendingChange).length){
     const change=[pendingChange.look&&('new look: '+pendingChange.look),pendingChange.length&&('new length: '+pendingChange.length+' seconds'),pendingChange.camera&&('camera: '+pendingChange.camera),pendingChange.hero!==undefined&&'a different main character (see MAIN CHARACTER)',pendingChange.script&&'the script was edited: follow the new SCRIPT',pendingChange.coverage&&('shot coverage: '+pendingChange.coverage)].filter(Boolean).join('; ');
@@ -1438,21 +1470,33 @@ let lastCap=null;
 function showCapacity(c){
   const w=$('capWarn'); if(!w) return; lastCap=c||null;
   if(!c||c.ok){ w.hidden=true; w.innerHTML=''; return; }
-  const opts=[...$('quickLen').options].map(o=>+o.value).filter(Boolean).sort((a,b)=>a-b), pick=opts.find(n=>n>=c.suggest);
-  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>Too long for ${c.asked} s</b> <span>It needs about ${pick||c.suggest} s to show every key event.</span><span class="capbtns">${pick?`<button type="button" class="btn" id="capAgain">Make it ${pick} s</button>`:''}<button type="button" class="btn" id="capShrink" title="Rewrite the story so it fits in ${c.asked} s">Rewrite</button></span></div>`;
+  const opts=[...$('quickLen').options].map(o=>+o.value).filter(Boolean).sort((a,b)=>a-b), pick=opts.find(n=>n>=c.suggest&&n>c.asked); // always a longer length than the one asked (never "needs 20 s" for 20 s)
+  w.innerHTML=`<svg class=ic aria-hidden=true><use href=#i-alert></use></svg><div><b>Too long for ${c.asked} s</b> <span>${c.suggest>c.asked?`It needs about ${pick||c.suggest} s to show every key event.`:`Some key events do not get a shot or enough time in ${c.asked} s.${pick?` ${pick} s gives them room, or Rewrite makes the story simpler.`:' Rewrite makes the story simpler.'}`}</span><span class="capbtns">${pick?`<button type="button" class="btn" id="capAgain">Make it ${pick} s</button>`:''}<button type="button" class="btn" id="capShrink" title="Rewrite the story to fit ${c.asked} s: all of it if it fits, otherwise the first part ending on a hook">Rewrite</button></span></div>`;
   w.hidden=false;
   // rewrite the story itself so it fits the length chosen: the writer keeps every key event, cuts the rest, then the scenes are planned again
-  const sh=$('capShrink'); if(sh) sh.onclick=async()=>{
-    sh.disabled=true; sh.innerHTML='Rewriting<span class="wdots" aria-hidden="true"></span>';
+  // one Rewrite button: the whole story in fewer, shorter lines if it fits the length, otherwise the first part ending on a hook
+  const fit=(btn,label,ask)=>{ if(!btn) return; btn.onclick=async()=>{
+    btn.disabled=true; btn.innerHTML='Rewriting<span class="wdots" aria-hidden="true"></span>';
+    const again=$('capAgain'); if(again) again.disabled=true;
     try{
-      const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'Rewrite this story so it can be told in '+c.asked+' seconds. Keep every key event and the ending, keep the same characters, and cut everything else.\n\n'+$('script').value}],length:c.asked,genre:'mix'})});
-      const j=await r.json(); if(!r.ok) throw new Error(j.error||'Could not rewrite it');
-      const m=/STORY:\s*([\s\S]*?)(?:\n\s*VISUALS:|$)/i.exec(String(j.reply||'')), lines=(m?m[1]:String(j.reply||'')).split(/\n+/).map(x=>x.replace(/^\s*\[[^\]]*\]\s*/,'').trim()).filter(Boolean);
-      if(!lines.length) throw new Error('The rewrite came back empty, try again.');
-      $('script').value=lines.join('\n'); $('script').dispatchEvent(new Event('input'));
-      await planScenes();
-    }catch(e){ $('err').textContent=e.message; sh.disabled=false; sh.textContent='Rewrite'; }
-  };
+      // one press does it all: rewrite, plan the scenes, and if the story still needs more time than asked, rewrite it tighter (up to 3 times);
+      // if it is still too long after that, take the next length that fits, so you never press twice
+      let squeeze=1;
+      for(let t=0;t<3;t++){
+        const asked=(lastCap&&lastCap.asked)||c.asked, words=Math.max(12,Math.round((asked*2.3-3)*squeeze)), events=Math.max(2,Math.floor(((asked-6)/4)*squeeze)+1);
+        const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:ask(words,asked,events)+'\n\nThe story to rewrite:\n'+$('script').value}],length:asked,genre:'mix'})});
+        const j=await r.json(); if(!r.ok) throw new Error(j.error||'Could not rewrite it');
+        const m=/STORY:\s*([\s\S]*?)(?:\n\s*VISUALS:|$)/i.exec(String(j.reply||'')), lines=(m?m[1]:String(j.reply||'')).split(/\n+/).map(x=>x.replace(/^\s*\[[^\]]*\]\s*/,'').trim()).filter(Boolean);
+        if(!lines.length) throw new Error('The rewrite came back empty, try again.');
+        $('script').value=lines.join('\n'); $('script').dispatchEvent(new Event('input'));
+        await planScenes();
+        if(!lastCap||lastCap.ok) return;
+        squeeze*=0.8;
+      }
+      const next=$('capAgain'); if(next&&!next.disabled) next.click();
+    }catch(e){ $('err').textContent=e.message; btn.disabled=false; btn.textContent=label; if(again) again.disabled=false; }
+  }; };
+  fit($('capShrink'),'Rewrite',(w,asked,ev)=>'Rewrite this story so it is told in exactly '+asked+' seconds: at most '+w+' words of narration in total, and at most '+ev+' key events (each key event needs about 4 seconds on screen, the last one about 6). Merge small events into one, drop side events, and keep only the ones the story cannot do without. Keep the same characters. First try to tell ALL of it, from the opening to the ending, keeping every key event and saying each in fewer, shorter lines. If that cannot fit, tell it as PART 1 instead: start from the very beginning, tell as much as fits, and stop at the strongest hook, a moment that makes people want part 2 (a question, a twist or a danger). Use fewer, simpler key events if that helps every one of them get its own clear shot. Never cut a story off mid-sentence and never squeeze the ending into one rushed line.');
   const b=$('capAgain'); if(!b) return;
   // one press: plan again at the length that fits, and if that is still short, step up to the next length until it fits (no second question)
   b.onclick=async()=>{

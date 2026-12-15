@@ -130,6 +130,7 @@
       <label>Weekly video limit ($) (default $10; 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
       <div class="meta" id="videoNote"></div>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="autoApprove" style="width:auto"> Always approve: never show the cost card (the spending caps still apply)</label>
       <label>Skip the cost confirmation below<select id="confirmUnder"><option value="0">Never: always ask</option><option value="0.1">$0.10</option><option value="0.25">$0.25</option><option value="0.5">$0.50</option></select></label>
     </div>
     <p class="meta">Paid steps stop once the monthly cap is reached. Making videos also stops at the daily and weekly video limits.</p>
@@ -181,6 +182,7 @@ function paint() {
   if ($('voice').options.length) $('voice').value = S.voice;
   $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once spending since the 9th reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
   $('confirmUnder').value = String(S.confirmUnder || 0);
+  $('autoApprove').checked = S.autoApprove !== false;
   document.querySelectorAll('[data-qc]').forEach((el) => { el.checked = !!S[el.dataset.qc]; });
 }
 document.querySelectorAll('[data-qc]').forEach((el) => el.addEventListener('change', () => save({ [el.dataset.qc]: el.checked })));
@@ -275,6 +277,7 @@ $('screenCheck').addEventListener('click', () => {
   $('screenCheck').textContent = on ? 'Hide screen numbers' : 'Show screen numbers';
   $('screenMsg').textContent = on ? 'The numbers are on the top left of every page. Take a screenshot, then come back here to hide them.' : 'Hidden.';
 });
+$('autoApprove').addEventListener('change', () => save({ autoApprove: $('autoApprove').checked }));
 $('confirmUnder').addEventListener('change', () => save({ confirmUnder: +$('confirmUnder').value }));
 fetch('/api/models').then((r) => r.json()).then((j) => {
   const p = j.providers || {}, routed = (j.models || []).filter((m) => m.route !== 'openrouter');

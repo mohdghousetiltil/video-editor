@@ -303,6 +303,7 @@
     const ap = S.agentApproval;
     if (ap && Date.now() < ap.until && total >= 0 && total <= ap.left + 1e-9) { ap.left = +(ap.left - total).toFixed(4); return true; }
     const st = await settings();
+    if (st.autoApprove !== false && total >= 0 && !slider) return true; // Settings: always approve, no cost card
     const first = !ls.get('paidOk', false);
     if (!first && total > 0 && total < (+st.confirmUnder || 0) && !slider) return true;
     return new Promise((resolve) => {
@@ -317,11 +318,13 @@
             `<input type="range" min="${slider.min}" max="${slider.max}" step="${slider.step || 0.05}" value="${keep ? keep.v : slider.value}" aria-label="${esc(slider.label || 'Credits to spend')}">` +
             `<div class="cf-ends"><span><b>${money(slider.min)}</b>${esc(slider.loText || 'fewer, shorter clips')}</span><span><b>${money(slider.max)}</b>${esc(slider.hiText || 'as planned')}</span></div>` +
             `</div>` : '') +
-          `<dl class="cf-rows">${cur.rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` +
+          (() => { const rows = cur.rows.filter((r) => r && r[1] != null && r[1] !== ''), dl = `<dl class="cf-rows">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+            return rows.length > 3 ? `<details class="cf-more"${cur.open ? ' open' : ''}><summary>Details <small>${rows.length}</small></summary>${dl}</details>` : dl; })() +
           (first ? '<p class="cf-warn" role="alert"><b>Uses credits.</b> Your monthly cap in Settings still applies.</p>' : '') +
           `<div class="cf-act"><button class="btn primary" data-yes type="button">Confirm · ${money(cur.total)}</button><button class="btn" data-no type="button">Cancel</button></div>`;
         d.querySelector('[data-yes]').onclick = () => done(true);
         d.querySelector('[data-no]').onclick = () => done(false);
+        const more = d.querySelector('.cf-more'); if (more) more.ontoggle = () => { cur.open = more.open; };
         const r = d.querySelector('.cf-slide input');
         if (r) {
           const fill = () => r.style.setProperty('--p', `${((r.value - r.min) / Math.max(1e-9, r.max - r.min)) * 100}%`);

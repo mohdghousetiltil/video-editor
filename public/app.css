@@ -595,6 +595,7 @@ button.chip.sel{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .inline-confirm{border:1px solid var(--acc);background:rgba(0,229,255,.05);padding:12px 14px;margin-top:12px}
 .inline-confirm h3{margin:0 0 8px;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
 .inline-confirm .cf-rows{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 8px;font-size:14px}
+.inline-confirm .cf-more{margin:0 0 8px}.inline-confirm .cf-more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:8px 0;font-size:13px;color:var(--mute)}.inline-confirm .cf-more>summary::-webkit-details-marker{display:none}.inline-confirm .cf-more>summary::after{content:'+';margin-left:auto;font-weight:800}.inline-confirm .cf-more[open]>summary::after{content:'\2212'}.inline-confirm .cf-more>.cf-rows{margin-bottom:0}
 .inline-confirm dt{color:var(--mute)}.inline-confirm dd{margin:0}
 .inline-confirm .cf-total{color:var(--warn);font-weight:700}
 .inline-confirm .cf-act{margin-top:10px;justify-content:flex-start}
