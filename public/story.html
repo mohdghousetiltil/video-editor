@@ -169,7 +169,7 @@
         <option value="custom" hidden>The look’s own models</option>
       </select></label>
       <label id="budgetAmtRow" hidden>Budget (credits)<input id="budgetAmt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]{0,2}" value="0.15" aria-describedby="budgetWarn"></label>
-      <label>Length<select id="quickLen"><option value="auto" selected>Auto (Director)</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
+      <label>Length<select id="quickLen"><option value="auto">Auto (Director)</option><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
       <label>Shots<select id="coverage"><option value="budget" selected>Fewer shots (budget)</option><option value="cinematic">More camera angles (costs more)</option></select></label>
       <label>Effect<select id="quickLook"><option value="clean">None</option><option value="glitch">Neon glitch</option></select></label>
       <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
@@ -199,7 +199,7 @@
     </details>
     <!-- set by the Quality choice and the Director, never by hand -->
     <div hidden id="engine">
-      <input id="autoBudget" value="2.00"><input type="checkbox" id="budget"><input id="total" type="number" value="30">
+      <input id="autoBudget" value="1.00"><input type="checkbox" id="budget"><input id="total" type="number" value="30">
       <select id="res"><option>480p</option><option>720p</option></select>
       <select id="style"><option value=""></option></select>
       <label>Cheap model (filler scenes)<select id="cheap">

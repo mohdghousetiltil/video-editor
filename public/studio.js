@@ -349,7 +349,7 @@
     if (!r.ok) throw new Error(j.error || 'The Director could not make a plan');
     return j;
   };
-  S.directorBudget = async (page) => { const st = await settings(); return ((st.directorBudget || {})[page]) || ({ clip: 0.5, story: 2, ugc: 0.8, poses: 0.15, motion: 1 })[page]; };
+  S.directorBudget = async (page) => { const st = await settings(); return ((st.directorBudget || {})[page]) || ({ clip: 0.5, story: 1, ugc: 0.8, poses: 0.15, motion: 1 })[page]; };
   // single clip / UGC / poses / motion: shows the choice, why, alternatives (one tap to switch) and the total vs budget
   // n = how many clips the plan is used for (variations, poses). Resolves the approved plan, or null.
   S.confirmPlan = async (res, { n = 1, title = 'The Director’s plan' } = {}) => {
