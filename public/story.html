@@ -554,17 +554,22 @@ function rulesHtml(){
 function cinePanel(){
   const box=$('cinePanel'); if(!box) return;
   if(!scenes.length||!CAMOPT||!CAMOPT.cinematic){ box.innerHTML=''; return; }
+  // the Folk-tale look always uses the Zelva camera style: it is switched on, cannot be turned off, and the camera is planned and applied for you (free)
+  const folk=!!(S.theme&&S.theme()&&S.theme().id==='folktale'); if(folk) CINE.style='zelva';
   const ch=CAMOPT.cinematic.choices, def=CAMOPT.cinematic.defaults, cur={...def,...CINE.set};
   const sel=(k)=>`<label>${CINE_LABEL[k]}<select data-cine="${k}">${ch[k].map(v=>`<option ${v===cur[k]?'selected':''}>${v.replace('_',' ')}</option>`).join('')}</select></label>`;
   const p=CINE.plan;
-  box.innerHTML=`<details class="camfold" ${CINE.open?'open':''}><summary><span>Camera style</span><small>${CINE.style==='zelva'?'Zelva Cinematic':'Standard'}</small></summary><div class="camdir"><label>Style<select id="cineStyle"><option value="standard" ${CINE.style==='standard'?'selected':''}>Standard</option><option value="zelva" ${CINE.style==='zelva'?'selected':''}>Zelva Cinematic</option></select></label>
-  ${CINE.style==='zelva'?`<div class="meta">Plans a camera move for every shot from the story. Free, nothing is generated.</div>
+  box.innerHTML=`<details class="camfold" ${CINE.open?'open':''}><summary><span>Camera style</span><small>${CINE.style==='zelva'?'Zelva Cinematic':'Standard'}</small></summary><div class="camdir"><label>Style<select id="cineStyle" ${folk?'disabled':''}><option value="standard" ${CINE.style==='standard'?'selected':''} ${folk?'hidden':''}>Standard</option><option value="zelva" ${CINE.style==='zelva'?'selected':''}>Zelva Cinematic</option></select></label>
+  ${CINE.style==='zelva'?`<div class="meta">Plans a camera move for every shot from the story. Free, nothing is generated.${folk?' Always on for the Folk-tale look.':''}</div>
     <div class="edit-row">${sel('intensity')}${sel('rhythm')}</div>
     <details><summary>Advanced</summary><div class="edit-row">${sel('tracking')}${sel('whip')}${sel('framing')}</div><div class="edit-row">${sel('opening')}${sel('ending')}<label>Push-in limit (x)<input type="number" min="1.2" max="3" step="0.1" value="${cur.pushInLimit}" data-cine="pushInLimit"></label></div></details>
     <label>Captions<select data-cine="captions"><option value="off" ${cur.captions!=='zelva'?'selected':''}>Off</option><option value="zelva" ${cur.captions==='zelva'?'selected':''}>Yellow word-by-word</option></select></label>
     <div class="actions"><button type="button" class="btn" id="cinePlan">Plan the camera</button>${p?'<button type="button" class="btn primary" id="cineApply">Apply to all shots</button>':''}</div>
     ${p?`<div class="meta">${p.summary.shots} shots: ${p.summary.moving} moving, ${p.summary.still} still, ${p.summary.whips} whip${p.summary.whips===1?'':'s'} suggested.</div><ol class="meta">${p.shots.map((x,i)=>`<li>Shot ${i+1}: ${esc(x.why)}${x.whipAfter?' · whip '+x.whipAfter.direction+' into the next shot (set as the transition of the next shot)':''}</li>`).join('')}</ol>${p.notes.map(n=>`<div class="meta">${n.level==='warning'?'Warning: ':''}${n.shot?'Shot '+n.shot+': ':''}${esc(n.text)}</div>`).join('')}`:''}`:''}<div class="actions"><button type="button" class="btn" id="cineRules">Check the rulebook</button></div>${rulesHtml()}</div></details>`;
   box.querySelector('.camfold').ontoggle=e=>{ CINE.open=e.target.open; };
+  if(folk){ const key=String(scenes.length); // once for these scenes: plan the camera, then apply it
+    if(!CINE.plan&&CINE.autoPlan!==key&&$('cinePlan')){ CINE.autoPlan=key; setTimeout(()=>{ const b=$('cinePlan'); if(b&&!b.disabled) b.click(); },50); }
+    else if(CINE.plan&&CINE.autoApply!==key&&$('cineApply')){ CINE.autoApply=key; setTimeout(()=>{ const b=$('cineApply'); if(b) b.click(); },50); } }
   $('cineRules').onclick=runRules;
   $('cineStyle').onchange=e=>{ CINE.style=e.target.value; CINE.plan=null; cinePanel(); };
   box.querySelectorAll('[data-cine]').forEach(el=>el.onchange=()=>{ CINE.set[el.dataset.cine]=el.type==='number'?+el.value:el.value.replace(' ','_'); if(el.dataset.cine!=='captions') CINE.plan=null; cinePanel(); });
@@ -1048,6 +1053,7 @@ function notePending(){
   const parts=[pendingChange.look&&('the '+escH(pendingChange.look)+' look'),pendingChange.length&&(pendingChange.length+' s'),pendingChange.camera&&('a '+pendingChange.camera),pendingChange.hero!==undefined&&'the new main character',pendingChange.script&&'your edited script',pendingChange.coverage&&'the new shot coverage'].filter(Boolean);
   if(parts.length) autoNote('<svg class=ic aria-hidden=true><use href=#i-pen></use></svg> The scenes will be updated for '+parts.join(' and ')+' when you press Generate (one quick update, no charge before then).');
 }
+window.addEventListener('theme-changed',()=>{ try{ cinePanel(); }catch(e){} });
 window.addEventListener('theme-changed',(e)=>{ if(autoLooking||!scenes.length||!e.detail) return;
   const cam=(S.camera&&S.camera())||''; if(planned.camera&&cam!==planned.camera){ pendingChange.camera=cam==='look'?'moving camera':'fixed camera'; notePending(); } else delete pendingChange.camera;
   if(e.detail.picked){ const t=e.detail.theme; pendingChange.look=t?t.name:'no'; notePending(); } });

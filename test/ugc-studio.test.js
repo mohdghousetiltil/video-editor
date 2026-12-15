@@ -384,3 +384,45 @@ test("ElevenLabs: a clip's words are checked against the script and its speech c
     assert.equal(p.shots.find((s) => s.id === talk.id).clipVoice, null);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("flow: an action shot gets the one-action direction, and too many steps or turning away is flagged", () => {
+  const director = require("../lib/ugc/director"), life = require("../lib/ugc/life");
+  assert.match(director.FLOW_DIRECTION, /ONE simple action/);
+  assert.match(director.actionWarning({ speech: "none", duration: 4, movement: "holds a notebook, turns away, bends to the side table, then puts it down" }), /won't flow/);
+  assert.match(director.actionWarning({ speech: "none", duration: 5, movement: "turns away from the camera" }), /facing the camera/);
+  assert.equal(director.actionWarning({ speech: "none", duration: 5, movement: "sets the notebook on the table in front of her" }), null);
+  assert.equal(director.actionWarning({ speech: "native", duration: 4, movement: "a, b, c, d" }), null);
+  const plan = life.buildPlan({ script: { title: "t", lines: [{ role: "opening", text: "Hello there.", place: "home" }, { role: "activity", text: "", visual: "puts a notebook on the table", place: "home" }] }, brief: { format: "day" }, model: "m", maxSeconds: 8 });
+  const act = plan.shots.find((s) => s.type === "activity");
+  assert.ok(act.duration >= 5, "an action gets at least 5 s");
+  assert.equal(act.direction, director.FLOW_DIRECTION);
+  assert.match(life.shotPrompt(act, { profile: {} }), /ONE simple action/);
+});
+
+test("a model that refuses the person: the shot moves to another capable model and starts again, once per model", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, picture, deps, calls } = studioIn(root);
+    const VEO = { ...MODEL, id: "google/veo-test", name: "Google Veo Test", q: 9 }, OTHER = { ...MODEL, id: "other/kling-test", name: "Kling Test", q: 7 }, MUTE = { ...MODEL, id: "other/mute", name: "Mute", audio: false };
+    const all = { [VEO.id]: VEO, [OTHER.id]: OTHER, [MUTE.id]: MUTE };
+    deps.models = async () => all; deps.cachedModels = () => all;
+    const real = deps.generate; // only the first model refuses
+    deps.generate = async (body) => { if (body.model === VEO.id) { calls.generate.push(body); throw Object.assign(new Error("Vertex AI stopped this: the image looks like a real person"), { status: 400 }); } return real(body); };
+    let p = await studio.create({ name: "Refused" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: VEO.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    const talk = p.shots[0];
+    p = await studio.holdingPicture(p.id, { cost: 0.07 });
+    p = await studio.generate(p.id, talk.id, { cost: 99 });
+    const sh = p.shots.find((s) => s.id === talk.id);
+    assert.equal(sh.model, OTHER.id, "moved to the best other model that speaks and starts from a picture (not the silent one)");
+    assert.equal(calls.generate.at(-1).model, OTHER.id, "and started again by itself");
+    assert.match(JSON.stringify(p.jobs || p.shots), /refused this person|Started again/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
