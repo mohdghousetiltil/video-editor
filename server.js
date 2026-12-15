@@ -585,6 +585,7 @@ const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films dr
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
 const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
+const anatomyRoutes = require("./routes/anatomy")(ctx); // Anime Anatomy: muscle explainers drawn in code
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
 const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "camera-refs"), FFMPEG });
@@ -770,6 +771,7 @@ async function handleRequest(req, res) {
     if (await estudioRoutes(req, res, url)) return;
     if (await motionStudioRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
+    if (await anatomyRoutes(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
     if (req.method === "POST" && url.pathname === "/api/generate") {
@@ -1189,7 +1191,7 @@ async function handleRequest(req, res) {
         "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2, as if cut out of that photo and placed " + (big ? "beside the person" : "in the person's hand") + ". Keep its exact silhouette, proportions, cap, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. " +
         "Never redesign, restyle, simplify, translate or invent a label, and never swap it for a similar product. Do not add or remove any part, box or sticker.\n" +
         "FRAMING: the product is upright, its front facing the lens straight on, in sharp focus and evenly lit, clearly visible and not covered by hands.\n" +
-        (size.place === "vehicle" ? "Natural outdoor daylight," : "Natural window light, casual home setting,") + " natural skin," + " natural skin texture, no beauty filter, relaxed friendly expression, looking at the camera. " + String(b.extra || "").slice(0, 300) +
+        (size.place === "vehicle" ? "Natural outdoor daylight," : "Natural window light, casual home setting,") + " natural skin," + " natural skin texture, no beauty filter, relaxed friendly expression, mouth closed or just about to speak, eyes on the camera, no glam makeup, no other props or objects in the frame besides the product. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
       const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
       try {

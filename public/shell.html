@@ -280,7 +280,7 @@
   }
   // Story mode is a family of pages (AI film, 2.5D clips, Explainer Studio). The app opens on AI film; after that, tapping the
   // Story tab returns to whichever of them you were last on, instead of always jumping back to AI film.
-  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio', '/ink': '/ink' };
+  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio', '/ink': '/ink', '/anatomy': '/anatomy' };
   var lastStory = STORY_KEYS[keyOf(startTo)] ? keyOf(startTo) : '/story';
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
@@ -303,7 +303,7 @@
   // Every other page is loaded in the background, one at a time, once the first page is up: a tab change is then a swap of
   // two pages that are already there, not a wait. Hidden (not display:none) so each page measures itself at the real size,
   // and never on a data-saving connection. A page you open before its turn is simply opened as before.
-  var EARLY = ['/story', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/scripts', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/ink', '/story?format=2.5d'];
+  var EARLY = ['/story', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/scripts', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/ink', '/anatomy', '/story?format=2.5d'];
   // par = how many load at once (the entry screen loads three at a time); step(finished, total) reports progress
   function warm(par, step) {
     var c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) { if (step) step(0, 0); return; }
