@@ -558,9 +558,10 @@ render();
 // New chat sits in the page header, top right, and scrolls away with it
 const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(h&&$('clear').parentNode!==h) h.appendChild($('clear')); };
 homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
-const toEnd=()=>{ if(msgs.length) window.scrollTo(0,document.documentElement.scrollHeight); };
-requestAnimationFrame(toEnd);
-addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ requestAnimationFrame(toEnd); setTimeout(toEnd,250); } }); // scroll to the newest message when the page is shown, not while it loads hidden
+// one instant move to the newest message, and only when the page is not already there (a second scroll moved the fixed tab bar on phones)
+let atEnd=false;
+const toEnd=()=>{ if(!msgs.length||atEnd) return; const se=document.scrollingElement||document.documentElement, goal=se.scrollHeight-se.clientHeight; if(goal>1&&Math.abs(se.scrollTop-goal)>1){ se.scrollTop=goal; } atEnd=true; };
+addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ atEnd=false; requestAnimationFrame(toEnd); } }); // scroll to the newest message when the page is shown, not while it loads hidden
 </script>
 <script src="/app.js"></script>
 </body>
