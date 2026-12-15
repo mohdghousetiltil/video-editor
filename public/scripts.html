@@ -566,11 +566,12 @@ const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(h&&$('clea
 homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
 // one instant move to the newest message, and only when the page is not already there (a second scroll moved the fixed tab bar on phones)
 let atEnd=false;
-const toEnd=()=>{ if(!msgs.length||atEnd) return; const se=document.scrollingElement||document.documentElement, goal=se.scrollHeight-se.clientHeight; if(goal>1&&Math.abs(se.scrollTop-goal)>1){ se.scrollTop=goal; } atEnd=true; };
+const toEnd=()=>{ if(!msgs.length||atEnd) return; const se=document.scrollingElement||document.documentElement, goal=se.scrollHeight-se.clientHeight; if(goal>1&&Math.abs(se.scrollTop-goal)>1){ se.scrollTo({top:goal,behavior:'instant'}); } atEnd=true; };
 // the round button above the message box: shown when there is more chat below, takes you to the newest message
 const jumpBtn=$('jump'), seEl=()=>document.scrollingElement||document.documentElement;
 const paintJump=()=>{ const se=seEl(); jumpBtn.hidden=!(msgs.length&&se.scrollHeight-se.clientHeight-se.scrollTop>160); };
-jumpBtn.onclick=()=>{ const se=seEl(); se.scrollTo({top:se.scrollHeight,behavior:'smooth'}); };
+// one exact, instant move to the very end (a smooth scroll past the end moved the fixed tab bar on phones and left a blank screen)
+jumpBtn.onclick=()=>{ const se=seEl(); se.scrollTo({top:Math.max(0,se.scrollHeight-se.clientHeight),behavior:'instant'}); paintJump(); };
 addEventListener('scroll',paintJump,{passive:true}); addEventListener('resize',paintJump); setTimeout(paintJump,400); setTimeout(paintJump,1500);
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ atEnd=false; requestAnimationFrame(toEnd); } }); // scroll to the newest message when the page is shown, not while it loads hidden
 </script>
