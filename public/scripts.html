@@ -13,10 +13,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<meta name="theme-color" content="#05060d">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <title>Agent</title>
 <style>
   :root{--bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff;--acc2:#b39bff;--ok:#34d399;--err:#ff6b6b}
+  html{background:#05060d;color-scheme:dark}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
   .wrap{max-width:860px;margin:0 auto;padding:22px 18px 60px}
@@ -102,6 +105,13 @@
   .sugs button:hover{border-color:#4fd1c5}
   .msg .tools .btn{padding:6px 10px;font-size:12px}
   .msg.thinking{color:var(--mute);font-style:italic}
+  .plan{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:rgba(24,33,46,.5);overflow:hidden}
+  .plan>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:600;font-size:14px}.plan>summary::-webkit-details-marker{display:none}
+  .plan>summary small{margin-left:auto;font-weight:500;color:var(--mute);font-size:12px}
+  .plan .pi{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+  .plan .pi b{font-size:14.5px;font-weight:600}.plan .pi p{grid-column:1;margin:0;font-size:13px;color:#cfd8e6}.plan .pi small{grid-column:1;color:var(--mute);font-size:12px;line-height:1.35}
+  .plan .pi button{grid-column:2;grid-row:1 / span 3;align-self:center;min-height:40px;padding:6px 12px}
+  .plan .none{padding:2px 14px 12px;color:var(--mute);font-size:13px}
   .agentbar{margin:2px 0 10px}
   .abil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}.abil::-webkit-scrollbar{display:none}
   .abil button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -115,10 +125,10 @@
   /* the app's theme font for the conversation */
   .msg{font-family:var(--font-ui,Rajdhani,Inter,sans-serif);font-size:16.5px;font-weight:500;letter-spacing:.01em}
   .msg.assistant .txt{display:inline}
-  .msg.typing .txt::after{content:"";display:inline-block;width:.55em;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--acc,#7c5cff);animation:caret .8s steps(1) infinite}
+  .msg.typing .txt::after{content:"";display:inline-block;width:.55em;height:1.05em;margin-left:2px;vertical-align:-.15em;background:var(--acc,#7c5cff);animation:caret 1.1s ease-in-out infinite}
   .msg.typing{cursor:pointer}
-  @keyframes caret{50%{opacity:0}}
-  .msg.thinking::after{content:"";display:inline-block;width:.55em;height:1em;margin-left:4px;vertical-align:-.1em;background:var(--acc,#7c5cff);animation:caret .8s steps(1) infinite}
+  @keyframes caret{50%{opacity:.25}}
+  .msg.thinking::after{content:"";display:inline-block;width:.55em;height:1em;margin-left:4px;vertical-align:-.1em;background:var(--acc,#7c5cff);animation:caret 1.1s ease-in-out infinite}
   .compose{background:var(--bg);padding-top:6px}
   .compose .row{display:flex;gap:8px;align-items:center;margin-top:8px}
   .compose .row .meta{flex:1;font-size:12px;color:var(--mute)}
@@ -143,12 +153,12 @@
   html body .panel.ideasbar .ideas-head button{min-height:44px;padding:0 6px;font-size:13.5px;letter-spacing:.1em}
   html body .panel.ideasbar .ideas{margin:0 0 10px !important}
   /* the box sits right above the bottom bar, no empty band under it */
-  /* full-width chat: messages run edge to edge, the box keeps a slim margin */
-  .chat{margin-left:-16px;margin-right:-16px;gap:0}
-  .chat .msg{border-left:0 !important;border-right:0 !important;border-radius:0 !important;clip-path:none !important;max-width:none !important;align-self:stretch !important;padding-left:18px;padding-right:18px}
-  .chat .msg+.msg{border-top:0}
-  .chat .msg.assistant{background:transparent !important;border-top:1px solid var(--line) !important;border-bottom:0 !important}
-  .chat .msg.user{background:rgba(79,209,197,.07) !important;border-top:1px solid var(--line) !important;border-bottom:0 !important;border-left:3px solid #4fd1c5 !important}
+  /* side by side: the Agent speaks on the left, you on the right */
+  .chat{margin-left:0;margin-right:0;gap:12px}
+  .chat .msg{border:1px solid var(--line) !important;clip-path:none !important;padding:11px 14px}
+  .chat .msg.assistant{align-self:flex-start !important;max-width:min(92%,640px) !important;background:rgba(24,33,46,.72) !important;border-radius:4px 18px 18px 18px !important}
+  .chat .msg.user{align-self:flex-end !important;max-width:min(84%,560px) !important;background:rgba(79,209,197,.12) !important;border-color:rgba(79,209,197,.35) !important;border-radius:18px 4px 18px 18px !important;text-align:left}
+  .chat .msg.assistant:has(.script),.chat .msg.assistant:has(.prop){max-width:100% !important}
   .compose{padding:8px 8px 8px !important;border-top:0 !important;box-shadow:none !important}
   .compose .cbox{border-radius:20px !important}
   #clear{right:10px}
@@ -196,8 +206,8 @@
   .panel.ideasbar{padding:4px 10px;border-radius:12px;margin-bottom:10px}
   .panel.ideasbar .ideas-head{min-height:40px}
   #ideasN{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px}
-  .abil{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible}
-  .abil button{justify-content:center;min-height:42px;white-space:normal;text-align:center;padding:8px 10px}
+  .abil{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+  .abil button{justify-content:center;min-height:42px;white-space:nowrap;text-align:center;padding:8px 14px;border-radius:999px}
   @media(min-width:640px){.abil{grid-template-columns:repeat(4,1fr)}}
   .agentbar{margin:0 0 14px}
   .chat{gap:14px}
@@ -234,7 +244,7 @@
     <div class="ideas" id="starters" aria-label="Ideas to start"></div>
     <div class="ideas-note" id="ideasNote" role="status"></div>
   </div>
-  <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div></div>
+  <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div><div id="plan"></div></div>
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
     <div class="cbox">
@@ -318,6 +328,22 @@ function propCard(p,i){
     ${p.music?`<div class="prop-r"><span>Music</span><b>${esc(p.music)}</b></div>`:''}
     ${sent?'<div class="prop-n">The Story page is building it now.</div>':`<div class="prop-a"><button type="button" class="btn primary" data-make="${i}">Make it</button><button type="button" class="btn" data-nomake="${i}">Not yet</button></div><div class="prop-n">Spends up to ${cr(p.cap)} credits on the Story page. Nothing is charged until you tap Make it.</div>`}</div>`;
 }
+function lifeCard(l,i){
+  const opened=l.state==='opened';
+  return `<div class="prop${opened?' sent':''}"><div class="prop-h">${ic('camera')}<b>Life video ready to open</b></div>
+    <div class="prop-r"><span>Kind</span><b>${esc(l.format)}</b></div>${l.topic?`<div class="prop-r"><span>About</span><b>${esc(l.topic)}</b></div>`:''}
+    <div class="prop-r"><span>Creator</span><b>${l.creator?esc(l.creator):'choose in UGC Studio'}</b></div><div class="prop-r"><span>Scripts written</span><b>${l.scripts}</b></div>
+    <div class="prop-a"><button type="button" class="btn primary" data-life="${i}">${opened?'Open again':'Open in UGC Studio'}</button></div>
+    <div class="prop-n">Nothing is made or charged yet. In UGC Studio you pick a script and see the price of every shot before you approve it.</div></div>`;
+}
+// this week's plan, from the Agent: five ideas, each one tap away from the chat
+async function loadPlan(){
+  let j=null; try{ const r=await fetch('/api/agent/plan'); j=r.ok?await r.json():null; }catch{}
+  const box=$('plan'); if(!box) return; const p=j&&j.plan;
+  if(!p||!p.ideas||!p.ideas.length){ box.innerHTML=''; return; }
+  box.innerHTML=`<details class="plan"${msgs.length?'':' open'}><summary>${ic('zap')} This week's plan <small>${p.ideas.length} ideas</small></summary>${p.summary?`<div class="none">${esc(p.summary)}</div>`:''}${p.ideas.map((x,k)=>`<div class="pi"><b>${esc(x.title)}</b><p>${esc(x.hook)}</p><small>${esc(x.why)} · about ${x.seconds} s</small><button type="button" class="btn" data-plan="${k}">Make this</button></div>`).join('')}</details>`;
+  box._ideas=p.ideas;
+}
 function readable(t,m={}){
   const x=K.parts(t); if(!x) return esc(clean(splitNext(t).body));
   const get=re=>x.head.map(l=>l.match(re)).find(Boolean)?.[1]||'';
@@ -363,7 +389,7 @@ function agentLine(m){
   return `<details class="astep"><summary>${ic('sparkles')} ${esc(m.studied||'The Agent looked things up.')}</summary><ul>${st.map(x=>`<li class="${x.error?'bad':''}">${esc(x.label)}${x.input?` <em>${esc(x.input)}</em>`:''}${x.found!=null?` · ${x.found} found`:''}${x.error?` · ${esc(x.error)}`:''}</li>`).join('')}</ul>${taught?`<a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a>`:''}</details>`;
 }
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="auto" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="auto" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'<div class="empty">Tap an idea or describe your own below.</div>';
 }
 async function send(text,genre){
@@ -381,7 +407,7 @@ async function send(text,genre){
   try{
     const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{})}; msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     last?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -394,10 +420,15 @@ const ABIL=[
   ['flame','What is viral','What is going viral right now for my kind of videos? Show the strongest patterns (hooks, lengths, story shapes) with examples, and tell me what to make next.'],
   ['target','Competitors','Scan my competitors and tell me what they post, how it performs and what I can do better.'],
   ['brain','My channel','Look at the videos I have made and what Intelligence has learnt. What is working, what is not, and what should I make next?'],
+  ['zap','Plan my week','Plan my week: look at what is going viral and what has worked for me, then give me 5 video ideas I can pick from.'],
+  ['camera','Life video',null,'Make a life video: '],
+  ['heart','Track a post',null,'I posted this video, please track it: '],
   ['pen','Write a story',null]
 ];
+$('plan').onclick=e=>{ const b=e.target.closest('[data-plan]'); const x=b&&$('plan')._ideas&&$('plan')._ideas[+b.dataset.plan]; if(!x||$('send').disabled) return; send('Make this one: '+x.title+'. Hook: '+x.hook+'. Why it should work: '+x.why+'. About '+x.seconds+' seconds.','mix'); };
+loadPlan();
 $('abil').innerHTML=ABIL.map((x,i)=>`<button type="button" data-a="${i}">${ic(x[0])} ${esc(x[1])}</button>`).join('');
-$('abil').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=ABIL[b.dataset.a]; if(x[2]) send(x[2],'mix'); else { setIdeas(true,true); $('input').focus(); } };
+$('abil').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=ABIL[b.dataset.a]; if(x[2]) send(x[2],'mix'); else { setIdeas(true,true); if(x[3]){ $('input').value=x[3]; try{fit();}catch{} } $('input').focus(); } };
 // suggestions the Agent made for Intelligence that wait for a yes or no
 fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in Intelligence →'; } }).catch(()=>{});
 { let saved=null; try{ saved=localStorage.getItem('ideasOpen'); }catch{} setIdeas(saved===null?!msgs.length:saved==='1'); }
@@ -452,6 +483,8 @@ $('clear').onclick=()=>{ if(msgs.length&&!confirm('Start a new chat? This one wi
 $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.sug){ send(b.dataset.sug); return; }
+  if(b.dataset.life){ const m=msgs[b.dataset.life]; if(!m||!m.life) return; m.life.state='opened'; save(); render();
+    const url='/ugc-studio?project='+encodeURIComponent(m.life.projectId)+'&stage=director', sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go(url,{reload:true}))) location.href=url; return; }
   if(b.dataset.nomake){ const m=msgs[b.dataset.nomake]; if(m&&m.proposal){ delete m.proposal; save(); render(); } return; }
   if(b.dataset.make){ const m=msgs[b.dataset.make]; if(!m||!m.proposal||m.proposal.state==='sent') return;
     try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); sessionStorage.setItem('scriptToStoryLen',m.proposal.seconds); sessionStorage.setItem('scriptToStoryAuto',JSON.stringify({credits:m.proposal.cap,t:Date.now()})); sessionStorage.removeItem('scriptToStoryTip'); }catch{}
@@ -492,7 +525,7 @@ render();
 const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(h&&$('clear').parentNode!==h) h.appendChild($('clear')); };
 homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
 const toEnd=()=>{ if(msgs.length) window.scrollTo(0,document.documentElement.scrollHeight); };
-toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd,350); setTimeout(toEnd,1200);
+requestAnimationFrame(toEnd);
 </script>
 <script src="/app.js"></script>
 </body>

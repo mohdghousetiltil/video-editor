@@ -569,8 +569,11 @@ const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run,
   readInf, imgFile, viewFile: okViewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
 const shortsRoutes = shorts.handle;
 const agentMemory = require("./lib/agent-memory").createMemory(DATA); // what the Agent remembers about its owner
+const agentPlan = require("./lib/agent-plan").createPlan(DATA); // this week's plan of ideas
 const agentNotes = require("./lib/agent-notes").createNotes(DATA); // what the Agent suggests Intelligence should learn (waits for approval)
 const trends = require("./lib/trends")(DATA, { providers: [require("./lib/trends/providers/monid").createMonid()] }); // viral-post collection (read-only)
+const agentTracker = require("./lib/agent-tracker").createTracker(DATA, { trends, notes: agentNotes }); // posted videos the owner follows: numbers now, at 1 and 7 days
+setInterval(() => { agentTracker.checkDue().catch((e) => console.error("tracking posted videos failed:", e.message)); }, 3 * 3600e3).unref();
 const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
@@ -582,10 +585,10 @@ const archiveRoutes = require("./routes/archive")(ctx); // its Archive documenta
 const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
+const anatomyRoutes = require("./routes/anatomy")(ctx); // Anime Anatomy: muscle explainers drawn in code
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
 const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
-const anatomyRoutes = require("./routes/anatomy")(ctx); // Anime Anatomy: muscle explainers drawn in code
 const aiJudge = createAiJudge({ intel, videoDir: VIDEO_CACHE, cacheDir: path.join(DATA, "intelligence", "ai-verdicts"), run, mediaDuration,
   settings: () => settings.get(), getKey: () => KEY, API, orFetch, orHeaders, spend });
 const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "camera-refs"), FFMPEG });
@@ -643,7 +646,7 @@ function watchClip(id, who, label) {
 const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush, send, readBody });
 const themeRoutes = require("./routes/themes")(ctx);
 const trendRoutes = require("./routes/trends")(ctx);
-const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, isGuest: () => space.isGuest() });
+const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
 const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
@@ -768,10 +771,10 @@ async function handleRequest(req, res) {
     if (await documentaryRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;
     if (await inkRoutes(req, res, url)) return;
+    if (await anatomyRoutes(req, res, url)) return;
     if (await estudioRoutes(req, res, url)) return;
     if (await motionStudioRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
-    if (await anatomyRoutes(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
     if (req.method === "POST" && url.pathname === "/api/generate") {
@@ -1409,12 +1412,12 @@ async function handleRequest(req, res) {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
           const r = await scriptAgent.runAgent({ chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
-            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
+            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
             tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps; return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
         const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "") : sys, messages: msgs, secs });
-        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
+        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
       } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)

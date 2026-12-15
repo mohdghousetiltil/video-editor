@@ -44,7 +44,7 @@ test("a plain reply with no tools is returned as is, and the tool list is read-o
   const r = await runAgent({ chat: async () => ({ message: { content: "just text" }, cost: 0.1 }), messages: [], deps: {} });
   assert.equal(r.text, "just text"); assert.equal(summary(r.steps), "");
   const names = TOOLS.map((t) => t.function.name).sort();
-  assert.deepEqual(names, ["already_made", "ask_director", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "measure_script", "my_best", "my_credits", "my_spend", "my_videos", "propose_film", "read_transcript", "remember", "review_video", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check"]);
+  assert.deepEqual(names, ["already_made", "ask_director", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "measure_script", "my_best", "my_credits", "my_spend", "my_tracked", "my_videos", "prepare_life_video", "propose_film", "read_transcript", "remember", "review_video", "save_week_plan", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check", "track_video"]);
   assert.equal(names.some((n) => /post|publish|delete|approve|set_/.test(n)), false); // nothing that posts, deletes or approves
 });
 
@@ -87,4 +87,77 @@ test("app tools read the owner's data and the Agent can only suggest, at most 3 
   assert.equal(notes.list({ status: "pending" }).length, 3);
   assert.equal(notes.list({ status: "approved" }).length, 0); // the Agent cannot approve its own suggestions
   assert.match((await runTool("my_videos", {}, { ...deps, guest: true }, state)).error, /Not available/); // a guest gets none of the owner's data
+});
+
+// ---- posted videos, the weekly plan and Life videos from the chat ----
+const { createTracker, parseLink } = require("../lib/agent-tracker");
+const { createPlan, weekKey } = require("../lib/agent-plan");
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "agentx-"));
+
+test("links: YouTube and TikTok videos are recognised, anything else is refused", () => {
+  assert.deepEqual(parseLink("https://youtu.be/dQw4w9WgXcQ?si=x"), { platform: "youtube", vid: "dQw4w9WgXcQ", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
+  assert.equal(parseLink("https://www.youtube.com/shorts/abcDEF12345").vid, "abcDEF12345");
+  assert.equal(parseLink("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5").vid, "dQw4w9WgXcQ");
+  const t = parseLink("https://www.tiktok.com/@some.one/video/7234885376991628549?lang=en");
+  assert.equal(t.platform, "tiktok"); assert.equal(t.vid, "7234885376991628549"); assert.equal(t.handle, "@some.one");
+  assert.equal(parseLink("https://example.com/video/123"), null); assert.equal(parseLink("not a link"), null); assert.equal(parseLink("https://www.youtube.com/channel/UC1"), null);
+});
+
+test("tracking: numbers now, at 1 day and at 7 days; the 7-day result becomes a suggestion that waits for approval", async () => {
+  let clock = 1_000_000_000_000; const views = { v: 100 };
+  const trends = { lookup: async ({ platform, query }) => [{ id: "other", url: "x", views: 5 }, { id: "dQw4w9WgXcQ", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "My short", views: views.v, likes: 9, comments: 2 }] };
+  const notes = createNotes(tmp()), tr = createTracker(tmp(), { trends, notes, now: () => clock });
+  const bad = await tr.add({ url: "https://example.com/x" }); assert.equal(bad.ok, false);
+  const a = await tr.add({ url: "https://youtu.be/dQw4w9WgXcQ" });
+  assert.equal(a.ok, true); assert.equal(a.video.views, 100); assert.equal(a.video.title, "My short"); assert.equal(a.video.status, "waiting for day 1");
+  assert.equal((await tr.add({ url: "https://youtu.be/dQw4w9WgXcQ" })).already, true); // the same video is followed once
+  assert.deepEqual(await tr.checkDue(), []); // nothing is due yet
+  clock += 25 * 3600e3; views.v = 900;
+  assert.equal((await tr.checkDue()).length, 1); assert.equal(tr.list()[0].day1_views, 900); assert.equal(tr.list()[0].status, "1-day result in");
+  assert.deepEqual(await tr.checkDue(), []); // not read again until day 7
+  clock += 6.2 * 864e5; views.v = 12_400;
+  const due = await tr.checkDue(); assert.equal(due[0].label, "d7");
+  const l = tr.list()[0]; assert.equal(l.day7_views, 12400); assert.equal(l.status, "7-day result in");
+  const pend = notes.list({ status: "pending" }); assert.equal(pend.length, 1); assert.match(pend[0].text, /12,400 views in 7 days/); assert.match(pend[0].text, /baseline/);
+  assert.equal(notes.approvedText(), ""); // it waits for the owner
+});
+
+test("tracking: a video the data service cannot find is reported, never invented", async () => {
+  const tr = createTracker(tmp(), { trends: { lookup: async () => [] }, notes: createNotes(tmp()) });
+  const r = await tr.add({ url: "https://www.tiktok.com/@a/video/12345678901" });
+  assert.equal(r.ok, true); assert.match(r.video.status, /not found/); assert.equal(r.video.views, null);
+});
+
+test("the weekly plan: needs 3 ideas, one plan per week, old plans do not show as this week's", () => {
+  let clock = Date.parse("2026-12-16T10:00:00Z"); const pl = createPlan(tmp(), { now: () => clock });
+  assert.equal(pl.save([{ title: "One idea", hook: "A hook" }]).ok, false);
+  const ideas = [1, 2, 3, 4, 5].map((n) => ({ title: "Idea number " + n, hook: "Hook " + n, why: "because " + n, seconds: 30 }));
+  assert.equal(pl.save(ideas, { why: "Mystery week" }).ideas, 5); assert.equal(pl.current().ideas.length, 5); assert.equal(pl.current().summary, "Mystery week");
+  assert.equal(weekKey(Date.parse("2026-12-20T23:00:00Z")), "2026-12-14"); // Sunday is still that week
+  clock = Date.parse("2026-12-21T01:00:00Z"); assert.equal(pl.current(), null); assert.equal(pl.previous().ideas.length, 5);
+});
+
+test("tools: track_video, my_tracked, save_week_plan and prepare_life_video answer plainly and show their cards through extras", async () => {
+  const tr = createTracker(tmp(), { trends: { lookup: async () => [{ id: "dQw4w9WgXcQ", views: 7, likes: 1, comments: 0, title: "T" }] }, notes: createNotes(tmp()) });
+  const plan = createPlan(tmp()), extras = {}, deps = { tracker: tr, plan, extras };
+  const t1 = await runTool("track_video", { url: "https://youtu.be/dQw4w9WgXcQ" }, deps, {}); assert.equal(t1.following, true);
+  assert.equal((await runTool("track_video", { url: "nope" }, deps, {})).error.includes("not a YouTube"), true);
+  assert.equal((await runTool("my_tracked", {}, deps, {})).count, 1);
+  assert.match((await runTool("save_week_plan", { ideas: [{ title: "Only one", hook: "h hook" }] }, deps, {})).error, /at least 3/);
+  const saved = await runTool("save_week_plan", { ideas: [1, 2, 3].map((n) => ({ title: "Plan idea " + n, hook: "Hook line " + n, why: "w" })) }, deps, {}); assert.equal(saved.saved, true); assert.equal(extras.plan_saved, 3);
+  // Life video: it talks to UGC Studio over HTTP; here a small fake server stands in for it
+  const http = require("http"), calls = [];
+  const srv = http.createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { calls.push(req.method + " " + req.url); res.setHeader("Content-Type", "application/json");
+    if (req.url.endsWith("/creators")) return res.end(JSON.stringify({ creators: [{ id: "c1", name: "Mia", hasImage: true }] }));
+    if (req.url.endsWith("/write")) return res.end(JSON.stringify({ writing: { concept: "A calm hello", hooks: ["Hi, I have news"], scripts: [{ title: "Warm hello", seconds: 12 }] } }));
+    res.end(JSON.stringify({ id: "p123" })); }); }).listen(0);
+  await new Promise((r) => srv.on("listening", r));
+  try {
+    const out = await runTool("prepare_life_video", { format: "hi_guys", topic: "my Sunday reset" }, { ...deps, base: "http://127.0.0.1:" + srv.address().port }, {});
+    assert.equal(out.card_shown, true); assert.equal(extras.life.projectId, "p123"); assert.equal(extras.life.creator, "Mia"); assert.equal(extras.life.scripts, 1);
+    assert.deepEqual(calls.map((c) => c.replace(/\d+/g, "#")), ["GET /api/studio/creators", "POST /api/studio/projects", "POST /api/studio/projects/p#", "POST /api/studio/projects/p#/write"]);
+    assert.equal(calls.some((c) => /generate|export|approve|assemble/.test(c)), false); // it never starts the video
+    assert.match((await runTool("prepare_life_video", { format: "nonsense" }, deps, {})).error, /Unknown kind/);
+  } finally { srv.close(); }
+  assert.equal((await runTool("track_video", { url: "https://youtu.be/dQw4w9WgXcQ" }, { ...deps, guest: true }, {})).error, "Not available here."); // guests never reach these tools
 });

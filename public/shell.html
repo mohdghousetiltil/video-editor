@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#05060d">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@600;700&display=swap">
@@ -123,11 +124,12 @@
     var lines = ['VD0 APPLICATION', 'LINKING NEURAL RENDER CORE ......... OK', 'JACKING IN ' + crew + ' CREW .............. OK', 'CALIBRATING LOOKS ...................... OK', 'LOADING PAGES ......................... ...', ''];
     var term = document.getElementById('introTerm');
     term.innerHTML = lines.map(function (l, i) { return '<div style="--d:' + (i * 600) + 'ms">' + l + '</div>'; }).join('');
-    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : (document.documentElement.dataset.uiTheme === 'normal' ? 4600 : 3200), MAX = 15000;
+    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : (document.documentElement.dataset.uiTheme === 'normal' ? 1800 : 3200), MAX = 6000;
     fetch('/app.js').then(function (r) { return r.text(); }).then(function (t) { var m = /VERSION = '([^']+)'/.exec(t); if (m) rows[0].textContent = 'VD0 APPLICATION v' + m[1]; }).catch(function () {});
     function out() { if (done) return; done = true; el.classList.add('out'); setTimeout(function () { el.remove(); }, 600); }
     function check() {
-      if (done || !pagesDone || !mainDone) return;
+      if (done || !mainDone) return;
+      if (!pagesDone && Date.now() - started < 4000) return void setTimeout(check, 250); // the first page is what counts; the rest keep loading behind the app
       var wait = Math.max(0, MIN - (Date.now() - started));
       setTimeout(function () {
         var ns2 = document.getElementById('nlSub'); if (ns2) ns2.textContent = 'Welcome back';
@@ -290,13 +292,14 @@
     if (opts && opts.nav && k === '/story' && !u.search && lastStory !== '/story') { u = new URL(STORY_KEYS[lastStory], location.href); k = lastStory; }
     if (STORY_KEYS[k]) lastStory = k;
     var f = frames[k];
-    if (!f) f = make(k, u);
+    if (!f) { f = make(k, u); hurry(f); }
     else {
       var cur = null; try { cur = f.contentWindow.location; } catch (e) {}
       var wantsNew = (opts && opts.reload) || (u.search && cur && u.search !== cur.search);
       if (wantsNew) { f.__ready = false; f.src = u.pathname + u.search + u.hash; }
       else if (u.hash && cur && u.hash !== cur.hash) { try { cur.hash = u.hash; } catch (e) {} }
     }
+    if (!f.__ready) hurry(f); // a page you asked for and that is still loading gets the whole connection
     show(f);
     return true;
   };
@@ -305,12 +308,16 @@
   // and never on a data-saving connection. A page you open before its turn is simply opened as before.
   var EARLY = ['/story', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/scripts', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/ink', '/anatomy', '/story?format=2.5d'];
   // par = how many load at once (the entry screen loads three at a time); step(finished, total) reports progress
+  // the page you tapped goes first: background loading pauses until it is there (or 20 s have passed)
+  var urgent = null;
+  function hurry(f) { urgent = f; var off = function () { if (urgent === f) urgent = null; }; f.addEventListener('load', off); setTimeout(off, 20000); }
   function warm(par, step) {
     var c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) { if (step) step(0, 0); return; }
     var list = EARLY.filter(function (p) { return !frames[keyOf(p)]; }), i = 0, fin = 0, total = list.length;
     if (!total) { if (step) step(0, 0); return; }
     if (step) step(0, total);
     function next() {
+      if (urgent) return void setTimeout(next, 300);
       while (i < total && frames[keyOf(list[i])]) { i++; fin++; }
       if (i >= total) { if (step && fin >= total) step(fin, total); return; }
       var u = new URL(list[i++], location.href), f = make(keyOf(u.href), u), done = false;
