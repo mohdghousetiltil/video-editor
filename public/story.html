@@ -171,7 +171,8 @@
       <label id="budgetAmtRow" hidden>Budget (credits)<input id="budgetAmt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]{0,2}" value="0.15" aria-describedby="budgetWarn"></label>
       <label>Length<select id="quickLen"><option value="auto">Auto (Director)</option><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
       <label>Shots<select id="coverage"><option value="budget" selected>Fewer shots (budget)</option><option value="cinematic">More camera angles (costs more)</option></select></label>
-      <label>Effect<select id="quickLook"><option value="clean">None</option><option value="glitch">Neon glitch</option></select></label>
+      <input type="hidden" id="quickLook" value="clean">
+      <label>Narration<select id="quickNar"><option value="on" selected>Voiceover: the film follows its length</option><option value="off">No voiceover</option></select></label>
       <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
     </div>
     </details>
@@ -879,7 +880,19 @@ const wantsNative=s=>projVoiceMode==='native'&&s.lines&&s.lines.length&&!($('nar
 const FRAMING=/^\s*(an?\s+)?((extreme|medium|tight|slow|wide|full)[ -])*(establishing|wide|medium|close-?up|two[- ]shot|two[- ]person|two-person|over[- ]the[- ]shoulder|tracking|point[- ]of[- ]view|pov|insert|reaction|dolly)[^,.:]*[,.:]\s*/i;
 function reframe(s,type){ const p=CAPS.shotTypes[type]; if(!p) return; const rest=String(s.prompt||'').replace(FRAMING,''); s.prompt=p+'. '+rest.charAt(0).toUpperCase()+rest.slice(1); }
 let autoLooking=false, projMain=null, voiceTouched=false, planned={script:'',camera:'',hero:''};
-$('ttsVoice').addEventListener('change',()=>{ voiceTouched=true; });
+$('ttsVoice').addEventListener('change',()=>{ voiceTouched=true; }); $('ttsModel').addEventListener('change',()=>{ voiceTouched=true; });
+// Options > Narration: on = a narrator reads the story and the film is as long as that voice needs (inside the budget); off = no voiceover
+$('quickNar').addEventListener('change',()=>{ $('narOn').checked=$('quickNar').value==='on'; $('narOn').dispatchEvent(new Event('change')); });
+// a better narrator each time: ElevenLabs Turbo, a voice that fits the narrator's gender, never the one used last time (unless you chose a voice yourself)
+const NARRATORS={female:['sarah','jessica','alice','lily','matilda','laura'],male:['george','brian','daniel','will','adam','bill']};
+function betterNarrator(gender){
+  const M='elevenlabs/eleven-turbo-v2.5'; if(!TTS[M]||![...$('ttsModel').options].some(o=>o.value===M)||!$('narOn').checked||voiceTouched) return null;
+  const pool=(NARRATORS[gender]||[...NARRATORS.female,...NARRATORS.male]).filter(v=>TTS[M].voices.includes(v));
+  let last=''; try{ last=localStorage.getItem('lastNarrator')||''; }catch(e){}
+  const pick=(pool.filter(v=>v!==last)[Math.floor(Math.random()*Math.max(1,pool.length-(pool.includes(last)?1:0)))])||pool[0]; if(!pick) return null;
+  $('ttsModel').value=M; fillVoices(); $('ttsVoice').value=pick; try{ localStorage.setItem('lastNarrator',pick); }catch(e){}
+  return pick;
+}
 const autoNote=(html)=>{ $('autoNote').hidden=!html; $('autoNote').innerHTML=html||''; };
 function planBody(extra){
   return Object.assign({script:$('script').value,total:$('quickLen').value==='auto'&&!(extra&&extra.revise)?'auto':+$('total').value,aspect:$('aspect').value,
@@ -912,7 +925,7 @@ async function applyPlan(j,{fresh}){
   if(fresh&&$('quickLen').value==='auto'&&j.len) notes.push('<b>'+j.len+' s</b>');
   if(projMain) notes.push('<b>'+escH(projMain.name)+'</b> as the main character');
   if(projNotes.length) setTimeout(()=>toast(projNotes[projNotes.length-1]),600);
-  if(fresh&&j.narratorVoice&&!voiceTouched){ $('ttsVoice').value=j.narratorVoice; if($('ttsVoice').value===j.narratorVoice) notes.push('a <b>'+j.narrator+' narrator</b> voice'); }
+  if(fresh&&!voiceTouched){ const v=betterNarrator(j.narrator); if(v) notes.push('narrator <b>'+escH(v)+'</b>'); else if(j.narratorVoice){ $('ttsVoice').value=j.narratorVoice; if($('ttsVoice').value===j.narratorVoice) notes.push('a <b>'+j.narrator+' narrator</b> voice'); } }
   planned={script:$('script').value.trim(),camera:(S.camera&&S.camera())||'',hero:$('castInf').value};
   // (no note here: the look and length the Director chose are already shown in the pickers)
   applyBudget();
@@ -1119,7 +1132,7 @@ function fillVoices(){
   const m=TTS[$('ttsModel').value]; $('ttsVoice').innerHTML=m.voices.map(v=>'<option>'+v+'</option>').join('');
   $('ttsTone').disabled=!m.tone; if(scenes.length) totals();
 }
-$('ttsModel').onchange=fillVoices; $('narOn').onchange=()=>{ $('narGrid').style.opacity=$('narOn').checked?1:.4; applyHindiSpeech(); if(scenes.length) totals(); }; $('cheap').addEventListener('change',applyHindiSpeech); $('good').addEventListener('change',applyHindiSpeech); fillVoices();
+$('ttsModel').onchange=fillVoices; $('narOn').onchange=()=>{ $('quickNar').value=$('narOn').checked?'on':'off'; $('narGrid').style.opacity=$('narOn').checked?1:.4; applyHindiSpeech(); if(scenes.length) totals(); }; $('cheap').addEventListener('change',applyHindiSpeech); $('good').addEventListener('change',applyHindiSpeech); fillVoices();
 // a short sample of the narrator's voice right above the scenes, so it can be heard before anything is paid for
 function renderNarr(){
   const el=$('narSample'); if(!el) return;
@@ -1844,7 +1857,7 @@ function restore(id){
   projSound=p.sound||null; projChars=p.chars||[]; projBeats=p.beats||[]; projDesign=p.design||null; projVoices=p.voices||{}; projFinish=p.finish!==false; projPitch=p.pitch||{}; projVoiceMode=!p.voiceMode||p.voiceMode==='auto'?'clip':p.voiceMode; projVersions=p.versions||[]; projNotes=[]; $('sndFx').checked=p.fields.sndFx!==false; projOwnVoice=!!p.fields.ownVoice; projVoiceAsked=!!p.fields.voiceAsked;
   $('lock').checked=p.fields.lock!==undefined?!!p.fields.lock:false; projCast=p.cast||null; showCast();
   fillVoices(); $('ttsVoice').value=p.fields.ttsVoice; $('ttsTone').value=p.fields.ttsTone||'';
-  $('narOn').checked=p.fields.narOn!==false; $('narGrid').style.opacity=$('narOn').checked?1:.4; $('chain').checked=p.fields.chain!==false; $('budget').checked=!!p.fields.budget; if(p.fields.glitch) $('quickLook').value='glitch'; if(p.fields.budgetAmt) $('budgetAmt').value=p.fields.budgetAmt;
+  $('narOn').checked=p.fields.narOn!==false; $('quickNar').value=$('narOn').checked?'on':'off'; $('narGrid').style.opacity=$('narOn').checked?1:.4; $('chain').checked=p.fields.chain!==false; $('budget').checked=!!p.fields.budget; if(p.fields.glitch) $('quickLook').value='glitch'; if(p.fields.budgetAmt) $('budgetAmt').value=p.fields.budgetAmt;
   // older saved stories: budget mode shows as the Budget quality, since its own switch is gone
   if($('budget').checked) $('preset').value='budget'; else if(!$('preset').value) $('preset').value='auto';
   presetNote();
@@ -1978,7 +1991,7 @@ window.explainer&&window.explainer.init({scenes:()=>scenes,jobs:()=>jobs,restitc
 // the Options fold shows what is chosen while it is closed
 (function(){ const f=document.getElementById('quickFold'); if(!f) return;
   const txt=id=>{ const e=document.getElementById(id); return e&&e.selectedOptions&&e.selectedOptions[0]?e.selectedOptions[0].textContent.split(':')[0].replace(/\s*\(.*\)/,''):''; };
-  const sum=()=>{ document.getElementById('quickSum').textContent=['preset','quickLen','coverage','quickLook'].map(txt).filter(Boolean).join(' · '); };
+  const sum=()=>{ document.getElementById('quickSum').textContent=['preset','quickLen','coverage','quickNar'].map(txt).filter(Boolean).join(' · '); };
   f.addEventListener('change',sum); sum(); setTimeout(sum,800);
   document.getElementById('preset').addEventListener('change',()=>setTimeout(()=>{ const r=document.getElementById('budgetAmtRow'); if(r&&!r.hidden) f.open=true; },0)); })();
 </script>
