@@ -35,8 +35,26 @@
     if (u.pathname === location.pathname && u.search === location.search) return; // same page / #anchor
     // a tap in the tab bar, sidebar or + menu is navigation (the Story tab then reopens the Story page you last left)
     const nav = !!(a.closest && a.closest('nav.tabbar, aside.sb, .sb, .radial'));
-    if (sh.go && sh.go(u.href, nav ? { nav: true } : undefined)) e.preventDefault();
+    if (sh.go && sh.go(u.href, nav ? { nav: true } : undefined)) {
+      e.preventDefault();
+      // the tab you tapped lights up at once, also while the next page is still loading
+      if (a.closest('nav.tabbar')) document.querySelectorAll('nav.tabbar a, nav.tabbar .tb-more').forEach((t) => t.classList.toggle('on', t === a));
+    }
   }, true);
+  // back on screen: the bar shows this page again, and the page's header eases in
+  let entered = 0;
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.shell !== 'shown') return;
+    const bar = document.querySelector('nav.tabbar');
+    if (bar) {
+      const mine = bar.querySelector('a[aria-current="page"]');
+      bar.querySelectorAll('a').forEach((t) => t.classList.toggle('on', t === mine));
+      const more = bar.querySelector('.tb-more'), label = more && more.querySelector('small');
+      if (more) more.classList.toggle('on', !mine && !!label && label.textContent !== 'More');
+    }
+    root.classList.remove('vd-enter'); void root.offsetWidth; root.classList.add('vd-enter');
+    clearTimeout(entered); entered = setTimeout(() => root.classList.remove('vd-enter'), 500);
+  });
 })();
 
 // ---------- Hinglish mode (hidden: a gesture in app.js switches it on or off) ----------

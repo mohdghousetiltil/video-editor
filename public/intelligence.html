@@ -55,6 +55,36 @@
   .bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:8px}
   .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
   .bars i{display:block;width:100%;background:var(--acc);opacity:.7;min-height:1px}
+  .ags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  @media (min-width:900px){.ags{grid-template-columns:repeat(6,minmax(0,1fr))}}
+  .ag{--c:var(--acc);border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:12px 4px 10px;text-align:center;min-width:0;transition:border-color .3s,opacity .3s}
+  .ag:nth-child(1){--a:#70bdf2}.ag:nth-child(2){--a:#ab9df7}.ag:nth-child(3){--a:#5ed6a4}.ag:nth-child(4){--a:#f4c466}.ag:nth-child(5){--a:#55d0d2}.ag:nth-child(6){--a:#f29cc4}
+  .ag[data-s=idle]{background:color-mix(in srgb,var(--a) 7%,var(--panel2))}
+  .ag:not([data-s=idle]){border-color:color-mix(in srgb,var(--c) 70%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 17%,var(--panel2)),color-mix(in srgb,var(--c) 6%,var(--panel2)))}
+  .ag[data-s=thinking]{--c:#ab9df7}.ag[data-s=brainstorming]{--c:#f29cc4}.ag[data-s=talking]{--c:#70bdf2}.ag[data-s=working]{--c:#5ed6a4}.ag[data-s=writing]{--c:#f4c466}.ag[data-s=researching]{--c:#55d0d2}
+  .ag i{position:relative;display:grid;place-items:center;width:42px;height:42px;margin:0 auto 7px;border-radius:50%;font-style:normal;font-weight:700;font-size:15px;color:#3f4a5a;background:radial-gradient(circle at 32% 28%,color-mix(in srgb,var(--c) 45%,#fff),var(--c) 80%)}
+  .ag[data-s=idle] i{background:color-mix(in srgb,var(--a) 30%,transparent);color:var(--a)}
+  .ag i::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;pointer-events:none}
+  .ag[data-s=working] i::after,.ag[data-s=researching] i::after{border-top-color:var(--c);border-right-color:var(--c);animation:agSpin 2.8s linear infinite}
+  .ag[data-s=thinking] i::after,.ag[data-s=brainstorming] i::after{border-color:var(--c);animation:agPulse 3.2s ease-out infinite}
+  .ag[data-s=talking] i::after{border-color:var(--c);animation:agPulse 2.4s ease-out infinite}
+  .ag[data-s=writing] i{animation:agBob 2.6s ease-in-out infinite}
+  .ag[data-s=brainstorming] i{animation:agBob 3.2s ease-in-out infinite}
+  .ag[data-s=working]{animation:agBreathe 3.6s ease-in-out infinite}
+  .ag[data-s=working] i{animation:agSoft 3.6s ease-in-out infinite}
+  @keyframes agBreathe{50%{box-shadow:0 0 16px 1px color-mix(in srgb,var(--c) 42%,transparent)}}
+  @keyframes agSoft{50%{transform:scale(1.07)}}
+  .ag b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ag span{display:inline-flex;align-items:baseline;margin-top:5px;padding:2px 7px;border-radius:99px;font-size:9.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;color:var(--mute);background:var(--line)}
+  .ag:not([data-s=idle]) span{color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
+  .ag:not([data-s=idle]) span::after{content:'...';display:inline-block;width:1.1em;text-align:left;overflow:hidden;animation:agDots 2.6s steps(4,end) infinite}
+  .ag small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:6px 3px 0;font-size:10.5px;line-height:1.3;color:var(--mute);overflow-wrap:anywhere}
+  .ag small:empty{display:none}
+  @keyframes agSpin{to{transform:rotate(360deg)}}
+  @keyframes agPulse{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.35);opacity:0}}
+  @keyframes agBob{50%{transform:translateY(-4px)}}
+  @keyframes agDots{0%{width:0}100%{width:1.4em}}
+  @media (prefers-reduced-motion:reduce){.ag,.ag i,.ag i::after,.ag span::after{animation:none!important}}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -71,11 +101,15 @@
       <div><span>Experience</span><b id="xp">0</b></div>
     </div>
   </div>
-  <div class="panel">
-    <h2>Overview</h2>
+  <details class="panel fold">
+    <summary><h2>Overview</h2></summary>
     <div class="tiles" id="tiles"></div>
     <div class="chips" id="chips"></div>
     <p class="meta" id="note"></p>
+  </details>
+  <div class="panel">
+    <h2>Agents</h2>
+    <div class="ags" id="ags"></div>
   </div>
   <div class="panel">
     <h2>What to improve</h2>
@@ -325,7 +359,7 @@ async function load() {
 async function paintAgent() {
   const box = $('agentNotes');
   try {
-    const { notes } = await get('/api/agent/notes');
+    const notes = ((await get('/api/agent/notes')) || {}).notes || [];
     const by = (st) => notes.filter((n) => n.status === st), pend = by('pending');
     $('agentN').textContent = pend.length ? `· ${pend.length} waiting` : '';
     if (pend.length && !document.querySelector('#agent').dataset.seen) { document.querySelector('#agent').open = true; document.querySelector('#agent').dataset.seen = '1'; }
@@ -335,13 +369,13 @@ async function paintAgent() {
       (by('approved').length ? '<h3>In use by the Agent</h3>' + by('approved').map((n) => row(n, btn(n.id, 'delete', 'Remove'))).join('') : '');
   } catch (err) { box.innerHTML = none(esc(err.message)); }
 }
-document.addEventListener('click', async (e) => {
+$('agentNotes').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-note]'); if (!b) return;
   b.disabled = true;
   try { await post('/api/agent/notes/decide', { id: b.dataset.note, action: b.dataset.act }); } catch (err) { $('note').textContent = err.message; }
   paintAgent();
 });
-if (location.hash === '#agent') document.querySelector('#agent').open = true;
+if (typeof location !== 'undefined' && location.hash === '#agent') document.querySelector('#agent').open = true;
 const count = (n) => `${n} shot${n === 1 ? '' : 's'}`;
 let judging = false;
 // requests that were sent and never priced: not in the spend total, but held against the cap
@@ -396,6 +430,30 @@ document.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = async () =
   if (!confirm(del ? 'Delete every remembered shot? This cannot be undone. Your videos, History and approved rules are not touched.' : 'Archive every remembered shot? They stop counting but are kept.')) return;
   if (await post('/api/intel/clear', { mode: b.dataset.clear })) load();
 }));
+// the agents strip: who is idle, thinking, talking or running right now
+const AG_WORD = { idle: 'Idle', thinking: 'Thinking', brainstorming: 'Ideating', talking: 'Talking', working: 'Running', writing: 'Writing', researching: 'Searching' };
+const AG_ALL = ['Core', 'Orchestrator', 'Director', 'Writer', 'Researcher', 'Reviewer'].map((n) => ({ id: n, name: n, state: 'idle' }));
+function paintAgents(list) {
+  const box = $('ags');
+  if (!box.children) return; // no real page (tests)
+  if (box.children.length !== list.length) box.innerHTML = list.map((a) => `<div class="ag"><i>${esc(a.name[0])}</i><b>${esc(a.name)}</b><span></span><small></small></div>`).join('');
+  // only touch what changed, so a running animation is not restarted by every poll
+  list.forEach((a, k) => {
+    const el = box.children[k], word = AG_WORD[a.state] || a.state;
+    if (el.dataset.s !== a.state) { el.dataset.s = a.state; el.querySelector('span').textContent = word; }
+    // what it is doing, inside its own card (without repeating its name)
+    let doing = a.state === 'idle' ? '' : String(a.text || '');
+    if (doing.startsWith(a.name + ' is ')) { doing = doing.slice(a.name.length + 4); doing = doing[0].toUpperCase() + doing.slice(1); }
+    const sm = el.querySelector('small');
+    if (sm.textContent !== doing) sm.textContent = doing;
+    el.title = a.text || word;
+  });
+}
+paintAgents(AG_ALL);
+if ($('ags').children) (async function pollAgents() {
+  if (!document.hidden) { try { paintAgents((await get('/api/agents/activity')).agents); } catch {} }
+  setTimeout(pollAgents, 1500);
+})();
 let t;
 $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(library, 250); });
 window.studio.models().then(({ map }) => { NAMES = map; }).catch(() => {}).finally(load);

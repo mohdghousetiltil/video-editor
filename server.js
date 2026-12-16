@@ -585,6 +585,7 @@ const archiveRoutes = require("./routes/archive")(ctx); // its Archive documenta
 const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
+const agentActivity = require("./lib/agent-activity"); // who is doing what, for the Intelligence page
 const coreTeam = require("./lib/core-team"); // Core talks to the owner and hands the work to these agents
 const scriptProgress = new Map(); // progress id -> { events, at }: live steps of one Agent reply
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
@@ -652,6 +653,23 @@ const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => POR
 const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
+// Core's brain (data/agent/brain.md) and its clock: reminders, scheduled videos and posts, the low-credit alert
+const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
+const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
+  // a scheduled video's finished file, measured with ffmpeg (no AI, no cost) before it may be posted
+  check: async (id, expect) => {
+    const rec = history.get(id);
+    if (!rec || !/^\/api\//.test(String(rec.url || ""))) return { ok: false, why: "the finished file is missing" };
+    const r = await fetch(`http://127.0.0.1:${PORT}` + rec.url, { headers: selfHeaders(), signal: AbortSignal.timeout(120000) });
+    if (!r.ok) return { ok: false, why: "the finished file could not be read" };
+    const file = path.join(require("os").tmpdir(), "vd0-auto-check-" + crypto.randomBytes(6).toString("hex") + ".mp4");
+    fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    try { return require("./lib/core-auto").verdict(await require("./lib/clipcheck").checkClip(file, { FFMPEG, expect })); }
+    finally { fs.unlink(file, () => {}); }
+  },
+  balance: async () => { const o = await spend.openrouter(true); return o && o.balance != null ? o.balance * 100 : null; },
+  tz: () => settings.get().tz || "Australia/Sydney", inOwner: (f) => space.run("owner", f), send, readBody, isGuest: () => space.isGuest() });
+if (ROLE === "web") setInterval(() => space.run("owner", () => coreAuto.tick()).catch((e) => console.error("core schedule:", e.message)), 30000).unref();
 const coreChatRoutes = require("./lib/core-chats").createCoreChats({ file: path.join(DATA, "core-chats.json"), send, readBody, isGuest: () => space.isGuest() });
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
 if (ROLE === "web") startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id));
@@ -769,6 +787,7 @@ async function handleRequest(req, res) {
       const gb = guestBlock(0);
       if (gb) return send(res, 402, { error: gb, cap: true, guestLimit: true });
     }
+    if (req.method === "GET" && url.pathname === "/api/agents/activity") return send(res, 200, { agents: agentActivity.snapshot() });
     if (await intelRoutes(req, res, url)) return;
     if (await cameraRoutes(req, res, url)) return;
     if (await castRoutes(req, res, url)) return;
@@ -780,6 +799,7 @@ async function handleRequest(req, res) {
     if (await swapRoutes(req, res, url)) return;
     if (await coreChatRoutes(req, res, url)) return;
     if (await coreSocial.handle(req, res, url)) return;
+    if (await coreAuto.handle(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
@@ -1432,12 +1452,12 @@ async function handleRequest(req, res) {
         const pid = /^[\w-]{6,40}$/.test(String(b.progressId || "")) ? String(b.progressId) : null, track = pid ? { events: [], at: Date.now() } : null;
         if (track) { scriptProgress.set(pid, track); setTimeout(() => scriptProgress.delete(pid), 10 * 60000).unref(); }
         // the owner's Core does its own work and can hand bigger jobs to a team of agents (lib/core-team.js); a guest keeps the one read-only writer
-        const team = useAgent && !space.isGuest();
-        const known = ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "");
+        const team = useAgent && !space.isGuest() && b.scheduled !== true; // a scheduled run is one agent, so every part of its task is answered
+        const known = ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
+        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
@@ -1450,7 +1470,7 @@ async function handleRequest(req, res) {
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
         const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
-        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, social: extras.social || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) { return answer(e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)

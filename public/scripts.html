@@ -271,11 +271,14 @@ html[data-ui-theme="normal"] .prop.post .prop-a + .prop-n{text-align:center}
 .plans-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:12px;padding-bottom:2px;scrollbar-width:none;overscroll-behavior-x:contain}
 .plans-row::-webkit-scrollbar{display:none}
 .msg.typing .plans-row,.msg.typing .plan-dots{display:none}
-.msg.plans-in .plan,.msg.plans-in .plan-dots{animation:plan-in .55s cubic-bezier(.2,1,.3,1) both}
+.msg.plans-in .plan,.msg.plans-in .plan-dots{animation:plan-in .55s cubic-bezier(.2,1,.3,1) backwards}
 .msg.plans-in .plan:nth-child(2){animation-delay:.1s}
 .msg.plans-in .plan:nth-child(3){animation-delay:.2s}
 .msg.plans-in .plan-dots{animation-delay:.3s}
-@keyframes plan-in{from{opacity:0;transform:translateY(12px) scale(.97)}}
+
+.prop.auto .prop-h em{font-style:normal;font-size:12px;opacity:.7;margin-left:auto}
+@keyframes plan-in{from{opacity:0;transform:translateY(12px)}}
+.plan{will-change:scale,opacity}
 @media(prefers-reduced-motion:reduce){.msg.plans-in .plan,.msg.plans-in .plan-dots{animation:none}}
 .plan{flex:0 0 82%;box-sizing:border-box;scroll-snap-align:start;display:flex;flex-direction:column;padding:16px;border-radius:20px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035)}
 .plan.best{border-color:rgba(110,231,216,.45);background:rgba(110,231,216,.06)}
@@ -322,8 +325,8 @@ html[data-ui-theme="normal"] #abil.rot button.gone{opacity:0;transform:translate
 html[data-ui-theme="normal"] body .panel.ideasbar{border:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important;clip-path:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 html[data-ui-theme="normal"] body .panel.ideasbar::before,html[data-ui-theme="normal"] body .panel.ideasbar::after{display:none !important}
 html[data-ui-theme="normal"] body #starters.tick:not([hidden]){display:grid !important;grid-template-columns:minmax(0,1fr);gap:8px;width:100vw;margin:0 0 12px calc(50% - 50vw) !important}
-html[data-ui-theme="normal"] #starters.tick .trow{display:flex;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
-html[data-ui-theme="normal"] #starters.tick .trow::-webkit-scrollbar{display:none}
+html[data-ui-theme="normal"] #starters.tick .trow{min-width:0;overflow:hidden;touch-action:pan-y}
+html[data-ui-theme="normal"] #starters.tick .ttrack{display:flex;width:max-content;will-change:transform}
 html[data-ui-theme="normal"] body #ideasN:empty{display:none !important}
 html[data-ui-theme="normal"] body #starters.tick .idea{display:flex !important;align-items:center;gap:9px;flex:none;width:auto;min-height:46px;margin:0 8px 0 0;padding:0 16px !important;animation:none;transform:none}
 html[data-ui-theme="normal"] body #starters.tick .idea .ic{width:18px;height:18px}
@@ -405,40 +408,70 @@ function drawIdeas(list){
     const ks=list.map((_,p)=>p).filter(p=>p%2===r);
     const times=Math.ceil(Math.max(6,Math.ceil(innerWidth/130))/ks.length);
     let h=''; for(let t=0;t<times*2;t++) h+=ks.map(p=>card(list[p],p,t>0)).join('');
-    return `<div class="trow">${h}</div>`;
+    return `<div class="trow"><div class="ttrack">${h}</div></div>`;
   }).join('');
   drift();
 }
-// the rows move by scrolling, so a finger can take over; they pick up again two seconds after it lets go
-let driftId=0;
+// the rows are moved by the browser's compositor, not by code on every frame, so they stay smooth while the page is busy.
+// A finger takes the row over, a flick coasts, and the drift eases back in.
+let driftOff=[];
 function drift(){
-  cancelAnimationFrame(driftId);
-  const rows=[...$('starters').querySelectorAll('.trow')].map((e,r)=>{
-    const o={e,v:r?-26:32,x:null,hold:0,down:false};
-    const touch=()=>{ o.hold=performance.now()+2000; };
-    e.addEventListener('pointerdown',()=>{ o.down=true; touch(); });
-    ['pointerup','pointercancel','pointerleave'].forEach(t=>e.addEventListener(t,()=>{ o.down=false; touch(); }));
-    e.addEventListener('touchstart',()=>{ o.down=true; touch(); },{passive:true});
-    ['touchend','touchcancel'].forEach(t=>e.addEventListener(t,()=>{ o.down=false; touch(); },{passive:true}));
-    e.addEventListener('wheel',touch,{passive:true});
-    return o;
-  });
+  driftOff.forEach(f=>f()); driftOff=[];
   const still=matchMedia('(prefers-reduced-motion:reduce)');
-  let last=performance.now();
-  const step=now=>{
-    const dt=Math.min(64,now-last)/1000; last=now;
-    for(const o of rows){
-      const half=o.e.scrollWidth/2; if(!half||!o.e.clientWidth) { o.x=null; continue; }
-      if(o.x===null) o.x=o.v<0?half:1;
-      else if(o.down||now<o.hold||still.matches) o.x=o.e.scrollLeft;
-      else o.x+=o.v*dt;
-      if(o.down) continue;
-      if(o.x>=half) o.x-=half; else if(o.x<=0) o.x+=half;
-      if(Math.abs(o.e.scrollLeft-o.x)>=1) o.e.scrollLeft=o.x;
-    }
-    driftId=requestAnimationFrame(step);
-  };
-  driftId=requestAnimationFrame(step);
+  $('starters').querySelectorAll('.trow').forEach((row,r)=>{
+    const t=row.firstElementChild, speed=r?26:32, sign=r?-1:1;
+    let a=null, half=0, dur=0, raf=0, down=null, moved=false;
+    const build=()=>{
+      const w=t.scrollWidth/2; if(!w||Math.abs(w-half)<1) return;
+      const p=a?((a.currentTime||0)%dur)/dur:0;
+      if(a) a.cancel();
+      half=w; dur=w/speed*1000;
+      a=t.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-w}px,0,0)`}],{duration:dur,iterations:Infinity,direction:r?'reverse':'normal'});
+      a.currentTime=p*dur;
+      if(still.matches) a.pause();
+    };
+    const ro=new ResizeObserver(build); ro.observe(t); build();
+    const by=px=>{ if(a) a.currentTime=(((a.currentTime||0)-sign*px/speed*1000)%dur+dur)%dur; };
+    const coast=v=>{
+      let last=performance.now(), from=last;
+      const step=now=>{
+        const dt=Math.min(48,now-last); last=now;
+        v*=Math.exp(-dt/320);
+        const k=Math.min(1,(now-from)/1400), auto=-sign*speed/1000*k*k;
+        if(Math.abs(v)<.01&&k===1){ raf=0; if(a&&!still.matches) a.play(); return; }
+        by((v+(still.matches?0:auto))*dt);
+        raf=requestAnimationFrame(step);
+      };
+      raf=requestAnimationFrame(step);
+    };
+    row.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button) return;
+      cancelAnimationFrame(raf); raf=0; moved=false;
+      down={x:e.clientX,y:e.clientY,last:e.clientX,at:e.timeStamp,v:0,id:e.pointerId};
+      if(a) a.pause();
+    });
+    row.addEventListener('pointermove',e=>{
+      if(!down||e.pointerId!==down.id) return;
+      if(!moved){
+        if(Math.abs(e.clientX-down.x)<6) return;
+        moved=true; try{ row.setPointerCapture(e.pointerId); }catch{}
+      }
+      const dx=e.clientX-down.last, dt=Math.max(1,e.timeStamp-down.at);
+      by(dx); down.v=down.v*.4+dx/dt*.6; down.last=e.clientX; down.at=e.timeStamp;
+    });
+    const up=e=>{
+      if(!down||e.pointerId!==down.id) return;
+      const v=moved&&e.timeStamp-down.at<80?Math.max(-2.5,Math.min(2.5,down.v)):0;
+      down=null; coast(v);
+    };
+    ['pointerup','pointercancel','pointerleave'].forEach(n=>row.addEventListener(n,up));
+    row.addEventListener('click',e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
+    row.addEventListener('wheel',e=>{
+      if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return;
+      e.preventDefault(); cancelAnimationFrame(raf); if(a) a.pause(); by(-e.deltaX); coast(0);
+    },{passive:false});
+    driftOff.push(()=>{ cancelAnimationFrame(raf); ro.disconnect(); if(a) a.cancel(); });
+  });
 }
 const ideaPrompt=x=>`Write a ${GNAME[x.genre]||''} story called "${x.title}".\nMain character: ${x.who}.\nGoal: ${x.want}.\nCatch: ${x.obstacle}.\nTurn and payoff: ${x.turn}.`;
 // new ones from the writer (about 1 cent), kept for this visit until Shuffle
@@ -458,7 +491,10 @@ function setIdeas(open, remember){
   $('ideasN').textContent=open?'':IDEAS.length;
   if(remember) try{ localStorage.setItem('ideasOpen',open?'1':'0'); }catch{}
 }
-let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem('scriptsChat')||'[]'); }catch{}
+// a guest's chats are stored apart from yours: neither sees the other's on a shared phone, and they never sync into your history
+let GUEST=false; try{ GUEST=localStorage.getItem('vd0Guest')==='1'; }catch{}
+const CK=k=>(GUEST?'guest:':'')+k;
+let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem(CK('scriptsChat'))||'[]'); }catch{}
 // copied text is plain text with normal spaces (no %20, non-breaking or zero-width spaces, no page styling)
 const plain=t=>window.studio.unpercent(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
 // the chat is kept for a month: every message carries the time it was made, and older ones are dropped
@@ -478,7 +514,7 @@ async function copyText(text){
   ta.remove(); return ok;
 }
 document.getElementById('chat').addEventListener('click',e=>{ const u=e.target.closest('.msg.user.clip'); if(u) u.classList.toggle('open'); });
-let save=()=>{ msgs.forEach(m=>{ if(!m.at) m.at=Date.now(); }); msgs=fresh(msgs); try{ localStorage.setItem('scriptsChat',JSON.stringify(msgs.slice(-200))); }catch{} };
+let save=()=>{ msgs.forEach(m=>{ if(!m.at) m.at=Date.now(); }); msgs=fresh(msgs); try{ localStorage.setItem(CK('scriptsChat'),JSON.stringify(msgs.slice(-200))); }catch{} };
 const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(when.replace(/[\[\]]/g,''))}</span>`:''}<span>${esc(line)}</span></p>`).join('');
 // how the script measures against the length it was written for
 function fitTag(t,m){ const s=m.secs&&K.check(t,m.secs); return s?` <span class="gtag${s.long||s.short?' off':''}">${m.secs} s · ${s.words}/${s.maxWords} words${s.long?' · long':s.short?' · short':m.trimmed?' · cut to fit':''}</span>`:''; }
@@ -517,8 +553,19 @@ const PLANS=[['Starter','$9',['900 credits a month','Core and scripts','AI films
 function plansCard(){
   return `<div class="plans-row">${PLANS.map(([n,p,f,tag])=>`<div class="plan${tag?' best':''}"><div class="plan-t"><b>${n}</b>${tag?`<em>${tag}</em>`:''}</div><div class="plan-p" data-keep>${p}<span> /month</span></div><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><button type="button" data-plan="${n}">Choose ${n}</button></div>`).join('')}</div><div class="plan-dots" aria-hidden="true">${PLANS.map((_,k)=>`<u${k?'':' class="on"'}></u>`).join('')}</div>`;
 }
+// the card in front is full size, the ones beside it sit back a little, following the finger
+function planDepth(r){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const max=r.scrollWidth-r.clientWidth, n=r.children.length;
+  [...r.children].forEach((c,k)=>{
+    const at=Math.min(max,k*(c.offsetWidth+10)), d=Math.min(1,Math.abs(r.scrollLeft-at)/(c.offsetWidth||1));
+    c.style.scale=(1-.07*d).toFixed(3); c.style.opacity=(1-.4*d).toFixed(3);
+  });
+}
+new MutationObserver(()=>document.querySelectorAll('.plans-row:not([data-depth])').forEach(r=>{ r.dataset.depth=1; planDepth(r); })).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('scroll',e=>{
   const r=e.target; if(!r.classList||!r.classList.contains('plans-row')) return;
+  planDepth(r);
   const max=r.scrollWidth-r.clientWidth, i=max>0?Math.round(r.scrollLeft/max*(PLANS.length-1)):0;
   [...r.nextElementSibling.children].forEach((d,k)=>d.classList.toggle('on',k===i));
 },true);
@@ -639,8 +686,62 @@ function paintLive(ev){
     el.className='lv '+w.cls; if(el.textContent!==w.text) el.textContent=w.text; });
   toBottom();
 }
+// reminders and scheduled videos: a card in the chat
+const bellOn=async()=>{ try{ const reg=await navigator.serviceWorker.getRegistration('/sw.js'); return !!(reg&&await reg.pushManager.getSubscription())&&Notification.permission==='granted'; }catch{ return false; } };
+async function bellAsk(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) throw new Error('On an iPhone, add VD0 to your Home Screen first (Share, then Add to Home Screen) and open it from there.');
+  if(await Notification.requestPermission()!=='granted') throw new Error('Notifications are blocked. Allow them for VD0 in your phone settings, then tap again.');
+  await navigator.serviceWorker.register('/sw.js'); const reg=await navigator.serviceWorker.ready;
+  const k=await (await fetch('/api/push/key')).json(), raw=atob(k.key.replace(/-/g,'+').replace(/_/g,'/'));
+  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))});
+  const r=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON?sub.toJSON():sub})});
+  if(!r.ok) throw new Error('Notifications could not be switched on, try again.');
+}
+let hasBell=true; bellOn().then(v=>{ if(v!==hasBell){ hasBell=v; if(msgs.some(m=>m.auto)) render(); } });
+const postText=p=>!p?'Saved in History, not posted':p.platform==='tiktok'?'Sent to your TikTok as a draft':'Posted to YouTube, '+({private:'only you can see it',unlisted:'anyone with the link',public:'everyone can see it'}[p.privacy]);
+function autoCard(a,i){
+  const v=a.kind==='video', run=a.kind==='run', off=a.gone?'Removed':!a.on?(v||run?'Not on yet':'Off'):'On';
+  return `<div class="prop auto"><div class="prop-h"><b>${v?'Scheduled video':run?'Scheduled run':'Reminder'}</b><em>${off}</em></div>
+    <div class="prop-n" style="color:inherit">${esc(a.title)}</div>
+    <div class="prop-r"><span>When</span><b>${esc(a.when)}</b></div>
+    ${run?`<div class="prop-n">${esc(a.task||'')}</div>`:''}
+    ${v?`<div class="prop-r"><span>Video</span><b>${a.style==='map'?'Map documentary':'AI film'}</b></div><div class="prop-r"><span>Length</span><b>about ${+a.seconds} s</b></div><div class="prop-r"><span>Spends up to</span><b>${+a.credits} cr each time</b></div><div class="prop-r"><span>After</span><b>${esc(postText(a.post))}</b></div>`:''}
+    ${a.gone?'':`<div class="prop-a">${a.on?`<button type="button" class="btn" data-auto="${i}" data-act="off">Turn off</button>`:`<button type="button" class="btn primary" data-auto="${i}" data-act="on">Turn on</button>`}${hasBell?`<button type="button" class="btn" data-auto="${i}" data-act="delete">Delete</button>`:`<button type="button" class="btn" data-auto="${i}" data-act="bell">Turn on notifications</button>`}</div>`}
+    ${a.error?`<div class="prop-n">${esc(a.error)}</div>`:''}</div>`;
+}
+$('chat').addEventListener('click',async e=>{
+  const b=e.target.closest&&e.target.closest('[data-auto]'); if(!b||window.vd0Guest) return;
+  const m=msgs[b.dataset.auto]; if(!m||!m.auto) return;
+  delete m.auto.error; b.disabled=true;
+  try{
+    if(b.dataset.act==='bell'){ await bellAsk(); hasBell=true; }
+    else{
+      const r=await fetch('/api/core/automations/'+m.auto.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:b.dataset.act})}), j=await r.json().catch(()=>({}));
+      if(r.status===404) m.auto.gone=true;
+      else if(!r.ok) throw new Error(j.error||'That did not work, try again.');
+      else if(j.deleted) m.auto.gone=true; else m.auto=j;
+    }
+  }catch(err){ m.auto.error=err.message; }
+  save(); render();
+});
+// reminders, finished videos and low credits arrive as messages from Core
+let pulling=false;
+async function pullCore(){
+  if(pulling||window.vd0Guest||GUEST||document.hidden||$('send').disabled) return;
+  pulling=true;
+  try{
+    const r=await fetch('/api/core/automations',{cache:'no-store'}); if(!r.ok) return;
+    const list=(await r.json()).messages||[]; if(!list.length||$('send').disabled) return;
+    const have=new Set(msgs.map(m=>m.nid)), fresh=list.filter(x=>!have.has(x.id));
+    if(fresh.length){ fresh.forEach(x=>msgs.push({role:'assistant',content:x.text,nid:x.id,...(x.social?{social:x.social}:{}),...(x.proposal&&x.proposal.cap?{proposal:x.proposal}:{})})); setIdeas(false); save(); render(); toBottom(); }
+    await fetch('/api/core/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seen:list.map(x=>x.id)})});
+  }catch{} finally{ pulling=false; }
+}
+setTimeout(pullCore,1500); setInterval(pullCore,20000);
+document.addEventListener('visibilitychange',pullCore);
+addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown') pullCore(); });
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.social?socialCard(m.social,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.social?socialCard(m.social,i):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'';
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
@@ -695,7 +796,7 @@ async function send(text,genre){
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     clearInterval(poll);
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.social?{social:j.social}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     if(last) toMsg(last);
@@ -741,9 +842,9 @@ $('freshIdeas').onclick=newIdeas;
 // the box starts as one line and grows with the words, up to about five lines
 const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()); };
 $('input').addEventListener('input',fit); fit();
-// the placeholder changes every few seconds while the box is empty
+// the placeholder changes every 15 seconds while the box is empty, like the suggestion pills
 const HINTS=['Ask for a story','What is going viral right now?','How are my competitors doing?','What should I make next?'];
-let hi=0; setInterval(()=>{ const t=$('input'); if(!t.value&&document.activeElement!==t){ hi=(hi+1)%HINTS.length; t.placeholder=HINTS[hi]; } },3200);
+let hi=0; setInterval(()=>{ const t=$('input'); if(!t.value&&document.activeElement!==t){ hi=(hi+1)%HINTS.length; t.placeholder=HINTS[hi]; } },15000);
 // on send the words rise out of the box, toward the thread where the message lands
 function fly(text){
   const box=$('input').closest('.cbox'); if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches||text.length>600) return;
@@ -789,13 +890,13 @@ $('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.met
 $('starters').onclick=e=>{ const b=e.target.closest('[data-k]'); if(b&&!$('send').disabled){ const x=cards[b.dataset.k]; setIdeas(false); send(ideaPrompt(x),x.genre); } };
 // past chats (normal theme): New chat puts the open one away for a month instead of deleting it
 const normalUi=document.documentElement.dataset.uiTheme==='normal';
-const pastChats=()=>{ try{ return JSON.parse(localStorage.getItem('scriptsChats')||'[]').filter(c=>c&&c.msgs&&c.msgs.length&&Date.now()-c.at<KEEP); }catch{ return []; } };
+const pastChats=()=>{ try{ return JSON.parse(localStorage.getItem(CK('scriptsChats'))||'[]').filter(c=>c&&c.msgs&&c.msgs.length&&Date.now()-c.at<KEEP); }catch{ return []; } };
 function keepChats(list){
   list=list.slice(0,30);
-  for(;;){ try{ localStorage.setItem('scriptsChats',JSON.stringify(list)); return true; }catch{ if(list.length<2) return false; list.pop(); } }
+  for(;;){ try{ localStorage.setItem(CK('scriptsChats'),JSON.stringify(list)); return true; }catch{ if(list.length<2) return false; list.pop(); } }
 }
 const newChatId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-function chatId(set){ try{ if(set) localStorage.setItem('scriptsChatId',set); let id=localStorage.getItem('scriptsChatId'); if(!id){ id=newChatId(); localStorage.setItem('scriptsChatId',id); } return id; }catch{ return set||'local'; } }
+function chatId(set){ try{ if(set) localStorage.setItem(CK('scriptsChatId'),set); let id=localStorage.getItem(CK('scriptsChatId')); if(!id){ id=newChatId(); localStorage.setItem(CK('scriptsChatId'),id); } return id; }catch{ return set||'local'; } }
 const chatTitle=list=>String((list.find(m=>m.role==='user')||list[0]||{}).content||'').replace(/\s+/g,' ').trim().slice(0,70)||'Chat';
 function putAway(){
   if(!msgs.length) return true;
@@ -804,8 +905,8 @@ function putAway(){
   chatId(newChatId()); return true;
 }
 // when the open chat last changed: what decides which device has the newer copy
-function chatU(set){ try{ if(set!==undefined) localStorage.setItem('scriptsChatU',String(set)); return +localStorage.getItem('scriptsChatU')||0; }catch{ return 0; } }
-const chatGone=(set)=>{ try{ const g=JSON.parse(localStorage.getItem('scriptsChatsDel')||'{}'); if(set){ g[set]=Date.now(); localStorage.setItem('scriptsChatsDel',JSON.stringify(g)); } return g; }catch{ return {}; } };
+function chatU(set){ try{ if(set!==undefined) localStorage.setItem(CK('scriptsChatU'),String(set)); return +localStorage.getItem(CK('scriptsChatU'))||0; }catch{ return 0; } }
+const chatGone=(set)=>{ try{ const g=JSON.parse(localStorage.getItem(CK('scriptsChatsDel'))||'{}'); if(set){ g[set]=Date.now(); localStorage.setItem(CK('scriptsChatsDel'),JSON.stringify(g)); } return g; }catch{ return {}; } };
 // past chats are shared through the server, so the phone and the laptop show the same history
 let syncing=false, syncLast='';
 async function syncChats(){
@@ -834,6 +935,17 @@ if(normalUi){
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncChats(); });
   setInterval(()=>{ if(!document.hidden) syncChats(); },30000);
 }
+// who is really signed in decides which chats these are; guest chats left over from before they were kept apart are removed
+fetch('/auth/me').then(r=>r.ok?r.json():null).then(me=>{
+  if(!me) return;
+  const g=me.role==='guest';
+  if(g!==GUEST){ try{ localStorage.setItem('vd0Guest',g?'1':'0'); if(localStorage.getItem('vd0Guest')!==(g?'1':'0')) return; }catch{ return; } return location.reload(); }
+  if(g) return;
+  const theirs=a=>a.some(m=>m.plans), past=pastChats();
+  past.filter(c=>theirs(c.msgs)).forEach(c=>chatGone(c.id));
+  keepChats(past.filter(c=>!theirs(c.msgs)));
+  if(theirs(msgs)){ chatGone(chatId()); msgs=[]; chatId(newChatId()); save(); render(); setIdeas(true); }
+}).catch(()=>{});
 $('clear').onclick=()=>{
   if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user') return void($('err').textContent='Wait for Core to finish this reply first.');
   if(msgs.length){

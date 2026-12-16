@@ -121,7 +121,7 @@ module.exports = function explainerRoutes(ctx) {
         if (b.look === "book") { opts.seconds = Math.max(20, Math.min(240, Math.round(Number(b.seconds)) || 120)); Object.assign(base, ex.scriptPrompt({ idea, seconds: opts.seconds, research: opts.research, hinglish: hing.isHinglish(req) })); } // an illustrated story may run to four minutes
         const asked = b.look === "map" ? mapdoc.scriptPrompt(base, opts) : b.look === "archive" && b.archiveStyle === "doc" ? docfilm.scriptPrompt(base, opts) : b.look === "archive" ? archive.scriptPrompt(base, opts) : b.look === "book" ? illus.scriptPrompt(base, { ...opts, story: b.story === true }) : base;
         const a = await think(req, asked, "Explainer script", opts.research ? { plugins: [{ id: "web", max_results: 5 }] } : {});
-        const script = String(a.data.script || "").replace(/\s+/g, " ").trim().slice(0, 4000);
+        const script = mapdoc.unmeta(a.data.script).replace(/\s+/g, " ").trim().slice(0, 4000);
         if (!script) return done(502, { error: "The planner returned no script. Try again." });
         const sources = ex.sourceRecords(a.data.claims, a.citations), count = script.split(" ").length, target = ex.wordTarget(opts.seconds);
         const notes = [];

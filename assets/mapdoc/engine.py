@@ -71,16 +71,45 @@ def build_atlas(labels, cities):
             cv2.circle(img, (x, y), 1, (150, 146, 140), -1)
     pim = Image.fromarray(img)
     d = ImageDraw.Draw(pim)
-    for text, lon, lat, size, italic in labels:
+    # no name is engraved on top of another: places come first, a region name moves up or down to a free spot or is left out
+    taken = []
+    free = lambda b: all(b[2] < t[0] or b[0] > t[2] or b[3] < t[1] or b[1] > t[3] for t in taken)
+    regions = {t.lower() for t, _, _, _, it in labels if not it}
+    for name, lon, lat, dx, dy in cities:
+        x, y = mxy(lon, lat)
+        d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=INK, outline=SHEET, width=2)
+        taken.append((x - 60, y - 60, x + 60, y + 60))  # room for the dot and whatever stands on it
+    for name, lon, lat, dx, dy in cities:
+        if name.lower() in regions:
+            continue  # the country's own name is already engraved
+        x, y = mxy(lon, lat)
+        f = font("caslon_i", 26)
+        w = d.textlength(name, font=f)
+        for px, py in ((x + 66, y - 14), (x - w - 66, y - 14), (x - w / 2, y + 66), (x - w / 2, y - 100)):
+            b = (px, py, px + w, py + 32)
+            if free(b):
+                break
+        else:
+            px, py = x + dx, y + dy
+            b = (px, py, px + w, py + 32)
+        taken.append(b)
+        d.text((px, py), name, font=f, fill=INK, stroke_width=4, stroke_fill=SHEET)
+    said = []
+    for text, lon, lat, size, italic in sorted(labels, key=lambda l: (not l[4], len(l[0]))):
+        low = text.lower()
+        if any((low in o or o in low) and abs(lon - a) < 8 and abs(lat - b_) < 8 for o, a, b_ in said):
+            continue  # "Kingdom of England" beside "England" says the same thing twice
         f = font("caslon_i" if italic else "caslon", size)
         spaced = (" " if italic else "  ").join(text)
         x, y = mxy(lon, lat)
         w = d.textlength(spaced, font=f)
-        d.text((x - w / 2, y), spaced, font=f, fill=INK, stroke_width=4, stroke_fill=SHEET if not italic else BOARD)
-    for name, lon, lat, dx, dy in cities:
-        x, y = mxy(lon, lat)
-        d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=INK, outline=SHEET, width=2)
-        d.text((x + dx, y + dy), name, font=font("caslon_i", 26), fill=INK, stroke_width=4, stroke_fill=SHEET)
+        for off in (0, -1.7, 1.7, -3.2, 3.2, -4.8, 4.8):
+            b = (x - w / 2, y + off * size, x + w / 2, y + off * size + size * 1.2)
+            if free(b):
+                taken.append(b)
+                said.append((low, lon, lat))
+                d.text((b[0], b[1]), spaced, font=f, fill=INK, stroke_width=4, stroke_fill=SHEET if not italic else BOARD)
+                break
     levels = [np.array(pim)]
     for _ in range(2):
         levels.append(cv2.resize(levels[-1], None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA))

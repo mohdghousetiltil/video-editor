@@ -225,11 +225,20 @@
     var orb = document.querySelector('.orb'), n = 0, last = 0, a = null;
     orb.addEventListener('pointerdown', function () {
       var now = Date.now(); n = now - last < 2500 ? n + 1 : 1; last = now;
-      if (!a) { a = new Audio('/orb-voice.mp3'); a.preload = 'auto'; }
+      // fetched whole and played from memory: Safari won't play audio from a server that doesn't answer byte-range requests
+      if (!a) {
+        a = new Audio();
+        fetch('/orb-voice.mp3').then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
+          .then(function (b) { a.src = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })); a.load(); })
+          .catch(function () { a = null; });
+      }
     });
     orb.addEventListener('click', function () {
       if (n < 10) return;
-      n = 0; a.currentTime = 0; a.play().catch(function () {});
+      if (!a || !a.src) return; // still arriving: the next tap plays it
+      n = 0;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhone: play with the silent switch on
+      a.currentTime = 0; a.play().catch(function () {});
     });
   })();
 </script>

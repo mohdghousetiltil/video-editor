@@ -981,3 +981,27 @@ html[data-ui-theme="normal"] .sb-foot{clip-path:none;border-radius:12px;border:1
 html[data-ui-theme="normal"] .spend{clip-path:none;border-radius:12px;border:1px solid #1f2a38;background:rgba(255,255,255,.03);box-shadow:none}
 html[data-ui-theme="normal"] .spend *{letter-spacing:0;text-shadow:none}
 html[data-ui-theme="normal"] .dot.ok{box-shadow:none;animation:none}
+
+/* ===== Smooth (Normal theme): presses give, dialogs glide, panels and page headers ease in. Only opacity, scale and
+   translate, so nothing reflows. Reduced motion switches all of it off with the rule above. ===== */
+@media (prefers-reduced-motion:no-preference){
+  html[data-ui-theme="normal"] :where(.btn,button,.chip){transition:transform .12s ease,scale .28s cubic-bezier(.3,1.5,.5,1),filter .15s ease,background .2s,border-color .2s,color .2s,box-shadow .2s,opacity .2s}
+  html[data-ui-theme="normal"] :where(.btn,button,.chip,[role=button]):not(:disabled):active{scale:.965;transition-duration:.08s}
+  html[data-ui-theme="normal"] .tabbar a{transition:color .22s ease}
+  html[data-ui-theme="normal"] .tabbar a span{display:inline-grid;place-items:center;transition:scale .35s cubic-bezier(.3,1.6,.5,1)}
+  html[data-ui-theme="normal"] .tabbar a.on span{scale:1.08}
+  html[data-ui-theme="normal"] .tabbar a:active span{scale:.86;transition-duration:.08s}
+  html[data-ui-theme="normal"] dialog{opacity:0;translate:0 12px;scale:.985;
+    transition:opacity .2s ease,translate .3s cubic-bezier(.2,.8,.2,1),scale .3s cubic-bezier(.2,.8,.2,1),overlay .2s allow-discrete,display .2s allow-discrete}
+  html[data-ui-theme="normal"] dialog[open]{opacity:1;translate:0 0;scale:1}
+  html[data-ui-theme="normal"] dialog::backdrop{opacity:0;transition:opacity .2s ease,overlay .2s allow-discrete,display .2s allow-discrete}
+  html[data-ui-theme="normal"] dialog[open]::backdrop{opacity:1}
+  @starting-style{
+    html[data-ui-theme="normal"] dialog[open]{opacity:0;translate:0 12px;scale:.985}
+    html[data-ui-theme="normal"] dialog[open]::backdrop{opacity:0}
+  }
+  html[data-ui-theme="normal"] [role=tabpanel]:not([hidden]){animation:vd-fade .26s ease}
+  html[data-ui-theme="normal"].vd-enter .pagehead{animation:vd-rise .42s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes vd-fade{from{opacity:0}}
+@keyframes vd-rise{from{opacity:0;translate:0 8px}}
