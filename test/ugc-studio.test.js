@@ -426,3 +426,30 @@ test("a model that refuses the person: the shot moves to another capable model a
     assert.match(JSON.stringify(p.jobs || p.shots), /refused this person|Started again/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("life: each shot starts from the last frame of the shot before, and can't be made before it", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, calls } = studioIn(root);
+    deps.ask = async () => ({ text: JSON.stringify({ concept: "c", hooks: ["h1", "h2"], scripts: [{ title: "One", lines: [{ role: "opening", text: "Morning, come with me today." }, { role: "demo", text: "This is the walk I take." }, { role: "cta", text: "That is my day." }] }] }) });
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    let p = await studio.create({ name: "Day", production: "life" });
+    const fmt = Object.keys(require("../lib/ugc/life").FORMATS)[0];
+    p = await studio.update(p.id, { creatorId: "inf1", brief: { format: fmt, duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    const vids = p.shots.filter((s) => s.source === "video");
+    assert.ok(vids.length >= 2, "needs two video shots");
+    const i = p.shots.findIndex((s, k) => k > 0 && s.source === "video" && p.shots[k - 1].source === "video");
+    assert.ok(i > 0);
+    await assert.rejects(studio.generate(p.id, p.shots[i].id, { cost: 99 }), /first: this shot starts from its last frame/);
+    p = await studio.uploadClip(p.id, p.shots[i - 1].id, fs.readFileSync(path.join(root, "clip.mp4")));
+    if (!p.approved) p = await studio.approve(p.id);
+    await studio.generate(p.id, p.shots[i].id, { cost: 99 });
+    const sent = calls.generate.at(-1);
+    assert.match(sent.frame_image, /^data:image\/jpeg;base64,/);
+    assert.equal(sent.last_frame_image, undefined);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

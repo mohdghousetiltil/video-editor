@@ -885,15 +885,14 @@ test("lofi looks play a recorded lofi track, and rain is a recording, both loope
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("story page: a shot never animates toward a different camera view's picture", () => {
+test("story page: a shot ends on the next shot's first frame in the same place, a new place is a cut, and the last one ends on the closing frame", () => {
   const html = require("fs").readFileSync(require("path").join(__dirname, "../public/story.html"), "utf8");
-  const src = html.match(/const nx=scenes\[i\+1\], sameView=[\s\S]*?nx\.still\.id:undefined;/)[0];
-  const end = (a, b) => new Function("scenes", "i", "s", "pf", "$", src + "return endStill;")([a, b], 0, a, true, () => ({ checked: true }));
-  const still = { id: "x" };
-  assert.equal(end({ shot: "two", scene: 1 }, { shot: "ots", scene: 1, still }), undefined);
-  assert.equal(end({ shot: "two", scene: 1 }, { shot: "two", scene: 2, still }), undefined);
-  assert.equal(end({ shot: "two", scene: 1 }, { shot: "two", scene: 1, still }), "x");
-  assert.equal(end({}, { still }), "x", "plans without shot types behave as before");
+  const src = html.match(/const nx=scenes\[i\+1\], samePlace=[\s\S]*?endPic\.id:undefined;/)[0];
+  const end = (list, i, pf = true) => new Function("scenes", "i", "s", "pf", "$", src + "return endStill;")(list, i, list[i], pf, () => ({ checked: true }));
+  const film = [{ shot: "two", scene: 1, still: { id: "f1" } }, { shot: "ots", scene: 2, still: { id: "f2" } }, { shot: "two", scene: 2, still: { id: "f3" }, endStill: { id: "f4" } }];
+  assert.deepEqual([0, 1, 2].map((i) => end(film, i)), [undefined, "f3", "f4"], "1 to 2 changes place, 2 to 3 only changes the angle");
+  assert.equal(end([{ still: { id: "a" } }, { still: { id: "b" } }], 0), "b", "plans without scene numbers chain");
+  assert.equal(end(film, 0, false), undefined, "no pictures first, no end frame");
 });
 
 test("screenplay: a quoted line the planner lost is put back, in order, to the speaker the script names", () => {

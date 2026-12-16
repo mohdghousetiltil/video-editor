@@ -448,8 +448,12 @@ function applyHindiSpeech(){
 // character lock: one sheet (~$0.01) + per scene a first frame (~$0.01) and the video model reading it (~$0.01)
 const LOCK_SHEET=0.01, LOCK_SCENE=0.02;
 const STILL_COST=0.02; // one storyboard picture + the video model reading it
-const boardScenes=()=>scenes.map((s,i)=>i).filter(i=>!scenes[i].noPicture&&!(i>0&&scenes[i].continues&&$('chain').checked));
-const stillCost=()=>!xpOn()&&$('pictureFirst')&&$('pictureFirst').checked?boardScenes().filter(i=>!scenes[i].still).length*STILL_COST:0;
+// Smooth cuts with pictures first: N shots get N+1 frames. Shot 1 runs from frame 1 to 2, shot 2 from 2 to 3, ... the last shot ends on frame N+1.
+const keyframesOn=()=>!xpOn()&&!!$('pictureFirst')&&$('pictureFirst').checked&&$('connect').checked;
+const chainOn=(i)=>i>0&&scenes[i].continues&&$('chain').checked&&!keyframesOn();
+const endFrameDue=()=>{ const s=scenes[scenes.length-1]; return !!s&&keyframesOn()&&!s.noPicture&&!s.endStill; };
+const boardScenes=()=>scenes.map((s,i)=>i).filter(i=>!scenes[i].noPicture&&!chainOn(i));
+const stillCost=()=>!xpOn()&&$('pictureFirst')&&$('pictureFirst').checked?(boardScenes().filter(i=>!scenes[i].still).length+(endFrameDue()?1:0))*STILL_COST:0;
 const XP_PAGE=!!(window.explainer&&window.explainer.page); // this is the 2.5D page: its own stories and form
 const xpOn=()=>!!(window.explainer&&window.explainer.active()); // the 2.5D Story Explainer's own plan is loaded
 const lockCost=()=>xpOn()?window.explainer.frameCost(scenes):$('lock').checked?LOCK_SHEET+($('pictureFirst')&&$('pictureFirst').checked?0:boardScenes().length*LOCK_SCENE):0;
@@ -1215,9 +1219,10 @@ async function prepare(i,prev){
   const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
   const xp=xpOn()&&!!s.takeId; // its first frame is drawn from the format's own references
   const pf=!xp&&$('pictureFirst').checked&&s.still&&!prev;
-  // a planned change of camera view is a cut: animating toward the next view's picture morphs one into the other
-  const nx=scenes[i+1], sameView=nx&&(!s.shot||!nx.shot||(nx.shot===s.shot&&nx.scene===s.scene));
-  const endStill=pf&&$('connect').checked&&sameView&&nx.still&&!(nx.continues&&$('chain').checked)?nx.still.id:undefined;
+  // a shot ends on the next shot's first frame while the story stays in the same place (the same scene number); a cut to a new place stays a cut,
+  // because animating from one place into another melts them together. The last shot ends on the extra closing frame (models without an end frame ignore it)
+  const nx=scenes[i+1], samePlace=nx&&(s.scene==null||nx.scene==null||nx.scene===s.scene), endPic=nx?(samePlace?nx.still:null):s.endStill;
+  const endStill=pf&&$('connect').checked&&endPic?endPic.id:undefined;
   if(xp){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> drawing this clip\'s first frame from the references…'; const f=await window.explainer.frame(s); $('r'+i).innerHTML=`<img class="kf" src="${f.url}" alt="First frame">`; }
   if(!xp&&!pf&&$('lock').checked&&!prev&&projCast&&!s._frame){
     $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-lock></use></svg> drawing this scene\'s first frame from the character sheet…';
@@ -1242,7 +1247,7 @@ async function run(i){
   const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
   if(STOP&&!job.id){ $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped, not started (not paid)'; return; }
   let prev=null, note='';
-  if(i>0&&s.continues&&$('chain').checked){
+  if(chainOn(i)){
     $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-hourglass></use></svg> waiting for scene '+i+' to finish, to start from its last frame…';
     await runP[i-1];
     if(jobs[i-1].failed) return failJob(i,'skipped because the previous scene failed',true);
@@ -1280,8 +1285,8 @@ async function execute(idxs,keep){
     try{ await ensureCast(); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)+' (untick "Keep characters consistent" to go without it)'; $('gen').disabled=false; return; }
     $('final').textContent='Starting scenes…';
   }
-  if(!xpOn()&&$('pictureFirst').checked&&idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)){
-    try{ await drawBoard(idxs.filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
+  if(!xpOn()&&$('pictureFirst').checked&&(idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)||endFrameDue())){
+    try{ await drawBoard(boardScenes().filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
   }
   if(!keep) idxs.forEach(i=>{ jobs[i]={i,id:null,done:false,failed:false}; if($('r'+i)) $('r'+i).innerHTML=''; if($('f'+i)) $('f'+i).style.width='0'; if($('m'+i)) $('m'+i).textContent=''; });
   if(bgOn()&&await bgStart(idxs)) return;
@@ -1612,7 +1617,7 @@ async function bgStart(idxs){
   if(scenes.some((_,i)=>!idxs.includes(i)&&!(jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed))) return false; // a scene would be missing, so no film could be stitched anyway
   $('final').textContent='Preparing the scenes…';
   try{
-    const chain=i=>i>0&&scenes[i].continues&&$('chain').checked, bodies={};
+    const chain=chainOn, bodies={};
     await Promise.all(idxs.map(async i=>{ bodies[i]=(await prepare(i,chain(i)?'pending':null)).body; }));
     const stitchPlan=stitchAsked([]);
     const plan={title:stitchPlan.title,stitch:stitchPlan,scenes:scenes.map((_,i)=>idxs.includes(i)?{body:bodies[i],chain:chain(i)}:{have:{id:jobs[i].id,ownVoice:!!jobs[i].ownVoice}})};
@@ -1742,7 +1747,7 @@ function totals0(){ if(scenes.length) { const t=$('total$'); if(t){ const nc=nar
 // a scene whose picture changed has to be made again
 function resetJob(i){ if(jobs[i]&&jobs[i].done){ jobs[i]=undefined; } }
 async function drawBoard(idxs,confirmed,redo){
-  idxs=idxs.filter(i=>boardScenes().includes(i)); if(!idxs.length) return;
+  idxs=idxs.filter(i=>boardScenes().includes(i)); if(!idxs.length&&!endFrameDue()) return;
   if(!confirmed&&!redo&&!(await S.confirmSpend({title:`Draw ${idxs.length} storyboard picture${idxs.length>1?'s':''}?`,total:idxs.length*STILL_COST+($('lock').checked&&!projCast?LOCK_SHEET:0),rows:[['Pictures',`${idxs.length} × about ${S.money(STILL_COST)}`],['Look',S.theme&&S.theme()?S.theme().name:'none'],['Character sheet',$('lock').checked?(projCast?'already drawn':S.money(LOCK_SHEET)):'off']]}))) return;
   if($('lock').checked&&!projCast) await ensureCast();
   $('drawBoard').disabled=true; let done=0, failed=0;
@@ -1763,6 +1768,14 @@ async function drawBoard(idxs,confirmed,redo){
   const run=async list=>{ const q=[...list]; await Promise.all(Array.from({length:Math.min(3,q.length)},async()=>{ while(q.length) await one(q.shift()); })); };
   // wave 1: everything up to and including the design's first picture; wave 2: the rest, which may copy that picture
   if(refIdx>=0&&idxs.some(i=>i>refIdx)&&!designRef()){ await run(idxs.filter(i=>i<=refIdx)); await run(idxs.filter(i=>i>refIdx)); } else await run(idxs);
+  if(endFrameDue()&&!failed){ const s=scenes[scenes.length-1];
+    $('boardMsg').textContent='Drawing the closing frame…';
+    try{
+      const r=await fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:(bible?bible+' ':'')+'The LAST moment of this shot, with its action finished'+(s.to?' ('+s.to+')':'')+': '+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design:projDesign?projDesign.text:undefined})});
+      const j=await r.json(); if(!r.ok) throw new Error(j.error||'Picture failed');
+      s.endStill={id:j.id,url:j.url};
+    }catch(e){ toast('The closing frame could not be drawn, so the last shot ends freely: '+e.message,'err'); }
+  }
   save(); renderBoard(); window.dispatchEvent(new Event('spend-changed'));
   if($('boardBox')){ showProcess(); $('boardBox').open=true; }
   $('boardMsg').textContent=failed?`${failed} picture${failed>1?'s':''} failed: press Draw again for the missing ones.`:'Pictures ready. Swap any that look off, then animate.';

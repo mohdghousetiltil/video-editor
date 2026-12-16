@@ -7,6 +7,7 @@ const captions = require("../lib/captions");
 const folktale = require("../lib/formats/folktale");
 const isFolk = (b, themeId) => themeId === "folktale" || !!(b && (b.theme_id === "folktale" || (typeof b.style === "string" && b.style.includes("flat 2D hand-drawn animated short in a French indie"))));
 const path = require("path");
+const voiceCheck = require("../lib/voice-check");
 const crypto = require("crypto");
 const { mixStory, AMBIENCES, EFFECTS: ALL_EFFECTS, EFFECT_HELP } = require("../lib/sound");
 // AI film never plans loud suspense: no stings, risers, booms, drum rolls, heartbeats or screams, and the music is never picked as "suspense" by itself
@@ -101,7 +102,8 @@ module.exports = function storyRoutes(ctx) {
     // budget mode (extend): clips shorter than their narration are slowed down (up to 1.5x) and then hold their last
     // frame, instead of cutting the narration off
     const ids = b.ids, dir = path.join(WORK, sid), extend = !!b.extend;
-    const nar = b.narration && Array.isArray(b.narration.lines) && b.narration.model ? b.narration : null;
+    let nar = b.narration && Array.isArray(b.narration.lines) && b.narration.model ? b.narration : null;
+    let reviewed = null; // the Director's voice review, when it replaced unsteady voices with a narrator
     const st = stitches.get(sid);
     const hist = (rec) => stitchHist(sid, rec);
     const step = (s) => { st.step = s; saveStatus(sid, st); };
@@ -109,7 +111,8 @@ module.exports = function storyRoutes(ctx) {
       const xp = explainer.read(b.explainer, ids.length); // a production format with its own size, frame rate and edit
       const [W, H] = xp ? [xp.width, xp.height] : b.aspect === "16:9" ? [1280, 720] : b.aspect === "1:1" ? [720, 720] : [720, 1280];
       const RATE = xp ? xp.fps : stitch.FPS, shaped = [], nativeFps = [];
-      const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease${xp ? ":flags=lanczos" : ""},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${RATE},format=yuv420p`;
+      // an AI film also gets a light finish (a touch of sharpness, contrast and colour) in the re-encode it needs anyway
+      const vf = `scale=${W}:${H}:force_original_aspect_ratio=decrease${xp ? ":flags=lanczos" : ""},pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,${xp ? "" : "unsharp=5:5:0.35:5:5:0,eq=contrast=1.03:saturation=1.04,"}setsar=1,fps=${RATE},format=yuv420p`;
       const enc = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ar", "44100", "-ac", "2"];
       let list = "", t = 0;
       const starts = [], durs = []; // where each scene starts in the final video and how long it is (for sound effects and the edit)
@@ -201,6 +204,30 @@ module.exports = function storyRoutes(ctx) {
         st.qc = qcreport.build({ technical, clips: rows.filter(Boolean), checks: ["Every clip was opened and decoded (free)"], cost: qcCost(),
           film: unreadable.map((i) => ({ area: "technical", severity: "fail", shot: i + 1, problem: "the clip can't be read, so the film can't be stitched safely with it" })) });
         throw new Error(`The clip${many ? "s" : ""} of scene ${n} can't be read (the provider sent a broken file), so the film can't be stitched safely. Nothing was left out or remade. Use "Remake this shot" on ${many ? "those scenes" : "that scene"}, or an earlier take, then stitch again.`);
+      }
+      // The Director listens to every shot that speaks in the video model's own voice. If a character's voice changes across the
+      // film, those shots are told by one narrator instead, with music and background sound where the film had none.
+      if (dlg && !xp) {
+        const speaking = [];
+        for (let i = 0; i < ids.length; i++) {
+          const L = Array.isArray(dlg.lines[i]) ? dlg.lines[i] : [], file = `raw${i}.mp4`;
+          if (!L.length || !(keepSound || (Array.isArray(b.native) && b.native[i])) || (nar && String(nar.lines[i] || "").trim())) continue;
+          if (!(await hasAudio(path.join(dir, file)).catch(() => false))) continue;
+          speaking.push({ i, file, lines: L, seconds: await mediaDuration(path.join(dir, file)) });
+        }
+        if (speaking.length >= 2) {
+          step("Voicing: the Director is checking the voices stay the same");
+          try {
+            const r = await voiceCheck.check({ shots: speaking, dir, run, read: (f) => fs.readFileSync(path.join(dir, f)), ask, moods: MOODS.filter((m) => m !== "suspense"), ambiences: AMBIENCES });
+            if (r && !r.stable) {
+              reviewed = r;
+              nar = { model: "elevenlabs/eleven-turbo-v2.5", voice: "george", ...(nar || {}), lines: ids.map((_, i) => (nar && nar.lines[i]) || "") };
+              dlg.lines = dlg.lines.slice();
+              for (const x of speaking) { nar.lines[x.i] = r.lines[x.i]; dlg.lines[x.i] = []; }
+              st.warnings.push(`The voices did not stay the same across the film${r.why ? ` (${r.why.replace(/[.]+$/, "")})` : ""}, so the Director put one narrator on it.`);
+            }
+          } catch (e) { console.error("voice review:", e.message.slice(0, 300)); }
+        }
       }
       for (let i = 0; i < ids.length; i++) {
         const speech = speechFor(i), hasLines = !!(dlg && dlg.lines[i] && dlg.lines[i].length);
@@ -456,6 +483,12 @@ module.exports = function storyRoutes(ctx) {
       if (!narration && b.speech !== true && (!snd || !snd.music || snd.music === "none") && !(await hasAudio(path.join(dir, "final.mp4")).catch(() => false))) {
         snd = { ...(snd || {}), music: "cinematic" };
         st.warnings.push("The clips have no sound and there was no narration, so background music was added.");
+      }
+      if (reviewed) {
+        const none = (v) => !v || v === "none";
+        snd = { ...(snd || {}) };
+        if (none(snd.music)) snd.music = reviewed.music || "cinematic";
+        if (none(snd.ambience) && reviewed.ambience) snd.ambience = reviewed.ambience;
       }
       // 3. effects across the timeline, music + ambience ducked under the narration, fades, and the loudness master
       step(snd ? "Adding sound effects, music and the final mix" : "Mixing and mastering the sound");
