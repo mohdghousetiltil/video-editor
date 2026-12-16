@@ -1111,10 +1111,12 @@ $('auto').onclick=async()=>{
   applyPreset();
   if(await planScenes()){
     if($('pictureFirst').checked){
-      const n=boardScenes().length, sheet=$('lock').checked?LOCK_SHEET:0;
-      if(await S.confirmSpend({title:`Draw the storyboard (${n} pictures)?`,total:n*STILL_COST+sheet,rows:[['Pictures',`${n} × about ${S.money(STILL_COST)}`],['Character sheet',sheet?S.money(sheet):'off'],['Video','not yet: you approve the pictures first']]})){
-        showProcess(); try{ await drawBoard(boardScenes(),true); }catch(e){ $('err').textContent=e.message; }
-        if(S.agentApproval&&Date.now()<S.agentApproval.until){ toast('Storyboard drawn: making the video now.'); setTimeout(()=>$('gen').click(),300); } else toast('Check the storyboard, swap any scene that looks off, then press Make my video from these pictures.');
+      // one price for the whole film, then it runs by itself: character sheet, pictures, clips, final video
+      let go=true;
+      if(!XP_PAGE&&!xpOn()&&!projVoiceAsked&&scenes.some(s=>(s.narration||'').trim())&&!hasDialogue()) go=await askVoice();
+      if(go){ ensureVoice();
+        if(await confirmScenes(pending())){ jobs=[]; runP=[]; execute(pending(),false); }
+        else toast('Scenes planned: review them below, nothing was charged.');
       }
       b.disabled=false; if($('planPanel').classList.contains('hidden')) $('plan').hidden=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video'; return;
     }
@@ -1242,6 +1244,21 @@ async function prepare(i,prev){
     ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})};
   return {body:xp?window.explainer.generateBody(asked,s):asked,pf,endStill};
 }
+// Core speaks between two steps: its notes are added to what the next step is asked for. If it can't answer, the film goes on as planned.
+async function coreTalk(stage){
+  if(xpOn()||!scenes.length) return;
+  const key=stage==='pictures'?'coreMove':'coreLook';
+  if(scenes.some(s=>s[key]!==undefined)) return; // already asked for this film
+  const say=t=>{ let b=$('coreSays'); if(!b){ b=document.createElement('div'); b.id='coreSays'; b.className='meta'; b.style.cssText='display:grid;gap:4px;margin:8px 0'; b.setAttribute('role','status'); $('final').after(b); }
+    const p=document.createElement('div'); p.innerHTML='<b>Core</b> · '+escH(t); b.append(p); };
+  try{
+    const r=await fetch('/api/core/advise',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,bible:$('bible').value,scenes:scenes.map(s=>s.prompt)})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error);
+    scenes.forEach((s,i)=>{ s[key]=((j.notes||[]).find(n=>n.scene===i+1)||{}).add||''; if(s[key]) s.prompt=(s.prompt+' '+s[key]).slice(0,1400); });
+    if(j.say) say(j.say);
+    save();
+  }catch{ say('No notes this time, carrying on as planned.'); }
+}
 let STOP=false; // Stop button: no new scene is sent; running ones are cancelled where the provider allows it
 async function run(i){
   const s=scenes[i], job=jobs[i], bible=$('bible').value.trim();
@@ -1285,9 +1302,11 @@ async function execute(idxs,keep){
     try{ await ensureCast(); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)+' (untick "Keep characters consistent" to go without it)'; $('gen').disabled=false; return; }
     $('final').textContent='Starting scenes…';
   }
+  if($('coreSays')&&idxs.length===scenes.length) $('coreSays').remove();
   if(!xpOn()&&$('pictureFirst').checked&&(idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)||endFrameDue())){
     try{ await drawBoard(boardScenes().filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
   }
+  if(!keep&&idxs.length===scenes.length){ $('final').textContent='Starting scenes…'; await coreTalk('pictures'); }
   if(!keep) idxs.forEach(i=>{ jobs[i]={i,id:null,done:false,failed:false}; if($('r'+i)) $('r'+i).innerHTML=''; if($('f'+i)) $('f'+i).style.width='0'; if($('m'+i)) $('m'+i).textContent=''; });
   if(bgOn()&&await bgStart(idxs)) return;
   STOP=false; $('stopGen').classList.remove('hidden'); $('stopGen').disabled=false;
@@ -1750,6 +1769,7 @@ async function drawBoard(idxs,confirmed,redo){
   idxs=idxs.filter(i=>boardScenes().includes(i)); if(!idxs.length&&!endFrameDue()) return;
   if(!confirmed&&!redo&&!(await S.confirmSpend({title:`Draw ${idxs.length} storyboard picture${idxs.length>1?'s':''}?`,total:idxs.length*STILL_COST+($('lock').checked&&!projCast?LOCK_SHEET:0),rows:[['Pictures',`${idxs.length} × about ${S.money(STILL_COST)}`],['Look',S.theme&&S.theme()?S.theme().name:'none'],['Character sheet',$('lock').checked?(projCast?'already drawn':S.money(LOCK_SHEET)):'off']]}))) return;
   if($('lock').checked&&!projCast) await ensureCast();
+  if(confirmed){ await coreTalk('character'); $('final').textContent='Drawing the scene pictures…'; }
   $('drawBoard').disabled=true; let done=0, failed=0;
   const bible=$('bible').value.trim(), th=S.theme&&S.theme();
   // the first picture that shows the printed design (discovery or test) is drawn first; later pictures that show the print copy it

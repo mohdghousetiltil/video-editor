@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap">
 <title>VD0 · Sign in</title>
 <style>
   /* The password screen: same HUD look as the app and the entry screen (black, cyan/pink/violet neon, cut corners). */
@@ -84,13 +84,49 @@
   .gl svg{width:20px;height:20px;flex:none}
   .has-google .or{display:flex}.has-google .gl{display:flex}
   @media (max-width:380px){.card{padding:32px 20px 24px}.brand{font-size:38px}}
+
+  /* Normal theme: the app's calm look (deep navy, rounded, Jost, teal to blue). Everything above stays Neon. */
+  html[data-ui-theme="normal"]{--bg:#0b0f18;--line2:rgba(255,255,255,.1);--text:#f1f5fb;--mute:#8e99ad;--acc:#6ee7d8;--err:#ff6b7f;--ok:#5fe3a1;--font-hud:Jost,Inter,system-ui,sans-serif;--font-ui:Jost,Inter,system-ui,sans-serif}
+  html[data-ui-theme="normal"] body::before{left:0;right:0;top:0;bottom:0;height:auto;transform:none;animation:none;-webkit-mask:none;mask:none;
+    background:radial-gradient(520px 420px at 50% 8%,rgba(79,139,255,.16),transparent 70%),radial-gradient(440px 380px at 50% 100%,rgba(110,231,216,.09),transparent 70%)}
+  html[data-ui-theme="normal"] body::after,html[data-ui-theme="normal"] .card::before,html[data-ui-theme="normal"] .hud{display:none}
+  html[data-ui-theme="normal"] .card{clip-path:none;border-radius:28px;padding:40px 28px 28px;background:linear-gradient(180deg,#171e2d,#121826);box-shadow:0 24px 60px -24px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.05)}
+  html[data-ui-theme="normal"] .brand{font:700 40px/1 var(--font-ui);letter-spacing:.06em;padding-left:.06em}
+  html[data-ui-theme="normal"] .brand em{text-shadow:none;background:linear-gradient(135deg,#6ee7d8,#4f8bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  html[data-ui-theme="normal"] label.k{font-weight:500;font-size:13px;letter-spacing:.01em;text-transform:none}
+  html[data-ui-theme="normal"] .field{clip-path:none;border-radius:16px;background:#0b0f18;box-shadow:none}
+  html[data-ui-theme="normal"] .field:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px rgba(110,231,216,.12)}
+  html[data-ui-theme="normal"] .field.bad{border-color:var(--err);box-shadow:0 0 0 4px rgba(255,107,127,.12)}
+  html[data-ui-theme="normal"] input[type=password],html[data-ui-theme="normal"] input[type=text]{font:500 17px var(--font-ui);letter-spacing:.01em}
+  html[data-ui-theme="normal"] input::placeholder{color:#5d687d;letter-spacing:0}
+  html[data-ui-theme="normal"] .go{clip-path:none;border-radius:16px;font:600 17px var(--font-ui);letter-spacing:.01em;text-transform:none;color:#07101c;background:linear-gradient(135deg,#6ee7d8,#4f8bff);box-shadow:0 10px 26px -12px rgba(79,139,255,.8)}
+  html[data-ui-theme="normal"] .or{letter-spacing:.02em;text-transform:none;font-size:13px}
+  html[data-ui-theme="normal"] .gl{border-radius:16px;border-color:var(--line2);background:#0b0f18;font:500 16px/1 var(--font-ui)}
+  html[data-ui-theme="normal"] .foot{letter-spacing:.01em;text-transform:none;font-size:13px;color:#5d687d;text-align:center}
+  .top{display:contents}
+  .orb{display:none}
+  html[data-ui-theme="normal"] .top{display:grid;place-items:center;position:relative;margin-bottom:26px}
+  html[data-ui-theme="normal"] .top>*{grid-area:1/1}
+  html[data-ui-theme="normal"] .brand{position:relative;z-index:3;margin:0;font-size:42px;color:#07101c;pointer-events:none;transition:opacity .25s}
+  html[data-ui-theme="normal"] .brand em{background:none;color:#07101c;-webkit-text-fill-color:#07101c}
+  /* right password: the orb swells over the whole screen and the app opens out of it */
+  html[data-ui-theme="normal"] .card{transition:background .35s,border-color .35s,box-shadow .35s}
+  html[data-ui-theme="normal"] .card.open{animation:none;background:transparent;border-color:transparent;box-shadow:none}
+  html[data-ui-theme="normal"] .card>*:not(.top){transition:opacity .25s}
+  html[data-ui-theme="normal"] .card.open>*:not(.top),html[data-ui-theme="normal"] .card.open .brand{opacity:0}
+  html[data-ui-theme="normal"] .card.open .orb{z-index:2;transform:translate(var(--zx),var(--zy)) scale(var(--zs));transition:transform 1s cubic-bezier(.7,0,.2,1)}
+  body::selection{background:transparent}
+  html[data-ui-theme="normal"] .orb{display:block;position:relative;width:144px;height:144px;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:scale .5s cubic-bezier(.3,2.2,.5,1);overflow:hidden;
+    background:linear-gradient(#fcffff 25%,#a5c5ff 55%,#4f8bff);box-shadow:0 14px 44px -12px rgba(79,139,255,.75)}
+  html[data-ui-theme="normal"] .orb:active{scale:.9;transition-duration:.12s}
+  .orb canvas{display:block;width:100%;height:100%}
 </style>
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body>
 <main class="card" aria-labelledby="t">
   <div class="hud" aria-hidden="true"><i></i><i></i></div>
-  <h1 class="brand" id="t">VD<em>0</em></h1>
+  <div class="top"><div class="orb" aria-hidden="true"><canvas id="orb"></canvas></div><h1 class="brand" id="t">VD<em>0</em></h1></div>
   <form id="f" autocomplete="on" novalidate>
     <!-- a hidden user name helps password managers save and fill this login -->
     <input class="sr" type="text" name="username" autocomplete="username" value="VD0" tabindex="-1" aria-hidden="true">
@@ -110,6 +146,61 @@
   <p class="foot">Asked every time you open the app</p>
 </main>
 <script>
+  // Fluid orb, Normal theme only. Shader ported from rare-ui's fluid-orb (github.com/swamimalode07/rare-ui). No WebGL: the CSS gradient shows.
+  (function () {
+    if (document.documentElement.dataset.uiTheme !== 'normal') return;
+    var c = document.getElementById('orb'), gl = c.getContext('webgl', { antialias: true, alpha: true });
+    if (!gl) return;
+    var frag = [
+      '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
+      'uniform vec2 u_resolution; uniform float u_time; uniform vec3 u_color;',
+      'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }',
+      'float noise(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y); }',
+      'float fbm(vec2 p){ float v=0.0, a=0.6; for(int i=0;i<3;i++){ v+=a*noise(p); p*=2.0; a*=0.5; } return v; }',
+      'void main(){',
+      '  vec2 uv = gl_FragCoord.xy / u_resolution.xy; float t = u_time * 0.22;',
+      '  vec2 drift = vec2(sin(t) + 0.6*sin(t*1.7+1.3), cos(t*0.8) + 0.6*cos(t*1.3+2.1));',
+      '  vec2 p = vec2(uv.x*1.8, uv.y) + drift*0.7;',
+      '  vec2 q = vec2(fbm(p+drift), fbm(p+vec2(3.2,1.5)-drift));',
+      '  float f = fbm(p + 1.2*q);',
+      '  float shade = clamp(clamp(1.0-uv.y,0.0,1.0) + (f-0.5)*0.8*smoothstep(0.0,0.3,uv.y), 0.0, 1.0);',
+      '  vec3 white = vec3(0.99,1.0,1.0);',
+      '  vec3 col = mix(white, mix(white,u_color,0.5), smoothstep(0.28,0.52,shade));',
+      '  col = mix(col, u_color, smoothstep(0.58,0.88,shade));',
+      '  float edge = smoothstep(0.5, 0.49, distance(uv, vec2(0.5)));',
+      '  gl_FragColor = vec4(col*edge, edge);',
+      '}'].join('\n');
+    var sh = function (type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+    var pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, frag));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    var a = gl.getAttribLocation(pr, 'a_pos');
+    gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    var px = Math.round(144 * Math.min(window.devicePixelRatio || 1, 2));
+    c.width = c.height = px; gl.viewport(0, 0, px, px);
+    gl.uniform2f(gl.getUniformLocation(pr, 'u_resolution'), px, px);
+    gl.uniform3f(gl.getUniformLocation(pr, 'u_color'), 0x4f / 255, 0x8b / 255, 1);
+    var time = gl.getUniformLocation(pr, 'u_time'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // a click or tap stirs the liquid: it speeds up, then settles
+    var t = 0, last = 0, boost = 0;
+    c.parentNode.addEventListener('pointerdown', function () { boost = Math.min(boost + 9, 16); if (navigator.vibrate) navigator.vibrate(12); });
+    (function draw(now) {
+      now = now || 0;
+      var dt = Math.min(now - last, 50) / 1000; last = now;
+      t += dt * (1 + boost); boost *= Math.exp(-dt * 2.2);
+      window.__orbT = t;
+      gl.uniform1f(time, still ? 0 : t);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      if (!still) requestAnimationFrame(draw);
+    })();
+  })();
+</script>
+<script>
   (function () {
     var f = document.getElementById('f'), pw = document.getElementById('pw'), box = document.getElementById('box'), msg = document.getElementById('msg'),
         go = document.getElementById('go'), goT = document.getElementById('goT'), eye = document.getElementById('eye');
@@ -120,6 +211,7 @@
     }).catch(function () {});
     var say = function (t, cls) { msg.textContent = t || ''; msg.className = 'msg' + (cls ? ' ' + cls : ''); };
     if (q.get('err')) say(q.get('err'), 'err');
+    addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
     eye.onclick = function () {
       var show = pw.type === 'password'; pw.type = show ? 'text' : 'password';
       eye.setAttribute('aria-pressed', show); eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
@@ -138,7 +230,17 @@
         .then(function (x) {
           if (x.r.ok) {
             go.classList.remove('busy'); go.classList.add('done'); goT.textContent = 'Access granted'; say('');
-            setTimeout(function () { location.replace(x.j.next || '/'); }, 350);
+            var to = function () { location.replace(x.j.next || '/'); }, orb = document.querySelector('.orb');
+            if (document.documentElement.dataset.uiTheme !== 'normal' || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTimeout(to, 350); return; }
+            pw.blur();
+            var card = document.querySelector('.card'), r = orb.getBoundingClientRect();
+            card.style.animation = 'none';
+            orb.style.setProperty('--zx', (innerWidth / 2 - r.left - r.width / 2) + 'px');
+            orb.style.setProperty('--zy', (innerHeight / 2 - r.top - r.height / 2) + 'px');
+            orb.style.setProperty('--zs', (Math.hypot(innerWidth, innerHeight) / r.width * 1.25).toFixed(2));
+            card.classList.add('open');
+            // the start screen (shell.html) picks this orb up where the zoom ends, so both play as one animation
+            setTimeout(function () { try { sessionStorage.setItem('vd0Orb', JSON.stringify({ t: window.__orbT || 0, at: Date.now() })); } catch (e) {} to(); }, 1010);
             return;
           }
           go.disabled = false; go.classList.remove('busy'); goT.textContent = 'Unlock';

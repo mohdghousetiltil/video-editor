@@ -724,6 +724,27 @@ module.exports = function storyRoutes(ctx) {
       return send(res, 200, { graph: continuity.sceneGraph(plan), checks: [...narrative.review(plan), ...continuity.check(plan)], states: storyState.track(plan).map((x) => x.note), capacity: narrative.capacity(plan, Number(b.length) || undefined) }), true;
     }
 
+    // ---- Core's word between two steps of a film: it reads what was just made and tells the next step what to do better ----
+    if (req.method === "POST" && url.pathname === "/api/core/advise") {
+      const b = await readBody(req);
+      const stage = b.stage === "pictures" ? "pictures" : "character";
+      const list = (Array.isArray(b.scenes) ? b.scenes : []).slice(0, 40).map((s, i) => `${i + 1}. ${String(s || "").slice(0, 500)}`);
+      if (!list.length) return send(res, 400, { error: "No scenes to look at." }), true;
+      const next = stage === "character" ? "The character sheet is drawn. Next, one still picture is drawn per scene. Advise on framing, light, place and how the characters stay the same." : "The scene pictures are drawn. Next, each picture is animated into a video clip. Advise on the movement: what moves, how fast, what the camera does, how one shot leads into the next.";
+      try {
+        const model = settings.get().textModel;
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 1500, reasoning: { effort: "low" }, response_format: { type: "json_object" },
+          messages: [{ role: "system", content: 'You are Core, the director who checks an AI film between its production steps. Give only advice that visibly improves the result. Never change the story, the look, the characters or what is said. Reply with JSON only: {"say":"one short plain sentence to the user about what you will improve","notes":[{"scene":1,"add":"at most 25 words added to that scene\'s prompt"}]}. Skip scenes that are already good.' },
+            { role: "user", content: `${next}\nCharacters and setting: ${String(b.bible || "").slice(0, 1500)}\nScenes:\n${list.join("\n")}` }] }), signal: AbortSignal.timeout(45000) }, { retries: 1 });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error?.message || "Core failed " + r.status);
+        spend.log("Core advice", j.usage?.cost, model);
+        const o = JSON.parse((j.choices?.[0]?.message?.content || "").replace(/^[^{]*|[^}]*$/g, ""));
+        const notes = (Array.isArray(o.notes) ? o.notes : []).map((n) => ({ scene: Number(n.scene), add: String(n.add || "").replace(/\s+/g, " ").trim().slice(0, 220) })).filter((n) => Number.isInteger(n.scene) && n.scene >= 1 && n.scene <= list.length && n.add);
+        return send(res, 200, { say: String(o.say || "").slice(0, 240), notes }), true;
+      } catch (e) { return send(res, 502, { error: e.message }), true; }
+    }
+
     // ---- character lock 1/2: one reference sheet of the whole cast (optionally built on saved influencers) ----
     if (req.method === "POST" && url.pathname === "/api/cast") {
       const b = await readBody(req);

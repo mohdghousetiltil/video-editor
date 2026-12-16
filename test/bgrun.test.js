@@ -29,7 +29,7 @@ function fakeServer({ failScene, ticks = 1 } = {}) {
   return { fetchImpl, calls, jobs, stitched: () => stitchBody };
 }
 const until = async (f) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error("timed out"); };
-const mk = (srv, extra = {}) => { const notes = []; const r = createBgRun({ file: path.join(tmp(), "runs.json"), base: () => "http://x", proxyKey: () => "KEY", fetchImpl: srv.fetchImpl, pollMs: 5, stitchPollMs: 5, notify: async (run) => { notes.push(run.note); }, ...extra }); return { r, notes }; };
+const mk = (srv, extra = {}) => { const notes = []; const r = createBgRun({ file: path.join(tmp(), "runs.json"), base: () => "http://x", headers: () => ({ "x-proxy-key": "KEY" }), fetchImpl: srv.fetchImpl, pollMs: 5, stitchPollMs: 5, notify: async (run) => { notes.push(run.note); }, ...extra }); return { r, notes }; };
 const scene = (extra = {}) => ({ body: { prompt: "a cat", model: "m" }, ...extra });
 
 test("background run: scenes, then the stitch, then one notification; chained scenes start from the previous frame", async () => {

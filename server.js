@@ -586,7 +586,6 @@ const documentaryRoutes = require("./routes/documentary")(ctx); // its Documenta
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
 const scriptProgress = new Map(); // progress id -> { events, at }: live steps of one Agent reply
-const anatomyRoutes = require("./routes/anatomy")(ctx); // Anime Anatomy: muscle explainers drawn in code
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
 const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
 // the optional AI judge (off by default): paid only from its button, within the monthly cap
@@ -600,7 +599,7 @@ const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, se
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
-const bgRunner = require("./lib/bgrun").createBgRun({ file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, proxyKey: () => PROXY_KEY,
+const bgRunner = require("./lib/bgrun").createBgRun({ file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders,
   notify: (run) => webPush.notify(run.who, { ...(run.note || {}), url: "/story" }) });
 if (ROLE === "web") bgRunner.resume();
 // phone notification when any finished video is ready, whatever made it: the Story film (also 2.5D), a Short, an enhanced
@@ -660,6 +659,10 @@ function stage(job) {
   return job.status === "pending" || job.status === "queued" ? "queued" : "generating";
 }
 
+// what the server sends when it calls its own API (Core's tools, a background film run): without these the proxy lock or the password screen turns it away
+function selfHeaders() {
+  return { ...(PROXY_KEY ? { "x-proxy-key": PROXY_KEY } : {}), ...(auth.on && !PROXY_KEY ? { cookie: "vd0_auth=" + auth.issue(Date.now(), space.isGuest() ? "guest" : "owner") } : {}), ...(PROXY_KEY && space.isGuest() ? { "x-vd0-role": "guest" } : {}) };
+}
 const whoOf = (req) => {
   if (PROXY_KEY) return String(req.headers["x-proxy-key"] || "").trim() === PROXY_KEY && req.headers["x-vd0-role"] === "guest" ? "guest" : "owner";
   return auth.on && auth.authed(req) === "guest" ? "guest" : "owner";
@@ -772,7 +775,6 @@ async function handleRequest(req, res) {
     if (await documentaryRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;
     if (await inkRoutes(req, res, url)) return;
-    if (await anatomyRoutes(req, res, url)) return;
     if (await estudioRoutes(req, res, url)) return;
     if (await motionStudioRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
@@ -1421,7 +1423,7 @@ async function handleRequest(req, res) {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
           const r = await scriptAgent.runAgent({ onProgress: trackProgress, chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
-            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
+            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
             tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps; return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);

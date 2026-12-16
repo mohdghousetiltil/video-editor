@@ -43,7 +43,7 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
   };
 
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
-  const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story', '/ink': '/story', '/anatomy': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
+  const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story', '/ink': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
   const items = [
     ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
