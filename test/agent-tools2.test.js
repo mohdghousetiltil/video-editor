@@ -125,7 +125,7 @@ test("propose_film only offers a film that was planned, directed, within budget 
   const spend = { openrouter: async () => ({ balance: 5 }) };
   const base = () => ({ extras: { plan: { scenes: [], music: "chill" }, directed: { credits: 120, shots: 4, models: ["Model One"], resolution: "720p" } }, spend });
   assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, { extras: {}, spend })).error, /ask_orchestrator and then ask_director/);
-  assert.match((await tools.run("propose_film", { budget_credits: 2, seconds: 20 }, base())).error, /how many credits/);
+  assert.match((await tools.run("propose_film", { budget_credits: 2, seconds: 20 }, base())).error, /budget_credits: 100/);
   const over = base(); over.extras.directed.credits = 200;
   assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, over)).error, /over their 150/);
   assert.match((await tools.run("propose_film", { budget_credits: 150, seconds: 20 }, { ...base(), spend: { openrouter: async () => ({ balance: 0.5 }) } })).error, /only have 50/);

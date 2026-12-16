@@ -436,6 +436,18 @@
     H = Math.round(H); window.__shell.height = H;
     if (H > 0) { stage.style.bottom = 'auto'; stage.style.height = H + 'px'; frame.style.height = H + 'px'; }
   }
+  // The shell itself never scrolls (only the pages inside it do). A phone can still push it up, coming back from the camera or
+  // the file picker or when a page scrolls something into view, and it would stay up with a blank screen below. Put it back.
+  function unpush() { // the window itself is left alone while the keyboard is up: iOS moves it then to show what you type in
+    [document.body, stage].forEach(function (e) { if (e.scrollTop) e.scrollTop = 0; });
+    var v = window.visualViewport;
+    if ((!v || v.height > innerHeight - 120) && (window.pageYOffset || 0) > 0) scrollTo(0, 0);
+  }
+  var settle = unpush;
+  document.addEventListener('scroll', unpush, true);
+  ['pageshow', 'focus', 'visibilitychange'].forEach(function (ev) { addEventListener(ev, function () { setTimeout(settle, 80); setTimeout(settle, 600); }); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', function () { setTimeout(settle, 120); });
+  window.__shell.settle = settle;
   window.__shell.fit = fit; fit(); addEventListener('resize', fit); addEventListener('orientationchange', function () { setTimeout(fit, 300); });
   if (window.ResizeObserver) new ResizeObserver(fit).observe(stage);
   // The home-screen app can report its height late (right after launch or coming back from the background) without any resize event,

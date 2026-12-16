@@ -448,13 +448,18 @@
   };
   // another look is another page: swap to it inside the shell (already loaded, no reload, no blank screen); a plain page load only when there is no shell
   function goTo(url) { try { const l = document.querySelector('.xp-looks'); if (l) sessionStorage.setItem('vd0LookLeft', String(l.scrollLeft)); } catch (e) { /* no storage */ } try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.go && sh.go(url)) return; } catch (e) { /* no shell */ } location.href = url; }
-  // a small bounce once per visit: the row slides a little to the left and springs back, showing there are more looks to the right
+  // a small bounce, on the first open of the day only: the row slides a little to the left and springs back, showing there are more looks to the right
   let nudged = false, nudging = false;
+  const today = () => new Date().toDateString();
+  const nudgedToday = () => { try { return localStorage.getItem('vd0LookNudge') === today(); } catch (e) { return false; } };
+  // the shell loads pages ahead of time, out of sight: a page nobody is looking at must not use up today's bounce
+  const onScreen = () => { try { const f = window.frameElement; if (!f) return true; const c = f.ownerDocument.defaultView.getComputedStyle(f); return c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0.5 && !f.ownerDocument.getElementById('intro'); } catch (e) { return true; } };
   function nudgeLooks() {
-    if (nudged || nudging || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (nudged || nudging || nudgedToday() || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     nudging = true; let tries = 0;
     const run = (l) => {
       nudged = true;
+      try { localStorage.setItem('vd0LookNudge', today()); } catch (e) { /* no storage */ }
       const snap = l.style.scrollSnapType, beh = l.style.scrollBehavior; l.style.scrollSnapType = 'none'; l.style.scrollBehavior = 'auto';
       const t0 = performance.now(), base = l.scrollLeft, D = 1100, far = Math.min(54, l.scrollWidth - l.clientWidth);
       const at = (u) => u < .3 ? far * (1 - Math.pow(1 - u / .3, 3)) : far * Math.exp(-5 * (u - .3)) * Math.cos(10 * (u - .3)); // out, then a damped spring back
@@ -462,7 +467,7 @@
       requestAnimationFrame(step);
     };
     // the row is redrawn a few times while the page starts, and a page opened in the background has no size yet: look again until it is really on screen
-    const tick = () => { const l = document.querySelector('.xp-looks'); if (l && l.clientWidth > 0 && l.scrollWidth > l.clientWidth + 4 && document.visibilityState === 'visible') run(l); else if (++tries < 60) setTimeout(tick, 600); };
+    const tick = () => { const l = document.querySelector('.xp-looks'); if (nudgedToday()) return; else if (l && l.clientWidth > 0 && l.scrollWidth > l.clientWidth + 4 && document.visibilityState === 'visible' && onScreen()) run(l); else if (++tries < 60) setTimeout(tick, 600); };
     setTimeout(tick, 1200);
   }
   // the picker sits above the Script panel, not inside it; it is rebuilt on every redraw, so the old one is replaced

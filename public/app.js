@@ -310,19 +310,30 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
   fetch('/auth/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
     if (!me || me.role !== 'guest') return;
     document.documentElement.classList.add('is-guest');
-    const left = Math.max(0, (Number(me.cap) || 0) - (Number(me.used) || 0));
     sbSpend.querySelector('.spend-k').textContent = 'Guest';
-    sbSpend.querySelector('.spend-v').textContent = money(left, 2) + ' left';
+    sbSpend.querySelector('.spend-v').textContent = 'Looking around';
     sbSpend.querySelector('.spend-bar').hidden = true;
-    sbSpend.querySelector('.spend-s').textContent = 'today, for all guests · tap to sign in';
-    sbSpend.title = 'You are a guest: your own space and a small daily limit. Tap to sign in with the password.';
+    sbSpend.querySelector('.spend-s').textContent = 'tap to sign in';
+    sbSpend.title = 'You are a guest: you can look around. Tap to sign in and create.';
     sbSpend.onclick = signIn;
     const bar = document.createElement('div');
     bar.className = 'guest-bar';
-    bar.innerHTML = `<span><b>Guest</b> · ${esc(money(left, 2))} left today</span><button type="button" class="btn">Sign in</button>`;
+    bar.innerHTML = `<span class="gb-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg></span><span class="gb-txt" role="status">Sign in to create</span><span class="gb-old"><b>Guest</b> · looking around</span><button type="button" class="btn" data-guest-ok>Sign in</button>`;
     bar.querySelector('button').onclick = signIn;
     const host = document.querySelector('.pagehead');
-    if (host) host.after(bar); else document.body.prepend(bar);
+    if (document.documentElement.dataset.uiTheme === 'normal') {
+      // floats just above whatever is docked at the bottom: the nav bar, and on Core the message box
+      document.body.append(bar);
+      const place = () => {
+        let top = innerHeight;
+        document.querySelectorAll('.tabbar, .compose').forEach((e) => {
+          const r = e.getBoundingClientRect();
+          if (r.height && r.bottom > innerHeight - 140 && r.top > innerHeight * .4) top = Math.min(top, r.top);
+        });
+        bar.style.setProperty('--gb-bottom', Math.round(innerHeight - top) + 'px');
+      };
+      place(); addEventListener('resize', place); setInterval(place, 500);
+    } else if (host) host.after(bar); else document.body.prepend(bar);
   }).catch(() => {});
   const paintSpend = (j) => {
     spend = j;

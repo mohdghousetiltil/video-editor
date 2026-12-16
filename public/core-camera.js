@@ -1,7 +1,7 @@
-// Core's camera: record up to 15 s in 1080p, pick an influencer, confirm the price once, and the finished swap arrives in the chat.
+// Core's camera: record up to a minute in 1080p (swapped in parts of up to 15 s, then joined), pick an influencer, confirm the price once, and the finished swap arrives in the chat.
 // The swap itself is the existing face swap (routes/faceswap.js): upload to /api/swap/source, start with /api/swap, follow with /api/jobs/<id>.
 (() => {
-  const MAX = 15;
+  const MAX = 60, PART = 15;
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool'; btn.id = 'camBtn';
   btn.title = 'Record a video and swap in your influencer'; btn.setAttribute('aria-label', btn.title);
@@ -41,6 +41,11 @@
   .swapv .st{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
   .swapv .st i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:camSpin .8s linear infinite}
   .swapv a{display:inline-block;margin-top:8px}
+  .swapv .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;max-width:300px}
+  .swapv .pick button{min-width:0;text-align:center;padding:11px 6px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}
+  .swapv .pick button:active{border-color:#4fd1c5}
+  .swapv .pick button:disabled{opacity:.5;cursor:default}
+  .swapv .pick b{font-size:14px;font-weight:600}.swapv .pick small{font-size:12px;color:var(--mute)}
   @keyframes camSpin{to{transform:rotate(360deg)}}`;
   document.head.appendChild(css);
 
@@ -55,12 +60,14 @@
       <select data-voice aria-label="Voice"><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
       <label class="ok"><input type="checkbox" data-ok> This is me, or I have permission from everyone in the video and from the person I'm swapping in.</label>
       <div class="msg2" data-err2></div>
-      <div class="acts2"><button type="button" data-again>Retake</button><button type="button" class="go" data-go>Replace me</button></div>
+      <div class="acts2"><button type="button" data-again>Retake</button><button type="button" class="go" data-go>Send to Core</button></div>
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
   let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
-  const label = () => { const s = Math.max(1, Math.ceil(took)), c = 0.05 * s + (q('[data-voice]').value === 'real' ? 0.005 * s : 0); return 'Replace me · about ' + money(c); };
+  const label = () => 'Send to Core';
+  const partsOf = (a) => a.parts || [a];
+  const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands ? 0.07 : 0), 0);
 
   const stopStream = () => { opening++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; live.srcObject = null; };
   async function startCam() {
@@ -114,6 +121,7 @@
     if (!infs.length) err.textContent = 'You have no influencer with a picture yet. Add one on the Influencers page first.';
   }
   const money = (n) => '$' + n.toFixed(2);
+  // the video goes into the chat and Core asks what to swap; nothing is paid until that is answered
   async function make() {
     const err = q('[data-err2]'), go = q('[data-go]'), p = infs.find((x) => x.id === who);
     err.textContent = '';
@@ -123,31 +131,74 @@
     try {
       const eng = await (await fetch('/api/swap/engines')).json();
       if (!eng.ready) throw new Error('Face swap needs FAL_KEY set on the server first.');
-      const e = (eng.engines || []).find((x) => x.id === 'pixverse');
-      let r = await fetch('/api/swap/source', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
-      let j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The upload failed.');
-      const src = j, secs = Math.max(1, Math.ceil(src.duration)), voice = q('[data-voice]').value;
-      const total = ((e && e.price.perSecond) || 0.05) * secs + (voice === 'real' ? 0.005 * secs : 0);
-      const rows = [['Replaces you with', p.name], ['Length', src.duration.toFixed(1) + ' s'], ['Voice', q('[data-voice]').selectedOptions[0].textContent], ['Result', '720p video, in this chat']];
-      d.close(); // the price card belongs on the page, not under the camera
-      const S = window.studio;
-      const ok = S && S.confirmSpend ? await S.confirmSpend({ title: 'Put ' + p.name + ' in your video?', total, rows }) : confirm('Put ' + p.name + ' in your video for about ' + money(total) + '?');
-      if (!ok) { d.showModal(); return; }
-      r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: src.token, engine: 'pixverse', consent: true, voice, influencer_id: p.id, title: 'Camera: ' + p.name }) });
-      j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'The swap could not start.');
-      blob = null;
-      msgs.push({ role: 'user', content: 'Replace me in this video with ' + p.name });
-      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + p.name + ' into your video. It takes a few minutes, and it will appear right here.', swap: { id: j.id } });
-      save(); render(); follow();
-      scrollTo(0, document.documentElement.scrollHeight);
+      const n = Math.max(1, Math.ceil((took - 0.5) / PART)), len = n > 1 ? took / n : PART, parts = [];
+      for (let k = 0; k < n; k++) {
+        go.textContent = n > 1 ? 'Uploading part ' + (k + 1) + ' of ' + n + '…' : 'Uploading…';
+        const r = await fetch('/api/swap/source' + (n > 1 ? '?start=' + (k * len).toFixed(3) + '&len=' + len.toFixed(3) : ''), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+        const src = await r.json().catch(() => ({})); if (!r.ok) throw new Error(src.error || 'The upload failed.');
+        const one = { token: src.token, secs: Math.max(1, Math.ceil(src.duration)) };
+        go.textContent = 'Looking at your video…';
+        try { // which frame to build the face on, sunglasses, anything in the hand; the swap still works if this fails
+          const c = await fetch('/api/swap/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: src.token }) });
+          if (c.ok) Object.assign(one, await c.json());
+        } catch {}
+        parts.push(one);
+      }
+      const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value };
+      if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses) });
+      d.close(); blob = null;
+      msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name });
+      msgs.push({ role: 'assistant', content: 'Got your video. Should I swap your full body with ' + p.name + ', or only your face?' + (ask.sunglasses ? '\n\nYou have sunglasses on, so I would have to invent the eyes and they often come out closed. For real eyes, record again without them.' : ''), swap: { ask } });
+      save(); render(); toBottom();
     } catch (x) {
       if (!d.open) d.showModal();
       err.textContent = x.message;
     } finally { go.disabled = false; go.textContent = label(); }
   }
+  let starting = false;
+  async function start(m, part, said) {
+    if (starting || !m.swap || !m.swap.ask) return; starting = true;
+    const a = m.swap.ask; $('err').textContent = '';
+    document.querySelectorAll('.swapv .pick button').forEach((b) => { b.disabled = true; });
+    try {
+      const S = window.studio, title = part === 'face' ? 'Put ' + a.name + "'s face on you?" : 'Put ' + a.name + ' in your video?';
+      if (S && S.confirmSpend && !(await S.confirmSpend({ title, total: price(a, part), rows: [['Length', a.secs + ' s']] }))) return;
+      const ids = [];
+      for (const x of partsOf(a)) {
+        let j = {}, ok = false;
+        try {
+          const r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, engine: 'pixverse', consent: true, voice: a.voice, part, keyframe: x.keyframe, holding: x.holding, hands: x.hands, influencer_id: a.inf, title: 'Camera: ' + a.name }) });
+          j = await r.json().catch(() => ({})); ok = r.ok;
+        } catch (e) { j = { error: e.message }; }
+        if (!ok) throw new Error((j.error || 'The swap could not start.') + (ids.length ? ' ' + ids.length + ' of ' + partsOf(a).length + ' parts had already started; you will find them in History.' : ''));
+        ids.push(j.id);
+      }
+      m.swap = { token: a.token };
+      msgs.push({ role: 'user', content: said || (part === 'face' ? 'Only my face' : 'Full body') });
+      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + a.name + (part === 'face' ? "'s face on you" : ' into your video') + '. It takes a few minutes, and it will appear right here.', swap: ids.length > 1 ? { ids, title: 'Camera: ' + a.name } : { id: ids[0] } });
+      if (said) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
+      save(); render(); toBottom(); follow();
+    } catch (x) { $('err').textContent = x.message; }
+    finally { starting = false; document.querySelectorAll('.swapv .pick button').forEach((b) => { b.disabled = false; }); }
+  }
+  const waiting = () => { const m = msgs[msgs.length - 1]; return m && m.swap && m.swap.ask ? m : null; };
+  $('chat').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-swap-part]'), m = waiting(); if (b && m) start(m, b.dataset.swapPart); });
+  // a typed answer to the question is taken here; anything else goes to Core as usual
+  const coreSend = window.send;
+  window.send = function (text, genre) {
+    const m = waiting(), t = String(text || '').toLowerCase();
+    if (m && t.length < 80) {
+      const face = /\bface\b/.test(t), body = /\b(full|body|whole|person|everything)\b/.test(t);
+      if (face !== body) return start(m, face ? 'face' : 'person', String(text).trim());
+    }
+    return coreSend(text, genre);
+  };
 
   // what a message with a swap shows under its text
-  window.swapCard = (s) => s.url
+  window.swapCard = (s) => s.ask
+    ? `<div class="swapv"><video src="/api/swap/source/${esc(s.ask.token)}.mp4" controls playsinline preload="metadata"></video><div class="pick"><button type="button" data-swap-part="person"><b>Full body</b></button><button type="button" data-swap-part="face"><b>Only my face</b></button></div></div>`
+    : s.token ? `<div class="swapv"><video src="/api/swap/source/${esc(s.token)}.mp4" controls playsinline preload="metadata"></video></div>`
+    : s.url
     ? `<div class="swapv"><video src="${esc(s.url)}" controls playsinline preload="metadata"></video><a class="btn" href="${esc(s.url)}?download=1">Download</a></div>`
     : s.error ? `<div class="swapv"><div class="st">That didn't work: ${esc(s.error)}</div></div>`
     : '<div class="swapv"><div class="st" role="status"><i></i>Making your video…</div></div>';
@@ -156,10 +207,20 @@
   async function follow() {
     if (following) return; following = true;
     for (;;) {
-      const open = msgs.filter((m) => m.swap && !m.swap.url && !m.swap.error);
+      const open = msgs.filter((m) => m.swap && (m.swap.id || m.swap.ids) && !m.swap.url && !m.swap.error);
       if (!open.length) break;
       for (const m of open) {
         try {
+          if (m.swap.ids) {
+            const all = await Promise.all(m.swap.ids.map(async (id) => { const r = await fetch('/api/jobs/' + id); return r.status === 404 ? { status: 'gone' } : r.json(); }));
+            const bad = all.find((x) => ['gone', 'failed', 'cancelled'].includes(x.status));
+            if (bad) m.swap.error = bad.status === 'gone' ? 'the server no longer has one of the parts. Check History.' : 'one part failed: ' + String(bad.error || bad.status).slice(0, 200) + '. The finished parts are in History.';
+            else if (all.every((x) => x.status === 'completed')) {
+              const r = await fetch('/api/swap/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: m.swap.ids, title: m.swap.title }) }), j = await r.json().catch(() => ({}));
+              if (r.ok) m.swap.url = j.url; else m.swap.error = String(j.error || 'the parts could not be joined').slice(0, 240);
+            } else continue;
+            save(); render(); dispatchEvent(new Event('spend-changed')); continue;
+          }
           const r = await fetch('/api/jobs/' + m.swap.id), j = await r.json();
           if (r.status === 404) m.swap.error = 'the server no longer has this job. Check History.';
           else if (j.status === 'completed') m.swap.url = j.videoUrl;
@@ -185,5 +246,6 @@
   q('[data-go]').onclick = make;
   q('[data-voice]').onchange = () => { q('[data-go]').textContent = label(); };
   q('[data-who]').onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; who = b.dataset.id; d.querySelectorAll('[data-who] button').forEach((x) => x.classList.toggle('on', x === b)); };
+  window.swapFollow = follow; // an earlier chat opened from history may still have a video being made
   render(); follow();
 })();

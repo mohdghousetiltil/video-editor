@@ -80,6 +80,21 @@
   /* the budget note: calm when the budget covers the whole film, amber when it does not */
   #budgetWarn,#capWarn{display:flex;align-items:flex-start;gap:12px;margin:10px 0;padding:11px 14px;border:1px solid rgba(0,229,255,.28);border-left:3px solid var(--acc);background:rgba(0,229,255,.06);font-size:14px;line-height:1.5;color:var(--mute)}
   #budgetWarn[hidden],#capWarn[hidden]{display:none}
+  #capDlg{width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:22px 20px 16px !important;text-align:center}
+  #capDlg h2{margin:4px 0 16px !important;font-size:15px !important;letter-spacing:0 !important;text-transform:none !important;color:var(--mute) !important;font-weight:600 !important;display:flex;align-items:baseline;justify-content:center;gap:8px}
+  #capDlg h2 b{font-size:56px;line-height:1;color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+  #capDlg .cap-bar{display:flex;gap:3px;height:8px}
+  #capDlg .cap-bar i{border-radius:99px;background:#fbbf24}
+  #capDlg .cap-bar i:first-child{background:var(--acc)}
+  #capDlg .cap-bar i:last-child{flex:1}
+  #capDlg .cap-leg{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--mute)}
+  #capDlg .cap-leg b{color:var(--text);font-weight:600}
+  #capDlg .cap-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+  #capDlg .cap-act .btn:first-child:nth-last-child(2),#capDlg .cap-no{grid-column:1/-1}
+  #capDlg .cap-act .btn{width:100% !important;min-width:0;min-height:50px;height:auto !important;margin:0 !important;display:flex !important;align-items:center;justify-content:center;padding:9px 8px !important;font-size:14.5px !important;font-weight:650 !important;text-transform:none !important;letter-spacing:0 !important;border-radius:14px !important;white-space:normal}
+  #capDlg .cap-no{background:none;border:0;color:var(--mute);font:inherit;font-weight:600;min-height:42px;cursor:pointer}
+  #capDlg .cap-no:hover{color:var(--text)}
+  #capDlg .cap-safe{margin:4px 0 0;font-size:11.5px;color:var(--mute)}
   #budgetWarn .ic,#capWarn .ic{flex:none;width:20px;height:20px;margin-top:1px;color:var(--acc)}
   #budgetWarn b,#capWarn b{color:var(--text);font-weight:700}
   #budgetWarn.short,#capWarn{border-color:rgba(255,210,63,.45);border-left-color:var(--warn);background:rgba(255,210,63,.07)}
@@ -169,7 +184,7 @@
         <option value="custom" hidden>The look’s own models</option>
       </select></label>
       <label id="budgetAmtRow" hidden>Budget (credits)<input id="budgetAmt" type="text" inputmode="decimal" pattern="[0-9]*[.]?[0-9]{0,2}" value="0.15" aria-describedby="budgetWarn"></label>
-      <label>Length<select id="quickLen"><option value="auto">Auto (Director)</option><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
+      <label>Length<select id="quickLen"><option value="auto">Auto (Director)</option><option value="15">15 s</option><option value="25" selected>25 s</option><option value="30">30 s</option><option value="40">40 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
       <label>Shots<select id="coverage"><option value="budget" selected>Fewer shots (budget)</option><option value="cinematic">More camera angles (costs more)</option></select></label>
       <input type="hidden" id="quickLook" value="clean">
       <label>Narration<select id="quickNar"><option value="on" selected>Voiceover: the film follows its length</option><option value="off">No voiceover</option></select></label>
@@ -193,14 +208,14 @@
     </div>
     <details id="adv" class="quick-fold"><summary><span>Advanced</span><small>consistency · chaining · shape</small></summary>
     <div class="advrows">
-    <label class="lockrow"><input type="checkbox" id="lock" checked> <span><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> <b>Keep characters consistent</b> <span class="meta">(+$0.02 a scene)</span></span></label>
+    <label class="lockrow"><input type="checkbox" id="lock" checked> <span><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> <b>Keep characters consistent</b> <span class="meta">(auto: skipped if a model can't use it · +$0.02 a scene)</span></span></label>
     <label class="lockrow"><input type="checkbox" id="chain" checked> <span><b>Chain flagged scenes</b> <span class="meta">(more consistent, slower)</span></span></label>
     <label style="max-width:260px">Aspect<select id="aspect"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
     </div>
     </details>
     <!-- set by the Quality choice and the Director, never by hand -->
     <div hidden id="engine">
-      <input id="autoBudget" value="1.00"><input type="checkbox" id="budget"><input id="total" type="number" value="30">
+      <input id="autoBudget" value="1.00"><input type="checkbox" id="budget"><input id="total" type="number" value="25">
       <select id="res"><option>480p</option><option>720p</option></select>
       <select id="style"><option value=""></option></select>
       <label>Cheap model (filler scenes)<select id="cheap">
@@ -785,9 +800,10 @@ function applyPreset(){
   presetNote();
 }
 function presetNote(){
-  const p=PRESETS[$('preset').value], secs=+$('quickLen').value||30;
+  const p=PRESETS[$('preset').value], secs=+$('quickLen').value||25;
   $('budgetAmtRow').hidden=$('preset').value!=='budget';
-  if($('preset').value==='auto'){ $('budgetWarn').hidden=true; $('presetNote').textContent=''; return; } // the exact price is confirmed before anything is made
+  if($('preset').value==='auto'){ $('budgetWarn').hidden=true; // which model the 100-credit film gets at this length
+    const L=+$('quickLen').value; $('presetNote').textContent=XP_PAGE||xpOn()||window.__hinglish?'':!L?'Up to 100 credits: Seedance 2.0 Mini up to 25 s, Grok Lite above that.':L<=25?'Seedance 2.0 Mini, up to 100 credits.':'Over 25 s uses Grok Lite: no character voices and no last-frame cuts.'+(L>40?' This length needs more than 100 credits; you’ll be asked first.':' Up to 100 credits.'); return; }
   if(!p){ $('presetNote').textContent=''; return; }
   const n=Math.max(2,Math.round(secs/6)), keys=Math.max(1,Math.round(n*.3));
   const est=p.budget?+$('budgetAmt').value||0.15:
@@ -825,6 +841,21 @@ async function ensureCast(force){
   const j=await r.json(); if(!r.ok) throw new Error(j.error||'Character sheet failed');
   projCast={id:j.id,url:j.url}; scenes.forEach(s=>{ delete s._frame; }); showCast(); save(); return projCast;
 }
+// The lock is automatic: when the sheet can't be drawn, or a model won't take a picture of the character, that step is
+// done again without it instead of stopping the film with "untick Keep characters consistent".
+let lockSkip=false;
+async function castOrGoOn(){
+  if(projCast||lockSkip||!$('lock').checked) return;
+  try{ await ensureCast(); }catch(e){ lockSkip=true; toast('The character sheet could not be drawn, so this film is made without it.'); }
+}
+async function stillReq(body){
+  const ask=b=>fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  let r=await ask(body);
+  if(!r.ok&&body.cast&&![401,402,429].includes(r.status)) r=await ask({...body,cast:undefined});
+  return r;
+}
+const pictureRefused=t=>/refus|reject|safety|moderat|polic(y|ies)|sensitive|likeness|celebrit|real (person|people|face)|face|flagged|blocked|(can.?t|cannot|could ?n.?t|unable to) (be )?process|vertex|input image|reference image/i.test(String(t||''))&&!/limit|cap\b|credit|balance|signed out/i.test(String(t||''));
+const withoutPicture=b=>{ const c={...b}; ['still_id','last_still_id','frame_image','frame_note'].forEach(k=>delete c[k]); return c; };
 // Redraw / refine the character: the current sheet is the reference, only the asked change is made; compare, then
 // accept or discard. Scenes already made are never remade by themselves: you pick which ones.
 const refineBtn=document.createElement('button'); refineBtn.type='button'; refineBtn.className='btn'; refineBtn.innerHTML='<svg class=ic aria-hidden=true><use href=#i-pen></use></svg> Change the character'; $('castRedo').after(refineBtn);
@@ -905,7 +936,11 @@ function planBody(extra){
 // with a story open, the one Make button is under its scenes; the two at the top give way to "Start a new story"
 function openPlan(){ $('planPanel').classList.remove('hidden'); $('auto').hidden=$('plan').hidden=true; }
 $('newStory').onclick=()=>{ saveNow(); window.explainer&&window.explainer.reset(); $('script').value=''; $('script').dispatchEvent(new Event('input')); $('script').dispatchEvent(new Event('change')); setTimeout(()=>location.reload(),150); };
+// Every film starts on a cap of 100 credits ($1). It goes up only when you say so (the Raise button, Analyse's slider,
+// a bigger amount approved in the Agent), and only for that film: the next plan is back at 100.
+let projCap=1, nextCap=null;
 async function applyPlan(j,{fresh}){
+  if(fresh){ projCap=nextCap||1; nextCap=null; }
   window.explainer&&window.explainer.applied(j);
   $('bible').value=j.bible||'';
   projSound=j.sound||null;
@@ -963,7 +998,7 @@ function costPlan(j){
   return {secs,parts,extra,low,ref,min:Math.ceil(min*100)/100,max:Math.max(Math.ceil(max*100)/100,Math.ceil(min*100)/100),buy};
 }
 function budgetHTML(c,chosen){
-  const want=Math.min(c.max,Math.max(c.min,chosen||(parseFloat($('autoBudget').value)||1)+c.extra));
+  const want=Math.min(c.max,Math.max(c.min,chosen||Math.min(1,(parseFloat($('autoBudget').value)||1)+c.extra)));
   return `<div class="bud"><label for="anBudget">Your budget for this film <b id="anBudgetV"></b></label>
     <input type="range" id="anBudget" min="${c.min}" max="${c.max}" step="0.01" value="${want.toFixed(2)}">
     <div class="bud-r"><span>${S.money(c.min,2)} cheapest</span><span>${S.money(c.max,2)} best quality</span></div>
@@ -1041,7 +1076,7 @@ function showAnalysis(st,j,chosen){
     wireBudget(cp,st,j);
     window.directorMood&&directorMood.arm(box.querySelector('.dr-h'),j); // easter egg: hold the heading
     box.querySelector('#anNo').onclick=()=>{ box.hidden=true; };
-    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value='auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
+    box.querySelector('#anApply').onclick=async()=>{ const bv=$('anBudget')?+$('anBudget').value:0; if(bv){ $('autoBudget').value=Math.max(0.1,bv-cp.extra).toFixed(2); $('preset').value='auto'; nextCap=Math.max(1,bv); } box.hidden=true; pendingChange={}; if(j.len) $('quickLen').value='auto'; applyPreset(); await applyPlan(j,{fresh:true}); };
 }
 async function planScenes(){
   pendingChange={}; $('err').textContent=''; const b=$('plan'); b.disabled=true; b.innerHTML='Planning<span class="wdots" aria-hidden="true"></span>';
@@ -1090,6 +1125,7 @@ async function directScenes(){
   try{
     const budget=parseFloat($('autoBudget').value)||undefined;
     const r=await S.director({page:'story',aspect:$('aspect').value,budget,speech:HSPEECH(),startPicture:xpOn()||undefined,
+      film:projCap<=1.001&&!XP_PAGE&&!xpOn()?{length:+$('quickLen').value||null}:undefined,
       scenes:scenes.map(s=>({title:s.title,prompt:s.prompt,seconds:s.seconds,key:s.key,shot:s.shot,energy:s.energy,speaking:!!(s.lines&&s.lines.length),sound:keepsSound(s),minSeconds:Math.ceil(speechSecs(s))||undefined}))});
     const p=r.plan;
     window.DIR_POLICY=p.policy||null;
@@ -1229,8 +1265,7 @@ async function prepare(i,prev){
   if(!xp&&!pf&&$('lock').checked&&!prev&&projCast&&!s._frame){
     $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-lock></use></svg> drawing this scene\'s first frame from the character sheet…';
     const k=await fetch('/api/keyframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cast:projCast.id,prompt:s.prompt,aspect_ratio:$('aspect').value,style:lookStyle()})});
-    const kj=await k.json(); if(!k.ok) throw new Error(kj.error||'Scene frame failed');
-    s._frame=kj.image;
+    const kj=await k.json().catch(()=>({})); if(k.ok) s._frame=kj.image; // no frame from the sheet: the scene is made from its words
   }
   if(pf) $('r'+i).innerHTML=`<img class="kf" src="${s.still.url}" alt="Scene ${i+1} picture">`;
   else if(!xp&&s._frame&&!prev) $('r'+i).innerHTML=`<img class="kf" src="${s._frame}" alt="First frame">`;
@@ -1274,8 +1309,12 @@ async function run(i){
   if(!job.id){
     try{
       const {body,pf,endStill}=await prepare(i,prev);
-      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const j=await r.json(); if(!r.ok) throw new Error(j.error||'failed');
+      const ask=b=>fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+      const pic=!!(body.still_id||body.frame_image);
+      let r=await ask(s.noPic?withoutPicture(body):body), j=await r.json();
+      if(!r.ok&&pic&&!s.noPic&&![401,402,429].includes(r.status)&&pictureRefused(j.error)){ s.noPic=true; r=await ask(withoutPicture(body)); j=await r.json(); }
+      if(!r.ok) throw new Error(j.error||'failed');
+      job.pic=pic&&!s.noPic;
       job.id=j.id; job.ownVoice=!!j.ownVoice; note=j.note?'<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> '+j.note+' · ':(prev?'<svg class=ic aria-hidden=true><use href=#i-corner-right></use></svg> from previous last frame · ':pf?'<svg class=ic aria-hidden=true><use href=#i-image></use></svg> from its picture'+(endStill?' → next picture':'')+' · ':''); save();
     }catch(e){ return failJob(i,e.message); }
   }
@@ -1285,7 +1324,11 @@ async function run(i){
     try{
       const d=await (await fetch('/api/jobs/'+job.id)).json();
       if(d.status==='cancelled'){ job.id=null; job.stopped=true; $('m'+i).innerHTML='<svg class=ic aria-hidden=true><use href=#i-x></use></svg> stopped'; save(); return; }
-      if(d.status==='failed') return failJob(i,d.error||'failed');
+      if(d.status==='failed'){
+        // the model already ran this one, so nothing is sent again by itself: Retry makes it without the picture
+        if(job.pic&&pictureRefused(d.error)){ s.noPic=true; return failJob(i,'The model would not take the character picture. Tap Retry and it is made without it.'); }
+        return failJob(i,d.error||'failed');
+      }
       $('f'+i).parentElement.classList.toggle('indet',d.status!=='completed'); $('f'+i).style.width=d.status==='completed'?'100%':'35%';
       $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (OpenRouter)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
       if(d.status==='completed'){
@@ -1298,10 +1341,8 @@ async function run(i){
 }
 async function execute(idxs,keep){
   $('gen').disabled=true; $('outPanel').classList.remove('hidden'); $('final').textContent='Starting scenes…';
-  if(!xpOn()&&$('lock').checked&&!projCast){
-    try{ await ensureCast(); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message)+' (untick "Keep characters consistent" to go without it)'; $('gen').disabled=false; return; }
-    $('final').textContent='Starting scenes…';
-  }
+  lockSkip=false;
+  if(!xpOn()){ await castOrGoOn(); $('final').textContent='Starting scenes…'; }
   if($('coreSays')&&idxs.length===scenes.length) $('coreSays').remove();
   if(!xpOn()&&$('pictureFirst').checked&&(idxs.some(i=>boardScenes().includes(i)&&!scenes[i].still)||endFrameDue())){
     try{ await drawBoard(boardScenes().filter(i=>!scenes[i].still),true); }catch(e){ $('final').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); $('gen').disabled=false; return; }
@@ -1348,6 +1389,39 @@ function updateGen(){
   $('regen').classList.toggle('hidden',done===0);
   if(typeof previewPanel==='function') previewPanel();
 }
+// the film's credit cap, checked on the whole price (video, pictures, voice) before anything is paid for.
+// A few credits over comes off the longest shots; more than that asks: raise the cap, or make it shorter.
+async function withinCap(total){
+  const over=()=>total()-projCap;
+  if(over()<=1e-9) return true;
+  const before=scenes.map(s=>s.seconds);
+  for(let k=0;k<3&&over()>1e-9;k++){
+    const c=scenes.map(s=>({s,d:dur(s)})).filter(x=>{ const t=dur({...x.s,seconds:x.d-1}); return t<x.d&&t>=Math.ceil(speechSecs(x.s)); }).sort((a,b)=>b.d-a.d)[0];
+    if(!c) break; c.s.seconds=c.d-1;
+  }
+  if(over()<=1e-9){ render(); save(); return true; }
+  scenes.forEach((s,i)=>s.seconds=before[i]);
+  const need=Math.ceil(total()*100), len=+$('quickLen').value||scenes.reduce((a,s)=>a+dur(s),0);
+  const to=len>40?40:len>25?25:len>15?15:null;
+  return new Promise(res=>{
+    const d=document.createElement('dialog'); d.className='spend-dlg'; d.id='capDlg'; d.setAttribute('aria-label','Over your credit cap');
+    const cap=Math.round(projCap*100);
+    d.innerHTML=`<h2><b>${need}</b> credits</h2>
+      <div class="cap-bar" aria-hidden="true"><i style="width:${Math.min(100,cap/need*100).toFixed(1)}%"></i><i></i></div>
+      <div class="cap-leg"><span>Your cap <b>${cap}</b></span><span><b>+${need-cap}</b> over</span></div>
+      <div class="cap-act"><button class="btn primary" type="button" data-raise>Raise to ${need} cr</button>${to?`<button class="btn" type="button" data-short>Shorten to ${to} s</button>`:''}<button class="cap-no" type="button" data-no>Cancel</button></div>
+      <p class="cap-safe">Nothing has been made or charged yet.</p>`;
+    const end=v=>{ res(v); d.close(); };
+    d.addEventListener('click',e=>{
+      if(e.target.closest('[data-raise]')){ projCap=need/100; end(true); }
+      else if(e.target.closest('[data-short]')){ end(false); // planned again at the shorter length, so the words fit it
+        setTimeout(()=>{ lenOption(to); $('quickLen').value=String(to); $('quickLen').dispatchEvent(new Event('change')); $('auto').click(); },500); }
+      else if(e.target.closest('[data-no]')) end(false);
+    });
+    d.addEventListener('cancel',()=>res(false)); d.addEventListener('close',()=>d.remove());
+    document.body.append(d); d.showModal();
+  });
+}
 async function confirmScenes(todo){
   if(!todo.length) return true;
   const state=()=>{
@@ -1359,6 +1433,7 @@ async function confirmScenes(todo){
       ['Pictures / character sheet',lock?S.money(lock):'already drawn'],['Voices (narration + dialogue)',nc?S.money(nc,3)+' (estimate)':'off'],['Look',S.theme&&S.theme()?S.theme().name:'none']],
       note:''};
   };
+  if(todo.length===scenes.length&&!xpOn()&&!XP_PAGE&&!(PREV.on&&PREV.phase==='preview')&&!(await withinCap(()=>state().total))) return false;
   const first=state();
   // a slider for the credits to spend: only before anything is made, so no finished clip is ever changed
   let slider=null;
@@ -1768,7 +1843,8 @@ function resetJob(i){ if(jobs[i]&&jobs[i].done){ jobs[i]=undefined; } }
 async function drawBoard(idxs,confirmed,redo){
   idxs=idxs.filter(i=>boardScenes().includes(i)); if(!idxs.length&&!endFrameDue()) return;
   if(!confirmed&&!redo&&!(await S.confirmSpend({title:`Draw ${idxs.length} storyboard picture${idxs.length>1?'s':''}?`,total:idxs.length*STILL_COST+($('lock').checked&&!projCast?LOCK_SHEET:0),rows:[['Pictures',`${idxs.length} × about ${S.money(STILL_COST)}`],['Look',S.theme&&S.theme()?S.theme().name:'none'],['Character sheet',$('lock').checked?(projCast?'already drawn':S.money(LOCK_SHEET)):'off']]}))) return;
-  if($('lock').checked&&!projCast) await ensureCast();
+  if(!confirmed) lockSkip=false;
+  await castOrGoOn();
   if(confirmed){ await coreTalk('character'); $('final').textContent='Drawing the scene pictures…'; }
   $('drawBoard').disabled=true; let done=0, failed=0;
   const bible=$('bible').value.trim(), th=S.theme&&S.theme();
@@ -1779,7 +1855,7 @@ async function drawBoard(idxs,confirmed,redo){
   const one=async(i)=>{ const s=scenes[i];
     $('boardMsg').textContent=`Drawing pictures… ${done}/${idxs.length}`;
     try{
-      const r=await fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:(bible?bible+' ':'')+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design_ref:i>refIdx&&refIdx>=0&&showsPrint(i)?designRef():undefined,design:projDesign?projDesign.text:undefined})});
+      const r=await stillReq({prompt:(bible?bible+' ':'')+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design_ref:i>refIdx&&refIdx>=0&&showsPrint(i)?designRef():undefined,design:projDesign?projDesign.text:undefined});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'Picture failed');
       s.still={id:j.id,url:j.url}; resetJob(i);
     }catch(e){ failed++; if(failed===1) toast('Scene '+(i+1)+': '+e.message,'err'); }
@@ -1791,7 +1867,7 @@ async function drawBoard(idxs,confirmed,redo){
   if(endFrameDue()&&!failed){ const s=scenes[scenes.length-1];
     $('boardMsg').textContent='Drawing the closing frame…';
     try{
-      const r=await fetch('/api/still',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:(bible?bible+' ':'')+'The LAST moment of this shot, with its action finished'+(s.to?' ('+s.to+')':'')+': '+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design:projDesign?projDesign.text:undefined})});
+      const r=await stillReq({prompt:(bible?bible+' ':'')+'The LAST moment of this shot, with its action finished'+(s.to?' ('+s.to+')':'')+': '+s.prompt,aspect_ratio:$('aspect').value,cast:$('lock').checked&&projCast?projCast.id:undefined,influencer_id:$('castInf').value||undefined,design:projDesign?projDesign.text:undefined});
       const j=await r.json(); if(!r.ok) throw new Error(j.error||'Picture failed');
       s.endStill={id:j.id,url:j.url};
     }catch(e){ toast('The closing frame could not be drawn, so the last shot ends freely: '+e.message,'err'); }
@@ -1942,6 +2018,9 @@ function lenOption(v){ const s=$('quickLen'); if(+v&&![...s.options].some(o=>o.v
 const FORM=XP_PAGE?'story25':'story';
 lenOption(S.formValue(FORM,'quickLen'));
 S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','budgetAmt']);
+// once: a length remembered from when 30 s was the default moves to the new 25 s default
+try{ if(!XP_PAGE&&!localStorage.getItem('filmLen25')){ localStorage.setItem('filmLen25','1'); if($('quickLen').value==='30'){ $('quickLen').value='25'; $('quickLen').dispatchEvent(new Event('change')); } } }catch(e){}
+presetNote();
 
 // Story page: the same idea box and dice as the 2.5D page. The idea is written into the script box below, typed out like someone writing it, and you edit it before making the video.
 if(!XP_PAGE){ (()=>{
@@ -2009,7 +2088,7 @@ if($('preset').value==='custom') $('preset').value='auto';
 try{ const inc=!XP_PAGE&&sessionStorage.getItem('scriptToStory'); if(inc){ const len=sessionStorage.getItem('scriptToStoryLen'); sessionStorage.removeItem('scriptToStory'); sessionStorage.removeItem('scriptToStoryLen'); $('script').value=S.unpercent(inc); $('script').dispatchEvent(new Event('input')); if(+len){ lenOption(len); $('quickLen').value=len; $('quickLen').dispatchEvent(new Event('change')); } const tip=sessionStorage.getItem('scriptToStoryTip'); sessionStorage.removeItem('scriptToStoryTip'); let auto=null; try{ auto=JSON.parse(sessionStorage.getItem('scriptToStoryAuto')||'null'); }catch{} sessionStorage.removeItem('scriptToStoryAuto');
     if(auto&&auto.credits>0&&Date.now()-auto.t<120000){
       // the owner tapped Make it in the Agent: plan, direct and build within the credits they agreed to
-      S.directorBudget('story').catch(()=>0).then(()=>{ S.agentApproval={left:auto.credits/100,until:Date.now()+45*60000}; $('autoBudget').value=(auto.credits/100).toFixed(2); $('preset').value='auto'; $('preset').dispatchEvent(new Event('change')); $('autoBudget').value=(auto.credits/100).toFixed(2); setTimeout(()=>$('auto').click(),400); try{ toast('Sent from the Agent: building within '+auto.credits+' credits.'); }catch{} });
+      S.directorBudget('story').catch(()=>0).then(()=>{ S.agentApproval={left:auto.credits/100,until:Date.now()+45*60000}; $('autoBudget').value=(auto.credits/100).toFixed(2); $('preset').value='auto'; $('preset').dispatchEvent(new Event('change')); $('autoBudget').value=(auto.credits/100).toFixed(2); nextCap=auto.credits/100; setTimeout(()=>$('auto').click(),400); try{ toast('Sent from the Agent: building within '+auto.credits+' credits.'); }catch{} });
     } else toast('Script added from Scripts'+(+len?', length set to '+len+' s':'')+'. '+(tip?tip+'. ':'')+'Pick a look and press Make my video.'); } }catch{}
 S.presetChips($('fmtPresets'),p=>{
   $('quickLen').value=String(p.len); $('aspect').value=p.aspect; if($('preset').value==='budget'||$('preset').value==='custom') $('preset').value='balanced';

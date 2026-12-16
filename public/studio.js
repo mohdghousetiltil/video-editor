@@ -521,3 +521,54 @@
   };
   document.addEventListener('input', paint); document.addEventListener('change', paint);
 })();
+
+// ---------- Guest mode: look around, make nothing. The server refuses every change a guest tries (server.js); this only
+// makes the buttons say so straight away, including the ones that would work in the page alone, like the dice. ----------
+(function () {
+  if (typeof fetch !== 'function' || typeof addEventListener !== 'function' || !document.documentElement || !document.documentElement.hasAttribute || window.__shellRedirect || document.documentElement.hasAttribute('data-shell')) return;
+  let box = null, t = 0;
+  const say = () => {
+    // Normal theme: the floating guest bar itself says it
+    const bar = document.documentElement.dataset.uiTheme === 'normal' && document.querySelector('.guest-bar .gb-txt');
+    if (bar) {
+      const b = bar.parentElement;
+      bar.textContent = 'Sign in please';
+      b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+      clearTimeout(t); t = setTimeout(() => { bar.textContent = 'Sign in to create'; b.classList.remove('nudge'); }, 3200);
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.setAttribute('role', 'status');
+      box.style.cssText = 'position:fixed;z-index:2147483000;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--sab, env(safe-area-inset-bottom)));display:flex;align-items:center;gap:12px;padding:7px 7px 7px 18px;border-radius:999px;background:#161d2b;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 34px -12px rgba(0,0,0,.8);color:#f1f5fb;font:500 15px Jost,system-ui,sans-serif;white-space:nowrap;transition:opacity .25s';
+      box.innerHTML = '<span>Sign in please</span><button type="button" data-guest-ok style="height:36px;padding:0 16px;border:0;border-radius:999px;background:linear-gradient(135deg,#6ee7d8,#4f8bff);color:#07101c;font:600 14px Jost,system-ui,sans-serif;cursor:pointer">Sign in</button>';
+      box.querySelector('button').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
+      document.body.appendChild(box);
+    }
+    box.style.opacity = '1'; box.style.pointerEvents = 'auto';
+    clearTimeout(t); t = setTimeout(() => { box.style.opacity = '0'; box.style.pointerEvents = 'none'; }, 3200);
+  };
+  const MAKES = /dice|shuffle|surprise|random|generate|\bmake\b|create|new idea|fresh|send|\bpost\b|upload|attach|record|camera|write|analy[sz]e|director|\bsave\b|delete|remove|\badd\b|\bstart\b|render|import|influencer from|\bswap\b|enhance|retry/i;
+  fetch('/auth/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+    if (!me || me.role !== 'guest') return;
+    window.vd0Guest = true;
+    document.documentElement.classList.add('is-guest');
+    const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); say(); };
+    addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('a[href="/settings"]')) return stop(e);
+      const el = e.target && e.target.closest && e.target.closest('button, [role=button], input[type=file], input[type=submit], label[for], summary');
+      if (!el || el.hasAttribute('data-guest-ok') || el.closest('nav, .tabbar, .tabs, [role=tablist], [role=tab], .plans-row')) return;
+      // Core answers a guest itself, with the sign-up message
+      if (window.vd0GuestCore && el.closest('#send, #starters .idea, #abil')) return;
+      if (el.matches('input[type=file]') || MAKES.test([el.id, el.getAttribute('aria-label'), el.title, el.textContent].join(' '))) stop(e);
+    }, true);
+    addEventListener('submit', stop, true);
+    addEventListener('drop', stop, true);
+    const real = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const r = await real(input, init), m = String((init && init.method) || 'GET').toUpperCase();
+      if (r.status === 403 && m !== 'GET' && !(window.vd0GuestCore && /\/api\/core\/chats/.test(String(input)))) say();
+      return r;
+    };
+  }).catch(() => {});
+})();

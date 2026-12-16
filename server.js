@@ -323,7 +323,7 @@ function PUBLIC_URL_RAW() { return (process.env.PUBLIC_URL || "").trim(); }
 // Password screen (APP_PASSWORD): /login page, /auth/login and /auth/logout; see lib/auth.js
 const { createAuth, safeNext } = require("./lib/auth");
 const auth = createAuth({ password: process.env.APP_PASSWORD, user: process.env.APP_USER, secret: process.env.AUTH_SECRET });
-const OPEN_FILES = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png)$/;
+const OPEN_FILES = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png|orb-voice\.mp3)$/;
 if (!UNLOCKED) console.error("PROXY_KEY is not set but PUBLIC_URL is: the API is locked. Set PROXY_KEY (same value as in Cloudflare).");
 // Paid endpoints are refused once the monthly cap (Settings) is reached.
 // Orchestrator prompt composer for Single clip (see lib/orchestrator.js): the same request is composed once (cache)
@@ -392,7 +392,7 @@ async function planMotion(req, res, b, p, page) {
   const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
   return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
 }
-const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|swap\/check|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -585,6 +585,7 @@ const archiveRoutes = require("./routes/archive")(ctx); // its Archive documenta
 const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
 const inkRoutes = require("./routes/ink")(ctx); // Ink Motion: stickman films drawn in code
+const coreTeam = require("./lib/core-team"); // Core talks to the owner and hands the work to these agents
 const scriptProgress = new Map(); // progress id -> { events, at }: live steps of one Agent reply
 const estudioRoutes = require("./routes/estudio")(ctx); // Explainer Studio: scenes drawn in code from a manifest
 const motionStudioRoutes = require("./routes/motion-studio")(ctx); // Illustrated & Motion Studio: one manifest, one Director, one assembly
@@ -649,6 +650,9 @@ const trendRoutes = require("./routes/trends")(ctx);
 const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
 const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
+const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
+const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
+const coreChatRoutes = require("./lib/core-chats").createCoreChats({ file: path.join(DATA, "core-chats.json"), send, readBody, isGuest: () => space.isGuest() });
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
 if (ROLE === "web") startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id));
 
@@ -680,6 +684,8 @@ function guestBlock(estimate = 0) {
   if (used + Math.max(0, Number(estimate) || 0) <= cap + 0.0001 && used < cap) return null;
   return `Guest limit reached for today ($${used.toFixed(2)} of $${cap.toFixed(2)}). Sign in with the password to keep creating.`;
 }
+// what a guest's pages may read (their own space, and lists that hold nothing of the owner's)
+const GUEST_READS = /^\/api\/(history|influencers(\/[\w-]+\/image)?|models|themes?|stories|capabilities|camera\/options|shorts\/voices|studio\/meta)$/;
 const server = http.createServer((req, res) => space.run(whoOf(req), () => handleRequest(req, res)));
 async function handleRequest(req, res) {
   const url = new URL(req.url, "http://x");
@@ -747,6 +753,10 @@ async function handleRequest(req, res) {
     if (url.pathname === "/auth/me") return send(res, 200, space.isGuest() ? { role: "guest", cap: guestCap(), used: +guestUsedToday().toFixed(4) } : { role: "owner" });
     // owner-only: Settings, the system reset and the spend dashboard (a guest is shown the sign-in instead)
     if (space.isGuest()) {
+      // view only: a guest can open pages and read their own empty space. Anything that makes, changes or spends is refused here,
+      // whatever the page shows. New API routes are closed to guests until they are added to GUEST_READS.
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method) || (url.pathname.startsWith("/api/") && !GUEST_READS.test(url.pathname)))
+        return send(res, 403, { error: "Sign in please", guest: true });
       if (req.method === "GET" && /^\/settings(\.html)?$/.test(url.pathname)) { res.writeHead(302, { Location: "/login?next=%2Fsettings", "Cache-Control": "no-store" }); return res.end(); }
       if ((url.pathname === "/api/settings" && req.method !== "GET") || /^\/api\/(settings\/test|system\/override|spend)$/.test(url.pathname))
         return send(res, 403, { error: "Only the owner can do this. Sign in with the password.", guest: true });
@@ -768,6 +778,8 @@ async function handleRequest(req, res) {
     if (await agentRoutes(req, res, url)) return;
     if (await studioRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
+    if (await coreChatRoutes(req, res, url)) return;
+    if (await coreSocial.handle(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
@@ -1327,7 +1339,7 @@ async function handleRequest(req, res) {
     // what the Agent is doing right now (the chat page asks every second while it waits for the answer)
     if (req.method === "GET" && url.pathname === "/api/scripts/progress") {
       const p = scriptProgress.get(String(url.searchParams.get("id") || "").slice(0, 40));
-      return send(res, 200, { events: p ? p.events : [] }), true;
+      return send(res, 200, { events: p ? p.events : [], ...(p && p.result ? { done: p.result } : {}) }), true;
     }
     if (req.method === "POST" && url.pathname === "/api/scripts") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
@@ -1411,6 +1423,7 @@ async function handleRequest(req, res) {
       };
       const extras = {}; // things the page shows beside the reply (the suggested music tracks)
       const web = {};
+      let answer = (code, body) => send(res, code, body);
       try {
         // Agent mode: the writer may study what is going viral (saved posts, a live search, a transcript) before it writes.
         // Off when the page says agent:false, or when there is no trend data and no provider to get any.
@@ -1418,18 +1431,27 @@ async function handleRequest(req, res) {
         let steps = [], first = true;
         const pid = /^[\w-]{6,40}$/.test(String(b.progressId || "")) ? String(b.progressId) : null, track = pid ? { events: [], at: Date.now() } : null;
         if (track) { scriptProgress.set(pid, track); setTimeout(() => scriptProgress.delete(pid), 10 * 60000).unref(); }
+        // the owner's Core does its own work and can hand bigger jobs to a team of agents (lib/core-team.js); a guest keeps the one read-only writer
+        const team = useAgent && !space.isGuest();
+        const known = ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "");
+        const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
+        // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
+        if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
+        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
-          const r = await scriptAgent.runAgent({ onProgress: trackProgress, chat: (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web), messages: withMedia(messages),
-            deps: { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : agentMemory, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras },
-            tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
+          const chat = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
+          const r = team
+            ? await coreTeam.runCore({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish, writerSystem: sys, web: webOn, limit: ms })
+            : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps; return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
-        const out = await scriptWriter.write({ call, system: useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() && agentMemory.promptText() ? "\n" + agentMemory.promptText() : "") : sys, messages: msgs, secs });
-        return out.reply ? send(res, 200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : send(res, 502, { error: "The writer returned nothing, try again." });
-      } catch (e) { return send(res, e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
+        const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
+        const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
+        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, social: extras.social || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+      } catch (e) { return answer(e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)
     if (req.method === "GET" && url.pathname === "/api/music/preview") {
@@ -1949,6 +1971,7 @@ async function handleRequest(req, res) {
         page, prompt: String(b.prompt || "").slice(0, 2000), aspect: ["9:16", "16:9", "1:1"].includes(b.aspect) ? b.aspect : "9:16",
         duration: Number(b.duration) || null, resolution: ["480p", "720p", "1080p"].includes(b.resolution) ? b.resolution : "720p",
         audio: b.audio === false ? false : b.audio === true ? true : undefined, startPicture: !!b.startPicture, budget, hinglish: hing.isHinglish(req), speech: talkH,
+        film: page === "story" && b.film && typeof b.film === "object" ? { length: Number(b.film.length) || null } : undefined,
         theme: [theme ? `${theme.name} look: ${theme.style}` : typeof b.style === "string" ? b.style.slice(0, 200) : "", ["clip", "story"].includes(page) && st.character ? "main character: " + st.character.slice(0, 200) : ""].filter(Boolean).join("; ") || null,
         scenes: Array.isArray(b.scenes) ? b.scenes.slice(0, 40).map((s) => ({ title: String(s.title || "").slice(0, 80), prompt: String(s.prompt || "").slice(0, 600), seconds: Number(s.seconds) || 4, key: !!s.key,
           ...(shots.SHOT_TYPES[s.shot] ? { shot: s.shot } : {}), ...(s.speaking ? { speaking: true } : {}), ...(s.sound ? { sound: true } : {}), ...(s.energy === "high" ? { energy: "high" } : {}), ...(Number(s.minSeconds) > 0 ? { minSeconds: Math.min(15, Math.ceil(Number(s.minSeconds))) } : {}) })) : undefined,
@@ -2016,7 +2039,7 @@ async function handleRequest(req, res) {
     let file = path.join(__dirname, "public", url.pathname === "/" ? "index.html" : path.normalize(url.pathname));
     if (!path.extname(file) && fs.existsSync(file + ".html")) file += ".html"; // clean URLs: /shorts -> shorts.html (same as Cloudflare)
     if (!file.startsWith(path.join(__dirname, "public")) || !fs.existsSync(file)) { res.writeHead(404); return res.end("Not found"); }
-    const MIME = { ".webp": "image/webp", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json" };
+    const MIME = { ".webp": "image/webp", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
     fs.createReadStream(file).pipe(res);
   } catch (e) {

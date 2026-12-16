@@ -161,6 +161,11 @@
     <p class="meta" id="queue" style="margin-top:10px"></p>
     <div style="margin-top:10px"><button class="btn" id="screenCheck" type="button">Show screen numbers</button> <span class="meta" id="screenMsg">For support: shows where the app ends on your screen.</span></div>
   </div>
+  <div class="panel" id="accounts" hidden>
+    <h2>Connected accounts</h2>
+    <div id="accList"></div>
+    <p class="meta" style="margin-top:10px">You sign in on YouTube or TikTok itself, so VD0 never sees your password. Nothing is posted until you tap Post.</p>
+  </div>
   <div class="panel">
     <h2>Account</h2>
     <div class="row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn" id="signOut" type="button"><svg class=ic aria-hidden=true><use href=#i-lock></use></svg> Sign out</button>
@@ -174,6 +179,36 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = null;
 // Sign out is a button, not a link: this page prefetches links, and prefetching /auth/logout would sign you out
+// Connected accounts: the server says who is connected (never the tokens); Connect opens the platform's own sign-in
+const ACC = [['youtube', 'YouTube', 'Channel analytics and video publishing'], ['tiktok', 'TikTok', 'Send finished videos to your TikTok'], ['instagram', 'Instagram', 'Reels and insights']];
+async function loadAccounts() {
+  let s = null;
+  try { const r = await fetch('/api/connect/status', { cache: 'no-store' }); if (r.ok) s = await r.json(); } catch {}
+  if (!s) return;
+  $('accounts').hidden = false;
+  $('accList').innerHTML = ACC.map(([id, name, what]) => {
+    const a = s[id];
+    const end = !a ? '<span class="meta">Later</span>'
+      : a.connected ? `<button class="btn" type="button" data-off="${id}" data-name="${name}">Disconnect</button>`
+      : a.ready ? `<a class="btn" href="/api/connect/${id}/start" target="_blank" rel="noopener">Connect</a>` : '<span class="meta">Not set up</span>';
+    const sub = a && a.connected ? 'Connected' + (a.name ? ' as ' + esc(a.name) : '') : a && !a.ready ? 'Add on the server: ' + esc(a.missing.join(', ')) : what;
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0"><div style="flex:1;min-width:0"><b>${name}</b><div class="meta" style="overflow-wrap:anywhere">${sub}</div></div>${end}</div>`;
+  }).join('');
+}
+$('accList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-off]'); if (!b) return;
+  if (!confirm('Disconnect ' + b.dataset.name + '? Core will no longer be able to read or post to it.')) return;
+  b.disabled = true;
+  try {
+    const r = await fetch('/api/connect/' + b.dataset.off + '/disconnect', { method: 'POST' }), j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Could not disconnect');
+    toast(j.revoked ? b.dataset.name + ' disconnected' : 'Removed from VD0. Also remove VD0 in your ' + b.dataset.name + ' security settings.');
+  } catch (err) { toast(err.message, 'err'); }
+  loadAccounts();
+});
+loadAccounts();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAccounts(); });
+window.addEventListener('focus', loadAccounts);
 $('signOut').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
 function paint() {
   document.querySelectorAll('.prov').forEach((b) => b.classList.toggle('on', b.dataset.p === S.provider));

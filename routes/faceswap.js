@@ -22,6 +22,7 @@ const ENGINES = {
   wan: { app: "fal-ai/wan/v2.2-14b/animate/replace", name: "Wan Animate Replace", perSec: () => Number(process.env.SWAP_WAN_PRICE || 0.08), keepsSound: false,
     input: (v, f) => ({ video_url: v, image_url: f, resolution: "720p", video_quality: "high", enable_safety_checker: true, enable_output_safety_checker: true }) },
 };
+const FACE_PIC_COST = Number(process.env.SWAP_FACE_PIC_PRICE || 0.07); // the extra picture a face-only swap draws first
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
 // Voice: the swapped person should sound like the new character, not like the person in the original video. It is the SAME voice (same
@@ -175,6 +176,57 @@ module.exports = function swapRoutes(ctx) {
   });
   const dataUrlOf = (f) => `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
 
+  // a look at a few frames before a swap: which one to build the new face on (the model copies closed eyes from it),
+  // whether sunglasses hide the eyes, and what is in the person's hand (the model invents it otherwise)
+  async function lookAt(token) {
+    const secs = await mediaDuration(file(token)), n = Math.min(8, Math.max(1, Math.floor(secs * 3))), frames = [];
+    for (let i = 0; i < n; i++) {
+      const no = Math.min(Math.max(1, Math.floor(secs * 24) - 1), 1 + Math.floor(((i + 0.5) * secs * 24) / n));
+      const jpg = path.join(DIR, token + ".look-" + i + "-" + crypto.randomBytes(3).toString("hex") + ".jpg");
+      try {
+        await run(["-y", "-ss", ((no - 1) / 24).toFixed(3), "-i", file(token), "-frames:v", "1", "-update", "1", "-vf", "scale=384:-2", "-q:v", "5", jpg], DIR);
+        frames.push({ no, url: dataUrlOf(jpg) });
+      } catch { /* that moment is skipped */ } finally { fs.unlink(jpg, () => {}); }
+    }
+    if (!frames.length) throw new Error("no frames could be read");
+    const content = [{ type: "text", text: `These are ${frames.length} numbered frames from one selfie video. Look at every frame, including the eyelids: eyes that look down or are half shut are not open. Answer with JSON only: {"best": <number of the frame where the main person looks into the camera with both eyelids fully open and no hand or object over the face>, "sunglasses": <true if the person wears sunglasses or dark glasses that hide the eyes, in most frames>, "holding": "<food, drink or any other object the person holds in their hand in ANY of the frames, even only one, in a few words with its colour; empty if their hands are empty in all of them>", "holdingFrame": <number of the frame where that object and the person's face are both most clearly visible, or 0>, "hands": <true if a hand or arm of the person shows in ANY frame, also one reaching in from the edge of the picture>, "handsFrame": <number of the frame where the face and the most of that hand and arm, with its sleeve, are visible together, or 0>}` }];
+    frames.forEach((f, i) => content.push({ type: "text", text: `Frame ${i + 1}:` }, { type: "image_url", image_url: { url: f.url } }));
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.SWAP_CHECK_MODEL || "google/gemini-3.1-flash-lite", max_tokens: 400, reasoning: { effort: "low" }, messages: [{ role: "user", content }] }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error?.message || "check failed " + r.status);
+    spend.log("Face swap", j.usage?.cost, "frame-check");
+    const got = JSON.parse((String(j.choices?.[0]?.message?.content || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    let holding = String(got.holding || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    if (/^(|none|nothing|empty|n\/a|no( object| item)?|nothing held|hands? (is |are )?empty)\.?$/i.test(holding)) holding = "";
+    const hands = got.hands === true;
+    // with something in the hand, or hands in the shot, the new person is built on a frame that shows them
+    const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || frames[Math.round(Number(got.best)) - 1] || frames[Math.floor(frames.length / 2)];
+    return { keyframe: f.no, sunglasses: got.sunglasses === true, holding, hands };
+  }
+
+  // one frame of the video with the new person drawn in: only their face, or (holding) all of them with the object kept as it is
+  async function faceOnBody(token, at, face, part = "face", holding = "") {
+    const jpg = path.join(DIR, token + ".frame-" + crypto.randomBytes(4).toString("hex") + ".jpg");
+    let frame, dims;
+    try {
+      await run(["-y", "-ss", at.toFixed(3), "-i", file(token), "-frames:v", "1", "-update", "1", "-q:v", "3", jpg], DIR);
+      frame = dataUrlOf(jpg); dims = await videoDims(file(token));
+    } finally { fs.unlink(jpg, () => {}); }
+    const model = process.env.FACE_PIC_MODEL || "google/gemini-3.1-flash-image";
+    const prompt = part !== "face" ? "Edit image 1. Replace the main person with the person in image 2: their face, hair, body and clothes. Image 1 decides the pose: the result must line up with image 1 when laid over it, with the same gesture, the same head angle, framing, lighting and background. Image 2 is only for how the person looks; never copy its pose. " +
+      "Every hand and arm in image 1 belongs to the main person, also one reaching in from the edge of the picture or close to the lens. Each stays exactly where it is, same size, same fingers, same gesture, also when blurred; never remove or lower one. Only change what it looks like: the skin tone and nails of the person in image 2, and their sleeve or bare arm as their clothes in image 2 have it. No sleeve, cuff, jacket, watch or ring from image 1 may remain. " +
+      (holding ? `The person is holding: ${holding}. That object stays exactly as it is in image 1: same object, same shape, colours and texture, in the same place in the hand. ` : "") + "Realistic smartphone photo, eyes open." :
+      "Edit image 1. Replace only the face of the main person with the face of the person in image 2 (same facial features, eyes, nose, mouth and face shape as image 2), matched to the head angle, expression and lighting of image 1. " +
+      "Keep everything else from image 1 exactly as it is: body, body shape, clothes, hands, pose, framing and background. Take nothing else from image 2: not the body, not the clothes, not the background. Realistic photo, natural skin texture.";
+    const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: dims && dims.W > dims.H ? "16:9" : "9:16", input_references: [frame, face].map((url) => ({ type: "image_url", image_url: { url } })) }) }, { safe: false });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error?.message || "image model error " + r.status);
+    spend.log("Face swap", j.usage?.cost, "face-picture");
+    const d = j.data?.[0];
+    if (!d?.b64_json) throw new Error("the image model returned no picture");
+    return `data:${d.media_type || "image/png"};base64,${d.b64_json}`;
+  }
+
   const handle = async function handle(req, res, url) {
     let m;
     // info for the page: which engines exist, what they cost, whether fal.ai is set up
@@ -191,6 +243,11 @@ module.exports = function swapRoutes(ctx) {
         const t = String(j.choices?.[0]?.message?.content || "").toLowerCase();
         return send(res, 200, { gender: /female|woman/.test(t) ? "female" : /\bmale\b|\bman\b/.test(t) ? "male" : null }), true;
       } catch (e) { return send(res, 502, { error: e.message }), true; }
+    }
+    if (req.method === "POST" && url.pathname === "/api/swap/check") {
+      const b = await readBody(req);
+      if (!/^[a-f0-9]{24}$/.test(b.token || "") || !fs.existsSync(file(b.token))) return send(res, 400, { error: "Upload the video first." }), true;
+      try { return send(res, 200, await lookAt(b.token)), true; } catch (e) { return send(res, 502, { error: String(e.message).slice(0, 200) }), true; }
     }
     if (req.method === "GET" && url.pathname === "/api/swap/engines") {
       return send(res, 200, { ready: !!providers.configured().fal, engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name, keepsSound: e.keepsSound, price: e.flat ? { flat: e.flat() } : { perSecond: e.perSec() } })) }), true;
@@ -212,13 +269,39 @@ module.exports = function swapRoutes(ctx) {
       const cleanup = () => { if (dl) fs.rm(dl, { recursive: true, force: true }, () => {}); else fs.unlink(raw, () => {}); };
       try {
         // first 15 s, short side at most 720 px, the sound is kept (PixVerse hands it back), a size small enough to send inline
-        await run(["-y", "-i", raw, "-t", "15", "-vf", "scale='if(lt(iw,ih),min(iw,720),-2)':'if(lt(iw,ih),-2,min(ih,720))',fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", file(token)], DIR);
+        // ?start=&len= takes one part of a longer recording (Core swaps those in parts of up to 15 s and joins them)
+        const start = Math.min(600, Math.max(0, Number(url.searchParams.get("start")) || 0)), len = Math.min(15, Math.max(1, Number(url.searchParams.get("len")) || 15));
+        await run(["-y", "-i", raw, ...(start ? ["-ss", start.toFixed(3)] : []), "-t", len.toFixed(3), "-vf", "scale='if(lt(iw,ih),min(iw,720),-2)':'if(lt(iw,ih),-2,min(ih,720))',fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", file(token)], DIR);
       } catch (e) { cleanup(); return send(res, 400, { error: "Couldn't read that video: " + String(e.message).slice(-160) }), true; }
       cleanup();
       if (fs.statSync(file(token)).size > MAX_VIDEO_FILE) { fs.unlink(file(token), () => {}); return send(res, 413, { error: "That video is too heavy even after shrinking it. Try a shorter one." }), true; }
       return send(res, 200, { token, duration: await mediaDuration(file(token)), previewUrl: `/api/swap/source/${token}.mp4` }), true;
     }
     if (req.method === "GET" && (m = url.pathname.match(/^\/api\/swap\/source\/([a-f0-9]{24})\.mp4$/))) return serveMp4(req, res, file(m[1])), true;
+
+    // the finished parts of a longer swap become one video
+    if (req.method === "POST" && url.pathname === "/api/swap/join") {
+      const b = await readBody(req), ids = Array.isArray(b.ids) ? b.ids.map(String) : [];
+      if (ids.length < 2 || ids.length > 6 || ids.some((id) => !/^[\w-]+$/.test(id) || !jobs.has(id) || jobs.get(id).feature !== "Face swap")) return send(res, 400, { error: "Those are not the parts of one swap." }), true;
+      const key = crypto.createHash("sha1").update(ids.join("|")).digest("hex").slice(0, 24), out = path.join(DIR, "joined-" + key + ".mp4");
+      if (!fs.existsSync(out)) {
+        const tmp = out + "." + crypto.randomBytes(3).toString("hex") + ".mp4";
+        try {
+          const files = [];
+          for (const id of ids) files.push(await ensureVideo(id));
+          const dims = (await videoDims(files[0])) || { W: 720, H: 1280 }, sound = [];
+          for (const f of files) sound.push(await hasAudio(f).catch(() => false));
+          const all = sound.every(Boolean);
+          const graph = files.map((_, i) => `[${i}:v]scale=${dims.W}:${dims.H}:force_original_aspect_ratio=increase,crop=${dims.W}:${dims.H},fps=24,setsar=1,format=yuv420p[v${i}];` + (all ? `[${i}:a]aresample=44100[a${i}];` : "")).join("") +
+            files.map((_, i) => `[v${i}]` + (all ? `[a${i}]` : "")).join("") + `concat=n=${files.length}:v=1:a=${all ? 1 : 0}[v]` + (all ? "[a]" : "");
+          await run(["-y", ...files.flatMap((f) => ["-i", f]), "-filter_complex", graph, "-map", "[v]", ...(all ? ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"] : []), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", tmp], DIR);
+          fs.renameSync(tmp, out);
+        } catch (e) { fs.unlink(tmp, () => {}); return send(res, 502, { error: "The parts could not be joined: " + String(e.message).slice(-200) }), true; }
+        history.put("swap_" + key, { kind: "swap", title: String(b.title || "Face swap").slice(0, 140), duration: Math.round((await mediaDuration(out)) || 0), status: "completed", url: `/api/swap/joined/${key}.mp4`, consent: true });
+      }
+      return send(res, 200, { url: `/api/swap/joined/${key}.mp4` }), true;
+    }
+    if (req.method === "GET" && (m = url.pathname.match(/^\/api\/swap\/joined\/([a-f0-9]{24})\.mp4$/))) return serveMp4(req, res, path.join(DIR, "joined-" + m[1] + ".mp4")), true;
 
     if (req.method === "POST" && url.pathname === "/api/swap") {
       const b = await readBody(req);
@@ -247,7 +330,13 @@ module.exports = function swapRoutes(ctx) {
         const gender = voiceMode === "auto" ? await faceGender(b.influencer_id, face) : voiceMode;
         voicePlan = { mode: "pitch", gender, key: voiceKey, source: file(b.token), seconds: secs };   // the pitch itself is worked out when the clip is ready
       } else if (hasSound) voicePlan = { mode: "restore", source: file(b.token), seconds: secs }; // the original sound, untouched (Wan returns silence; PixVerse re-encodes it)
-      const est = estimate(engine, secs) + voiceCost;
+      // part "face": only the face changes. A picture of the person from the video wearing the new face is drawn first,
+      // and the swap is made with that picture, so the body and the clothes stay theirs.
+      const faceOnly = b.part === "face";
+      // something in the hand: a full-body swap is also made from a picture of this very frame, or the model invents the object
+      const holding = String(b.holding || "").replace(/\s+/g, " ").trim().slice(0, 100);
+      const drawFirst = faceOnly || !!holding || b.hands === true;
+      const est = estimate(engine, secs) + voiceCost + (drawFirst ? FACE_PIC_COST : 0);
       const lim = spend.videoBlock(est, 0);
       if (lim) return send(res, 429, { error: lim, limit: true }), true;
       // the chosen person: cut their part out of the video (scaled up so the model gets enough pixels), the rest stays as it is
@@ -266,6 +355,12 @@ module.exports = function swapRoutes(ctx) {
           } catch (e) { console.error("face swap crop:", e.message); } // the whole video is sent instead
         }
       }
+      let frameNo = null;
+      if (drawFirst) {
+        frameNo = Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : Math.min(12, Math.max(1, Math.floor(secs * 24)));
+        try { face = await faceOnBody(b.token, (frameNo - 1) / 24, face, faceOnly ? "face" : "person", holding); }
+        catch (e) { if (sendFile !== file(b.token)) fs.unlink(sendFile, () => {}); return send(res, 502, { error: "The face picture could not be made, so nothing was swapped: " + String(e.message).slice(0, 200) }), true; }
+      }
       let out, keyframeUsed = 1;
       // what this swap is really made with, remembered whether it is taken or refused (never the face or the video)
       const learn = (id, more) => {
@@ -283,7 +378,7 @@ module.exports = function swapRoutes(ctx) {
           providers.falUpload(fs.readFileSync(sendFile), "video/mp4", "source.mp4"),
           providers.falUpload(Buffer.from(face.split(",")[1], "base64"), face.slice(5, face.indexOf(";")), "face." + (face.includes("png") ? "png" : "jpg")),
         ]);
-        const keyframe = Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1;
+        const keyframe = frameNo || (Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1);
         keyframeUsed = keyframe;
         out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe }));
       } catch (e) {
