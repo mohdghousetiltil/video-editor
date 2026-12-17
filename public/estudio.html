@@ -83,10 +83,6 @@
       </div></details>
       <div class="actions"><button class="btn primary" type="button" id="plan" hidden><svg class="ic" aria-hidden="true"><use href="#i-sparkles"></use></svg> Plan the film</button></div>
       <p class="meta" id="planNote" hidden>One free Google Gemini request. Numbers that are not in your brief are flagged.</p>
-      <p class="meta xp-start-h">Or start from</p>
-      <label>A public GitHub repository<input type="text" id="repoUrl" maxlength="200" placeholder="https://github.com/owner/name"></label>
-      <div class="actions pair"><button class="btn" type="button" id="repoGo">From repo</button><button class="btn" type="button" id="sample">Example</button></div>
-      <p class="meta">A repository is read as text only: the README and a few project files. Nothing is downloaded, run or installed. Free.</p>
       <div class="err" id="planErr" role="alert"></div>
       <div id="warn"></div>
     </div>
@@ -221,15 +217,6 @@
   $('add').onclick = function () { var t = TEMPLATES[$('addType').value]; apply({ op: 'addScene', scene: JSON.parse(JSON.stringify(t)) }); };
   function load(m) { M = m; if (!arguments[1]) facts = []; $('aspect').value = m.aspect; $('theme').value = m.theme; draw(); }
   $('aspect').onchange = $('theme').onchange = function () { if (M) apply({ op: 'setFilm', aspect: $('aspect').value, theme: $('theme').value }); };
-  $('sample').onclick = function () { api('/sample?aspect=' + $('aspect').value + '&theme=' + $('theme').value).then(function (j) { $('warn').innerHTML = ''; load(j.manifest); }).catch(function (e) { $('planErr').textContent = e.message; }); };
-  $('repoGo').onclick = function () {
-    $('planErr').textContent = ''; $('warn').innerHTML = ''; var b = $('repoGo'); b.disabled = true;
-    api('/repo', { url: $('repoUrl').value, aspect: $('aspect').value, theme: $('theme').value }).then(function (j) {
-      if (!j.manifest || !j.ok) { $('planErr').textContent = (j.errors || [j.error]).slice(0, 2).join(' '); return; }
-      load(j.manifest); $('brief').value = j.brief;
-      $('warn').innerHTML = '<div class="flag">Draft made from ' + esc(j.repo.owner + '/' + j.repo.name) + ' (' + j.repo.files.length + ' files read). The facts come from GitHub and the project files. Press "Plan the film for me" for a fuller story written by the Director.</div>' + (j.notes || []).map(function (n) { return '<div class="flag">' + esc(n) + '</div>'; }).join('');
-    }).catch(function (e) { $('planErr').textContent = e.message; }).then(function () { b.disabled = false; });
-  };
   // Write: the idea becomes a full script in the box (one request to the same writer the Story page uses; it is paid by the Story page's rules)
   if (window.vdEta) vdEta.tag($('write'), 'write', function () { return Number($('secs').value) || 60; });
   function optSum() { $('optSum').textContent = [$('aspect').value, $('theme').value, ($('secs').value || 60) + ' s'].join(' · '); }

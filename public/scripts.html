@@ -120,10 +120,21 @@
   .plan{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:rgba(24,33,46,.5);overflow:hidden}
   .plan>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:600;font-size:14px}.plan>summary::-webkit-details-marker{display:none}
   .plan>summary small{margin-left:auto;font-weight:500;color:var(--mute);font-size:12px}
-  .plan .pi{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
-  .plan .pi b{font-size:14.5px;font-weight:600}.plan .pi p{grid-column:1;margin:0;font-size:13px;color:#cfd8e6}.plan .pi small{grid-column:1;color:var(--mute);font-size:12px;line-height:1.35}
-  .plan .pi button{grid-column:2;grid-row:1 / span 3;align-self:center;min-height:40px;padding:6px 12px}
-  .plan .none{padding:2px 14px 12px;color:var(--mute);font-size:13px}
+  .wk{margin-top:10px;border:1px solid var(--line);border-radius:20px;background:rgba(255,255,255,.03);overflow:hidden}
+  .wk>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:14px 16px;font-weight:600;font-size:15px}.wk>summary::-webkit-details-marker{display:none}
+  .wk>summary small{margin-left:auto;font-weight:500;color:var(--mute);font-size:12.5px}
+  .wk-d{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 12px;padding:10px 16px;border-top:1px solid var(--line)}
+  .wk-d>time{text-align:center;font-size:11.5px;line-height:1.3;color:var(--mute)}.wk-d>time b{display:block;font-size:18px;line-height:1.25;font-weight:600;color:#f1f5fb}
+  .wk-d.today>time,.wk-d.today>time b{color:#6ee7d8}
+  .wk-free{align-self:center;font-size:13px;color:var(--mute)}
+  .wk-i{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;min-height:44px}.wk-i+.wk-i{margin-top:10px}
+  .wk-i b{font-size:14.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.wk-i.off b{color:#b4bfd0}
+  .wk-i small{grid-column:1;font-size:12.5px;line-height:1.4;color:var(--mute)}.wk-i small.bad{color:#ff9d9d}
+  .wk-a{grid-column:2;grid-row:1 / span 3;display:flex;gap:4px}
+  html body .wk-a button{min-height:40px;height:40px;margin:0;padding:0 13px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid rgba(255,255,255,.12);background:transparent;color:#f1f5fb;box-shadow:none;clip-path:none}
+  html body .wk-a button.go{border-color:transparent;background:rgba(110,231,216,.16);color:#8ff0e3}
+  html body .wk-a button.x{width:32px;padding:0;border:0;color:var(--mute);font-size:18px;font-weight:400}
+  .wk-foot{padding:12px 16px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}.wk-foot .btn{display:block;margin-top:10px;min-height:42px}
   .agentbar{margin:2px 0 10px}
   .abil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}.abil::-webkit-scrollbar{display:none}
   .abil button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -252,7 +263,7 @@
 <style>
 /* Normal theme: attach, camera and web wait behind one + and spring out of it */
 /* ideas are for starting a chat: once there is a message they are out of the way, and a new chat brings them back */
-html[data-ui-theme="normal"] body:has(#chat .msg) :is(.ideas-head,#starters,#ideasNote){display:none !important}
+html[data-ui-theme="normal"] body:is(:has(#chat .msg),.has-wk) :is(.ideas-head,#starters,#ideasNote){display:none !important}
 .post-h{display:flex;align-items:center;gap:12px}
 .post-h i{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#0b0f16;color:#fff}
 .post-h i svg{width:22px;height:22px}
@@ -352,6 +363,21 @@ html[data-ui-theme="normal"] body #chatpill button svg{width:18px !important;hei
 #chatsDlg .row .open b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chatsDlg .row .open small{font-size:12px;color:#8b98ab}
 #chatsDlg .none{font-size:13px;color:#8b98ab;padding:10px 2px 6px}
+/* Neon theme: the rounded pill shapes above belong to Normal. In Neon the same parts get the cut-corner shape and cyan edge of the rest of the app */
+html[data-ui-theme="neon"] body{--ncut:8px}
+html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,.plan-t em,#ideasN,#chatpill,#chatpill button,#abil.rot button){border-radius:0 !important;clip-path:polygon(0 0,calc(100% - var(--ncut)) 0,100% var(--ncut),100% 100%,var(--ncut) 100%,0 calc(100% - var(--ncut))) !important}
+html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,#chatpill button){border:1px solid var(--line2,#2a3a6a) !important;background:rgba(14,19,40,.9) !important;color:var(--text,#e8ecff) !important;font-family:var(--font-ui,Rajdhani,sans-serif) !important;text-transform:uppercase;letter-spacing:.06em;box-shadow:none !important}
+html[data-ui-theme="neon"] body :is(.tool,.abil button,.wk-a button,.plan button,#chatpill button):is(:hover,:active,[aria-pressed="true"]){color:var(--cy,#00e5ff) !important;border-color:var(--cy,#00e5ff) !important;background:rgba(0,229,255,.1) !important}
+html[data-ui-theme="neon"] body #chatpill{border:0 !important;background:none !important}
+html[data-ui-theme="neon"] body #chatpill i{display:none}
+html[data-ui-theme="neon"] body #chatpill{gap:6px}
+html[data-ui-theme="neon"] body #chatpill button{position:static !important;display:grid !important;place-items:center;width:40px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;font-size:0 !important;cursor:pointer}
+html[data-ui-theme="neon"] body #chatpill button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html[data-ui-theme="neon"] body .compose #send{border-radius:0 !important}
+html[data-ui-theme="neon"] body .cbox #send{background:linear-gradient(135deg,var(--cy,#00e5ff),#4f8bff) !important;color:#04101c !important}
+html[data-ui-theme="neon"] body .cbox:not(.has) #send{background:rgba(14,19,40,.9) !important;color:var(--mute,#a3aed3) !important}
+html[data-ui-theme="neon"] body .panel.ideasbar{border-radius:0 !important}
+html[data-ui-theme="neon"] body .cbox{border-radius:0 !important;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px)) !important;border-color:var(--line2,#2b3768) !important}
 </style>
 </head>
 <body data-title="Core" data-sub="What are we making?">
@@ -396,6 +422,8 @@ function dealIdeas(){
   drawIdeas(shown.map(k=>{ const [genre,icon,title,hook,who,want,obstacle,turn]=IDEAS[k]; return {genre,icon,title,hook,who,want,obstacle,turn}; }));
 }
 let cards=[];
+// Settings switched the theme while this page was open: the ideas are drawn again, as a ticker (Normal) or cards (Neon), or the old markup stays and looks broken
+window.addEventListener('ui-theme-changed',()=>{ if(!cards.length) return; try{ driftOff.forEach(f=>f()); driftOff=[]; }catch(e){} drawIdeas(cards); });
 const GICON={romcom:'heart',comedy:'laugh',kids:'sparkles',newgen:'zap',thriller:'hourglass',suspense:'footprints',horror:'moon'};
 function drawIdeas(list){
   cards=list;
@@ -617,13 +645,33 @@ $('chat').addEventListener('click',e=>{
 });
 // a post interrupted by a reload is offered again instead of spinning forever
 msgs.forEach(m=>{ if(m.social&&m.social.post&&m.social.post.state==='posting'){ delete m.social.post.state; m.social.post.error='The page reloaded while this was posting. Check your account before you try again.'; } });
-// this week's plan, from the Agent: five ideas, each one tap away from the chat
-async function loadPlan(){
-  let j=null; try{ const r=await fetch('/api/agent/plan'); j=r.ok?await r.json():null; }catch{}
-  const box=$('plan'); if(!box) return; const p=j&&j.plan;
-  if(!p||!p.ideas||!p.ideas.length){ box.innerHTML=''; return; }
-  box.innerHTML=`<details class="plan"${msgs.length?'':' open'}><summary>${ic('zap')} This week's plan <small>${p.ideas.length} ideas</small></summary>${p.summary?`<div class="none">${esc(p.summary)}</div>`:''}${p.ideas.map((x,k)=>`<div class="pi"><b>${esc(x.title)}</b><p>${esc(x.hook)}</p><small>${esc(x.why)} · about ${x.seconds} s</small><button type="button" class="btn" data-plan="${k}">Make this</button></div>`).join('')}</details>`;
-  box._ideas=p.ideas;
+// the schedule: the next 7 days and what Core makes, does or reminds you of on each
+const WEEK_ASK='Plan my week: look at what is going viral and what has worked for me, then give me a posting schedule with 5 videos on their own days and times.';
+let wkOpen=null;
+// with something on the schedule the idea pills step aside; remembered so they don't flash in while it loads
+function weekOn(v){ document.body.classList.toggle('has-wk',v); try{ localStorage.setItem('vd0HasWeek',v?'1':'0'); }catch{} }
+try{ if(!GUEST&&!window.vd0Guest&&localStorage.getItem('vd0HasWeek')==='1') weekOn(true); }catch{}
+function weekItem(x){
+  const v=x.kind==='video', after=!x.post?'saved in History':x.post.platform==='tiktok'?'sent to TikTok as a draft':'posted to YouTube ('+x.post.privacy+')';
+  const what=v?`${x.style==='map'?'Map documentary':'AI film'}, about ${+x.seconds} s. Up to ${+x.credits} credits, ${after}`:x.kind==='run'?'Core does this and messages you':'Reminder';
+  const bad=x.last&&!x.last.ok&&!x.now?x.last.text:'';
+  return `<div class="wk-i${x.on||x.now?'':' off'}"><b>${esc(x.title)}</b><small>${x.now?'Being made now':esc(x.time)}${/^Every/.test(x.when)?', '+esc(x.when.replace(/ at .*/,'').toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g,d=>d[0].toUpperCase()+d.slice(1))):''} · ${esc(what)}</small>${bad?`<small class="bad">Last time: ${esc(bad)}</small>`:''}
+    ${x.now?'':`<span class="wk-a"><button type="button" class="${x.on?'':'go'}" data-wk="${esc(x.id)}" data-act="${x.on?'off':'on'}">${x.on?'Turn off':'Turn on'}</button><button type="button" class="x" data-wk="${esc(x.id)}" data-act="delete" aria-label="Remove ${esc(x.title)}">×</button></span>`}</div>`;
+}
+async function loadPlan(err){
+  const box=$('plan'); if(!box||window.vd0Guest||GUEST) return;
+  let j=null; try{ const r=await fetch('/api/core/schedule',{cache:'no-store'}); j=r.ok?await r.json():null; }catch{}
+  if(!j||!j.days){ if(!box.innerHTML) return; }
+  else{
+    const all=[...j.days.flatMap(d=>d.items),...j.later], ids=f=>new Set(all.filter(f).map(x=>x.id)).size, on=ids(x=>x.on||x.now), off=ids(x=>!x.on&&!x.now);
+    weekOn(all.length>0);
+    const was=box.querySelector('.wk'); if(was) wkOpen=was.open;
+    const row=(d,items,cls='')=>`<div class="wk-d${cls}"><time>${d}</time><div>${items}</div></div>`;
+    box.innerHTML=`<details class="wk"${(wkOpen===null?!msgs.length:wkOpen)?' open':''}><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg> Schedule <small>${all.length?[on?on+' on':'',off?off+' off':''].filter(Boolean).join(', '):'Nothing yet'}</small></summary>${
+      all.length?j.days.map(d=>row(`${d.today?'Today':esc(d.name)}<b>${+d.day}</b>`,d.items.length?d.items.map(weekItem).join(''):'',(d.today?' today':'')+(d.items.length?'':' none')).replace('<div></div>','<div class="wk-free">Free</div>')).join('')+j.later.map(x=>{ const t=new Date(x.at); return row(`${esc(t.toLocaleDateString('en-GB',{month:'short',timeZone:j.time_zone}))}<b>${esc(t.toLocaleDateString('en-GB',{day:'numeric',timeZone:j.time_zone}))}</b>`,weekItem(x)); }).join('')
+      :`<div class="wk-foot">No videos or reminders in the next 7 days.<button type="button" class="btn" data-wkplan="${j.ideas?'ideas':'ask'}">${j.ideas?`Schedule my ${+j.ideas} ideas`:'Plan my week'}</button></div>`}</details>`;
+  }
+  if(typeof err==='string'&&err&&box.querySelector('.wk')) box.querySelector('.wk').insertAdjacentHTML('beforeend',`<div class="wk-foot" role="alert">${esc(err)}</div>`);
 }
 function readable(t,m={}){
   const x=K.parts(t); if(!x) return esc(clean(splitNext(t).body));
@@ -720,6 +768,7 @@ $('chat').addEventListener('click',async e=>{
       if(r.status===404) m.auto.gone=true;
       else if(!r.ok) throw new Error(j.error||'That did not work, try again.');
       else if(j.deleted) m.auto.gone=true; else m.auto=j;
+      loadPlan();
     }
   }catch(err){ m.auto.error=err.message; }
   save(); render();
@@ -738,7 +787,7 @@ async function pullCore(){
   }catch{} finally{ pulling=false; }
 }
 setTimeout(pullCore,1500); setInterval(pullCore,20000);
-document.addEventListener('visibilitychange',pullCore);
+document.addEventListener('visibilitychange',()=>{ pullCore(); if(!document.hidden) loadPlan(); });
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown') pullCore(); });
 function render(typeLast){
   $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.social?socialCard(m.social,i):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
@@ -796,7 +845,7 @@ async function send(text,genre){
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     clearInterval(poll);
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; if(j.planSaved) loadPlan(); msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     if(last) toMsg(last);
@@ -809,12 +858,23 @@ const ABIL=[
   ['flame','What is viral','What is going viral right now for my kind of videos? Show the strongest patterns (hooks, lengths, story shapes) with examples, and tell me what to make next.'],
   ['target','Competitors','Scan my competitors and tell me what they post, how it performs and what I can do better.'],
   ['brain','My channel','Look at the videos I have made and what Intelligence has learnt. What is working, what is not, and what should I make next?'],
-  ['zap','Plan my week','Plan my week: look at what is going viral and what has worked for me, then give me 5 video ideas I can pick from.'],
+  ['zap','Plan my week',WEEK_ASK],
   ['camera','Life video',null,'Make a life video: '],
   ['heart','Track a post',null,'I posted this video, please track it: '],
   ['pen','Write a story',null]
 ];
-$('plan').onclick=e=>{ const b=e.target.closest('[data-plan]'); const x=b&&$('plan')._ideas&&$('plan')._ideas[+b.dataset.plan]; if(!x||$('send').disabled) return; send('Make this one: '+x.title+'. Hook: '+x.hook+'. Why it should work: '+x.why+'. About '+x.seconds+' seconds.','mix'); };
+$('plan').onclick=async e=>{
+  const p=e.target.closest('[data-wkplan]'), b=e.target.closest('[data-wk]'); if(!p&&!b) return;
+  if(p&&p.dataset.wkplan==='ask'){ if(!$('send').disabled) send(WEEK_ASK,'mix'); return; }
+  (p||b).disabled=true; let err='';
+  try{
+    const r=await fetch(p?'/api/core/schedule':'/api/core/automations/'+b.dataset.wk,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p?{}:{action:b.dataset.act})}), j=await r.json().catch(()=>({}));
+    if(!r.ok&&r.status!==404) throw new Error(j.error||'That did not work, try again.');
+    // the same schedule may have a card in the chat: keep the two in step
+    if(b){ let hit=false; msgs.forEach(m=>{ if(m.auto&&m.auto.id===b.dataset.wk){ hit=true; if(j.deleted||r.status===404) m.auto.gone=true; else m.auto=j; } }); if(hit){ save(); render(); } }
+  }catch(x){ err=x.message; }
+  loadPlan(err);
+};
 loadPlan();
 $('abil').innerHTML=ABIL.map((x,i)=>`<button type="button" data-a="${i}">${ic(x[0])} ${esc(x[1])}</button>`).join('');
 $('abil').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=ABIL[b.dataset.a]; if(x[2]) send(x[2],'mix'); else { setIdeas(true,true); if(x[3]){ $('input').value=x[3]; try{fit();}catch{} } $('input').focus(); } };

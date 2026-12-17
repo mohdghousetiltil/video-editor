@@ -209,3 +209,21 @@ test("the brain is a markdown file Core adds to, reads back and forgets from; th
   b.replace("## What to avoid\n- talking animals\n");
   assert.deepEqual(b.list(), [{ n: 1, text: "talking animals", section: "avoid" }]);
 });
+
+test("a planned week puts one video on each day, all off, and planning again replaces only untouched ones", () => {
+  const t = make(), five = [1, 2, 3, 4, 5].map((n) => ({ title: "Idea " + n, hook: "Hook " + n, seconds: 60 }));
+  t.auto.planWeek([{ ...five[0], date: "2026-12-19", time: "09:30" }, { ...five[1], date: "2020-01-01" }, ...five.slice(2)]);
+  let w = t.auto.week();
+  assert.deepEqual(w.days.map((d) => d.date.slice(8)), ["17", "18", "19", "20", "21", "22", "23"]);
+  assert.deepEqual(w.days.map((d) => d.items.map((x) => x.title + " " + x.time)), [[], [], ["Idea 1 09:30", "Idea 2 18:00"], ["Idea 3 18:00"], ["Idea 4 18:00"], ["Idea 5 18:00"], []]);
+  assert.ok(t.auto.list().every((x) => !x.on && !x.next));
+  t.auto.change(w.days[3].items[0].id, "on");
+  t.auto.run("set_reminder", { title: "Reply to comments", repeat: "daily", time: "08:00" });
+  t.auto.run("set_reminder", { title: "New year", repeat: "once", date: "2027-01-01", time: "08:00" });
+  t.auto.planWeek(five.slice(0, 3));
+  w = t.auto.week();
+  assert.equal(t.auto.list().filter((x) => x.kind === "video").length, 4);
+  assert.deepEqual(w.days.map((d) => d.items.filter((x) => x.kind === "reminder").length), [0, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(w.later.map((x) => x.title), ["New year"]);
+  t.done();
+});

@@ -656,6 +656,7 @@ const coreSocial = require("./lib/core-social").createSocial({ file: path.join(D
 // Core's brain (data/agent/brain.md) and its clock: reminders, scheduled videos and posts, the low-credit alert
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
 const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
+  ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
   // a scheduled video's finished file, measured with ffmpeg (no AI, no cost) before it may be posted
   check: async (id, expect) => {
     const rec = history.get(id);
