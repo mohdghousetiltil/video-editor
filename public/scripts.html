@@ -135,6 +135,32 @@
   html body .wk-a button.go{border-color:transparent;background:rgba(110,231,216,.16);color:#8ff0e3}
   html body .wk-a button.x{width:32px;padding:0;border:0;color:var(--mute);font-size:18px;font-weight:400}
   .wk-foot{padding:12px 16px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}.wk-foot .btn{display:block;margin-top:10px;min-height:42px}
+  /* week strip: swipe weeks with the arrows, tap a day to see what happens on it */
+  .wkc{margin-top:10px;border:1px solid var(--line);border-radius:20px;background:rgba(255,255,255,.03);overflow:hidden;padding:12px 16px 0}
+  .wkc-h{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+  .wkc-m{font-weight:600;font-size:15px;margin:0}
+  .wkc-nav{display:flex;gap:2px;margin-right:-10px}
+  html body .wkc-nav button{width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--mute);display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s}
+  html body .wkc-nav button:hover{background:rgba(255,255,255,.07);color:#f1f5fb}
+  html body .wkc-nav button:disabled{opacity:.3;cursor:default;background:transparent}
+  .wkc-nav svg{width:18px;height:18px}
+  .wkc-r{font-size:12px;font-weight:500;color:var(--mute);margin:0 0 6px}
+  .wkc-g{display:grid;grid-template-columns:repeat(7,1fr);animation:wkcIn .3s cubic-bezier(.25,.46,.45,.94) both}
+  @keyframes wkcIn{from{opacity:0;transform:translateX(var(--dx,8px))}}
+  html body .wkc-g button{background:none;border:0;border-radius:12px;margin:0;padding:6px 0 4px;min-height:64px;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .wkc-g .w{font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .wkc-g .n{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;color:#dbe3f0;transition:background .15s}
+  .wkc-g button:hover .n{background:rgba(255,255,255,.08)}
+  .wkc-g .today .n{background:rgba(255,255,255,.09);font-weight:600;color:#f1f5fb}
+  .wkc-g .sel .n{background:#6ee7d8;color:#07101c;font-weight:600}
+  .wkc-g .sel .w{color:#f1f5fb}
+  .wkc-g .has .n::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#6ee7d8}
+  .wkc-g .sel.has .n::after{background:#07101c}
+  .wkc-g button:focus-visible,.wkc-nav button:focus-visible{outline:2px solid #6ee7d8;outline-offset:1px}
+  .wkc-d{border-top:1px solid var(--line);margin:8px -16px 0;padding:12px 16px 14px}
+  .wkc-dh{font-size:12px;font-weight:500;color:var(--mute);margin-bottom:8px}
+  .wkc-d .wk-i:first-of-type{margin-top:0}
+  @media(prefers-reduced-motion:reduce){.wkc-g{animation:none}}
   .agentbar{margin:2px 0 10px}
   .abil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}.abil::-webkit-scrollbar{display:none}
   .abil button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -387,7 +413,6 @@ html[data-ui-theme="neon"] body .cbox{border-radius:0 !important;clip-path:polyg
       <select id="genre" hidden aria-hidden="true"><option value="mix">Mix</option></select><select id="len" hidden aria-hidden="true"><option value="60" selected>60 s</option></select><select id="fmt" hidden aria-hidden="true"><option value="narrated">Narrated story</option></select>
       <span class="fits" id="fits" hidden></span>
     </div>
-    <div class="ideas-head"><button type="button" id="ideasTog" aria-expanded="true" aria-controls="starters"><svg class=ic aria-hidden=true><use href=#i-chevron></use></svg> Ideas <span class="n" id="ideasN"></span></button><button type="button" id="shuffle"><svg class=ic aria-hidden=true><use href=#i-dice></use></svg> Shuffle</button><button type="button" id="freshIdeas" title="Asks the writer for six new ideas, about 1 cent"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> New</button></div>
     <div class="ideas" id="starters" aria-label="Ideas to start"></div>
     <div class="ideas-note" id="ideasNote" role="status"></div>
   </div>
@@ -407,9 +432,11 @@ html[data-ui-theme="neon"] body .cbox{border-radius:0 !important;clip-path:polyg
 const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // the ideas (public/script-ideas.js): [genre, icon, title, card line, who, want, obstacle, turn]. Six are shown at a time.
 const K=window.scriptKit, IDEAS=window.scriptIdeas;
+// ideas the writer made when asked for new ones in the chat join the pool and stay for the next visits
+try{ JSON.parse(localStorage.getItem('ideasGen')||'[]').forEach(t=>{ if(Array.isArray(t)&&t.length>=8&&!IDEAS.some(x=>x[2]===t[2])) IDEAS.push(t); }); }catch{}
 const MAIN=['romcom','comedy','kids','newgen'], GNAME={romcom:'Rom-com',comedy:'Comedy',kids:'Kids',newgen:'New gen',thriller:'Thriller',suspense:'Suspense',horror:'Horror'};
 const NEON=['#ff7ad9','#ffb020','#c6ff00','#00e5ff','#b18cff','#ff4d6d'];
-let shown=[];
+let shown=[]; try{ const last=JSON.parse(localStorage.getItem('ideasLast')||'[]'); shown=IDEAS.map((_,i)=>i).filter(i=>last.includes(IDEAS[i][2])); }catch{}
 const mixed=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 function dealIdeas(){
   const g=$('genre').value;
@@ -419,6 +446,7 @@ function dealIdeas(){
   if(g==='mix'){ pick=MAIN.map(m=>of(x=>x===m)[0]); pick.push(of(x=>x==='thriller')[0], mixed(of(x=>MAIN.includes(x)).filter(i=>!pick.includes(i)))[0]); }
   else { pick=of(x=>x===g); if(pick.length<6) pick=pick.concat(mixed(IDEAS.map((_,i)=>i).filter(i=>IDEAS[i][0]===g&&!pick.includes(i)))); pick=pick.slice(0,6); }
   shown=pick.filter(i=>i!=null);
+  try{ localStorage.setItem('ideasLast',JSON.stringify(shown.map(i=>IDEAS[i][2]))); }catch{}
   drawIdeas(shown.map(k=>{ const [genre,icon,title,hook,who,want,obstacle,turn]=IDEAS[k]; return {genre,icon,title,hook,who,want,obstacle,turn}; }));
 }
 let cards=[];
@@ -440,12 +468,13 @@ function drawIdeas(list){
   }).join('');
   drift();
 }
-// the rows are moved by the browser's compositor, not by code on every frame, so they stay smooth while the page is busy.
-// A finger takes the row over, a flick coasts, and the drift eases back in.
+// the rows are placed by the browser's compositor, so they stay smooth while the page is busy. They stand still until touched:
+// swipe or flick one row and the other follows the opposite way; a flick coasts to a stop.
 let driftOff=[];
 function drift(){
   driftOff.forEach(f=>f()); driftOff=[];
   const still=matchMedia('(prefers-reduced-motion:reduce)');
+  const raws=[];
   $('starters').querySelectorAll('.trow').forEach((row,r)=>{
     const t=row.firstElementChild, speed=r?26:32, sign=r?-1:1;
     let a=null, half=0, dur=0, raf=0, down=null, moved=false;
@@ -456,18 +485,20 @@ function drift(){
       half=w; dur=w/speed*1000;
       a=t.animate([{transform:'translate3d(0,0,0)'},{transform:`translate3d(${-w}px,0,0)`}],{duration:dur,iterations:Infinity,direction:r?'reverse':'normal'});
       a.currentTime=p*dur;
-      if(still.matches) a.pause();
+      a.pause();
     };
     const ro=new ResizeObserver(build); ro.observe(t); build();
     const by=px=>{ if(a) a.currentTime=(((a.currentTime||0)-sign*px/speed*1000)%dur+dur)%dur; };
+    raws[r]=by;
+    // the row under the finger moves, and its partner moves the same distance the other way
+    const move=px=>{ by(px); const o=raws[1-r]; if(o) o(-px); };
     const coast=v=>{
       let last=performance.now(), from=last;
       const step=now=>{
         const dt=Math.min(48,now-last); last=now;
         v*=Math.exp(-dt/320);
-        const k=Math.min(1,(now-from)/1400), auto=-sign*speed/1000*k*k;
-        if(Math.abs(v)<.01&&k===1){ raf=0; if(a&&!still.matches) a.play(); return; }
-        by((v+(still.matches?0:auto))*dt);
+        if(Math.abs(v)<.01){ raf=0; return; }
+        move(v*dt);
         raf=requestAnimationFrame(step);
       };
       raf=requestAnimationFrame(step);
@@ -485,7 +516,7 @@ function drift(){
         moved=true; try{ row.setPointerCapture(e.pointerId); }catch{}
       }
       const dx=e.clientX-down.last, dt=Math.max(1,e.timeStamp-down.at);
-      by(dx); down.v=down.v*.4+dx/dt*.6; down.last=e.clientX; down.at=e.timeStamp;
+      move(dx); down.v=down.v*.4+dx/dt*.6; down.last=e.clientX; down.at=e.timeStamp;
     });
     const up=e=>{
       if(!down||e.pointerId!==down.id) return;
@@ -496,28 +527,32 @@ function drift(){
     row.addEventListener('click',e=>{ if(moved){ e.stopPropagation(); e.preventDefault(); moved=false; } },true);
     row.addEventListener('wheel',e=>{
       if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return;
-      e.preventDefault(); cancelAnimationFrame(raf); if(a) a.pause(); by(-e.deltaX); coast(0);
+      e.preventDefault(); cancelAnimationFrame(raf); move(-e.deltaX);
     },{passive:false});
     driftOff.push(()=>{ cancelAnimationFrame(raf); ro.disconnect(); if(a) a.cancel(); });
   });
 }
 const ideaPrompt=x=>`Write a ${GNAME[x.genre]||''} story called "${x.title}".\nMain character: ${x.who}.\nGoal: ${x.want}.\nCatch: ${x.obstacle}.\nTurn and payoff: ${x.turn}.`;
 // new ones from the writer (about 1 cent), kept for this visit until Shuffle
+let makingIdeas=false;
 async function newIdeas(){
-  const b=$('freshIdeas'), g=$('genre').value; b.disabled=true; $('ideasNote').textContent='Thinking of new ones… (10-30 seconds)';
+  if(makingIdeas) return; makingIdeas=true;
   try{
-    const r=await fetch('/api/scripts/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({genre:g,length:+$('len').value,avoid:cards.map(x=>x.title)})});
-    const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'No ideas came back, try again.');
-    if($('genre').value===g) drawIdeas(j.ideas);
-    $('ideasNote').textContent=`${j.ideas.length} new ideas · ${j.cost?'$'+j.cost.toFixed(4):'under a cent'}`;
-  }catch(e){ $('ideasNote').textContent=e.message; }
-  b.disabled=false;
+    const r=await fetch('/api/scripts/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({genre:$('genre').value,length:+$('len').value,avoid:cards.map(x=>x.title)})});
+    const j=await r.json().catch(()=>({})); if(!r.ok||!Array.isArray(j.ideas)||!j.ideas.length) return;
+    const tup=x=>[x.genre,x.icon,x.title,x.hook||'',x.who||'',x.want||'',x.obstacle||'',x.turn||''];
+    const keep=j.ideas.map(tup); keep.forEach(t=>{ if(!IDEAS.some(x=>x[2]===t[2])) IDEAS.push(t); });
+    try{ const old=JSON.parse(localStorage.getItem('ideasGen')||'[]'); localStorage.setItem('ideasGen',JSON.stringify(keep.concat(old.filter(o=>!keep.some(k=>k[2]===o[2]))).slice(0,36))); }catch{}
+    shown=j.ideas.map(x=>IDEAS.findIndex(t=>t[2]===x.title)).filter(i=>i>=0);
+    try{ localStorage.setItem('ideasLast',JSON.stringify(j.ideas.map(x=>x.title))); }catch{}
+    drawIdeas(j.ideas);
+  }catch{} finally{ makingIdeas=false; }
 }
+// asking Core for new ideas in the chat also refreshes the list that shows on a new chat
+const wantsIdeas=t=>/\b(new|fresh|more|different|other|another)\b[^.?!]{0,25}\bideas?\b|\bideas?\b[^.?!]{0,20}\b(list|refresh|update)\b|\b(update|refresh|change)\b[^.?!]{0,15}\bideas?\b/i.test(t)&&!/^Write a .* story called/i.test(t);
 // the list folds away; open by default until a chat starts, then the user's choice is remembered
 function setIdeas(open, remember){
-  $('starters').hidden=!open; $('shuffle').hidden=!open; $('freshIdeas').hidden=!open; $('ideasTog').setAttribute('aria-expanded',open);
-  $('ideasN').textContent=open?'':IDEAS.length;
-  if(remember) try{ localStorage.setItem('ideasOpen',open?'1':'0'); }catch{}
+  $('starters').hidden=!open;
 }
 // a guest's chats are stored apart from yours: neither sees the other's on a shared phone, and they never sync into your history
 let GUEST=false; try{ GUEST=localStorage.getItem('vd0Guest')==='1'; }catch{}
@@ -658,18 +693,41 @@ function weekItem(x){
   return `<div class="wk-i${x.on||x.now?'':' off'}"><b>${esc(x.title)}</b><small>${x.now?'Being made now':esc(x.time)}${/^Every/.test(x.when)?', '+esc(x.when.replace(/ at .*/,'').toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g,d=>d[0].toUpperCase()+d.slice(1))):''} · ${esc(what)}</small>${bad?`<small class="bad">Last time: ${esc(bad)}</small>`:''}
     ${x.now?'':`<span class="wk-a"><button type="button" class="${x.on?'':'go'}" data-wk="${esc(x.id)}" data-act="${x.on?'off':'on'}">${x.on?'Turn off':'Turn on'}</button><button type="button" class="x" data-wk="${esc(x.id)}" data-act="delete" aria-label="Remove ${esc(x.title)}">×</button></span>`}</div>`;
 }
+const WK={off:null,sel:null,j:null,dx:8};
+const wkIcon=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+function wkItemsByDate(j){
+  const map={}, key=t=>new Intl.DateTimeFormat('en-CA',{timeZone:j.time_zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+  j.days.forEach(d=>{ map[d.date]=d.items.slice(); });
+  j.later.forEach(x=>{ (map[key(x.at)]=map[key(x.at)]||[]).push(x); });
+  return map;
+}
+function drawWeek(){
+  const box=$('plan'), j=WK.j; if(!box||!j) return;
+  const map=wkItemsByDate(j), start=Date.parse(j.days[0].date+'T00:00:00Z'), today=j.days[0].date;
+  const iso=n=>new Date(start+n*864e5).toISOString().slice(0,10);
+  if(WK.off===null){ const first=Object.keys(map).filter(k=>map[k].length).sort()[0]; WK.off=first?Math.max(0,Math.floor((Date.parse(first+'T00:00:00Z')-start)/864e5/7)):0; }
+  const days=Array.from({length:7},(_,i)=>iso(WK.off*7+i));
+  if(!WK.sel||!days.includes(WK.sel)){ WK.sel=days.includes(today)&&(map[today]||[]).length?today:days.find(k=>(map[k]||[]).length)||days[0]; }
+  const fmt=(k,o)=>new Date(k+'T00:00:00Z').toLocaleDateString('en-US',{...o,timeZone:'UTC'});
+  const items=map[WK.sel]||[];
+  box.innerHTML=`<section class="wk wkc" aria-label="Schedule">
+    <div class="wkc-h"><p class="wkc-m">${fmt(days[3],{month:'long',year:'numeric'})}</p>
+      <div class="wkc-nav"><button type="button" data-wkn="-1" aria-label="Previous week"${WK.off<1?' disabled':''}>${wkIcon('m15 6-6 6 6 6')}</button><button type="button" data-wkn="1" aria-label="Next week"${WK.off>=8?' disabled':''}>${wkIcon('m9 6 6 6-6 6')}</button></div></div>
+    <p class="wkc-r">${fmt(days[0],{month:'short',day:'numeric'})} – ${fmt(days[6],{month:'short',day:'numeric'})}</p>
+    <div class="wkc-g" style="--dx:${WK.dx}px">${days.map(k=>`<button type="button" data-wkd="${k}" aria-pressed="${k===WK.sel}" aria-label="${fmt(k,{weekday:'long',month:'long',day:'numeric'})}${(map[k]||[]).length?', '+map[k].length+' planned':''}" class="${k===WK.sel?'sel':''}${k===today?' today':''}${(map[k]||[]).length?' has':''}"><span class="w">${fmt(k,{weekday:'narrow'})}</span><span class="n">${+k.slice(8)}</span></button>`).join('')}</div>
+    <div class="wkc-d"><div class="wkc-dh">${WK.sel===today?'Today':fmt(WK.sel,{weekday:'long',month:'short',day:'numeric'})}</div>${items.length?items.map(weekItem).join(''):'<div class="wk-free">Nothing planned</div>'}</div></section>`;
+}
 async function loadPlan(err){
   const box=$('plan'); if(!box||window.vd0Guest||GUEST) return;
   let j=null; try{ const r=await fetch('/api/core/schedule',{cache:'no-store'}); j=r.ok?await r.json():null; }catch{}
   if(!j||!j.days){ if(!box.innerHTML) return; }
   else{
-    const all=[...j.days.flatMap(d=>d.items),...j.later], ids=f=>new Set(all.filter(f).map(x=>x.id)).size, on=ids(x=>x.on||x.now), off=ids(x=>!x.on&&!x.now);
-    weekOn(all.length>0);
-    const was=box.querySelector('.wk'); if(was) wkOpen=was.open;
-    const row=(d,items,cls='')=>`<div class="wk-d${cls}"><time>${d}</time><div>${items}</div></div>`;
-    box.innerHTML=`<details class="wk"${(wkOpen===null?!msgs.length:wkOpen)?' open':''}><summary><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg> Schedule <small>${all.length?[on?on+' on':'',off?off+' off':''].filter(Boolean).join(', '):'Nothing yet'}</small></summary>${
-      all.length?j.days.map(d=>row(`${d.today?'Today':esc(d.name)}<b>${+d.day}</b>`,d.items.length?d.items.map(weekItem).join(''):'',(d.today?' today':'')+(d.items.length?'':' none')).replace('<div></div>','<div class="wk-free">Free</div>')).join('')+j.later.map(x=>{ const t=new Date(x.at); return row(`${esc(t.toLocaleDateString('en-GB',{month:'short',timeZone:j.time_zone}))}<b>${esc(t.toLocaleDateString('en-GB',{day:'numeric',timeZone:j.time_zone}))}</b>`,weekItem(x)); }).join('')
-      :`<div class="wk-foot">No videos or reminders in the next 7 days.<button type="button" class="btn" data-wkplan="${j.ideas?'ideas':'ask'}">${j.ideas?`Schedule my ${+j.ideas} ideas`:'Plan my week'}</button></div>`}</details>`;
+    const all=[...j.days.flatMap(d=>d.items),...j.later];
+    weekOn(all.length>0); WK.j=j;
+    // shown only with something on it, or when there are ideas ready to schedule; otherwise it stays out of the way
+    if(all.length) drawWeek();
+    else if(j.ideas) box.innerHTML=`<div class="wk wkp"><div class="wk-foot" style="border-top:0">${+j.ideas} idea${j.ideas===1?'':'s'} ready to put on the calendar.<button type="button" class="btn" data-wkplan="ideas">Schedule my ${+j.ideas} ideas</button></div></div>`;
+    else box.innerHTML='';
   }
   if(typeof err==='string'&&err&&box.querySelector('.wk')) box.querySelector('.wk').insertAdjacentHTML('beforeend',`<div class="wk-foot" role="alert">${esc(err)}</div>`);
 }
@@ -830,6 +888,7 @@ async function send(text,genre){
   // an idea or a rewrite keeps its own genre; typed requests use the Genre box
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
+  if(wantsIdeas(text)) newIdeas();
   // a file attached in the box travels with the typed message
   const fromBox=$('input').value.trim()===text, att=fromBox?attached:null, sendMedia=fromBox?media:[]; if(fromBox&&(att||sendMedia.length)){ attached=null; media=[]; paintChips(); }
   msgs.push({role:'user',content:(att?text+'\n\n[Attached file: '+att.name+']\n'+att.text:text)+(sendMedia.length?'\n\n[Attached: '+sendMedia.map(m=>(m.kind==='video'?'video ':'picture ')+m.name).join(', ')+']':'')}); save(); render();
@@ -864,6 +923,9 @@ const ABIL=[
   ['pen','Write a story',null]
 ];
 $('plan').onclick=async e=>{
+  const nv=e.target.closest('[data-wkn]'), dy=e.target.closest('[data-wkd]');
+  if(nv){ WK.dx=+nv.dataset.wkn>0?8:-8; WK.off=Math.max(0,WK.off+(+nv.dataset.wkn)); WK.sel=null; drawWeek(); const nb=$('plan').querySelector('[data-wkn="'+nv.dataset.wkn+'"]'); if(nb&&!nb.disabled) nb.focus(); return; }
+  if(dy){ WK.dx=0; WK.sel=dy.dataset.wkd; drawWeek(); const db=$('plan').querySelector('[data-wkd="'+WK.sel+'"]'); if(db) db.focus(); return; }
   const p=e.target.closest('[data-wkplan]'), b=e.target.closest('[data-wk]'); if(!p&&!b) return;
   if(p&&p.dataset.wkplan==='ask'){ if(!$('send').disabled) send(WEEK_ASK,'mix'); return; }
   (p||b).disabled=true; let err='';
@@ -895,10 +957,7 @@ if(document.documentElement.dataset.uiTheme==='normal'){
 }
 // suggestions the Agent made for Intelligence that wait for a yes or no
 fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in Intelligence →'; } }).catch(()=>{});
-{ let saved=null; try{ saved=localStorage.getItem('ideasOpen'); }catch{} setIdeas(saved===null?!msgs.length:saved==='1'); }
-$('ideasTog').onclick=()=>setIdeas($('starters').hidden,true);
-$('shuffle').onclick=()=>{ $('ideasNote').textContent=''; dealIdeas(); };
-$('freshIdeas').onclick=newIdeas;
+setIdeas(!msgs.length);
 // the box starts as one line and grows with the words, up to about five lines
 const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()); };
 $('input').addEventListener('input',fit); fit();

@@ -22,6 +22,7 @@ const ENGINES = {
   wan: { app: "fal-ai/wan/v2.2-14b/animate/replace", name: "Wan Animate Replace", perSec: () => Number(process.env.SWAP_WAN_PRICE || 0.08), keepsSound: false,
     input: (v, f) => ({ video_url: v, image_url: f, resolution: "720p", video_quality: "high", enable_safety_checker: true, enable_output_safety_checker: true }) },
 };
+const eyeVerdict = require("../lib/eye-verdict");
 const FACE_PIC_COST = Number(process.env.SWAP_FACE_PIC_PRICE || 0.07); // the extra picture a face-only swap draws first
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
@@ -189,9 +190,9 @@ module.exports = function swapRoutes(ctx) {
       } catch { /* that moment is skipped */ } finally { fs.unlink(jpg, () => {}); }
     }
     if (!frames.length) throw new Error("no frames could be read");
-    const content = [{ type: "text", text: `These are ${frames.length} numbered frames from one selfie video. Look at every frame, including the eyelids: eyes that look down or are half shut are not open. Answer with JSON only: {"best": <number of the frame where the main person looks into the camera with both eyelids fully open and no hand or object over the face>, "sunglasses": <true if the person wears sunglasses or dark glasses that hide the eyes, in most frames>, "holding": "<food, drink or any other object the person holds in their hand in ANY of the frames, even only one, in a few words with its colour; empty if their hands are empty in all of them>", "holdingFrame": <number of the frame where that object and the person's face are both most clearly visible, or 0>, "hands": <true if a hand or arm of the person shows in ANY frame, also one reaching in from the edge of the picture>, "handsFrame": <number of the frame where the face and the most of that hand and arm, with its sleeve, are visible together, or 0>}` }];
+    const content = [{ type: "text", text: `These are ${frames.length} numbered frames from one selfie video. Look at every frame, including the eyelids: eyes that look down or are half shut are not open. Answer with JSON only: {"eyes": [<one entry for EVERY frame: {"frame": <number>, "openness": <0 to 1, 0 = shut or hidden, 1 = both eyes wide open and looking at the camera>, "confidence": <0 to 1, how sure you are, low if the face is small, blurred, turned away or covered>}>], "sunglasses": <true if the person wears sunglasses or dark glasses that hide the eyes, in most frames>, "holding": "<food, drink or any other object the person holds in their hand in ANY of the frames, even only one, in a few words with its colour; empty if their hands are empty in all of them>", "holdingFrame": <number of the frame where that object and the person's face are both most clearly visible, or 0>, "hands": <true if a hand or arm of the person shows in ANY frame, also one reaching in from the edge of the picture>, "handsFrame": <number of the frame where the face and the most of that hand and arm, with its sleeve, are visible together, or 0>}` }];
     frames.forEach((f, i) => content.push({ type: "text", text: `Frame ${i + 1}:` }, { type: "image_url", image_url: { url: f.url } }));
-    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.SWAP_CHECK_MODEL || "google/gemini-3.1-flash-lite", max_tokens: 400, reasoning: { effort: "low" }, messages: [{ role: "user", content }] }) });
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.SWAP_CHECK_MODEL || "google/gemini-3.1-flash-lite", max_tokens: 700, reasoning: { effort: "low" }, messages: [{ role: "user", content }] }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error?.message || "check failed " + r.status);
     spend.log("Face swap", j.usage?.cost, "frame-check");
@@ -200,12 +201,36 @@ module.exports = function swapRoutes(ctx) {
     if (/^(|none|nothing|empty|n\/a|no( object| item)?|nothing held|hands? (is |are )?empty)\.?$/i.test(holding)) holding = "";
     const hands = got.hands === true;
     // with something in the hand, or hands in the shot, the new person is built on a frame that shows them
-    const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || frames[Math.round(Number(got.best)) - 1] || frames[Math.floor(frames.length / 2)];
-    return { keyframe: f.no, sunglasses: got.sunglasses === true, holding, hands };
+    // the frame with the surest open eyes; used when nothing is held, and also reported so a weak result can fall back to sunglasses
+    const eye = eyeVerdict.bestFrame(got.eyes, frames.length);
+    const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || frames[eye.frame - 1] || frames[Math.floor(frames.length / 2)];
+    // eyesUnsure: no frame shows the eyes open with enough confidence, so the model could only invent them (and often draws them shut)
+    return { keyframe: f.no, sunglasses: got.sunglasses === true, eyesUnsure: got.sunglasses !== true && !eye.confident, eyes: { openness: eye.openness, confidence: eye.confidence }, holding, hands };
+  }
+
+  // looks at the picture the model drew: are both eyes open, and how sure is that? null when the check itself failed
+  async function eyesIn(pic) {
+    try {
+      const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: process.env.SWAP_CHECK_MODEL || "google/gemini-3.1-flash-lite", max_tokens: 120, reasoning: { effort: "low" },
+        messages: [{ role: "user", content: [{ type: "text", text: 'Look at the main person\'s eyes in this picture. Answer with JSON only: {"openness": <0 to 1, 0 = shut, hidden or looking down, 1 = both eyes clearly and fully open>, "confidence": <0 to 1, how sure you are; low if the face is small, blurred or turned away>}' }, { type: "image_url", image_url: { url: pic } }] }] }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return null;
+      spend.log("Face swap", j.usage?.cost, "eye-check");
+      return JSON.parse((String(j.choices?.[0]?.message?.content || "").match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    } catch { return null; }
+  }
+  // draws the frame; when the eyes in it are not confidently open (and no sunglasses were asked for), it is drawn once more with sunglasses
+  async function drawChecked(token, at, face, part, holding, shades) {
+    const pic = await faceOnBody(token, at, face, part, holding, shades);
+    if (shades) return { pic, shaded: true };
+    const e = await eyesIn(pic);
+    if (!e || eyeVerdict.confident(e)) return { pic, shaded: false };
+    console.warn("face swap: eyes not confidently open (" + eyeVerdict.unit(e.openness).toFixed(2) + " / " + eyeVerdict.unit(e.confidence).toFixed(2) + "), redrawing with sunglasses");
+    return { pic: await faceOnBody(token, at, face, part, holding, true), shaded: true };
   }
 
   // one frame of the video with the new person drawn in: only their face, or (holding) all of them with the object kept as it is
-  async function faceOnBody(token, at, face, part = "face", holding = "") {
+  async function faceOnBody(token, at, face, part = "face", holding = "", shades = false) {
     const jpg = path.join(DIR, token + ".frame-" + crypto.randomBytes(4).toString("hex") + ".jpg");
     let frame, dims;
     try {
@@ -213,11 +238,13 @@ module.exports = function swapRoutes(ctx) {
       frame = dataUrlOf(jpg); dims = await videoDims(file(token));
     } finally { fs.unlink(jpg, () => {}); }
     const model = process.env.FACE_PIC_MODEL || "google/gemini-3.1-flash-image";
-    const prompt = part !== "face" ? "Edit image 1. Replace the main person with the person in image 2: their face, hair, body and clothes. Image 1 decides the pose: the result must line up with image 1 when laid over it, with the same gesture, the same head angle, framing, lighting and background. Image 2 is only for how the person looks; never copy its pose. " +
+    // when the eyes cannot be shown open with confidence, the new person wears dark sunglasses instead of having eyes that come out shut
+    const shadesText = shades ? " The person wears dark sunglasses that fully cover both eyes, the same pair in every frame; do not draw their eyes." : "";
+    const prompt = (part !== "face" ? "Edit image 1. Replace the main person with the person in image 2: their face, hair, body and clothes. Image 1 decides the pose: the result must line up with image 1 when laid over it, with the same gesture, the same head angle, framing, lighting and background. Image 2 is only for how the person looks; never copy its pose. " +
       "Every hand and arm in image 1 belongs to the main person, also one reaching in from the edge of the picture or close to the lens. Each stays exactly where it is, same size, same fingers, same gesture, also when blurred; never remove or lower one. Only change what it looks like: the skin tone and nails of the person in image 2, and their sleeve or bare arm as their clothes in image 2 have it. No sleeve, cuff, jacket, watch or ring from image 1 may remain. " +
-      (holding ? `The person is holding: ${holding}. That object stays exactly as it is in image 1: same object, same shape, colours and texture, in the same place in the hand. ` : "") + "Realistic smartphone photo, eyes open." :
-      "Edit image 1. Replace only the face of the main person with the face of the person in image 2 (same facial features, eyes, nose, mouth and face shape as image 2), matched to the head angle, expression and lighting of image 1. " +
-      "Keep everything else from image 1 exactly as it is: body, body shape, clothes, hands, pose, framing and background. Take nothing else from image 2: not the body, not the clothes, not the background. Realistic photo, natural skin texture.";
+      (holding ? `The person is holding: ${holding}. That object stays exactly as it is in image 1: same object, same shape, colours and texture, in the same place in the hand. ` : "") + (shades ? "Realistic smartphone photo." : "Realistic smartphone photo, eyes open.") :
+      "Edit image 1. Image 2 is only a reference for a face. Replace only the face of the main person in image 1 with the face of the person in image 2 (same facial features, eyes, nose, mouth and face shape as image 2), matched to the head angle, expression and lighting of image 1. " +
+      "Keep everything else from image 1 exactly as it is: the head and hair, the neck, body, body shape, clothes, hands, pose, framing and background. Take nothing else from image 2: not the body, not the clothes, not the hair, not the background. The result must look like image 1 with a different face and nothing else changed. Realistic photo, natural skin texture.") + shadesText;
     const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: dims && dims.W > dims.H ? "16:9" : "9:16", input_references: [frame, face].map((url) => ({ type: "image_url", image_url: { url } })) }) }, { safe: false });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error?.message || "image model error " + r.status);
@@ -311,8 +338,10 @@ module.exports = function swapRoutes(ctx) {
       if (!/^[a-f0-9]{24}$/.test(b.token || "") || !fs.existsSync(file(b.token))) return send(res, 400, { error: "Upload the video first." }), true;
       // the face picture: a saved influencer, or an uploaded picture
       let face = null;
-      // both engines replace the whole person, so the full-body profile (when made) shows them far better than a head-and-shoulders picture
-      if (/^[\w-]+$/.test(b.influencer_id || "") && imgFile(b.influencer_id)) face = dataUrlOf((viewFile && viewFile(b.influencer_id, "full")) || imgFile(b.influencer_id));
+      // both engines replace the whole person, so the full-body profile (when made) shows them far better than a head-and-shoulders picture.
+      // A face-only swap is the opposite: the reference must be the face alone. Given the full-body picture, the picture model copies
+      // that body and its clothes onto the video's person and leaves the original face, which is the wrong half of the swap.
+      if (/^[\w-]+$/.test(b.influencer_id || "") && imgFile(b.influencer_id)) face = dataUrlOf((viewFile && viewFile(b.influencer_id, b.part === "face" ? "front" : "full")) || imgFile(b.influencer_id));
       else if (typeof b.face === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.face) && b.face.length < 12e6) face = b.face;
       if (!face) return send(res, 400, { error: "Choose a saved influencer with a picture, or upload a clear face picture." }), true;
       const secs = await mediaDuration(file(b.token));
@@ -335,8 +364,10 @@ module.exports = function swapRoutes(ctx) {
       const faceOnly = b.part === "face";
       // something in the hand: a full-body swap is also made from a picture of this very frame, or the model invents the object
       const holding = String(b.holding || "").replace(/\s+/g, " ").trim().slice(0, 100);
-      const drawFirst = faceOnly || !!holding || b.hands === true;
-      const est = estimate(engine, secs) + voiceCost + (drawFirst ? FACE_PIC_COST : 0);
+      // sunglasses on the new person hide eyes the model cannot be trusted to open: asked for, or found by the frame check
+      const shades = b.sunglasses === true;
+      const drawFirst = faceOnly || !!holding || b.hands === true || shades;
+      const est = estimate(engine, secs) + voiceCost + (drawFirst ? FACE_PIC_COST * (shades ? 1 : 2) : 0); // a picture with doubtful eyes is drawn once more, with sunglasses
       const lim = spend.videoBlock(est, 0);
       if (lim) return send(res, 429, { error: lim, limit: true }), true;
       // the chosen person: cut their part out of the video (scaled up so the model gets enough pixels), the rest stays as it is
@@ -358,7 +389,7 @@ module.exports = function swapRoutes(ctx) {
       let frameNo = null;
       if (drawFirst) {
         frameNo = Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : Math.min(12, Math.max(1, Math.floor(secs * 24)));
-        try { face = await faceOnBody(b.token, (frameNo - 1) / 24, face, faceOnly ? "face" : "person", holding); }
+        try { face = (await drawChecked(b.token, (frameNo - 1) / 24, face, faceOnly ? "face" : "person", holding, shades)).pic; }
         catch (e) { if (sendFile !== file(b.token)) fs.unlink(sendFile, () => {}); return send(res, 502, { error: "The face picture could not be made, so nothing was swapped: " + String(e.message).slice(0, 200) }), true; }
       }
       let out, keyframeUsed = 1;

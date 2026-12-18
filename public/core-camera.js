@@ -67,7 +67,7 @@
   let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   const label = () => 'Send to Core';
   const partsOf = (a) => a.parts || [a];
-  const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands ? 0.07 : 0), 0);
+  const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0), 0);
 
   const stopStream = () => { opening++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; live.srcObject = null; };
   async function startCam() {
@@ -145,10 +145,10 @@
         parts.push(one);
       }
       const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value };
-      if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses) });
+      if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) });
       d.close(); blob = null;
       msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name });
-      msgs.push({ role: 'assistant', content: 'Got your video. Should I swap your full body with ' + p.name + ', or only your face?' + (ask.sunglasses ? '\n\nYou have sunglasses on, so I would have to invent the eyes and they often come out closed. For real eyes, record again without them.' : ''), swap: { ask } });
+      msgs.push({ role: 'assistant', content: 'Got your video. Should I swap your full body with ' + p.name + ', or only your face?' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : ''), swap: { ask } });
       save(); render(); toBottom();
     } catch (x) {
       if (!d.open) d.showModal();
@@ -167,7 +167,7 @@
       for (const x of partsOf(a)) {
         let j = {}, ok = false;
         try {
-          const r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, engine: 'pixverse', consent: true, voice: a.voice, part, keyframe: x.keyframe, holding: x.holding, hands: x.hands, influencer_id: a.inf, title: 'Camera: ' + a.name }) });
+          const r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, engine: 'pixverse', consent: true, voice: a.voice, part, keyframe: x.keyframe, holding: x.holding, hands: x.hands, sunglasses: !!(x.sunglasses || x.eyesUnsure), influencer_id: a.inf, title: 'Camera: ' + a.name }) });
           j = await r.json().catch(() => ({})); ok = r.ok;
         } catch (e) { j = { error: e.message }; }
         if (!ok) throw new Error((j.error || 'The swap could not start.') + (ids.length ? ' ' + ids.length + ' of ' + partsOf(a).length + ' parts had already started; you will find them in History.' : ''));
