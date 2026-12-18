@@ -220,11 +220,11 @@
   })();
 </script>
 <script>
-  // ten quick taps on the orb play a saved voice line (public/orb-voice.mp3: no AI call, costs nothing)
+  // ten quick taps on the orb play a saved voice line; keep tapping and it plays again at 50, 90, 130 ... (the count is not reset after each line) (public/orb-voice.mp3: no AI call, costs nothing)
   (function () {
-    var orb = document.querySelector('.orb'), n = 0, last = 0, a = null;
+    var orb = document.querySelector('.orb'), n = 0, last = 0, a = null, next = 10;
     orb.addEventListener('pointerdown', function () {
-      var now = Date.now(); n = now - last < 2500 ? n + 1 : 1; last = now;
+      var now = Date.now(); if (now - last < 2500) n++; else { n = 1; next = 10; } last = now; // stop tapping for a moment and it starts over
       // fetched whole and played from memory: Safari won't play audio from a server that doesn't answer byte-range requests
       if (!a) {
         a = new Audio();
@@ -234,9 +234,9 @@
       }
     });
     orb.addEventListener('click', function () {
-      if (n < 10) return;
+      if (n < next) return;
       if (!a || !a.src) return; // still arriving: the next tap plays it
-      n = 0;
+      next += 40; // 10, then 50, 90, 130 ...
       try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhone: play with the silent switch on
       a.currentTime = 0; a.play().catch(function () {});
     });
