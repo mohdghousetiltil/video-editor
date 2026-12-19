@@ -1473,7 +1473,7 @@ async function handleRequest(req, res) {
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
         const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
-        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) { return answer(e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)

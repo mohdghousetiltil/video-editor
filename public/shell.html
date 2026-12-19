@@ -178,13 +178,13 @@
         })();
       })();
     }
+    // the white and blue clouds slowly thin out and drift away, and the app shows through (no circle opening from the middle)
     function openOrb() {
-      var t0 = Date.now(), D = 1100, far = Math.hypot(innerWidth, innerHeight) / 2, soft = 140;
+      var t0 = Date.now(), D = 1800, lift = Math.round(innerHeight * .08);
       var iv = setInterval(function () {
-        var k = Math.min(1, (Date.now() - t0) / D), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, r = e * (far + soft) - soft;
-        var m = 'radial-gradient(circle at 50% 50%, transparent ' + Math.max(0, r) + 'px, #000 ' + (r + soft) + 'px)';
-        el.style.webkitMaskImage = el.style.maskImage = m;
-        cv.style.transform = 'translate(-50%,-50%) scale(' + (1 + e * .35) + ')';
+        var k = Math.min(1, (Date.now() - t0) / D), e = k * k * (3 - 2 * k);
+        el.style.opacity = String(1 - e);
+        cv.style.transform = 'translate(-50%,calc(-50% - ' + Math.round(e * lift) + 'px)) scale(' + (1 + e * .18) + ')';
         if (k === 1) { clearInterval(iv); el.remove(); }
       }, 16);
     }

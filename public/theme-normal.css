@@ -309,6 +309,6 @@ html[data-ui-theme="normal"] #clear:active{transform:scale(.96)}
 html[data-ui-theme="normal"] .cbox textarea,html[data-ui-theme="normal"] .cbox textarea:focus,html[data-ui-theme="normal"] .cbox textarea:focus-visible{outline:none !important;box-shadow:none !important;border:0 !important;background:transparent !important}
 
 /* Agent page: a clearer pill border on the message box, nothing around the text inside */
-html[data-ui-theme="normal"] .compose .cbox{border:1.5px solid #3a4d6a !important;border-radius:28px !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .compose .cbox{border:1.5px solid #3a4d6a !important;border-radius:14px !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .compose .cbox:focus-within{border-color:#4fd1c5 !important;box-shadow:0 0 0 3px rgba(79,209,197,.14) !important}
 html[data-ui-theme="normal"] .compose .cbox textarea,html[data-ui-theme="normal"] .compose .cbox textarea:focus,html[data-ui-theme="normal"] .compose .cbox textarea:focus-visible{outline:0 none !important;box-shadow:none !important;border:0 !important;border-radius:0 !important;-webkit-tap-highlight-color:transparent}
