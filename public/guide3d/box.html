@@ -1,41 +1,168 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>3D scene</title>
 <!-- Runs AI-written Three.js code. This page is loaded in a sandboxed frame (no origin, no cookies, no storage) and its own policy blocks every network request; it only draws and answers the page that holds it. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src blob:; form-action 'none'; base-uri 'none'">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style></head>
 <body><canvas id="c"></canvas>
 <script type="module">
-import * as THREE from '/vendor/three/three.module.js';
+// Three.js is handed in by the page that holds this frame (this frame has no origin, so it cannot fetch anything itself)
+let THREE = null;
+
+// A small kit of ready-made, good-looking pieces for the AI-written scenes (terrain with colour, sky, rounded boxes, trees, rocks, clouds)
+function makeKit(T, lib) {
+  const catalog = new Map(((lib && lib.catalog) || []).map((m) => [m.name, m])), parsed = new Map(), pending = [];
+  const getGltf = (name) => { if (!parsed.has(name)) parsed.set(name, new Promise((res, rej) => { const buf = lib && lib.models && lib.models[name]; if (!buf) return rej(new Error('missing ' + name)); new lib.GLTFLoader().parse(buf, '', res, rej); })); return parsed.get(name); };
+
+  const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return (hash(xi, zi) * (1 - u) + hash(xi + 1, zi) * u) * (1 - v) + (hash(xi, zi + 1) * (1 - u) + hash(xi + 1, zi + 1) * u) * v; };
+  const noise = (x, z) => (vn(x, z) * 0.55 + vn(x * 2.1 + 5, z * 2.1 + 9) * 0.3 + vn(x * 4.3 + 11, z * 4.3 + 3) * 0.15);
+  const col = (c) => (Array.isArray(c) ? c : [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
+  return {
+    pending,
+    model(name, mul) {
+      const meta = catalog.get(String(name)) || { size: 2 }, g = new T.Group(); g.userData.model = String(name);
+      const p = getGltf(String(name)).then((gltf) => {
+        const inst = lib.SkeletonUtils.clone(gltf.scene), box = new T.Box3().setFromObject(inst), sz = new T.Vector3(); box.getSize(sz);
+        const base = meta.by === 'height' ? sz.y : Math.max(sz.x, sz.y, sz.z), k = ((meta.size || 2) * (Number(mul) > 0 ? Number(mul) : 1)) / (base || 1);
+        const ctr = new T.Vector3(); box.getCenter(ctr); const wrap = new T.Group(); wrap.add(inst); inst.position.set(-ctr.x, -box.min.y, -ctr.z); wrap.scale.setScalar(k);
+        const face = new T.Group(); face.add(wrap); face.rotation.y = Math.PI / 2; // the files face +z; the kit faces them toward +x
+        inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(face);
+        if (gltf.animations && gltf.animations.length) { const mix = new T.AnimationMixer(inst); g.userData.mixer = mix; g.userData.clips = gltf.animations; }
+      }).catch(() => { const b = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color: 0x888888 })); b.position.y = 0.5; g.add(b); });
+      pending.push(p);
+      g.pose = (clip, t) => { const mix = g.userData.mixer; if (!mix) return; const c = g.userData.clips.find((x) => x.name === clip) || g.userData.clips.find((x) => /idle/i.test(x.name)) || g.userData.clips[0]; mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(Math.max(0, Number(t) || 0)); };
+      return g;
+    },
+    noise,
+    terrain(o) {
+      const w = o.w || 300, d = o.d || 300, seg = Math.min(o.seg || 160, 300), g = new T.PlaneGeometry(w, d, seg, seg); g.rotateX(-Math.PI / 2);
+      const p = g.attributes.position, cs = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = o.height ? o.height(x, z) : 0; p.setY(i, y); const c = col(o.color ? o.color(x, y, z) : 0x778866); cs[i * 3] = c[0]; cs[i * 3 + 1] = c[1]; cs[i * 3 + 2] = c[2]; }
+      g.setAttribute('color', new T.BufferAttribute(cs, 3)); g.computeVertexNormals();
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })); m.receiveShadow = true; return m;
+    },
+    sky(topHex, horizonHex, sun) {
+      const s = new T.Vector3(...(sun || [-0.4, 0.35, 0.6])).normalize();
+      const m = new T.Mesh(new T.SphereGeometry(1500, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { hi: { value: new T.Color(topHex) }, lo: { value: new T.Color(horizonHex) }, sun: { value: s } },
+        vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying vec3 v; uniform vec3 lo,hi,sun; void main(){ float h = clamp(v.y*1.5,0.,1.); vec3 c = mix(lo,hi,pow(h,.6)); float s = max(dot(normalize(v),sun),0.); c += vec3(1.,.85,.6)*(pow(s,40.)*.9 + pow(s,6.)*.18); gl_FragColor = vec4(c,1.); }' }));
+      m.renderOrder = -1; return m;
+    },
+    rbox(w, h, d, r, mat) {
+      r = Math.min(r || 0.1, w / 2 - 0.001, h / 2 - 0.001); const sh = new T.Shape(), x = -w / 2, y = -h / 2;
+      sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r); sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h); sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y);
+      const b = Math.min(r * 0.5, d / 4), g = new T.ExtrudeGeometry(sh, { depth: Math.max(d - 2 * b, 0.01), bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.9, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -(d - 2 * b) / 2);
+      const m = new T.Mesh(g, mat || new T.MeshStandardMaterial({ color: 0x888888, roughness: 0.5, metalness: 0.2 })); m.castShadow = true; m.receiveShadow = true; return m;
+    },
+    scatter(geo, mat, n, fn) {
+      if (geo && geo.isMesh) { mat = mat && mat.isMaterial ? mat : geo.material; geo = geo.geometry; } // a whole mesh was given: use its geometry and material
+      if (!geo || !geo.isBufferGeometry) throw new Error('K.scatter needs a geometry first, for example new THREE.ConeGeometry(1, 3, 6).');
+      if (!mat || !mat.isMaterial) mat = new T.MeshStandardMaterial({ color: 0x888888 });
+      n = Math.max(1, Math.min(4000, Math.floor(Number(n)) || 1));
+      const im = new T.InstancedMesh(geo, mat, n), o = new T.Object3D(); let c = 0;
+      for (let i = 0; i < n; i++) { const q = fn(i); if (!q) continue; o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.ry || 0, 0); const s = q.s || 1; o.scale.set(s, q.sy ? s * q.sy : s, s); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
+      im.count = c; im.castShadow = true; im.receiveShadow = true; return im;
+    },
+    pine(hgt, leaf) {
+      const g = new T.Group(), hh = hgt || 6, lm = new T.MeshStandardMaterial({ color: leaf || 0x2f5a3c, roughness: 0.9, flatShading: true });
+      const trunk = new T.Mesh(new T.CylinderGeometry(hh * 0.03, hh * 0.05, hh * 0.25, 6), new T.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 })); trunk.position.y = hh * 0.12; trunk.castShadow = true; g.add(trunk);
+      for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(hh * (0.32 - i * 0.06), hh * 0.42, 7), lm); c.position.y = hh * (0.3 + i * 0.2); c.castShadow = true; g.add(c); }
+      return g;
+    },
+    rock(size, color) {
+      const g = new T.IcosahedronGeometry(size || 1, 1), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const k = 0.8 + hash(p.getX(i) * 7.1, p.getZ(i) * 5.3 + p.getY(i)) * 0.45; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.75, p.getZ(i) * k); }
+      g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: color || 0x80766c, roughness: 1, flatShading: true })); m.castShadow = true; m.receiveShadow = true; return m;
+    },
+    cloud(size) {
+      const g = new T.Group(), mt = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x666a70 }), s = size || 10;
+      for (let i = 0; i < 6; i++) { const b = new T.Mesh(new T.SphereGeometry(s * (0.35 + hash(i, 1) * 0.3), 12, 10), mt); b.position.set((i - 2.5) * s * 0.45, hash(i, 2) * s * 0.25, hash(i, 3) * s * 0.3); b.scale.y = 0.6; g.add(b); }
+      return g;
+    },
+  };
+}
 const W = 1280, H = 720, canvas = document.getElementById('c');
+let look = null, addons = null, rigCamera = () => null, camStyle = 'auto', last = { x: 1, z: 0 };
 let renderer = null, scene = null, camera = null, api = null, raf = 0, playing = false, t0 = 0, loop = false, from = 0, broken = false;
 const post = (m) => parent.postMessage(m, '*');
-const fail = (e) => { if (broken) return; broken = true; playing = false; cancelAnimationFrame(raf); post({ type: 'error', message: String((e && e.message) || e).slice(0, 200) }); };
+const fail = (e) => { if (broken) return; broken = true; playing = false; cancelAnimationFrame(raf); const at = String((e && e.stack) || '').split('\n').slice(1, 5).map((l) => { const m = /at\s+(?:new\s+)?([\w.$<>]+)\s*\(?.*?(?::(\d+):\d+)?\)?\s*$/.exec(l.trim()); return m ? m[1] + (m[2] ? ':' + m[2] : '') : ''; }).filter(Boolean).join(' < '); post({ type: 'error', message: (String((e && e.message) || e) + (at ? ' [' + at + ']' : '')).slice(0, 260) }); console.error(e); };
 function draw(t) {
   if (!api) return;
-  try { api.frame(Math.max(0, Math.min(10, t))); camera.updateProjectionMatrix(); renderer.render(scene, camera); } catch (e) { fail(e); }
+  try {
+    t = Math.max(0, Math.min(10, t));
+    if (camStyle !== 'auto' && api.subject) { // the page's camera style moves the camera around the main subject, whatever the scene's own camera does
+      const box = new THREE.Box3(), c = new THREE.Vector3(), c0 = new THREE.Vector3(), sz = new THREE.Vector3();
+      api.frame(Math.max(0, t - 0.15)); box.setFromObject(api.subject); box.getCenter(c0);
+      api.frame(t); box.setFromObject(api.subject); box.getCenter(c); box.getSize(sz);
+      let dx = c.x - c0.x, dz = c.z - c0.z; const l = Math.hypot(dx, dz); if (l > 0.002) { last = { x: dx / l, z: dz / l }; }
+      const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, t, { x: c.x, y: c.y, z: c.z }, last, r);
+      if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); }
+    } else api.frame(t);
+    camera.updateProjectionMatrix(); renderer.render(scene, camera);
+  } catch (e) { fail(e); }
 }
+// the style preset's look: distance fog, exposure, colour grading (a CSS filter live, the same filter when a picture is taken) and chunky low-resolution pixels
+function applyLook() {
+  if (!renderer) return; const L = look;
+  if (!scene.userData.fog0) scene.userData.fog0 = scene.fog || 'none';
+  scene.fog = L && L.fog ? new THREE.FogExp2(L.fog[0], L.fog[1]) : (scene.userData.fog0 === 'none' ? null : scene.userData.fog0);
+  if (L && L.fog) scene.background = new THREE.Color(L.fog[0]).lerp(new THREE.Color(0x888888), 0.15);
+  if (renderer.userData === undefined) renderer.userData = {};
+  if (renderer.userData.exp0 === undefined) renderer.userData.exp0 = renderer.toneMappingExposure;
+  renderer.toneMappingExposure = renderer.userData.exp0 * ((L && L.exposure) || 1);
+  const px = (L && L.pixel) || 1; renderer.setSize(Math.round(W / px), Math.round(H / px), false);
+  canvas.style.imageRendering = px > 1 ? 'pixelated' : 'auto';
+  canvas.style.filter = gradeCss();
+}
+const gradeCss = () => (look && (look.sat || look.contrast) ? 'saturate(' + (look.sat || 1) + ') contrast(' + (look.contrast || 1) + ')' : 'none');
 function tick() {
   if (!playing) return;
   let t = from + (performance.now() - t0) / 1000;
   if (t >= 10) { if (loop) { from = 0; t0 = performance.now(); t = 0; } else { playing = false; draw(10); post({ type: 'tick', t: 10, ended: true }); return; } }
   draw(t); post({ type: 'tick', t }); raf = requestAnimationFrame(tick);
 }
-addEventListener('message', (e) => {
+addEventListener('message', async (e) => {
   const m = e.data || {};
   try {
-    if (m.cmd === 'load') {
+    if (m.cmd === 'init') {
+      if (m.rig) rigCamera = new Function(String(m.rig).replace(/^export \{[^\n]*$/m, '') + ';return rigCamera;')();
+      const core = URL.createObjectURL(new Blob([String(m.core)], { type: 'text/javascript' }));
+      const mod = URL.createObjectURL(new Blob([String(m.three).split('./three.core.js').join(core)], { type: 'text/javascript' }));
+      THREE = await import(mod);
+      if (m.addons) { // the model reader (GLTFLoader) and the skeleton copier, handed in as text and chained through blob addresses
+        const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), fix = (t) => t.split("from 'three'").join("from '" + mod + "'");
+        const bgu = blob(fix(String(m.addons.bgu))), sk = blob(fix(String(m.addons.skel)));
+        const gl = blob(fix(String(m.addons.gltf)).split("'../utils/BufferGeometryUtils.js'").join("'" + bgu + "'").split("'../utils/SkeletonUtils.js'").join("'" + sk + "'"));
+        addons = { GLTFLoader: (await import(gl)).GLTFLoader, SkeletonUtils: await import(sk) };
+      }
+      post({ type: 'inited' });
+    } else if (m.cmd === 'load') {
+      if (!THREE) throw new Error('Three.js is not loaded.');
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // AI scenes may cast soft shadows from their key light
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 3000);
-      const build = new Function('THREE', 'scene', 'camera', 'W', 'H', String(m.code || ''));
-      api = build(THREE, scene, camera, W, H);
+      // soft image-based light from a plain gradient room: gives metal and paint believable reflections
+      { const room = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 v; void main(){ float h = v.y*.5+.5; vec3 c = mix(vec3(.55,.5,.45), vec3(.75,.85,1.), pow(h,.8)); c += vec3(1.,.9,.7)*pow(max(dot(normalize(v),normalize(vec3(-.4,.6,.5))),0.),30.)*2.; gl_FragColor = vec4(c,1.); }' })); room.add(dome); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
+      const build = new Function('THREE', 'scene', 'camera', 'W', 'H', 'K', String(m.code || ''));
+      const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, SkeletonUtils: addons && addons.SkeletonUtils });
+      api = build(THREE, scene, camera, W, H, kit);
+      await Promise.all(kit.pending); // every model named in the scene is read before the first picture
       if (!api || typeof api.frame !== 'function') throw new Error('The scene has no frame function.');
-      broken = false; draw(0); post({ type: 'ready' });
+      // a soft fill light, and the exposure raised when the scene comes out dark (AI-written lights are often too weak)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.7));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+      const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18; const px = probe.getContext('2d', { willReadFrequently: true });
+      const luma = () => { let sum = 0; [1, 3.5, 6, 8.5].forEach((t) => { draw(t); px.drawImage(canvas, 0, 0, 32, 18); const d = px.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; sum += s / (d.length / 4); }); return sum / 4; };
+      const avg = luma(); if (avg < 95) { renderer.toneMappingExposure = Math.min(3, Math.max(1, 115 / Math.max(avg, 20))); }
+      applyLook(); broken = false; draw(0); post({ type: 'ready' });
+    } else if (m.cmd === 'style') { look = m.look && typeof m.look === 'object' ? m.look : null; if (api) { applyLook(); broken = false; draw(Number(m.t) || 0); } post({ type: 'styled' });
+    } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
     } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
     else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
-      const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 8).forEach((t) => { draw(Number(t) || 0); urls.push(canvas.toDataURL('image/jpeg', 0.92)); });
+      const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', 0.92)); } });
       post({ type: 'captured', urls });
     }
   } catch (err) { fail(err); }

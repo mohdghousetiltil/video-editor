@@ -1,0 +1,50 @@
+Free 3D models used by the 3D guide. All are CC0 1.0 (public domain): free for any use, no credit needed.
+
+trains/ and cars/: Kenney (kenney.nl) Train Kit and Car Kit. Texture embedded in each .glb.
+animals/: Quaternius (quaternius.com) Ultimate Animated Animal Pack (horses, donkey, deer, stag, wolf, fox, husky, bull), CC0.
+people/: Quaternius (quaternius.com) Ultimate Animated Character Pack (LowPoly models; includes Cow and Pug).
+Source files were downloaded by the owner from the creators' pages on 2026-12-20 and repacked as single .glb files.
+
+--- Kenney License.txt ---
+	
+
+	Train Kit (1.1)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 22-09-2024 23:33
+	Additional credit(s): Guus Vermeulen, Tony Schaer
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:   twitter.com/KenneyNL
+	• Instagram: instagram.com/kenney_nl
+	• Mastodon:  mastodon.gamedev.place/@kenney
+--- Quaternius License.txt ---
+------------------------------------------------------
+LowPoly Models by @Quaternius
+Consider supporting me on Patreon, even $1 helps me a lot!
+
+https://www.patreon.com/quaternius
+-------------------------------------------------------
+
+License:
+CC0 1.0 Universal (CC0 1.0) 
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+

@@ -14,7 +14,7 @@ module.exports = function guide3dRoutes(ctx) {
   const dirOf = (id) => path.join(ROOT, id);
 
   async function still(b) {
-    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject, b.fix, b.idea, b.cameo);
+    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject, b.fix, b.idea, b.cameo, b.camera, b.style);
     if (!prompt) throw Object.assign(new Error("Pick a scene and a shot."), { status: 400 });
     if (!g3.isPicture(b.frame)) throw Object.assign(new Error("The guide picture is missing or too large."), { status: 400 });
     const faces = (Array.isArray(b.cameo?.images) ? b.cameo.images : []).filter(g3.isPicture).slice(0, 3);
@@ -58,15 +58,40 @@ module.exports = function guide3dRoutes(ctx) {
     if (!idea) throw Object.assign(new Error("Write the idea first."), { status: 400 });
     let last = "The 3D scene could not be written.";
     for (let n = 0; n < 2; n++) {
-      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 6000, temperature: 0.6, messages: [{ role: "user", content: g3.worldPrompt(idea) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style) : g3.worldPrompt(idea, b.style)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(j.error?.message || `The 3D scene could not be written (${res.status}).`), { status: res.status });
       spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
-      const w = g3.cleanWorld(String(j.choices?.[0]?.message?.content || ""));
+      const msg = j.choices?.[0]?.message || {}, c = msg.content;
+      const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
+      const w = g3.cleanWorld(text);
       if (!w.error) return w;
-      last = w.error;
+      // say what came back (the finish reason and the start of the reply) so a failure can be understood instead of guessed at
+      last = `${w.error} (${j.choices?.[0]?.finish_reason || "no finish reason"}, ${text.length} characters: ${text.replace(/\s+/g, " ").slice(0, 90) || "empty"})`;
+      console.error("3D guide world: unusable reply", last, "| reasoning chars:", String(msg.reasoning || "").length);
     }
     throw Object.assign(new Error(last), { status: 422 });
+  }
+
+  // the guide animation as a real video: the page draws each frame, sends them in small batches, and ffmpeg joins them (free, no AI)
+  async function exportGuide(b) {
+    const sid = String(b.sid || "");
+    if (!/^[a-f0-9]{12}$/.test(sid)) throw Object.assign(new Error("Bad export id."), { status: 400 });
+    const dir = path.join(ROOT, "export-" + sid); fs.mkdirSync(dir, { recursive: true });
+    if (Array.isArray(b.frames)) {
+      const start = Math.max(0, Math.floor(Number(b.index) || 0));
+      if (b.frames.length > 40 || start + b.frames.length > 300) throw Object.assign(new Error("Too many frames."), { status: 400 });
+      b.frames.forEach((u, i) => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(u)); if (!m) throw Object.assign(new Error("Frame " + (start + i) + " is not a JPEG picture."), { status: 400 }); fs.writeFileSync(path.join(dir, "f" + String(start + i).padStart(5, "0") + ".jpg"), Buffer.from(m[1], "base64")); });
+      return { ok: true };
+    }
+    if (!b.done) throw Object.assign(new Error("Nothing to do."), { status: 400 });
+    const out = path.join(dir, "guide.mp4"), fps = 24;
+    await new Promise((res, rej) => {
+      const p = require("child_process").spawn(ctx.FFMPEG || "ffmpeg", ["-y", "-framerate", String(fps), "-i", path.join(dir, "f%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-movflags", "+faststart", out], { stdio: "ignore" });
+      p.on("error", rej); p.on("close", (c) => (c === 0 ? res() : rej(new Error("Could not join the frames into a video."))));
+    });
+    for (const f of fs.readdirSync(dir)) if (f.endsWith(".jpg")) fs.unlinkSync(path.join(dir, f));
+    return { ok: true, url: "/api/guide3d/export-" + sid + ".mp4" };
   }
 
   async function make(id, request, title, modelId) {
@@ -111,8 +136,17 @@ module.exports = function guide3dRoutes(ctx) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
-          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, worldCost: g3.WORLD_COST,
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
         });
+      }
+      if (req.method === "GET" && p === "last") { // the newest finished film of this person (their History keeps every one)
+        const rec = history ? history.list({ kind: "story", status: "completed", limit: 200 }).find((x) => /^guide3d-[a-f0-9]{12}$/.test(x.id || "") && fs.existsSync(path.join(dirOf(x.id.slice(8)), "final.mp4"))) : null;
+        return done(200, rec ? { id: rec.id.slice(8), title: rec.title || "" } : {});
+      }
+      if (req.method === "GET" && (m = p.match(/^export-([a-f0-9]{12})\.mp4$/))) {
+        const f = path.join(ROOT, "export-" + m[1], "guide.mp4");
+        if (!fs.existsSync(f)) return done(404, { error: "No guide video." });
+        serveMp4(req, res, f, url.searchParams.has("download")); return true;
       }
       if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg))?$/))) {
         const [, id, file] = m, video = path.join(dirOf(id), "final.mp4");
@@ -125,6 +159,7 @@ module.exports = function guide3dRoutes(ctx) {
         if (file === "final.mp4") { serveMp4(req, res, video, url.searchParams.has("download")); return true; }
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
+      if (req.method === "POST" && p === "export") return done(200, await exportGuide(await readBody(req, 40e6)));
       if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
@@ -134,7 +169,39 @@ module.exports = function guide3dRoutes(ctx) {
       if (p === "check") return done(200, await check(b));
       if (p === "scene") return done(200, await writeScene(b));
       if (p === "world") return done(200, await writeWorld(b));
-      const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo);
+      if (b.edit) { // change a finished film by words: the film goes to fal storage for a public link and the model gets it with the change asked for
+        const src = String(b.edit), file = path.join(dirOf(src), "final.mp4");
+        if (!/^[a-f0-9]{12}$/.test(src) || !fs.existsSync(file)) return done(400, { error: "That film is not there any more." });
+        if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
+        const secs = ctx.mediaDuration ? await ctx.mediaDuration(file) : 0;
+        const probe = g3.editVideoRequest(secs, "https://x.invalid/f.mp4", b.instruction); if (probe.error) return done(400, { error: probe.error });
+        const id = crypto.randomBytes(6).toString("hex"); fs.mkdirSync(dirOf(id), { recursive: true });
+        jobs.set(id, { status: "running", step: "Sending the film", who: space.current() });
+        (async () => {
+          try {
+            const url = await ctx.providers.falUpload(fs.readFileSync(file), "video/mp4", "film.mp4");
+            await make(id, g3.editVideoRequest(secs, url, b.instruction), "3D guide film (edited)", g3.GUIDE_MODELS.guided.id);
+          } catch (e) { const j = jobs.get(id); if (j) Object.assign(j, { status: "failed", error: e.message }); }
+        })();
+        return done(200, { id, estimate: { video: probe.video, seconds: probe.seconds } });
+      }
+      if (b.guide) { // film from the guide video: it is put on fal storage for a public link, then sent as a reference video
+        const sid = String(b.guide), file = path.join(ROOT, "export-" + sid, "guide.mp4");
+        if (!/^[a-f0-9]{12}$/.test(sid) || !fs.existsSync(file)) return done(400, { error: "Make the guide video first." });
+        if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
+        const id = crypto.randomBytes(6).toString("hex"); fs.mkdirSync(dirOf(id), { recursive: true });
+        const probe = g3.guideVideoRequest(b.model, b.seconds, "https://x.invalid/g.mp4", b.idea, b.style); if (probe.error) return done(400, { error: probe.error });
+        jobs.set(id, { status: "running", step: "Sending the guide video", who: space.current() });
+        (async () => {
+          try {
+            const url = await ctx.providers.falUpload(fs.readFileSync(file), "video/mp4", "guide.mp4");
+            const request = g3.guideVideoRequest(b.model, b.seconds, url, b.idea, b.style);
+            await make(id, request, "3D guide film", g3.GUIDE_MODELS[b.model].id);
+          } catch (e) { const j = jobs.get(id); if (j) Object.assign(j, { status: "failed", error: e.message }); }
+        })();
+        return done(200, { id, estimate: { video: probe.video, seconds: probe.seconds } });
+      }
+      const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo, b.camera, b.style);
       if (request.error) return done(400, { error: request.error });
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
       const id = crypto.randomBytes(6).toString("hex");

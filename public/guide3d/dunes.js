@@ -1,6 +1,7 @@
 // 3D guide scene: "Rider in the dune valley". A 10 s deterministic Three.js animation: the same frame number always draws the same picture.
 // The page plays it for free in a canvas and captures a few frames as guide pictures. Nothing here talks to a paid service.
 import * as THREE from '/vendor/three/three.module.js';
+import { rigCamera } from './rig.js';
 
 // the frames the stills are made from (one per camera shot) and what each shot is
 export const SHOTS = [
@@ -79,6 +80,24 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
   }
   
   // lights
+  // ---------- scenery: rocks and dry shrubs along the valley (cheap instanced meshes, fixed positions) ----------
+  {
+    const rockG = new THREE.DodecahedronGeometry(1, 0), rockM = new THREE.MeshStandardMaterial({ color: 0xa07c58, roughness: 1, flatShading: true });
+    const shrubG = new THREE.ConeGeometry(0.6, 0.55, 6), shrubM = new THREE.MeshStandardMaterial({ color: 0x9c8a52, roughness: 1, flatShading: true });
+    const rocks = new THREE.InstancedMesh(rockG, rockM, 140), shrubs = new THREE.InstancedMesh(shrubG, shrubM, 260);
+    const dm = new THREE.Object3D(); let nr = 0, ns = 0;
+    for (let i = 0; i < 900 && (nr < 140 || ns < 260); i++) {
+      const z = -20 + hash(i, 3.1) * 245, side = hash(i, 7.7) < 0.5 ? -1 : 1, off = 6 + hash(i, 1.9) * 38;
+      const x = pathX(z) + side * off, y = height(x, z);
+      if (hash(i, 9.3) < 0.35 && nr < 140) {
+        const k = 0.25 + hash(i, 5.5) * 1.1; dm.position.set(x, y - k * 0.1, z); dm.rotation.set(hash(i, 2) * 6, hash(i, 4) * 6, hash(i, 6) * 6); dm.scale.set(k * (1 + hash(i, 8) * 0.8), k * 0.7, k * (1 + hash(i, 10) * 0.6)); dm.updateMatrix(); rocks.setMatrixAt(nr++, dm.matrix);
+      } else if (ns < 260) {
+        const k = 0.35 + hash(i, 5.1) * 0.5; dm.position.set(x, y + k * 0.1, z); dm.rotation.set(0, hash(i, 4.4) * 6, 0); dm.scale.set(k * 1.5, k * 0.8, k * 1.5); dm.updateMatrix(); shrubs.setMatrixAt(ns++, dm.matrix);
+      }
+    }
+    rocks.count = nr; shrubs.count = ns; rocks.castShadow = shrubs.castShadow = true; rocks.receiveShadow = true; scene.add(rocks, shrubs);
+  }
+
   const sunL = new THREE.DirectionalLight(0xffd29a, 3.2);
   sunL.castShadow = true;
   sunL.shadow.mapSize.set(2048, 2048);
@@ -194,9 +213,14 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
   const cam = new THREE.PerspectiveCamera(32, W / H, 0.3, 1200);
   const smooth = x => x * x * (3 - 2 * x);
   const lerp3 = (a, b, k) => a.clone().lerp(b, k);
+  let camStyle = 'auto';
   function placeCamera(t) {
     const p = posAt(t), g = new THREE.Vector3(p.x, height(p.x, p.z), p.z);
     const yaw = horse.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    if (camStyle !== 'auto') { // one of the shared camera styles (rig.js) around the horse
+      const c = rigCamera(camStyle, t, { x: g.x, y: g.y + 1.5, z: g.z }, { x: fwd.x, z: fwd.z }, 2.6);
+      if (c) { const gy = height(c.px, c.pz) + 0.6; cam.position.set(c.px, Math.max(c.py, gy), c.pz); cam.fov = c.fov; cam.lookAt(c.lx, c.ly, c.lz); cam.updateProjectionMatrix(); return; }
+    }
     const at = (f, s, y) => g.clone().addScaledVector(fwd, f).addScaledVector(side, s).add(new THREE.Vector3(0, y, 0));
     let pos, look;
     if (t < 4) {                       // low side tracking, slightly ahead, dolly in
@@ -233,6 +257,6 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
   }
   const renderFrame = i => { const t = Math.max(0, Math.min(FPS * DUR - 1, i)) / FPS; placeHorse(t); placeDust(t); placeCamera(t); renderer.render(scene, cam); };
   renderFrame(0);
-  return { FPS, FRAMES: FPS * DUR, renderFrame, setMood, moods: Object.keys(MOODS), resize(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }, dispose() { renderer.dispose(); } };
+  return { FPS, FRAMES: FPS * DUR, renderFrame, setMood, setCamera(id) { camStyle = id || 'auto'; }, moods: Object.keys(MOODS), resize(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }, dispose() { renderer.dispose(); } };
   
 }

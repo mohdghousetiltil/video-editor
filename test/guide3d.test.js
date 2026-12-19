@@ -264,7 +264,121 @@ test("a 3D world for any idea: the code is checked, only compiled never run, the
     if (mode === "check") { assert.equal(res.out.body.ok, false); assert.match(res.out.body.problems, /melted/); }
   }
   const box = fs.readFileSync(path.join(__dirname, "..", "public", "guide3d", "box.html"), "utf8");
-  assert.match(box, /connect-src 'none'/); assert.match(box, /default-src 'none'/);
+  assert.match(box, /connect-src blob:/); assert.match(box, /default-src 'none'/);
   const ui = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8");
   assert.match(ui, /sandbox', 'allow-scripts'\)/); assert.doesNotMatch(ui, /allow-same-origin/);
+});
+
+test("the last finished film comes back for the player, only when its file still exists", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3l-"));
+  const dir = path.join(store, "work", "guide3d", "aaaaaaaaaaaa"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "final.mp4"), "x");
+  const recs = [{ id: "guide3d-bbbbbbbbbbbb", title: "gone", t: 3 }, { id: "guide3d-aaaaaaaaaaaa", title: "3D guide: Rider", t: 2 }, { id: "other", t: 1 }];
+  const mk = (history) => require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", orFetch: async () => ({}), orHeaders: () => ({}), send: (res, code, body) => { res.out = { code, body }; }, readBody: async () => ({}), spend: { capBlock: async () => null, log() {} }, history, serveMp4() {}, serveThumb() {} });
+  let res = {}; await mk({ list: () => recs })({ method: "GET", headers: {} }, res, new URL("http://l/api/guide3d/last"));
+  assert.deepEqual(res.out.body, { id: "aaaaaaaaaaaa", title: "3D guide: Rider" });
+  res = {}; await mk(null)({ method: "GET", headers: {} }, res, new URL("http://l/api/guide3d/last")); assert.deepEqual(res.out.body, {});
+});
+
+test("camera styles: the rig gives a camera for every style, the prompts follow the chosen style, auto keeps the scene's own camera", () => {
+  const fs = require("fs"), path = require("path"), g = require("../lib/guide3d");
+  const src = fs.readFileSync(path.join(__dirname, "..", "public", "guide3d", "rig.js"), "utf8").replace(/^export \{[^\n]*$/m, "");
+  const rigCamera = new Function(src + ";return rigCamera;")();
+  const P = { x: 5, y: 1, z: -3 }, dir = { x: 0, z: 1 };
+  for (const c of g.CAMERAS.filter((x) => x.id !== "auto")) {
+    assert.equal(c.labels.length, 4);
+    for (const t of [0, 1, 3.5, 6, 8.5, 10]) {
+      const r = rigCamera(c.id, t, P, dir, 3);
+      assert.ok(r && [r.px, r.py, r.pz, r.lx, r.ly, r.lz, r.fov].every(Number.isFinite), `${c.id} at ${t}`);
+      assert.ok(r.fov >= 20 && r.fov <= 50);
+    }
+  }
+  assert.equal(rigCamera("auto", 2, P, dir, 3), null);
+  assert.match(g.stillPrompt("world", "s2", "", "", "a train", null, "orbit"), /Orbit side/);
+  assert.match(g.stillPrompt("dunes", "s3", "", "", "x", null, "crane"), /Top-down|High angle/);
+  assert.match(g.videoPrompt("world", "", "a train", null, "drone"), /drone flight/);
+  assert.doesNotMatch(g.videoPrompt("world", "", "a train", null, "nonsense"), /Camera style/);
+  assert.match(g.stillPrompt("dunes", "s1", "", "", "x", null, "auto"), /Low side tracking/);
+});
+
+test("the scene code check refuses escapes but lets ordinary properties like shadow.camera.top through", () => {
+  const g = require("../lib/guide3d");
+  const wrap = (body) => JSON.stringify({ labels: [], code: body + "; return { subject: null, frame(t) {} };" + " ".repeat(90) });
+  const ok = g.cleanWorld(wrap("const l = new THREE.DirectionalLight(0xffffff, 3); l.castShadow = true; const c = l.shadow.camera; c.top = 50; c.bottom = -50; c.left = -60; c.right = 60; scene.add(l)"));
+  assert.ok(!ok.error, ok.error);
+  for (const bad of ["top.location = 1; const pad = new THREE.Group(); scene.add(pad); scene.add(pad.clone())", "const w = window.x; const pad = new THREE.Group(); scene.add(pad); scene.add(pad.clone())", "document.body; const pad = new THREE.Group(); scene.add(pad); scene.add(pad.clone())", "open(1); const pad = new THREE.Group(); scene.add(pad); scene.add(pad.clone())"]) assert.ok(g.cleanWorld(wrap(bad)).error, bad);
+  assert.match(g.cleanWorld(wrap("fetch(1); const pad = new THREE.Group(); scene.add(pad); const pad2 = new THREE.Group(); scene.add(pad2)")).error, /"fetch"/);
+});
+
+test("ready-made models: every catalog entry has a file, and K.model names are found", () => {
+  const fs = require("fs"), path = require("path");
+  const g = require("../lib/guide3d");
+  for (const m of g.MODELS3D) assert.ok(fs.existsSync(path.join(__dirname, "..", "public", "models", m.dir, m.name + ".glb")), m.name);
+  assert.deepEqual(g.modelNamesIn("a=K.model('Horse'); b=K.model( \"sedan\", 2)"), ["Horse", "sedan"]);
+  assert.ok(g.worldPrompt("a train").includes("K.model(name"));
+});
+
+test("style presets drive the 3D look, the picture prompt and the film prompt together", () => {
+  const g = require("../lib/guide3d");
+  assert.ok(g.STYLES.length >= 5 && g.styleOf("real") === null);
+  const w = g.worldPrompt("a haunted road", "ps2");
+  assert.match(w, /retro PS2/i);
+  const sc = g.scene("world") || g.scene(g.scenes && g.scenes.find((x) => x.generic).id);
+  const still = g.stillPrompt(sc.id, "s1", "", "", "a haunted road", null, "orbit", "ps2");
+  const vid = g.videoPrompt(sc.id, "", "a haunted road", null, "orbit", "ps2");
+  assert.match(still, /PS2-era/); assert.match(vid, /PS2-era/); assert.doesNotMatch(still + vid, /Real cinematic live-action/);
+  assert.match(g.videoPrompt(sc.id, "", "a haunted road", null, "orbit", "real"), /Real cinematic live-action/);
+  assert.match(g.stillPrompt(sc.id, "s1", "", "", "x", null, "", "horror"), /Horror film look/);
+});
+
+test("guide video export: frames are stored, ffmpeg joins them into an MP4, bad input is refused", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3x-"));
+  let body = {};
+  const h = require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", orFetch: async () => ({}), orHeaders: () => ({}), send: (res, code, b) => { res.out = { code, body: b }; }, readBody: async () => body, spend: { capBlock: async () => null, log() {} }, history: null, serveMp4() {}, serveThumb() {}, FFMPEG: "ffmpeg" });
+  const jpg = "data:image/jpeg;base64," + execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x36", "-frames:v", "1", "-f", "mjpeg", "-"]).toString("base64");
+  const call = async (b) => { body = b; const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/export")); return res.out; };
+  assert.equal((await call({ sid: "../etc", frames: [jpg] })).code, 400);
+  assert.equal((await call({ sid: "abcdefabcdef", frames: ["data:text/html;base64,AAAA"] })).code, 400);
+  assert.equal((await call({ sid: "abcdefabcdef", index: 0, frames: [jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg] })).code, 200);
+  const r = await call({ sid: "abcdefabcdef", done: true });
+  assert.equal(r.code, 200); assert.equal(r.body.url, "/api/guide3d/export-abcdefabcdef.mp4");
+  assert.ok(fs.statSync(path.join(store, "work", "guide3d", "export-abcdefabcdef", "guide.mp4")).size > 500);
+});
+
+test("film from the guide video: the right model, a reference video, style words, honest preserve vs free-camera prompts", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path"), g = require("../lib/guide3d");
+  const a = g.guideVideoRequest("guided", 6, "https://cdn.test/g.mp4", "a train in the desert", "ps2"), b = g.guideVideoRequest("free", 6, "https://cdn.test/g.mp4", "a train in the desert", "real");
+  assert.equal(a.body.model, "meta/muse-video-2"); assert.equal(b.body.model, "bytedance/seedance-2.0-mini");
+  assert.deepEqual(a.body.input_references, [{ type: "video_url", video_url: { url: "https://cdn.test/g.mp4" } }]);
+  assert.match(a.body.prompt, /Preserve the original camera trajectory/); assert.match(a.body.prompt, /PS2-era/); assert.doesNotMatch(a.body.prompt, /live-action look/);
+  assert.match(b.body.prompt, /camera may move freely/); assert.match(b.body.prompt, /Real cinematic live-action/);
+  assert.equal(a.video, 1.02); assert.ok(g.guideVideoRequest("guided", 6, "http://x/g.mp4", "", "").error); assert.ok(g.guideVideoRequest("nope", 6, "https://x/g.mp4", "", "").error);
+  // the route uploads the exported guide and sends it, and refuses a missing guide
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3g-")); let sent = null, body = {};
+  const h = require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", POLL_MS: 5, orFetch: async (u, o) => { sent = JSON.parse(o.body); return { ok: false, status: 500, json: async () => ({}) }; }, orHeaders: () => ({}), send: (res, code, x) => { res.out = { code, body: x }; }, readBody: async () => body, spend: { capBlock: async () => null, log() {} }, history: null, serveMp4() {}, serveThumb() {}, providers: { falUpload: async () => "https://cdn.test/guide.mp4" } });
+  const call = async (x) => { body = x; const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/video")); return res.out; };
+  assert.equal((await call({ guide: "abcdefabcdef", model: "guided", seconds: 5 })).code, 400);
+  fs.mkdirSync(path.join(store, "work", "guide3d", "export-abcdefabcdef"), { recursive: true }); fs.writeFileSync(path.join(store, "work", "guide3d", "export-abcdefabcdef", "guide.mp4"), "x");
+  const ok = await call({ guide: "abcdefabcdef", model: "guided", seconds: 5, idea: "a train" }); assert.equal(ok.code, 200);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(sent.model, "meta/muse-video-2"); assert.equal(sent.input_references[0].video_url.url, "https://cdn.test/guide.mp4"); assert.equal(sent.duration, 5);
+});
+
+test("edit a finished film by words: the film is the reference video, the change is the prompt, bad input is refused", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path"), g = require("../lib/guide3d");
+  const r = g.editVideoRequest(9.6, "https://cdn.test/f.mp4", "  make the train red \n and night  ");
+  assert.equal(r.body.model, "meta/muse-video-2"); assert.equal(r.body.duration, 10); assert.match(r.body.prompt, /make the train red and night/); assert.match(r.body.prompt, /Keep everything else the same/);
+  assert.deepEqual(r.body.input_references, [{ type: "video_url", video_url: { url: "https://cdn.test/f.mp4" } }]);
+  assert.equal(g.editVideoRequest(2, "https://x/f.mp4", "change it").body.duration, 4); assert.equal(g.editVideoRequest(99, "https://x/f.mp4", "change it").body.duration, 30);
+  assert.ok(g.editVideoRequest(10, "https://x/f.mp4", " ").error); assert.ok(g.editVideoRequest(10, "http://x/f.mp4", "change it").error);
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3e-")); let sent = null, body = {};
+  const h = require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", POLL_MS: 5, orFetch: async (u, o) => { sent = JSON.parse(o.body); return { ok: false, status: 500, json: async () => ({}) }; }, orHeaders: () => ({}), send: (res, code, x) => { res.out = { code, body: x }; }, readBody: async () => body, spend: { capBlock: async () => null, log() {} }, history: null, serveMp4() {}, serveThumb() {}, mediaDuration: async () => 7.2, providers: { falUpload: async () => "https://cdn.test/film.mp4" } });
+  const call = async (x) => { body = x; const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/video")); return res.out; };
+  assert.equal((await call({ edit: "aaaaaaaaaaaa", instruction: "make it night" })).code, 400);
+  fs.mkdirSync(path.join(store, "work", "guide3d", "aaaaaaaaaaaa"), { recursive: true }); fs.writeFileSync(path.join(store, "work", "guide3d", "aaaaaaaaaaaa", "final.mp4"), "x");
+  assert.equal((await call({ edit: "aaaaaaaaaaaa", instruction: "" })).code, 400);
+  assert.equal((await call({ edit: "aaaaaaaaaaaa", instruction: "make it night" })).code, 200);
+  await new Promise((r2) => setTimeout(r2, 100));
+  assert.equal(sent.input_references[0].video_url.url, "https://cdn.test/film.mp4"); assert.equal(sent.duration, 7); assert.match(sent.prompt, /make it night/);
 });
