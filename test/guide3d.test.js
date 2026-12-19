@@ -236,3 +236,35 @@ test("the scene is written from the idea, kept short of the cap, and the idea al
   assert.equal(made[0].out.code, 200); assert.match(made[0].out.body.scene, /storm clouds/); assert.ok(!made[0].out.body.unwritten); assert.equal(made[0].logs[0][0], "3D guide scene");
   assert.equal(made[1].out.body.scene, "stormy dusk"); assert.equal(made[1].out.body.unwritten, true); assert.equal(made[1].logs.length, 0, "nothing is logged as spent when the call fails");
 });
+
+test("a 3D world for any idea: the code is checked, only compiled never run, the generic prompts name no horse, the sandbox page blocks the network", async () => {
+  const g = require("../lib/guide3d"), fs = require("fs"), os = require("os"), path = require("path");
+  const good = "const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(2,1,1), new THREE.MeshStandardMaterial({color:0x884422})); g.add(box); scene.add(g); scene.background = new THREE.Color(0xdde6f0); camera.position.set(0,2,8); return { frame(t) { box.position.x = t; camera.position.set(t, 2, 8); camera.lookAt(box.position); camera.updateProjectionMatrix(); } };";
+  const reply = (o) => JSON.stringify(o);
+  assert.deepEqual(g.cleanWorld(reply({ labels: ["Wide opening", "Close", "Side", "High"], code: good })).labels, ["Wide opening", "Close", "Side", "High"]);
+  for (const bad of ["fetch('/api/x'); return { frame(t){} };" + " ".repeat(90), "document.cookie; return { frame(t){} };" + " ".repeat(90), "window.parent.postMessage(1,'*'); return { frame(t){} };" + " ".repeat(90), "(()=>{}).constructor('return 1')(); return { frame(t){} };" + " ".repeat(90), "let x = ; return { frame(t){} };" + " ".repeat(90), "const a = 1;" + " ".repeat(120)]) {
+    assert.ok(g.cleanWorld(reply({ labels: [], code: bad })).error, "refused: " + bad.slice(0, 30));
+  }
+  assert.ok(g.cleanWorld("not json").error); assert.ok(g.cleanWorld(reply({ code: "x" })).error);
+  assert.deepEqual(g.cleanWorld(reply({ code: good })).labels, ["Wide opening", "Close tracking", "Side angle", "High wide reveal"], "missing labels fall back to the defaults");
+  assert.match(g.worldPrompt("a train in snowy mountains"), /snowy mountains/);
+  const still = g.stillPrompt("world", "s2", "", "", "a train travelling through snowy mountains");
+  assert.match(still, /train travelling through snowy mountains/); assert.match(still, /Close tracking/); assert.doesNotMatch(still, /horse|rider|dune/i);
+  const vid = g.videoPrompt("world", "", "a train travelling through snowy mountains");
+  assert.match(vid, /train/); assert.doesNotMatch(vid, /horse|rider|dune/i);
+  // the route: success logs the spend, a model that answers with unsafe code twice is a 422 and is charged for both tries
+  const json = (o, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => o });
+  for (const mode of ["good", "unsafe", "check"]) {
+    let calls = 0; const logs = [];
+    const orFetch = async (url, o) => { calls++; if (mode === "check") return json({ choices: [{ message: { content: '{"ok":false,"problems":"the train is melted"}' } }] }); return json({ choices: [{ message: { content: mode === "good" ? reply({ labels: ["a", "b", "c", "d"], code: good }) : reply({ labels: [], code: "fetch('x'); return { frame(t){} };" + " ".repeat(90) }) } }], usage: { cost: 0.011 } }); };
+    const h = require("../routes/guide3d")({ STORE: fs.mkdtempSync(path.join(os.tmpdir(), "g3w-")), API: "http://fake.invalid", getKey: () => "k", orFetch, orHeaders: () => ({}), send: (res, code, body) => { res.out = { code, body }; }, readBody: async () => (mode === "check" ? { image: "data:image/jpeg;base64,AAAA", scene: "world", idea: "a train" } : { idea: "a train travelling through snowy mountains" }), spend: { capBlock: async () => null, log: (...a) => logs.push(a) }, history: null, serveMp4() {}, serveThumb() {} });
+    const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/" + (mode === "check" ? "check" : "world")));
+    if (mode === "good") { assert.equal(res.out.code, 200); assert.equal(res.out.body.labels[0], "a"); assert.equal(logs[0][0], "3D guide world"); assert.equal(calls, 1); }
+    if (mode === "unsafe") { assert.equal(res.out.code, 422); assert.equal(calls, 2); assert.equal(logs.length, 2); }
+    if (mode === "check") { assert.equal(res.out.body.ok, false); assert.match(res.out.body.problems, /melted/); }
+  }
+  const box = fs.readFileSync(path.join(__dirname, "..", "public", "guide3d", "box.html"), "utf8");
+  assert.match(box, /connect-src 'none'/); assert.match(box, /default-src 'none'/);
+  const ui = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8");
+  assert.match(ui, /sandbox', 'allow-scripts'\)/); assert.doesNotMatch(ui, /allow-same-origin/);
+});

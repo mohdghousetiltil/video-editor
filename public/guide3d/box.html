@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>3D scene</title>
+<!-- Runs AI-written Three.js code. This page is loaded in a sandboxed frame (no origin, no cookies, no storage) and its own policy blocks every network request; it only draws and answers the page that holds it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from '/vendor/three/three.module.js';
+const W = 1280, H = 720, canvas = document.getElementById('c');
+let renderer = null, scene = null, camera = null, api = null, raf = 0, playing = false, t0 = 0, loop = false, from = 0, broken = false;
+const post = (m) => parent.postMessage(m, '*');
+const fail = (e) => { if (broken) return; broken = true; playing = false; cancelAnimationFrame(raf); post({ type: 'error', message: String((e && e.message) || e).slice(0, 200) }); };
+function draw(t) {
+  if (!api) return;
+  try { api.frame(Math.max(0, Math.min(10, t))); camera.updateProjectionMatrix(); renderer.render(scene, camera); } catch (e) { fail(e); }
+}
+function tick() {
+  if (!playing) return;
+  let t = from + (performance.now() - t0) / 1000;
+  if (t >= 10) { if (loop) { from = 0; t0 = performance.now(); t = 0; } else { playing = false; draw(10); post({ type: 'tick', t: 10, ended: true }); return; } }
+  draw(t); post({ type: 'tick', t }); raf = requestAnimationFrame(tick);
+}
+addEventListener('message', (e) => {
+  const m = e.data || {};
+  try {
+    if (m.cmd === 'load') {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 3000);
+      const build = new Function('THREE', 'scene', 'camera', 'W', 'H', String(m.code || ''));
+      api = build(THREE, scene, camera, W, H);
+      if (!api || typeof api.frame !== 'function') throw new Error('The scene has no frame function.');
+      broken = false; draw(0); post({ type: 'ready' });
+    } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
+    else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
+    else if (m.cmd === 'capture') {
+      const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 8).forEach((t) => { draw(Number(t) || 0); urls.push(canvas.toDataURL('image/jpeg', 0.92)); });
+      post({ type: 'captured', urls });
+    }
+  } catch (err) { fail(err); }
+});
+post({ type: 'hello' });
+</script></body></html>

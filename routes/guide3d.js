@@ -32,12 +32,12 @@ module.exports = function guide3dRoutes(ctx) {
   // the automatic flow looks at each still before it is used: exactly one horse and rider, sound anatomy, sharp. A check that cannot run does not block.
   async function check(b) {
     if (!g3.isPicture(b.image)) throw Object.assign(new Error("The picture is missing or too large."), { status: 400 });
-    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 300, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: g3.CHECK_PROMPT }, { type: "image_url", image_url: { url: b.image } }, ...(g3.isPicture(b.face) ? [{ type: "image_url", image_url: { url: b.face } }] : [])] }] }) }, { safe: false });
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 300, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: b.scene === "world" ? g3.CHECK_PROMPT_WORLD : g3.CHECK_PROMPT }, { type: "image_url", image_url: { url: b.image } }, ...(g3.isPicture(b.face) ? [{ type: "image_url", image_url: { url: b.face } }] : [])] }] }) }, { safe: false });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: true, unchecked: true };
     spend.log("3D guide check", Number(j.usage?.cost) || g3.CHECK_COST, g3.CHECK_MODEL);
     const txt = String(j.choices?.[0]?.message?.content || ""), m = txt.match(/\{[\s\S]*\}/);
-    try { const v = JSON.parse(m ? m[0] : txt); return { ok: v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
+    try { const v = JSON.parse(m ? m[0] : txt); if (b.scene === "world") return { ok: v.ok === true, problems: String(v.problems || "").slice(0, 200) }; return { ok: v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
   }
 
   // write the scene from the idea: one cheap text call. If it is unavailable the director's own words are used as they are.
@@ -50,6 +50,23 @@ module.exports = function guide3dRoutes(ctx) {
     if (!res.ok || text.length < 40) return { scene: idea, unwritten: true };
     spend.log("3D guide scene", Number(j.usage?.cost) || g3.SCENE_COST, g3.CHECK_MODEL);
     return { scene: text };
+  }
+
+  // write the Three.js scene for the idea (one text call, a few cents). The reply is checked here, then only ever run in the browser's locked sandbox.
+  async function writeWorld(b) {
+    const idea = g3.cleanIdea(b.idea, 600);
+    if (!idea) throw Object.assign(new Error("Write the idea first."), { status: 400 });
+    let last = "The 3D scene could not be written.";
+    for (let n = 0; n < 2; n++) {
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 6000, temperature: 0.6, messages: [{ role: "user", content: g3.worldPrompt(idea) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(j.error?.message || `The 3D scene could not be written (${res.status}).`), { status: res.status });
+      spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
+      const w = g3.cleanWorld(String(j.choices?.[0]?.message?.content || ""));
+      if (!w.error) return w;
+      last = w.error;
+    }
+    throw Object.assign(new Error(last), { status: 422 });
   }
 
   async function make(id, request, title, modelId) {
@@ -94,7 +111,7 @@ module.exports = function guide3dRoutes(ctx) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
-          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST,
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, worldCost: g3.WORLD_COST,
         });
       }
       if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg))?$/))) {
@@ -108,7 +125,7 @@ module.exports = function guide3dRoutes(ctx) {
         if (file === "final.mp4") { serveMp4(req, res, video, url.searchParams.has("download")); return true; }
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
-      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene")) return done(404, { error: "Not found." });
+      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
@@ -116,6 +133,7 @@ module.exports = function guide3dRoutes(ctx) {
       if (p === "still") return done(200, await still(b));
       if (p === "check") return done(200, await check(b));
       if (p === "scene") return done(200, await writeScene(b));
+      if (p === "world") return done(200, await writeWorld(b));
       const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo);
       if (request.error) return done(400, { error: request.error });
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });

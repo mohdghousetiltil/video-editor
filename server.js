@@ -2063,7 +2063,9 @@ async function handleRequest(req, res) {
     if (!path.extname(file) && fs.existsSync(file + ".html")) file += ".html"; // clean URLs: /shorts -> shorts.html (same as Cloudflare)
     if (!file.startsWith(path.join(__dirname, "public")) || !fs.existsSync(file)) { res.writeHead(404); return res.end("Not found"); }
     const MIME = { ".webp": "image/webp", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
-    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
+    // the 3D guide runs AI-written scene code in a sandboxed frame (no origin): it may read the public Three.js files, nothing else
+    const open = url.pathname.startsWith("/vendor/three/") ? { "Access-Control-Allow-Origin": "*" } : {};
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache", ...open });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });
