@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -278,6 +278,11 @@
   .script .when{flex:none;padding:0;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--acc,#7c5cff)}
   .script h4{margin-top:16px}
   @media(min-width:640px){.script .story p{flex-direction:row;gap:12px}.script .when{flex:0 0 56px;padding-top:4px}}
+/* touch: every small button gets a 44px hit area without changing how it looks */
+#chatpill button,.compose .tool,#camBtn,.compose #send{position:relative}
+#chatpill button::after,.compose .tool::after,#camBtn::after,.compose #send::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{color:#020b10 !important}
+html body #chatpill button:focus-visible,html body .compose .tool:focus-visible,html body #camBtn:focus-visible,html body .compose #send:focus-visible{outline:2px solid #4fd1c5 !important;outline-offset:2px}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
