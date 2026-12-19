@@ -283,6 +283,7 @@
 #chatpill button::after,.compose .tool::after,#camBtn::after,.compose #send::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
 html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{color:#020b10 !important}
 html body #chatpill button:focus-visible,html body .compose .tool:focus-visible,html body #camBtn:focus-visible,html body .compose #send:focus-visible{outline:2px solid #4fd1c5 !important;outline-offset:2px}
+#abil button{min-height:44px}#abil button,.tools .btn,.sugs button{position:relative}.tools .btn::after,.sugs button::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(100%,44px);transform:translateY(-50%)}.tools .btn::after{left:50%;right:auto;width:44px;transform:translate(-50%,-50%)}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -356,7 +357,7 @@ html[data-ui-theme="normal"] #acts.open :is(#attach,#web){opacity:1;visibility:v
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] #acts *{transition:none !important}}
 /* Normal theme: the shortcuts sit on top of the message box, three at a time */
 html[data-ui-theme="normal"] #abil.rot{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px !important;padding:0 !important;overflow:visible !important;-webkit-mask:none !important;mask:none !important}
-html[data-ui-theme="normal"] #abil.rot button{width:auto !important;min-width:0 !important;height:34px !important;min-height:34px !important;padding:0 6px !important;margin:0 !important;gap:5px !important;justify-content:center !important;border-radius:999px !important;font-size:12px !important;white-space:nowrap;overflow:hidden;
+html[data-ui-theme="normal"] #abil.rot button{width:auto !important;min-width:0 !important;height:44px !important;min-height:44px !important;padding:0 6px !important;margin:0 !important;gap:5px !important;justify-content:center !important;border-radius:999px !important;font-size:12px !important;white-space:nowrap;overflow:hidden;
   transition:opacity .45s ease,transform .55s cubic-bezier(.32,.72,0,1),filter .45s ease}
 html[data-ui-theme="normal"] #abil.rot button svg{width:14px !important;height:14px !important;flex:none}
 html[data-ui-theme="normal"] #abil.rot button[hidden]{display:none !important}
