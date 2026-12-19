@@ -34,9 +34,9 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
     new THREE.SphereGeometry(900, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { lo: { value: SKY_LOW }, hi: { value: SKY_HIGH }, sun: { value: sunDir } },
+      uniforms: { lo: { value: SKY_LOW }, hi: { value: SKY_HIGH }, sun: { value: sunDir }, gc: { value: new THREE.Vector3(1, .72, .42) } },
       vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 v; uniform vec3 lo,hi,sun; void main(){ float h = clamp(v.y*1.6,0.,1.); vec3 c = mix(lo,hi,pow(h,.7)); float s = max(dot(normalize(v),sun),0.); c += vec3(1.,.72,.42)*pow(s,24.)*.55 + vec3(1.,.9,.7)*pow(s,400.)*2.; gl_FragColor = vec4(c,1.); }'
+      fragmentShader: 'varying vec3 v; uniform vec3 lo,hi,sun,gc; void main(){ float h = clamp(v.y*1.6,0.,1.); vec3 c = mix(lo,hi,pow(h,.7)); float s = max(dot(normalize(v),sun),0.); c += gc*pow(s,24.)*.55 + vec3(1.,.9,.7)*pow(s,400.)*2.; gl_FragColor = vec4(c,1.); }'
     })
   );
   scene.add(sky);
@@ -85,7 +85,8 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
   const sc = sunL.shadow.camera; sc.left = -14; sc.right = 14; sc.top = 14; sc.bottom = -14; sc.near = 1; sc.far = 80;
   sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.04;
   scene.add(sunL, sunL.target);
-  scene.add(new THREE.HemisphereLight(0xa9c4e8, 0xb07a4a, 0.85));
+  const hemi = new THREE.HemisphereLight(0xa9c4e8, 0xb07a4a, 0.85);
+  scene.add(hemi);
   
   // ---------- horse + rider (stylised, built from primitives) ----------
   const M = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -214,8 +215,24 @@ export function createDunesScene(canvas, W = 1280, H = 720) {
     cam.position.copy(pos); cam.lookAt(look); cam.updateProjectionMatrix();
   }
   
+  // the look of the valley follows the story: same land, horse and camera, different sky, light and air
+  const MOODS = {
+    dusk: { low: 0xf6c58a, high: 0x5f8fc4, fog: 0xe9b98a, dens: 0.0075, sun: 0xffd29a, si: 3.2, hs: 0xa9c4e8, hg: 0xb07a4a, hi: 0.85, ex: 1.05, glow: [1, .72, .42] },
+    storm: { low: 0x6b5a78, high: 0x2a2f45, fog: 0x6f6478, dens: 0.011, sun: 0xb9a7c9, si: 1.1, hs: 0x7d86a8, hg: 0x4a4252, hi: 0.55, ex: 0.95, glow: [.55, .48, .66] },
+    night: { low: 0x2a3560, high: 0x080b24, fog: 0x1c2447, dens: 0.008, sun: 0xa9c2ff, si: 1.9, hs: 0x5566a8, hg: 0x2a2f4d, hi: 0.9, ex: 1.25, glow: [.35, .45, .8] },
+    sunrise: { low: 0xffb7a0, high: 0x86a9d8, fog: 0xf2b8a2, dens: 0.0075, sun: 0xffc8a0, si: 3.0, hs: 0xb9c9ee, hg: 0xc08a6a, hi: 0.85, ex: 1.05, glow: [1, .6, .5] },
+    noon: { low: 0xcfe3f3, high: 0x3f7fd0, fog: 0xe8dcc4, dens: 0.004, sun: 0xfff1d6, si: 3.8, hs: 0xbdd4f2, hg: 0xc99a62, hi: 0.95, ex: 1.1, glow: [.9, .9, .8] },
+    rain: { low: 0xaab2b8, high: 0x707b86, fog: 0x9aa2a6, dens: 0.01, sun: 0xdfe6ea, si: 1.4, hs: 0xa7b4c2, hg: 0x85796a, hi: 0.8, ex: 1.0, glow: [.6, .65, .7] },
+    sandstorm: { low: 0xd9a066, high: 0xa8764a, fog: 0xc9915a, dens: 0.03, sun: 0xf2b878, si: 1.8, hs: 0xd8b080, hg: 0xa87a48, hi: 0.7, ex: 1.0, glow: [.9, .6, .3] },
+  };
+  function setMood(name) {
+    const k = MOODS[name] || MOODS.dusk;
+    SKY_LOW.set(k.low); SKY_HIGH.set(k.high); scene.fog.color.set(k.fog); scene.fog.density = k.dens;
+    sunL.color.set(k.sun); sunL.intensity = k.si; hemi.color.set(k.hs); hemi.groundColor.set(k.hg); hemi.intensity = k.hi;
+    renderer.toneMappingExposure = k.ex; sky.material.uniforms.gc.value.set(...k.glow);
+  }
   const renderFrame = i => { const t = Math.max(0, Math.min(FPS * DUR - 1, i)) / FPS; placeHorse(t); placeDust(t); placeCamera(t); renderer.render(scene, cam); };
   renderFrame(0);
-  return { FPS, FRAMES: FPS * DUR, renderFrame, resize(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }, dispose() { renderer.dispose(); } };
+  return { FPS, FRAMES: FPS * DUR, renderFrame, setMood, moods: Object.keys(MOODS), resize(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }, dispose() { renderer.dispose(); } };
   
 }

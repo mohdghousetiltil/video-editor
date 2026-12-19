@@ -40,6 +40,18 @@ module.exports = function guide3dRoutes(ctx) {
     try { const v = JSON.parse(m ? m[0] : txt); return { ok: v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
   }
 
+  // write the scene from the idea: one cheap text call. If it is unavailable the director's own words are used as they are.
+  async function writeScene(b) {
+    const idea = g3.cleanIdea(b.idea);
+    if (!idea) return { scene: "" };
+    const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 500, temperature: 0.8, messages: [{ role: "user", content: g3.scenePrompt(idea, b.cameo) }] }) }, { safe: false });
+    const j = await res.json().catch(() => ({}));
+    const text = g3.cleanScene(String(j.choices?.[0]?.message?.content || "").replace(/^["'\s]+|["'\s]+$/g, ""));
+    if (!res.ok || text.length < 40) return { scene: idea, unwritten: true };
+    spend.log("3D guide scene", Number(j.usage?.cost) || g3.SCENE_COST, g3.CHECK_MODEL);
+    return { scene: text };
+  }
+
   async function make(id, request, title, modelId) {
     const job = jobs.get(id), dir = dirOf(id), who = job.who;
     const note = (more) => { try { history && space.run(who, () => history.put("guide3d-" + id, { kind: "story", url: `/api/guide3d/${id}/final.mp4`, thumb: `/api/guide3d/${id}/thumb.jpg`, title, ...more })); } catch (e) { console.error("guide3d history:", e.message); } };
@@ -96,13 +108,14 @@ module.exports = function guide3dRoutes(ctx) {
         if (file === "final.mp4") { serveMp4(req, res, video, url.searchParams.has("download")); return true; }
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
-      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check")) return done(404, { error: "Not found." });
+      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });
       if (p === "still") return done(200, await still(b));
       if (p === "check") return done(200, await check(b));
+      if (p === "scene") return done(200, await writeScene(b));
       const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo);
       if (request.error) return done(400, { error: request.error });
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });

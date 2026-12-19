@@ -214,3 +214,25 @@ test("the look is real cinematic live-action unless the idea asks for another st
   assert.doesNotMatch(g.videoPrompt("dunes", "", "anime style"), /Not a cartoon/);
   assert.match(g.videoPrompt("dunes", "", "anime style"), /different style/);
 });
+
+test("the scene is written from the idea, kept short of the cap, and the idea alone is used when the service fails", async () => {
+  const g = require("../lib/guide3d");
+  const p = g.scenePrompt("stormy dusk", { name: "Maya", desc: "green eyes" });
+  assert.match(p, /stormy dusk/); assert.match(p, /Maya/); assert.match(p, /Exactly one horse and exactly one rider/);
+  assert.doesNotMatch(p, /another style/);
+  assert.match(g.scenePrompt("anime style chase"), /another style/);
+  assert.equal(g.cleanScene("x".repeat(2000)).length, 900);
+  assert.match(g.videoPrompt("dunes", "", "A".repeat(700)), /A{700}/, "a written scene is not cut at the 300 letters of a typed idea");
+  const fs = require("fs"), os = require("os"), path = require("path"), made = [];
+  const json = (o, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => o });
+  for (const mode of ["good", "down"]) {
+    const orFetch = async (url) => (mode === "good" ? json({ choices: [{ message: { content: "Low purple storm clouds roll over a wind-cut dune valley while warm last light cuts through the dust behind a chestnut horse at a full gallop." } }], usage: { cost: 0.001 } }) : json({}, false));
+    const logs = [];
+    const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3s-"));
+    const h = require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", orFetch, orHeaders: () => ({}), send: (res, code, body) => { res.out = { code, body }; }, readBody: async () => ({ idea: "stormy dusk" }), spend: { capBlock: async () => null, log: (...a) => logs.push(a) }, history: null, serveMp4() {}, serveThumb() {} });
+    const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/scene"));
+    made.push({ mode, out: res.out, logs });
+  }
+  assert.equal(made[0].out.code, 200); assert.match(made[0].out.body.scene, /storm clouds/); assert.ok(!made[0].out.body.unwritten); assert.equal(made[0].logs[0][0], "3D guide scene");
+  assert.equal(made[1].out.body.scene, "stormy dusk"); assert.equal(made[1].out.body.unwritten, true); assert.equal(made[1].logs.length, 0, "nothing is logged as spent when the call fails");
+});

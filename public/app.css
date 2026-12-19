@@ -62,7 +62,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;op
 
 .tabbar{display:none}
 @media(max-width:900px){
-  body{padding-left:0;padding-bottom:86px}
+  body{padding-left:0;padding-bottom:78px}
   .sb{display:none}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 8px calc(8px + var(--sab));
     background:rgba(6,8,17,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line2);box-shadow:0 -10px 30px -18px rgba(0,229,255,.5)}
@@ -72,10 +72,10 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;op
   .tabbar a.on{color:var(--acc);background:rgba(0,229,255,.1);box-shadow:inset 0 2px 0 var(--acc)}
   .tabbar a:active{background:rgba(0,229,255,.14)}
   .tabbar a:hover{border:0;color:var(--text)}
-  /* icon plus a short name under it (a name makes the icon clear and is not colour-only) */
-  .tabbar a,.tabbar .tb-more small{font-size:10px;letter-spacing:.04em;gap:2px;font-weight:600}
-  .tabbar a{justify-content:center;min-height:52px}.tabbar a svg{width:24px;height:24px}
-  .tabbar .tb-more{gap:2px;padding-bottom:6px}
+  /* icons only: the names stay in the markup for screen readers, but are not drawn */
+  .tabbar a,.tabbar .tb-more small{font-size:0;letter-spacing:0;gap:0}
+  .tabbar a{justify-content:center;min-height:44px}.tabbar a svg{width:24px;height:24px}
+  .tabbar .tb-more{gap:0;padding-bottom:10px}
 
   /* centre orb */
   .tb-more{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:0 2px 6px;cursor:pointer;
