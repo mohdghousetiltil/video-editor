@@ -581,6 +581,7 @@ ctx.intelStill = intelStill;
 const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look
+const guide3dRoutes = require("./routes/guide3d")(ctx); // Story's second mode: a 3D guide animation, cinematic stills, then the film
 const archiveRoutes = require("./routes/archive")(ctx); // its Archive documentary look
 const documentaryRoutes = require("./routes/documentary")(ctx); // its Documentary film look (footage and paper cards)
 const illusRoutes = require("./routes/illus")(ctx); // its Illustrated Story look
@@ -804,6 +805,7 @@ async function handleRequest(req, res) {
     if (await enhanceRoutes(req, res, url)) return;
     if (await explainerRoutes(req, res, url)) return;
     if (await mapdocRoutes(req, res, url)) return;
+    if (await guide3dRoutes(req, res, url)) return;
     if (await archiveRoutes(req, res, url)) return;
     if (await documentaryRoutes(req, res, url)) return;
     if (await illusRoutes(req, res, url)) return;

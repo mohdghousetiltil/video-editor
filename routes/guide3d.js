@@ -1,0 +1,106 @@
+// HTTP for the 3D guide (the second mode of Story). The 3D animation and the guide pictures are drawn in the browser for free; here each guide
+// picture becomes a cinematic still (image model) and the approved stills become the film (video model). Paid requests happen only from the
+// user's own buttons, one still or one film per request, and every one checks the monthly cap first.
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const g3 = require("../lib/guide3d");
+const space = require("../lib/space");
+
+module.exports = function guide3dRoutes(ctx) {
+  const { STORE, API, getKey, orFetch, orHeaders, send, readBody, spend, history, serveMp4, serveThumb } = ctx;
+  const ROOT = path.join(STORE, "work", "guide3d");
+  const jobs = new Map(); // id -> { status, step, error, cost }
+  const dirOf = (id) => path.join(ROOT, id);
+
+  async function still(b) {
+    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject);
+    if (!prompt) throw Object.assign(new Error("Pick a scene and a shot."), { status: 400 });
+    if (!g3.isPicture(b.frame)) throw Object.assign(new Error("The guide picture is missing or too large."), { status: 400 });
+    const asked = { model: g3.STILL_MODEL, prompt, n: 1, aspect_ratio: "16:9", input_references: [{ type: "image_url", image_url: { url: b.frame } }] };
+    const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error?.message || `Picture failed (${r.status})`), { status: r.status });
+    const d = j.data?.[0];
+    if (!d?.b64_json) throw Object.assign(new Error("The image model returned no picture."), { status: 502 });
+    const cost = Number(j.usage?.cost) || g3.STILL_COST;
+    spend.log("3D guide picture", cost, g3.STILL_MODEL);
+    return { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost };
+  }
+
+  async function make(id, request, title, modelId) {
+    const job = jobs.get(id), dir = dirOf(id), who = job.who;
+    const note = (more) => { try { history && space.run(who, () => history.put("guide3d-" + id, { kind: "story", url: `/api/guide3d/${id}/final.mp4`, thumb: `/api/guide3d/${id}/thumb.jpg`, title, ...more })); } catch (e) { console.error("guide3d history:", e.message); } };
+    try {
+      note({ status: "pending", error: null });
+      job.step = "Sending the pictures to the video model";
+      const r = await orFetch(`${API}/videos`, { method: "POST", headers: orHeaders(), body: JSON.stringify(request.body) }, { safe: false });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.id) throw new Error(j.error?.message || `The video model refused the request (${r.status}).`);
+      job.step = "The video model is drawing the film";
+      for (let n = 0; n < 120; n++) { // up to about 16 minutes
+        await new Promise((s) => setTimeout(s, 8000));
+        const p = await (await orFetch(`${API}/videos/${j.id}`, { headers: orHeaders() })).json().catch(() => ({}));
+        if (p.status === "failed" || p.status === "cancelled" || p.status === "expired") throw new Error(p.error?.message || (typeof p.error === "string" ? p.error : "") || "The video model could not make this film. You were not charged.");
+        if (p.status === "completed") {
+          const c = await orFetch(`${API}/videos/${j.id}/content?index=0`, { headers: { Authorization: `Bearer ${getKey()}` } });
+          if (!c.ok) throw new Error(`Could not download the film (${c.status}).`);
+          fs.writeFileSync(path.join(dir, "final.mp4"), Buffer.from(await c.arrayBuffer()));
+          const cost = Number(p.usage?.cost) || request.video;
+          spend.log("3D guide video", cost, modelId);
+          Object.assign(job, { status: "done", step: "Ready", cost });
+          note({ status: "completed", error: null, cost });
+          return;
+        }
+      }
+      throw new Error("The film is taking too long. Check the Videos list in a few minutes.");
+    } catch (e) {
+      Object.assign(job, { status: "failed", error: e.message });
+      note({ status: "failed", error: e.message });
+    }
+  }
+
+  return async function handle(req, res, url) {
+    if (!url.pathname.startsWith("/api/guide3d")) return false;
+    const p = url.pathname.slice("/api/guide3d".length).replace(/^\//, "");
+    const done = (code, body) => { send(res, code, body); return true; };
+    try {
+      let m;
+      if (req.method === "GET" && !p) {
+        return done(200, {
+          scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
+          models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST,
+        });
+      }
+      if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg))?$/))) {
+        const [, id, file] = m, video = path.join(dirOf(id), "final.mp4");
+        if (!file) {
+          const job = jobs.get(id);
+          if (job) return done(200, { status: job.status, step: job.step, error: job.error, cost: job.cost });
+          return fs.existsSync(video) ? done(200, { status: "done" }) : done(404, { error: "That film is no longer being made." });
+        }
+        if (!fs.existsSync(video)) return done(404, { error: "No film." });
+        if (file === "final.mp4") { serveMp4(req, res, video, url.searchParams.has("download")); return true; }
+        await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
+      }
+      if (req.method !== "POST" || (p !== "still" && p !== "video")) return done(404, { error: "Not found." });
+      const b = await readBody(req, 40e6);
+      if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
+      const blocked = await spend.capBlock();
+      if (blocked) return done(429, { error: blocked, limit: true });
+      if (p === "still") return done(200, await still(b));
+      const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {});
+      if (request.error) return done(400, { error: request.error });
+      if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
+      const id = crypto.randomBytes(6).toString("hex");
+      fs.mkdirSync(dirOf(id), { recursive: true });
+      const sc = g3.scene(b.scene), model = g3.MODELS[b.model];
+      jobs.set(id, { status: "running", step: "Starting", who: space.current() });
+      make(id, request, `3D guide: ${sc.name}`, model.id);
+      return done(200, { id, estimate: { video: request.video, seconds: request.seconds } });
+    } catch (e) {
+      return done(e.status || 500, { error: e.message });
+    }
+  };
+};
