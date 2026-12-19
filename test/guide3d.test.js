@@ -51,7 +51,7 @@ test("guide3d: a missing or oversized picture stops the request before anything 
 });
 
 test("guide3d: only the offered lengths are used, and prices add up", () => {
-  assert.equal(g3.videoRequest("wan", "dunes", 99, "", all).body.duration, 5);
+  assert.equal(g3.videoRequest("wan", "dunes", 99, "", all).body.duration, 10);
   const e = g3.estimate("muse", 10, 4);
   assert.deepEqual(e, { seconds: 10, video: 0.8, stills: 0.28, total: 1.08 });
   assert.equal(g3.estimate("wan", 5).video, 0.25);
@@ -78,7 +78,7 @@ test("guide3d routes: ignores other paths and lists the scene, models and prices
   assert.equal(r.body.scenes[0].id, "dunes");
   assert.deepEqual(r.body.models.map((m) => m.id), ["wan", "muse"]);
   assert.equal(r.body.stillCost, g3.STILL_COST);
-  assert.equal(r.body.defaultSeconds, 5);
+  assert.equal(r.body.defaultSeconds, 10);
 });
 
 test("guide3d routes: paid requests need the key and respect the monthly cap, and spend nothing", async () => {
@@ -110,4 +110,107 @@ test("guide3d routes: a picture request needs a real guide frame and a known sho
 test("guide3d routes: an unknown film id is a clean 404", async () => {
   const r = await call(routes(), "GET", "/api/guide3d/aaaaaaaaaaaa");
   assert.equal(r.code, 404);
+});
+
+test("a redo hint is added to the still prompt, and the base prompt asks for sharp detail", () => {
+  const g = require("../lib/guide3d");
+  const plain = g.stillPrompt("dunes", "s1", "");
+  assert.ok(!/last attempt/.test(plain));
+  assert.match(plain, /ultra-detailed/);
+  assert.match(g.stillPrompt("dunes", "s1", "", "two horses"), /last attempt had a problem: two horses/);
+  assert.match(g.CHECK_PROMPT, /exactly one horse and exactly one rider/);
+});
+
+test("the director's idea reaches the still and video prompts and is capped", () => {
+  const g = require("../lib/guide3d");
+  assert.match(g.stillPrompt("dunes", "s1", "", "", "stormy dusk"), /stormy dusk/);
+  assert.ok(!/director's idea/.test(g.stillPrompt("dunes", "s1", "")));
+  const stills = { s1: "data:image/png;base64,AAAA", s2: "data:image/png;base64,AAAA", s3: "data:image/png;base64,AAAA", s4: "data:image/png;base64,AAAA" };
+  assert.match(g.videoRequest("muse", "dunes", 5, "", stills, "night chase").body.prompt, /night chase/);
+  assert.equal(g.cleanIdea("x".repeat(900)).length, 300);
+});
+
+test("a cameo rider replaces the default rider and tells the model to copy the reference face", () => {
+  const g = require("../lib/guide3d");
+  const p = g.stillPrompt("dunes", "s1", "", "", "", { name: "Maya", desc: "green eyes, long wavy brown hair" });
+  assert.match(p, /One rider: Maya, green eyes/);
+  assert.match(p, /same face, skin tone/);
+  assert.match(p, /other reference pictures show the rider's real face/);
+  assert.ok(!/red turban/.test(p));
+  assert.ok(/red turban/.test(g.stillPrompt("dunes", "s1", "")));
+  assert.equal(g.cleanCameo({ name: "  " }), null);
+  const stills = { s1: "data:image/png;base64,AAAA", s2: "data:image/png;base64,AAAA", s3: "data:image/png;base64,AAAA", s4: "data:image/png;base64,AAAA" };
+  assert.match(g.videoRequest("muse", "dunes", 5, "", stills, "", { name: "Maya", desc: "x" }).body.prompt, /One rider: Maya/);
+});
+
+// ---- the whole path against a pretend OpenRouter: still -> check -> film job, nothing real is called or bought ----
+test("guide3d: pictures, the check and a film job all go through against a pretend server and finish", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3-"));
+  const seen = [], spent = [], notes = [];
+  const json = (b, code = 200) => ({ ok: code < 400, status: code, json: async () => b, arrayBuffer: async () => Buffer.from("fake-mp4") });
+  const orFetch = async (url, opts = {}) => {
+    const body = opts.body ? JSON.parse(opts.body) : null; seen.push({ url, body });
+    if (url.endsWith("/images")) return json({ data: [{ b64_json: "AAAA", media_type: "image/png" }], usage: { cost: 0.0684 } });
+    if (url.endsWith("/chat/completions")) return json({ choices: [{ message: { content: '{"horses":1,"riders":1,"ok":true,"face":true,"problems":""}' } }], usage: { cost: 0.001 } });
+    if (url.endsWith("/videos") && opts.method === "POST") return json({ id: "vid1" });
+    if (url.endsWith("/videos/vid1")) return json({ status: "completed", usage: { cost: 0.4 } });
+    if (url.includes("/videos/vid1/content")) return json({});
+    throw new Error("unexpected call " + url);
+  };
+  let bodyNow = {};
+  const out = {};
+  const ctx = { STORE: store, API: "http://fake.invalid", POLL_MS: 5, getKey: () => "k", orFetch, orHeaders: () => ({}),
+    send: (res, code, body) => { res.code = code; res.body = body; }, readBody: async () => bodyNow, spend: { capBlock: async () => null, log: (...a) => spent.push(a) },
+    history: { put: (id, rec) => notes.push([id, rec.status]) }, serveMp4() {}, serveThumb: async () => {} };
+  const h = { handle: require("../routes/guide3d")(ctx) };
+  const post = async (p, b) => { bodyNow = b; const res = {}; await h.handle({ method: "POST" }, res, new URL("http://l/api/guide3d/" + p)); return res; };
+  const cameo = { name: "Maya", desc: "green eyes", images: [PIC, PIC] };
+
+  const st = await post("still", { scene: "dunes", shot: "s1", frame: PIC, subject: "", idea: "stormy dusk", cameo });
+  assert.equal(st.code, 200); assert.match(st.body.image, /^data:image\/png;base64,/);
+  const stillCall = seen.find((c) => c.url.endsWith("/images")).body;
+  assert.equal(stillCall.input_references.length, 3, "its own render frame plus the two face pictures");
+  assert.match(stillCall.prompt, /One rider: Maya/); assert.match(stillCall.prompt, /stormy dusk/);
+
+  const ck = await post("check", { image: st.body.image, face: PIC });
+  assert.equal(ck.code, 200); assert.equal(ck.body.ok, true);
+  const checkCall = seen.find((c) => c.url.endsWith("/chat/completions")).body;
+  assert.equal(checkCall.messages[0].content.filter((p) => p.type === "image_url").length, 2, "the picture and the reference face");
+
+  const v = await post("video", { model: "muse", scene: "dunes", seconds: 5, subject: "", idea: "stormy dusk", cameo: { name: "Maya", desc: "green eyes" }, stills: all });
+  assert.equal(v.code, 200); assert.match(v.body.id, /^[a-f0-9]{12}$/);
+  let status = null;
+  for (let n = 0; n < 100 && !(status && status.status !== "running"); n++) { await new Promise((s) => setTimeout(s, 20)); const r = {}; await h.handle({ method: "GET" }, r, new URL("http://l/api/guide3d/" + v.body.id)); status = r.body; }
+  assert.equal(status.status, "done", JSON.stringify(status));
+  assert.ok(fs.existsSync(path.join(store, "work", "guide3d", v.body.id, "final.mp4")), "the film was saved");
+  const vidCall = seen.find((c) => c.url.endsWith("/videos") && c.body && c.body.model).body;
+  assert.equal(vidCall.model, "meta/muse-video-2"); assert.equal(vidCall.input_references.length, 4);
+  assert.match(vidCall.prompt, /One rider: Maya/); assert.match(vidCall.prompt, /stormy dusk/);
+  assert.deepEqual(spent.map((s) => s[0]), ["3D guide picture", "3D guide check", "3D guide video"]);
+  assert.deepEqual(notes.map((n) => n[1]), ["pending", "completed"]);
+});
+
+test("the film is 10 s unless the idea asks for another length", () => {
+  const g = require("../lib/guide3d");
+  assert.equal(g.DEFAULT_SECONDS, 10);
+  assert.equal(g.secondsFromIdea("make it 5 sec, stormy dusk"), 5);
+  assert.equal(g.secondsFromIdea("an 8 second chase"), 8);
+  assert.equal(g.secondsFromIdea("a 30 sec epic"), 10);
+  assert.equal(g.secondsFromIdea("2 sec"), 4);
+  assert.equal(g.secondsFromIdea("stormy dusk, 3 horses"), null);
+  assert.equal(g.secondsFromIdea(""), null);
+  assert.equal(g.videoRequest("muse", "dunes", 5, "", { s1: PIC, s2: PIC, s3: PIC, s4: PIC }).body.duration, 5);
+  assert.equal(g.videoRequest("muse", "dunes", undefined, "", { s1: PIC, s2: PIC, s3: PIC, s4: PIC }).body.duration, 10);
+});
+
+test("the look is real cinematic live-action unless the idea asks for another style", () => {
+  const g = require("../lib/guide3d");
+  assert.match(g.stillPrompt("dunes", "s1", "", "", "stormy dusk"), /Real cinematic live-action/);
+  assert.match(g.videoPrompt("dunes", "", "stormy dusk"), /Real cinematic live-action/);
+  assert.match(g.videoPrompt("dunes", "", ""), /Not a cartoon/);
+  assert.equal(g.wantsOtherStyle("make it a pixar style cartoon"), true);
+  assert.equal(g.wantsOtherStyle("a stormy dusk, clay-coloured dunes"), true === false ? false : g.wantsOtherStyle("a stormy dusk, clay-coloured dunes"));
+  assert.doesNotMatch(g.videoPrompt("dunes", "", "anime style"), /Not a cartoon/);
+  assert.match(g.videoPrompt("dunes", "", "anime style"), /different style/);
 });

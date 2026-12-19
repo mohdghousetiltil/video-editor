@@ -394,6 +394,7 @@
   })();
   // each look shows a small drawing of the film it makes
   const ART = {
+    guide3d: '<defs><linearGradient id="g-g3d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c38b"/><stop offset=".6" stop-color="#c9855a"/><stop offset="1" stop-color="#5a3a2c"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-g3d)"/><circle cx="120" cy="24" r="10" fill="#fff1c9" opacity=".95"/><path d="M0 62C30 40 60 56 92 44S140 52 160 58V90H0Z" fill="#a8643f"/><path d="M0 76C40 60 80 78 124 64S150 70 160 70V90H0Z" fill="#6b3f2b"/><g transform="translate(58 50)" fill="#1a0f0b"><path d="M0 12 8 4 24 4 30 0 34 6 30 8 28 14 26 22 24 14 14 14 12 22 10 14 4 22Z"/><circle cx="16" cy="-3" r="3"/></g><path d="M14 20h18M14 27h26" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/><path d="M120 56l4-4 4 4-4 4z" fill="#00e5ff" opacity=".9"/>',
     clips: '<defs><linearGradient id="g-clips" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16103a"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-clips)"/><circle cx="122" cy="27" r="13" fill="#ffd54a"/><circle cx="122" cy="27" r="19" fill="#ffd54a" opacity=".12"/><path d="M0 60 30 34 58 54 90 26 126 56 160 40V90H0Z" fill="#3a2f86"/><path d="M0 70 28 52 62 68 100 46 160 66V90H0Z" fill="#2a2266"/><path d="M0 80 40 66 84 78 126 62 160 74V90H0Z" fill="#0b0e1d"/><path d="M10 22h16M18 30h22M134 70h18M126 78h28" stroke="#00e5ff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><g transform="translate(24 52)"><circle cx="0" cy="-12" r="5" fill="#05070f"/><path d="M-8 18c0-16 3-23 8-23s8 7 8 23Z" fill="#05070f"/></g>',
     film: '<defs><linearGradient id="g-film" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-film)"/><rect x="0" y="10" width="160" height="70" fill="#1b1750"/><circle cx="108" cy="32" r="12" fill="#ff2d95" opacity=".85"/><path d="M0 62 36 44 70 58 110 40 160 56V80H0Z" fill="#2a2266"/><rect y="0" width="160" height="10" fill="#05070f"/><rect y="80" width="160" height="10" fill="#05070f"/><g fill="#1b1750"><rect x="8" y="3" width="8" height="4"/><rect x="28" y="3" width="8" height="4"/><rect x="48" y="3" width="8" height="4"/><rect x="68" y="3" width="8" height="4"/><rect x="88" y="3" width="8" height="4"/><rect x="108" y="3" width="8" height="4"/><rect x="128" y="3" width="8" height="4"/><rect x="8" y="83" width="8" height="4"/><rect x="28" y="83" width="8" height="4"/><rect x="48" y="83" width="8" height="4"/><rect x="68" y="83" width="8" height="4"/><rect x="88" y="83" width="8" height="4"/><rect x="108" y="83" width="8" height="4"/><rect x="128" y="83" width="8" height="4"/></g><circle cx="50" cy="46" r="15" fill="#00e5ff" opacity=".16"/><path d="M45 38v16l14-8z" fill="#00e5ff"/>',
     map: '<defs><linearGradient id="g-map" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e1c33"/><stop offset="1" stop-color="#0b0e1d"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-map)"/><path d="M0 22.5H160M0 45H160M0 67.5H160M40 0V90M80 0V90M120 0V90" stroke="#ffffff" stroke-opacity=".05"/><path d="M6 30 22 18 44 22 52 38 40 54 18 58Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M80 14 112 10 128 26 120 44 94 48 84 32Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M96 58 126 54 150 66 140 82 108 80Z" fill="#12315a" stroke="#00e5ff" stroke-opacity=".7" stroke-width="1.5"/><path d="M34 40C56 20 70 64 100 34S124 60 132 68" fill="none" stroke="#ffd54a" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="34" cy="40" r="4" fill="#00e5ff"/><g transform="translate(132 62)"><path d="M0 14C-9 2-9-8 0-8S9 2 0 14Z" fill="#ff2d95"/><circle cx="0" cy="-2" r="3" fill="#0b0e1d"/></g>',
@@ -409,7 +410,7 @@
   // the theme was switched in Settings: redraw the pictures on the cards that are already on screen
   window.addEventListener('ui-theme-changed', () => document.querySelectorAll('.xp-looks button[data-look]').forEach((b) => { const t = b.querySelector('.xp-thumb'); if (t) t.innerHTML = artFor(b.dataset.look); }));
   // two looks show at a time; sliding moves one card, taking one out and bringing the next in
-  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['archive', 'Archive film', 'Paper or footage'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
+  const looksHTML = (cur = X.opts.look || 'clips') => `<div class="xp-lookwrap"><div class="xp-looks" role="radiogroup" aria-label="Look">${[['film', 'AI film', 'Story mode'], ['guide3d', '3D guide', '3D animation first'], ['clips', '2.5D clips', 'AI video'], ['map', 'Map film', 'Documentary'], ['archive', 'Archive film', 'Paper or footage'], ['estudio', 'Explainer Studio', 'Charts and maps · free']].map(([k, name, sub]) =>
     `<button type="button" role="radio" aria-checked="${cur === k}" data-look="${k}"><svg class="xp-thumb" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${artFor(k)}</svg><i class="xp-tick">${icon('circle-check')}</i><b>${name}</b><small>${sub}</small></button>`).join('')}</div></div>`;
   const setLook = (k) => { X.opts.look = k; ideas = []; X.map = null; X.scriptOk = false; if (isMap() || isArchive() || isDoc()) X.opts.seconds = Math.min(90, X.opts.seconds); if (isBook() && X.opts.seconds < 90) X.opts.seconds = 120; bookMode = 'studio'; };
   // the chosen look shows, with the one before it
@@ -505,7 +506,8 @@
     showChosen(box);
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
       if (busy) return;
-      if (b.dataset.look === 'film') { keep(); goTo('/story'); return; } // AI film is the Story page's own form
+      if (b.dataset.look === 'guide3d') { try { sessionStorage.setItem('storyMode', 'guide'); } catch (e) { /* no storage */ } keep(); goTo('/story'); return; } // the 3D guide is Story's second mode
+      if (b.dataset.look === 'film') { try { sessionStorage.setItem('storyMode', 'story'); } catch (e) { /* no storage */ } keep(); goTo('/story'); return; } // AI film is the Story page's own form
       if (b.dataset.look === 'estudio') { keep(); goTo('/estudio'); return; }
       if ((X.opts.look || 'clips') === b.dataset.look) return;
       setLook(b.dataset.look); keep(); draw();
@@ -520,7 +522,7 @@
     showChosen(box);
     nudgeLooks();
     box.querySelectorAll('[data-look]').forEach((b) => b.onclick = () => {
-      if (b.dataset.look === 'film') return;
+      if (b.dataset.look === 'film' || b.dataset.look === 'guide3d') return; // both are this page (story-guide.js switches between them)
       if (b.dataset.look === 'estudio') { goTo('/estudio'); return; }
       store.set('storyLookPick', b.dataset.look); goTo('/story?format=2.5d');
     });

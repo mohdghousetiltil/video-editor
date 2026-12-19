@@ -173,7 +173,7 @@
   <div class="panel" id="scriptPanel">
     <div class="scr-head"><h2>1 · Script</h2><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
     <div class="xp st-box">
-    <details class="quick-fold" id="quickFold"><summary><span>Options</span><small id="quickSum"></small></summary>
+    <details class="quick-fold" id="quickFold" open><summary><span>Options</span><small id="quickSum"></small></summary>
     <div class="quick">
       <label>Quality<select id="preset">
         <option value="auto" selected>Auto (Recommended): the Director picks every scene's model</option>
@@ -188,7 +188,7 @@
       <label>Shots<select id="coverage"><option value="budget" selected>Fewer shots (budget)</option><option value="cinematic">More camera angles (costs more)</option></select></label>
       <input type="hidden" id="quickLook" value="clean">
       <label>Narration<select id="quickNar"><option value="on" selected>Voiceover: the film follows its length</option><option value="off">No voiceover</option></select></label>
-      <label>Main character (optional)<select id="castInf"><option value="">Invent from the story</option></select></label>
+      <label>Main character <span style="opacity:.7;text-transform:none;letter-spacing:0;font-weight:400">· optional</span><select id="castInf"><option value="">Invent from the story</option></select></label>
     </div>
     </details>
     <div class="story-look"><span class="sl-lbl"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Look</span><div id="lookHost"></div></div>
@@ -384,7 +384,9 @@
       .xp-pic{position:relative;max-width:300px;margin:0 auto 8px;cursor:crosshair;touch-action:manipulation}.xp-pic video,.xp-pic img{display:block;width:100%;pointer-events:none}.xp-pic span{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ffd54a;border:2px solid #000;pointer-events:none}.xp-tag{font-size:11px;padding:1px 6px;border:1px solid var(--warn);color:var(--warn)}
       body.fmt-explainer .quick>label:has(#quickLen),body.fmt-explainer .quick>label:has(#coverage),body.fmt-explainer .quick>label:has(#quickLook),body.fmt-explainer .quick>label:has(#castInf),body.fmt-explainer #drawBoard,body.fmt-explainer #bibleEnh,body.fmt-explainer .story-look,body.fmt-explainer #analyse,body.fmt-explainer #auto,body.fmt-explainer #plan,body.fmt-explainer #analysis{display:none !important}
       /* a studio tab has its own Options bar: the page-level one only shows while a budget amount has to be typed */
-      body.fmt-explainer #quickFold:not(:has(#budgetAmtRow:not([hidden]))){display:none}</style>
+      body.fmt-explainer #quickFold:not(:has(#budgetAmtRow:not([hidden]))){display:none}
+      /* AI film is automatic: no Options or Advanced rows, the Director sizes the film to the default 100 credits. Only the optional main character stays. */
+      body:not(.fmt-explainer) #quickFold>summary{display:none}body:not(.fmt-explainer) #quickFold .quick>label:not(:has(#castInf)){display:none}body:not(.fmt-explainer) #quickFold{margin-top:0}#adv{display:none}body:not(.fmt-explainer) #quickFold .quick{display:block;margin:0}body:not(.fmt-explainer) #quickFold .quick>label:has(#castInf){display:block;width:100%;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}body:not(.fmt-explainer) #castInf{display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:6px;padding:0 14px;font-size:16px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);text-overflow:ellipsis}</style>
     <style>.drl{display:flex;align-items:center;gap:10px;font-size:14px}.drl i{flex:none;width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:drl-spin .9s linear infinite}
       .drl small{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}@keyframes drl-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.drl i{animation:none}}</style>
     <style>#breakdown{display:flex !important;flex-wrap:wrap;gap:4px 16px;margin:-8px 0 12px !important;padding:12px 14px 10px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--panel2);font-size:13px}#breakdown:empty{display:none !important}#breakdown>div{display:inline-flex;align-items:baseline;gap:6px}#breakdown b{font-size:13px}#breakdown>div:last-child:not(:first-child){flex-basis:100%}.sum{border-radius:12px 12px 0 0 !important}</style>

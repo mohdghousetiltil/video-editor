@@ -14,10 +14,11 @@ module.exports = function guide3dRoutes(ctx) {
   const dirOf = (id) => path.join(ROOT, id);
 
   async function still(b) {
-    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject);
+    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject, b.fix, b.idea, b.cameo);
     if (!prompt) throw Object.assign(new Error("Pick a scene and a shot."), { status: 400 });
     if (!g3.isPicture(b.frame)) throw Object.assign(new Error("The guide picture is missing or too large."), { status: 400 });
-    const asked = { model: g3.STILL_MODEL, prompt, n: 1, aspect_ratio: "16:9", input_references: [{ type: "image_url", image_url: { url: b.frame } }] };
+    const faces = (Array.isArray(b.cameo?.images) ? b.cameo.images : []).filter(g3.isPicture).slice(0, 3);
+    const asked = { model: g3.STILL_MODEL, prompt, n: 1, aspect_ratio: "16:9", input_references: [b.frame, ...(g3.cleanCameo(b.cameo) ? faces : [])].map((u) => ({ type: "image_url", image_url: { url: u } })) };
     const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error?.message || `Picture failed (${r.status})`), { status: r.status });
@@ -26,6 +27,17 @@ module.exports = function guide3dRoutes(ctx) {
     const cost = Number(j.usage?.cost) || g3.STILL_COST;
     spend.log("3D guide picture", cost, g3.STILL_MODEL);
     return { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost };
+  }
+
+  // the automatic flow looks at each still before it is used: exactly one horse and rider, sound anatomy, sharp. A check that cannot run does not block.
+  async function check(b) {
+    if (!g3.isPicture(b.image)) throw Object.assign(new Error("The picture is missing or too large."), { status: 400 });
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 300, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: g3.CHECK_PROMPT }, { type: "image_url", image_url: { url: b.image } }, ...(g3.isPicture(b.face) ? [{ type: "image_url", image_url: { url: b.face } }] : [])] }] }) }, { safe: false });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: true, unchecked: true };
+    spend.log("3D guide check", Number(j.usage?.cost) || g3.CHECK_COST, g3.CHECK_MODEL);
+    const txt = String(j.choices?.[0]?.message?.content || ""), m = txt.match(/\{[\s\S]*\}/);
+    try { const v = JSON.parse(m ? m[0] : txt); return { ok: v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
   }
 
   async function make(id, request, title, modelId) {
@@ -39,7 +51,7 @@ module.exports = function guide3dRoutes(ctx) {
       if (!r.ok || !j.id) throw new Error(j.error?.message || `The video model refused the request (${r.status}).`);
       job.step = "The video model is drawing the film";
       for (let n = 0; n < 120; n++) { // up to about 16 minutes
-        await new Promise((s) => setTimeout(s, 8000));
+        await new Promise((s) => setTimeout(s, ctx.POLL_MS || 8000));
         const p = await (await orFetch(`${API}/videos/${j.id}`, { headers: orHeaders() })).json().catch(() => ({}));
         if (p.status === "failed" || p.status === "cancelled" || p.status === "expired") throw new Error(p.error?.message || (typeof p.error === "string" ? p.error : "") || "The video model could not make this film. You were not charged.");
         if (p.status === "completed") {
@@ -70,7 +82,7 @@ module.exports = function guide3dRoutes(ctx) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
-          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST,
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST,
         });
       }
       if (req.method === "GET" && (m = p.match(/^([a-f0-9]{12})(?:\/(final\.mp4|thumb\.jpg))?$/))) {
@@ -84,13 +96,14 @@ module.exports = function guide3dRoutes(ctx) {
         if (file === "final.mp4") { serveMp4(req, res, video, url.searchParams.has("download")); return true; }
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
-      if (req.method !== "POST" || (p !== "still" && p !== "video")) return done(404, { error: "Not found." });
+      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });
       if (p === "still") return done(200, await still(b));
-      const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {});
+      if (p === "check") return done(200, await check(b));
+      const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo);
       if (request.error) return done(400, { error: request.error });
       if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
       const id = crypto.randomBytes(6).toString("hex");
