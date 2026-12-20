@@ -35,7 +35,20 @@
   .row .ac .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font-size:13px}
   .row .ac .dl{flex:1;min-width:0;padding:8px 4px !important}
   .row .ac .dl svg{width:22px;height:22px}
-  .row .ac .del{flex:0 0 40px;width:40px;padding:0;margin-left:auto}
+  .row .ac{gap:8px}
+  .row .ac .del,.row .ac .nx{flex:0 0 46px;width:46px;padding:0;margin-left:0;border-radius:14px}
+  .row .ac .dl{border-radius:14px}
+  .row .ac .nx{background:rgba(79,209,197,.12);border:1px solid rgba(79,209,197,.5);color:#4fd1c5;cursor:pointer;transition:background .2s,transform .2s}
+  .row .ac .nx:hover{background:rgba(79,209,197,.28);transform:translateY(-2px)}
+  .row .ac .del{transition:background .2s,border-color .2s}
+  .row .ac .del:hover{background:rgba(255,77,109,.18);border-color:#ff4d6d}
+  @keyframes acDl{0%,100%{transform:translateY(-2px)}50%{transform:translateY(3px)}}
+  @keyframes acNx{0%,100%{transform:translateX(-1px)}50%{transform:translateX(3px)}}
+  @keyframes acX{to{transform:rotate(90deg)}}
+  .row .ac .dl svg{animation:acDl 1.8s ease-in-out infinite}
+  .row .ac .nx svg{animation:acNx 1.6s ease-in-out infinite}
+  .row .ac .del:hover svg{animation:acX .35s ease-out forwards}
+  @media (prefers-reduced-motion:reduce){.row .ac svg{animation:none!important}.row .ac .btn{transition:none}}
   .st{display:inline-block;padding:1px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line2)}
   .st.completed{color:var(--ok);border-color:rgba(57,255,156,.45)}.st.failed{color:var(--err);border-color:rgba(255,77,109,.5)}.st.running,.st.pending,.st.in_progress{color:var(--acc)}
   .row .enh-host summary{font-size:12px}
@@ -157,6 +170,7 @@ function render(){
       <div class="ac">
         ${done&&x.url?`<a class="btn primary dl" href="${S.esc(x.url)}${x.kind==='short'?'?dl=1':'?download=1'}" aria-label="Download ${S.esc(x.title||x.id)}" title="Download"><svg class=ic aria-hidden=true><use href=#i-download></use></svg></a>`:''}
         ${x.status==='failed'&&x.retry?`<button class="btn primary" data-rt type="button" aria-label="Retry ${S.esc(x.title||x.id)}" title="Try again"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg> Retry</button>`:''}
+        ${done&&x.story&&x.url?`<button class="btn nx" data-next type="button" aria-label="Next part of ${S.esc(x.title||x.id)}" title="Next part: continue this story"><svg class=ic aria-hidden=true><use href=#i-film></use></svg></button>`:''}
         ${!run?`<button class="btn danger del" data-d type="button" aria-label="Delete ${S.esc(x.title||x.id)}" title="Delete"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button>`:''}
       </div></div>`;}).join(''):'<div class="none">Nothing here yet. Everything you make on any page shows up here.</div>';
 }
@@ -201,7 +215,7 @@ function details(x){
 }
 $('detDlg').addEventListener('click',e=>{
   const pl=e.target.closest('[data-play]'); if(pl){ const title=pl.dataset.name?$('detTitle').textContent+' · '+pl.dataset.name:$('detTitle').textContent; $('detDlg').close(); S.playVideo(pl.dataset.play,title); return; }
-  if(e.target.closest('[data-next]')){ const x=items.find(i=>i.id===detId); if(x&&x.story){ try{ sessionStorage.setItem('g3Next',JSON.stringify({story:x.story,part:(x.part||1)+1,idea:x.idea||'',from:x.id})); sessionStorage.setItem('storyMode','guide'); }catch(_){} location.href='/story'; } return; }
+  if(e.target.closest('[data-next]')){ const rw=e.target.closest('.row'); const x=items.find(i=>i.id===(rw?rw.dataset.id:detId)); if(x&&x.story){ try{ sessionStorage.setItem('g3Next',JSON.stringify({story:x.story,part:(x.part||1)+1,idea:x.idea||'',from:x.id})); sessionStorage.setItem('storyMode','guide'); }catch(_){} location.href='/story'; } return; }
   if(e.target.closest('[data-r]')){ const x=items.find(i=>i.id===detId); $('detDlg').close(); if(x) redo(x); return; }
   if(e.target.closest('[data-x]')||e.target===$('detDlg')) $('detDlg').close();
 });
