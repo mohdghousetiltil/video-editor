@@ -384,7 +384,10 @@
   }
   // one style drives the 3D look, the picture prompt and the film prompt (the server builds all three from the same preset)
   let styleId = 'real';
-  const lookOf = () => ((cfg.styles || []).find((c) => c.id === styleId) || {}).look || null;
+  let sceneNote = '';
+  // the look is cinematic unless the idea (or a scene note) names another one
+  const curStyle = () => { const t = (($('#g3Idea') || {}).value || '') + ' ' + sceneNote; return /\b(anime|manga|cel[- ]?shad\w*)\b/i.test(t) ? 'anime' : /\b(ps2|ps1|playstation|retro (?:video )?game|low[- ]?poly)\b/i.test(t) ? 'ps2' : /\b(horror|scary|creepy|haunted|nightmare)\b/i.test(t) ? 'horror' : /\b(fantasy|magical|dragon|elves?|wizard|enchanted)\b/i.test(t) ? 'fantasy' : styleId; };
+  const lookOf = () => ((cfg.styles || []).find((c) => c.id === curStyle()) || {}).look || null;
   const sendLook = (t) => { const f = $('#g3Box'); if (f && f.contentWindow) f.contentWindow.postMessage({ cmd: 'style', look: lookOf(), t: t || 0 }, '*'); };
   async function pickStyle(id) {
     if (busy.auto || busy.film || busy.scene) return; styleId = id; err('');
@@ -419,7 +422,7 @@
     try {
       pause(); const g = await makeGuideFile(seconds, say);
       say('Sending the guide video…');
-      const r = await api('/video', { guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: styleId });
+      const r = await api('/video', { guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: curStyle() });
       film = r.id;
       for (;;) {
         await new Promise((x) => setTimeout(x, 4000));
@@ -478,7 +481,7 @@
     if (!ok) return false;
     fillStart(45000);
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…';
-    try { const w = await api('/world', { idea: idea(), style: styleId }); world = { for: idea(), code: w.code, labels: w.labels }; await useWorld(world); return true; }
+    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels }; await useWorld(world); return true; }
     catch (e) { err(e.message); return false; }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); }
   }
@@ -495,7 +498,7 @@
     busy.scene = true; refresh(); const btn = $('#g3SceneGo'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Changing the scene…';
     let good = false;
     try {
-      const body = have ? { idea: base, style: styleId, edit: ask, code: world.code } : { idea: base + '. ' + ask, style: styleId };
+      const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code } : { idea: base + '. ' + ask, style: curStyle() };
       const w = await api('/world', body); world = { for: idea(), code: w.code, labels: w.labels }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); play(); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
     busy.scene = false; btn.disabled = false; btn.textContent = label; refresh();
@@ -559,7 +562,6 @@
   // what is sent for the pictures and the film: the idea made richer in the background (the text in the box stays exactly as typed)
   let better = { for: '', text: '' };
   // what the user told the scene editor (e.g. "the block is a fox in a jungle") also goes to every picture and film prompt, next to the exact 3D render
-  let sceneNote = '';
   const ideaText = () => { const b = better.for && better.for === idea() ? better.text : idea(); return sceneNote ? (b ? b + ' ' : '') + 'Note about the 3D reference (its simple shapes are stand-ins): ' + sceneNote : b; };
   async function improveIdea() {
     const from = idea(); if (!from || kind === 'world') return;
@@ -641,7 +643,7 @@
         let fix = '', good = false;
         for (let tryN = 0; tryN < 2 && !good; tryN++) {
           prog[id] = 'work'; say(label + (tryN ? ': making it again…' : ': making a detailed picture…'));
-          const r = await api('/still', { camera: camStyle, style: styleId, scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody() });
+          const r = await api('/still', { camera: camStyle, style: curStyle(), scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody() });
           stills[id] = { image: r.image, approved: false };
           say(label + ': checking it…');
           const c = await api('/check', { image: r.image, scene: sceneId(), idea: ideaText(), face: cameo && kind !== 'world' ? cameo.images[0] : undefined });
@@ -683,7 +685,7 @@
     const out = $('#g3Out'); out.innerHTML = '<p class="meta">Starting…</p>'; hideFilm();
     try {
       const sel = {}; need().forEach((id) => { sel[id] = stills[id].image; });
-      const r = await api('/video', { camera: camStyle, style: styleId, model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
+      const r = await api('/video', { camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
       film = r.id;
       for (;;) {
         await new Promise((s) => setTimeout(s, 4000));
