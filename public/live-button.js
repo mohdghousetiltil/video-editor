@@ -25,7 +25,7 @@
   const stage = (box) => ({ from: () => [...document.querySelectorAll(box + ' .prog')], text: (all) => { // one clip says its stage; several say how many are ready
     const left = all.length, total = document.querySelectorAll(box + ' .vcell').length; return total > 1 ? `Making your videos · ${total - left}/${total} ready` : said(all[0], '.meta'); } });
   const RULES = [
-    { btn: ['#g3Accept', '#g3Render', '#g3Auto'], from: () => [...document.querySelectorAll('#g3AutoLog')].filter((e) => e.textContent.trim()), text: ([e]) => e.querySelector('.g3-prog') ? said(e, '.g3-prog-top b') + ' · ' + said(e, '.g3-prog-top span') : e.textContent },
+    { btn: ['#g3Accept', '#g3Render', '#g3Auto'], keep: () => !!document.querySelector('#g3AutoLog .g3-prog'), /* its picture cards stay in view under the button */ from: () => [...document.querySelectorAll('#g3AutoLog')].filter((e) => e.textContent.trim()), text: ([e]) => e.querySelector('.g3-prog') ? e.querySelector('.g3-prog').dataset.now || said(e, '.g3-prog-top b') : e.textContent },
     { btn: ['#auto'], from: () => [...document.querySelectorAll('#dirNote:not([hidden])')].filter((e) => /…$/.test(e.textContent.trim())), text: ([e]) => e.textContent },
     { btn: ['#gen'], lead: '#gen', also: ['#auto'], from: () => [...document.querySelectorAll('#final')].filter((e) => e.textContent.trim() && !e.querySelector('video,button,a')), text: ([e]) => e.textContent },
     { btn: ['#go', '#rsGo'], from: () => [...document.querySelectorAll('#progPanel:not(.hidden)')], text: ([e]) => said(e, '#step').replace(/…$/, '') + ' · ' + said(e, '#pct') },
@@ -47,7 +47,7 @@
       const on = [b, ...(lead && lead.disabled ? (r.also || []).map(seen) : [])].filter(Boolean); if (!on.length) continue;
       const src = r.from(); if (!src.length) continue;
       const raw = r.text(src); if (!raw || BAD.test(raw)) continue;
-      on.forEach((x) => live.set(x, tidy(raw))); if (!r.keep) src.forEach((e) => { hide.add(e); const t = e.previousElementSibling; if (t && t.matches('.mk-track')) hide.add(t); });
+      on.forEach((x) => live.set(x, tidy(raw))); if (!(typeof r.keep === 'function' ? r.keep() : r.keep)) src.forEach((e) => { hide.add(e); const t = e.previousElementSibling; if (t && t.matches('.mk-track')) hide.add(t); });
     }
     // Core's chat cards have no button while they work: the status line becomes one
     document.querySelectorAll('[data-expstep],.swapv .st[role=status]').forEach((m) => {

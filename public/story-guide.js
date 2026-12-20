@@ -20,20 +20,26 @@
   body.guide-mode .wrap>*:not(.pagehead):not(#lookBar):not(#g3Panel){display:none !important}
   #g3Panel h2{margin:0 0 4px} #g3Panel h3{margin:18px 0 6px;font-size:15px}
   .g3-prog{margin-top:14px;padding:14px;border-radius:8px;border:1px solid var(--line2,#2a3358);background:rgba(30,38,55,.5)}
-  .g3-prog-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.g3-prog-top b{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g3-prog-top span{font-size:12px;color:var(--mute,#9AA6BC);font-variant-numeric:tabular-nums}
-  .g3-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.1);margin:10px 0 14px;overflow:hidden}.g3-bar i{display:block;height:100%;border-radius:6px;background:var(--acc,#42D6D0);transition:width .5s ease}
-  .g3-steps{display:flex;align-items:center;list-style:none;margin:0;padding:0}.g3-steps li{display:flex;align-items:center;flex:1}.g3-steps li:last-child{flex:none}.g3-steps li:not(:last-child):after{content:"";flex:1;height:2px;margin:0 6px;border-radius:2px;background:rgba(255,255,255,.14)}.g3-steps li[data-s=done]:not(:last-child):after{background:var(--acc,#42D6D0)}
-  .g3-steps li i{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 12px/1 inherit;font-style:normal;border:2px solid rgba(255,255,255,.2);color:var(--mute,#9AA6BC);flex:none;transition:background .3s,border-color .3s}
-  .g3-steps li[data-s=work] i{border-color:var(--acc,#42D6D0);color:var(--acc,#42D6D0);animation:g3ring 1.4s ease-out infinite}.g3-steps li[data-s=done] i{background:var(--acc,#42D6D0);border-color:var(--acc,#42D6D0);color:#0D1420}
+  .g3-prog-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.g3-prog-top b{font-size:14px;min-width:0}.g3-prog-top span{font-size:12px;color:var(--mute,#9AA6BC);font-variant-numeric:tabular-nums}
   @keyframes g3ring{0%{box-shadow:0 0 0 0 rgba(66,214,208,.5)}100%{box-shadow:0 0 0 10px rgba(66,214,208,0)}}
-  .g3-prog .g3-msg{margin:12px 0 0;font-size:13px;color:var(--mute,#9AA6BC)}
+  .g3-pbar{height:4px;border-radius:4px;background:rgba(255,255,255,.1);margin:10px 0 14px;overflow:hidden}.g3-pbar i{display:block;height:100%;width:0;border-radius:4px;background:var(--acc,#42D6D0);transition:width .5s ease}
+  .g3-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;margin:0;padding:0}
+  .g3-cards li{position:relative;aspect-ratio:16/9;min-width:0;overflow:hidden;border-radius:10px;background:#111622;box-shadow:inset 0 0 0 1px var(--line,#2C3750);transition:box-shadow .3s}
+  .g3-cards li[data-k=film]{grid-column:1/-1;aspect-ratio:auto;min-height:60px}
+  .g3-cards img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;filter:grayscale(.7);transition:opacity .6s,filter .6s}.g3-cards li[data-s=work] img{opacity:.5}.g3-cards li[data-made] img{opacity:1;filter:none}
+  .g3-cards li::after{content:"";position:absolute;inset:0;border-radius:10px;pointer-events:none}
+  .g3-cards li[data-s=work]::after{box-shadow:inset 0 0 0 2px var(--pick,#5AA9FF);background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%) 160% 0/220% 100% no-repeat;animation:g3sweep 1.6s linear infinite}
+  @keyframes g3sweep{to{background-position:-60% 0}}
+  .g3-cards em{position:absolute;top:8px;left:8px;z-index:1;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:rgba(13,20,32,.78);color:var(--mute,#9AA6BC);font:600 12px/1 var(--face,Jost),sans-serif}.g3-cards li[data-s=work] em{background:var(--pick,#5AA9FF);color:#0D1420}.g3-cards li[data-s=done] em{background:var(--ok,#42C995);color:#0D1420}
+  .g3-cards li>div{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;gap:1px;padding:18px 10px 8px;background:linear-gradient(transparent,rgba(10,14,22,.86))}.g3-cards li[data-k=film]>div{top:0;flex-direction:row;justify-content:space-between;padding:0 14px 0 44px;align-items:center;background:none}.g3-cards li[data-k=film] em{top:50%;left:12px;margin-top:-12px}
+  .g3-cards b{font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.g3-cards small{flex:none;font-size:11.5px;color:#C6CFDF}
   @keyframes g3pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
   #g3Stage #g3Final{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:5;border-radius:inherit}#g3Stage[data-film] .g3-ctl,#g3Stage[data-film] .g3-big{display:none !important}.g3-filmnote{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.g3-filmnote b{font-size:15px}.g3-filmnote a,.g3-filmnote button{color:var(--acc,#42D6D0)}
   .g3-result{margin-top:14px;padding:12px;border-radius:8px;border:1px solid var(--line2,#2a3358);background:rgba(30,38,55,.5)}.g3-result b{display:block;margin-bottom:8px}.g3-result video{margin-top:0}
   .g3-stage{box-shadow:0 18px 40px -18px rgba(0,0,0,.6);border-radius:8px}
   #g3Panel textarea:focus-visible{outline:2px solid var(--acc,#42D6D0);outline-offset:1px}
   .g3-step{animation:g3in .35s ease-out both}.g3-step:nth-of-type(2){animation-delay:.06s}.g3-step:nth-of-type(3){animation-delay:.12s}@keyframes g3in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @media (prefers-reduced-motion:reduce){.g3-step,.g3-steps li i{animation:none}.g3-big,.g3-steps li i,.g3-bar i{transition:none}}
+  @media (prefers-reduced-motion:reduce){.g3-step,.g3-cards li::after{animation:none !important}.g3-big,.g3-cards img,.g3-pbar i{transition:none}}
   .g3-stage{position:relative;border-radius:6px;overflow:hidden;background:#111622;aspect-ratio:16/9}
   .g3-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .g3-bar{display:flex;gap:10px;align-items:center;margin-top:8px}
@@ -274,7 +280,6 @@
         <p class="g3-modenote meta" id="g3ModeNote" aria-live="polite">${esc(MODES()[0].desc)}</p>
         <div class="g3-rendrow"><button type="button" class="btn" id="g3Draw"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Render the 3D</button></div>
         <div class="g3-scenebox" id="g3SceneBox" hidden><div class="actions g3-go g3-go2"><button class="btn primary" type="button" id="g3Render">Render the film</button></div></div></section>
-      <div class="g3-auto" id="g3AutoLog" aria-live="polite"></div>
       <div class="err" id="g3Err" style="display:none"></div>
       <div class="g3-out" id="g3Out" aria-live="polite"></div>
       <div class="g3-strip" id="g3Strip"></div>
@@ -286,6 +291,7 @@
         <div class="g3-edit" id="g3SceneEdit"><label for="g3SceneText">Edit the 3D scene</label><textarea id="g3SceneText" maxlength="400" rows="2" placeholder="e.g. make it sunset, add a river"></textarea><button type="button" class="btn" id="g3SceneGo">Change the scene</button><p class="meta">The 3D scene is rewritten with your change. About three cents; drawing it stays free. Your words also go to the AI with the exact render, so the pictures and the film match it.</p></div></section>
       <section class="g3-step" id="g3CameoBox" hidden><div class="g3-lab"><i>3</i>Cameo</div><div class="g3-cameo" id="g3Cameo" role="radiogroup" aria-label="Cameo"></div></section>
       <div class="actions g3-go"><button class="btn primary" type="button" id="g3Auto">Make the film</button></div>
+      <div class="g3-auto" id="g3AutoLog" aria-live="polite"></div>
       <section class="g3-step g3-review" id="g3Review" hidden><div class="g3-lab"><i>4</i>Pictures for your film <span class="meta">swipe to look, then accept</span></div><div class="g3-car" id="g3Car" role="region" aria-label="Pictures for the film" tabindex="0"></div><div class="g3-dots" id="g3CarDots" aria-hidden="true"></div><div class="actions g3-go"><button class="btn primary" type="button" id="g3Accept">Accept and make the film</button></div><div class="g3-redo"><button type="button" class="g3-link" id="g3Redo">Make new pictures</button></div></section>
 `;
     $('#g3Big').onclick = () => (playing ? pause() : play());
@@ -635,7 +641,21 @@
       const ids2 = need(), L = (id) => (shots().find((x) => x.id === id) || {}).label || id;
       const all = ids2.concat('film'), done = all.filter((k) => prog[k] === 'done').length, cur = all.findIndex((k) => prog[k] === 'work'), pct = Math.round((done + (cur >= 0 ? .5 : 0)) / all.length * 100);
       const head = cur < 0 ? 'Getting ready' : all[cur] === 'film' ? 'Making your film' : 'Picture ' + (cur + 1) + ' of ' + ids2.length + ' · ' + L(all[cur]);
-      log.innerHTML = '<div class="g3-prog" role="status" aria-live="polite"><div class="g3-prog-top"><b>' + esc(head) + '</b><span>' + pct + '%</span></div><div class="g3-bar"><i style="width:' + pct + '%"></i></div><ol class="g3-steps" aria-hidden="true">' + all.map((k, n) => '<li data-s="' + (prog[k] || 'wait') + '"><i>' + (prog[k] === 'done' ? '\u2713' : (k === 'film' ? '\u25B6' : n + 1)) + '</i></li>').join('') + '</ol><p class="g3-msg">' + esc(t) + '</p></div>';
+      // one card per picture: the 3D frame it is made from, a light passing over it while it is being made, then the finished picture. Cards are updated in place, so nothing flickers
+      let box = log.querySelector('.g3-prog');
+      if (!box) {
+        log.innerHTML = '<div class="g3-prog"><div class="g3-prog-top" role="status"><b></b><span></span></div><div class="g3-pbar"><i></i></div><ol class="g3-cards">' + all.map((k, n) => '<li data-k="' + esc(k) + '"><img alt="" hidden><em>' + (k === 'film' ? '' : n + 1) + '</em><div><b>' + esc(k === 'film' ? 'Your film' : L(k)) + '</b><small></small></div></li>').join('') + '</ol></div>';
+        box = log.querySelector('.g3-prog');
+      }
+      box.dataset.now = head + ' · ' + pct + '%'; box.querySelector('.g3-prog-top b').textContent = prog.film ? 'Making your film' : 'Making your pictures'; box.querySelector('.g3-prog-top span').textContent = pct + '%'; box.querySelector('.g3-pbar i').style.width = pct + '%';
+      const checking = /checking/i.test(t), again = /again/i.test(t);
+      box.querySelectorAll('.g3-cards li').forEach((li) => {
+        const k = li.dataset.k, st = prog[k] || 'wait', made = stills[k] && stills[k].image, src = made || (k !== 'film' && guide[k]) || '', im = li.querySelector('img');
+        li.dataset.s = st; li.toggleAttribute('data-made', !!made);
+        if (src && im.getAttribute('src') !== src) { im.src = src; im.hidden = false; }
+        li.querySelector('small').textContent = st === 'done' ? 'Ready' : st !== 'work' ? (k === 'film' ? 'After you accept' : 'Waiting') : k === 'film' ? 'Making it now' : checking ? 'Checking it' : again ? 'Making it again' : 'Making it now';
+        li.querySelector('em').textContent = st === 'done' ? '\u2713' : k === 'film' ? '\u25B6' : String(all.indexOf(k) + 1);
+      });
   };
   let reviewReady = false;
   function hideReview() { reviewReady = false; Object.keys(stills).forEach((id) => delete stills[id]); grid(); const r = $('#g3Review'); if (r) r.hidden = true; }

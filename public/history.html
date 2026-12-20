@@ -282,7 +282,7 @@ async function redo(x){
 $('q').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(load,250);});
 load(); setInterval(()=>{ if(!document.hidden&&items.some(x=>/^(pending|in_progress|running)$/.test(x.status))) load(); },8000);
 </script>
-<script src="/app.js"></script><script src="/live-button.js"></script>
+<script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 <script src="/qc.js"></script>
 <script src="/feedback.js"></script>
 </body>

@@ -110,8 +110,8 @@
     if (!innerWidth) return; // out of sight: nothing to measure
     const id = FIELDS.find((f) => $(f) && $(f).offsetParent), host = id && ($(id).closest('.xp-idea,.g3-ideabox') || $(id));
     const i = chosen();
-    if (host && i >= 0) { if (host.nextElementSibling !== el) host.after(el); document.body.classList.add('ring-on'); }
-    else if (i >= 0 && !id) document.body.classList.remove('ring-on');
+    if (host && i >= 0) { if (host.nextElementSibling !== el) host.after(el); if (!document.body.classList.contains('ring-on')) document.body.classList.add('ring-on'); }
+    else if (i >= 0 && !id) { if (document.body.classList.contains('ring-on')) document.body.classList.remove('ring-on'); }
     if (i < 0) return;
     if (cur < 0) { rot = i; mark(i); paint(); cur = i; try { if (sessionStorage.getItem('ringFocus')) { sessionStorage.removeItem('ringFocus'); el.classList.add('keys'); btns[i].focus({ preventScroll: true }); } } catch (e) { /* no storage */ } }
     else if (Date.now() > busyUntil || i === btns.findIndex((b) => b.tabIndex === 0)) { if (Date.now() > busyUntil && mod(Math.round(rot), N) !== i) { if (away()) { rot = i; mark(i); } else turnTo(i); } cur = i; }
