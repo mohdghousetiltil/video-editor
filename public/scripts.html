@@ -197,7 +197,7 @@
   html body .idea small em{font-size:12px;line-height:1.35;display:block;font-style:normal;color:var(--n)}
   html body .cbox textarea,html body .cbox textarea:focus,html body .cbox textarea:focus-visible{outline:none !important;box-shadow:none !important;border:0 !important}
   /* an empty chat still puts the message box at the bottom of the screen, right above the tab bar */
-  html body .wrap{display:flex !important;flex-direction:column;min-height:calc(100vh - 61px - var(--sab,0px))}
+  html body .wrap{display:flex !important;flex-direction:column;min-height:calc(100vh - 53px - max(8px, calc(var(--sab,0px) - 12px)))}
   html body .wrap>.compose{margin-top:auto}
   html body .wrap>.chat{flex:none}
   /* the Ideas bar: one slim row */

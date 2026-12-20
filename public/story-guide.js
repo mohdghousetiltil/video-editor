@@ -10,7 +10,7 @@
   // the three ways to make the film; each has an icon, a short name and a one-line description (shown under the row)
   const ICON = (p) => '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
   const MODES = () => { const gm = (id, d) => ((cfg && cfg.guideModels) || []).find((x) => x.id === id) || { perSecond: d }; return [
-    { id: 'pictures', name: 'Pictures', desc: '4 pictures you approve, then the film', icon: ICON('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>') },
+    { id: 'pictures', name: 'Pictures', desc: '4 pictures of the same character, then the film follows the 3D camera', icon: ICON('<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>') },
     { id: 'guided', name: 'Exact camera', desc: 'Follows the 3D camera · about ' + money(gm('guided', 0.17).perSecond) + ' a second', icon: ICON('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>') },
     { id: 'free', name: 'Free camera', desc: 'Cheaper, picks its own camera · about ' + money(gm('free', 0.1).perSecond) + ' a second', icon: ICON('<path d="M5 19L19 5"/><path d="M14 4l1 2.5L17.5 7.5 15 8.5 14 11l-1-2.5L10.5 7.5 13 6.5z"/><path d="M6 9l.6 1.4L8 11l-1.4.6L6 13l-.6-1.4L4 11l1.4-.6z"/>') },
   ]; };
@@ -416,13 +416,14 @@
   }
   // the whole 10 second guide animation as an MP4 (24 fps), made from the frames the page already draws; free, nothing leaves the machine except to our own server
   // draws the guide animation (the first secs seconds) frame by frame, has the server join it into an MP4, and returns its id
-  async function makeGuideFile(secs, say) {
-    const sid = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join(''), total = Math.min(240, Math.round(secs * 24)), batch = 24;
+  // whole: the full 10 second guide is fitted into the film's length, so all four camera shots are in it however short the film is
+  async function makeGuideFile(secs, say, whole) {
+    const sid = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join(''), total = Math.min(240, Math.round(secs * 24)), batch = 24, at = (i) => (whole && total > 1 ? Math.round(i * 239 / (total - 1)) : i);
     for (let i = 0; i < total; i += batch) {
       say('Drawing ' + Math.round((i / total) * 100) + '%');
       const n = Math.min(batch, total - i); let frames = [];
-      if (kind === 'world') { const f = $('#g3Box'), got = waitFor('captured', 60000); f.contentWindow.postMessage({ cmd: 'capture', ts: Array.from({ length: n }, (_, j) => (i + j) / 24) }, '*'); frames = (await got).urls; }
-      else { const cv = $('#g3Canvas'); for (let j = 0; j < n; j++) { scene3d.renderFrame(i + j); frames.push(cv.toDataURL('image/jpeg', 0.9)); } }
+      if (kind === 'world') { const f = $('#g3Box'), got = waitFor('captured', 60000); f.contentWindow.postMessage({ cmd: 'capture', ts: Array.from({ length: n }, (_, j) => at(i + j) / 24) }, '*'); frames = (await got).urls; }
+      else { const cv = $('#g3Canvas'); for (let j = 0; j < n; j++) { scene3d.renderFrame(at(i + j)); frames.push(cv.toDataURL('image/jpeg', 0.9)); } }
       await api('/export', { sid, index: i, frames });
     }
     say('Joining…'); const r = await api('/export', { sid, done: true }); return { sid, url: r.url };
@@ -671,19 +672,22 @@
     busy.auto = true; refresh(); applyMood(true); looping = true; if (scene3d && !playing) play(); { const lg = $('#g3AutoLog'); if (lg) lg.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); } const goBtn = $('#g3Auto'), goTxt = goBtn.textContent; goBtn.textContent = 'Working…';
     try {
       if (idea()) { say('Making your idea richer…'); await improveIdea(); }
-      for (const id of ids) {
+      // the close picture is made first because it shows the character best; every other picture is then drawn and checked against it
+      const order = ids.includes('s2') ? ['s2', ...ids.filter((x) => x !== 's2')] : ids; let look;
+      for (const id of order) {
         const label = (shots().find((s) => s.id === id) || {}).label;
         let fix = '', good = false;
         for (let tryN = 0; tryN < 2 && !good; tryN++) {
           prog[id] = 'work'; say(label + (tryN ? ': making it again…' : ': making a detailed picture…'));
-          const r = await api('/still', { camera: camStyle, style: curStyle(), scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody() });
+          const r = await api('/still', { camera: camStyle, style: curStyle(), scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody(), look });
           stills[id] = { image: r.image, approved: false };
           say(label + ': checking it…');
-          const c = await api('/check', { image: r.image, scene: sceneId(), idea: ideaText(), face: cameo && kind !== 'world' ? cameo.images[0] : undefined });
-          good = !!c.ok; fix = c.problems || 'exactly one horse and one rider, normal anatomy';
+          const c = await api('/check', { image: r.image, scene: sceneId(), idea: ideaText(), face: cameo && kind !== 'world' ? cameo.images[0] : undefined, look });
+          good = !!c.ok || (tryN === 1 && !!c.onlyLook); // you still see every picture before the film is made
+          fix = c.problems || 'exactly one horse and one rider, normal anatomy';
         }
         if (!good) throw new Error(label + ' still looks wrong after two tries, so no film was made. Press the button to try again.');
-        stills[id].approved = true; prog[id] = 'done'; grid();
+        stills[id].approved = true; look = look || stills[id].image; prog[id] = 'done'; grid();
       }
       reviewReady = true; log.innerHTML = '';
       const rv = $('#g3Review'); if (rv) { rv.hidden = false; const c = $('#g3Car'); if (c) c.scrollLeft = 0; rv.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); }
@@ -698,7 +702,7 @@
     const ok = await S.confirmSpend({ title: 'Make the film?', total: a.total - pics, rows: [['Film', `${seconds} s at ${a.m.resolution}`]], note: 'Your accepted pictures and the 3D guide go to the film model.' });
     if (!ok) return;
     ids.forEach((id) => { prog[id] = 'done'; }); prog.film = 'work';
-    busy.auto = true; refresh(); looping = true; if (scene3d && !playing) play(); { const lg = $('#g3AutoLog'); if (lg) lg.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); } say('Sending the pictures to the film model…');
+    busy.auto = true; refresh(); looping = true; if (scene3d && !playing) play(); { const lg = $('#g3AutoLog'); if (lg) lg.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); } say('Sending the pictures and the 3D guide…');
     try { const done = await runFilm(); log.innerHTML = ''; if (done) { const r = $('#g3Review'); if (r) r.hidden = true; } } catch (e) { err(e.message); log.innerHTML = ''; }
     busy.auto = false; looping = false; if (!$('#g3Final')) pause(); refresh(); ideaUi();
   }
@@ -718,7 +722,9 @@
     const out = $('#g3Out'); out.innerHTML = '<p class="meta">Starting…</p>'; hideFilm();
     try {
       const sel = {}; need().forEach((id) => { sel[id] = stills[id].image; });
-      const r = await api('/video', { ...storyBody(), camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
+      // the 3D animation goes along as a video, so the film follows its camera and movement
+      pause(); const g = await makeGuideFile(seconds, (t) => { out.innerHTML = '<p class="meta">3D guide: ' + esc(t) + '</p>'; }, true);
+      const r = await api('/video', { ...storyBody(), guide: g.sid, camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
       film = r.id;
       for (;;) {
         await new Promise((s) => setTimeout(s, 4000));

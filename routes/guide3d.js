@@ -14,11 +14,11 @@ module.exports = function guide3dRoutes(ctx) {
   const dirOf = (id) => path.join(ROOT, id);
 
   async function still(b) {
-    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject, b.fix, b.idea, b.cameo, b.camera, b.style);
+    const prompt = g3.stillPrompt(b.scene, b.shot, b.subject, b.fix, b.idea, b.cameo, b.camera, b.style, g3.isPicture(b.look));
     if (!prompt) throw Object.assign(new Error("Pick a scene and a shot."), { status: 400 });
     if (!g3.isPicture(b.frame)) throw Object.assign(new Error("The guide picture is missing or too large."), { status: 400 });
     const faces = (Array.isArray(b.cameo?.images) ? b.cameo.images : []).filter(g3.isPicture).slice(0, 3);
-    const asked = { model: g3.STILL_MODEL, prompt, n: 1, aspect_ratio: "16:9", input_references: [b.frame, ...(g3.cleanCameo(b.cameo) ? faces : [])].map((u) => ({ type: "image_url", image_url: { url: u } })) };
+    const asked = { model: g3.STILL_MODEL, prompt, n: 1, aspect_ratio: "16:9", input_references: [b.frame, ...(g3.cleanCameo(b.cameo) ? faces : []), ...(g3.isPicture(b.look) ? [b.look] : [])].map((u) => ({ type: "image_url", image_url: { url: u } })) };
     const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error?.message || `Picture failed (${r.status})`), { status: r.status });
@@ -32,12 +32,12 @@ module.exports = function guide3dRoutes(ctx) {
   // the automatic flow looks at each still before it is used: exactly one horse and rider, sound anatomy, sharp. A check that cannot run does not block.
   async function check(b) {
     if (!g3.isPicture(b.image)) throw Object.assign(new Error("The picture is missing or too large."), { status: 400 });
-    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 300, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: b.scene === "world" ? g3.CHECK_PROMPT_WORLD : g3.CHECK_PROMPT }, { type: "image_url", image_url: { url: b.image } }, ...(g3.isPicture(b.face) ? [{ type: "image_url", image_url: { url: b.face } }] : [])] }] }) }, { safe: false });
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 300, temperature: 0, messages: [{ role: "user", content: [{ type: "text", text: (b.scene === "world" ? g3.CHECK_PROMPT_WORLD : g3.CHECK_PROMPT) + (g3.isPicture(b.look) ? g3.CHECK_LOOK : "") }, { type: "image_url", image_url: { url: b.image } }, ...(g3.isPicture(b.face) ? [{ type: "image_url", image_url: { url: b.face } }] : []), ...(g3.isPicture(b.look) ? [{ type: "image_url", image_url: { url: b.look } }] : [])] }] }) }, { safe: false });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: true, unchecked: true };
     spend.log("3D guide check", Number(j.usage?.cost) || g3.CHECK_COST, g3.CHECK_MODEL);
     const txt = String(j.choices?.[0]?.message?.content || ""), m = txt.match(/\{[\s\S]*\}/);
-    try { const v = JSON.parse(m ? m[0] : txt); if (b.scene === "world") return { ok: v.ok === true, problems: String(v.problems || "").slice(0, 200) }; return { ok: v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
+    try { const v = JSON.parse(m ? m[0] : txt); const same = v.same !== false; if (b.scene === "world") return { ok: v.ok === true && same, onlyLook: v.ok === true && !same, problems: String(v.problems || "").slice(0, 200) }; const fine = v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1; return { ok: fine && same, onlyLook: fine && !same, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
   }
 
   // write the scene from the idea: one cheap text call. If it is unavailable the director's own words are used as they are.
@@ -141,7 +141,7 @@ module.exports = function guide3dRoutes(ctx) {
       if (req.method === "GET" && !p) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
-          models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
+          models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.guidePerSecond || x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
           seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
         });
       }
@@ -196,14 +196,16 @@ module.exports = function guide3dRoutes(ctx) {
         if (!/^[a-f0-9]{12}$/.test(sid) || !fs.existsSync(file)) return done(400, { error: "Make the guide video first." });
         if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
         const id = crypto.randomBytes(6).toString("hex"); fs.mkdirSync(dirOf(id), { recursive: true });
-        const probe = g3.guideVideoRequest(b.model, b.seconds, "https://x.invalid/g.mp4", b.idea, b.style); if (probe.error) return done(400, { error: probe.error });
+        // with approved pictures: the guide sets the camera and the movement, the pictures set the look
+        const ask = (link) => (b.stills ? g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills, b.idea, b.cameo, b.camera, b.style, link) : g3.guideVideoRequest(b.model, b.seconds, link, b.idea, b.style));
+        const probe = ask("https://x.invalid/g.mp4"); if (probe.error) return done(400, { error: probe.error });
         const meta = storyOf(b);
         jobs.set(id, { status: "running", step: "Sending the guide video", who: space.current() });
         (async () => {
           try {
-            const url = await ctx.providers.falUpload(fs.readFileSync(file), "video/mp4", "guide.mp4");
-            const request = g3.guideVideoRequest(b.model, b.seconds, url, b.idea, b.style);
-            await make(id, request, "3D guide film", g3.GUIDE_MODELS[b.model].id, meta);
+            const url = await ctx.providers.falUpload(fs.readFileSync(file), "video/mp4", "guide.mp4").catch((e) => { throw new Error("The 3D guide could not be sent, so no film was made and nothing was charged for it (" + e.message + "). Check the fal.ai key in Settings."); });
+            const request = ask(url);
+            await make(id, request, "3D guide film", request.body.model, meta);
           } catch (e) { const j = jobs.get(id); if (j) Object.assign(j, { status: "failed", error: e.message }); }
         })();
         return done(200, { id, story: meta.story, part: meta.part, estimate: { video: probe.video, seconds: probe.seconds } });
