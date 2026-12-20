@@ -382,3 +382,20 @@ test("edit a finished film by words: the film is the reference video, the change
   await new Promise((r2) => setTimeout(r2, 100));
   assert.equal(sent.input_references[0].video_url.url, "https://cdn.test/film.mp4"); assert.equal(sent.duration, 7); assert.match(sent.prompt, /make it night/);
 });
+
+test("every film belongs to a story: a unique story value, a part number and the idea are kept in History", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "g3s-")); const recs = []; let body = {};
+  const h = require("../routes/guide3d")({ STORE: store, API: "http://fake.invalid", getKey: () => "k", POLL_MS: 5, orFetch: async () => ({ ok: false, status: 500, json: async () => ({}) }), orHeaders: () => ({}), send: (res, code, x) => { res.out = { code, body: x }; }, readBody: async () => body, spend: { capBlock: async () => null, log() {} }, history: { put: (id, rec) => recs.push([id, rec]) }, serveMp4() {}, serveThumb() {}, providers: { falUpload: async () => "https://cdn.test/g.mp4" } });
+  const call = async (x) => { body = x; const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/video")); return res.out; };
+  fs.mkdirSync(path.join(store, "work", "guide3d", "export-aaaaaaaaaaaa"), { recursive: true }); fs.writeFileSync(path.join(store, "work", "guide3d", "export-aaaaaaaaaaaa", "guide.mp4"), "x");
+  const a = await call({ guide: "aaaaaaaaaaaa", model: "guided", seconds: 4, idea: "a fox runs" });
+  assert.equal(a.code, 200); assert.match(a.body.story, /^ST-[0-9A-F]{8}$/); assert.equal(a.body.part, 1);
+  await new Promise((r) => setTimeout(r, 150));
+  const b2 = await call({ guide: "aaaaaaaaaaaa", model: "guided", seconds: 4, idea: "the fox reaches the river", story: a.body.story, part: 2 });
+  assert.equal(b2.body.story, a.body.story); assert.equal(b2.body.part, 2);
+  await new Promise((r) => setTimeout(r, 150));
+  const last = recs.filter(([id]) => id === "guide3d-" + b2.body.id).pop()[1];
+  assert.equal(last.story, a.body.story); assert.equal(last.part, 2); assert.match(last.title, /Part 2/); assert.equal(last.idea, "the fox reaches the river");
+  assert.notEqual((await call({ guide: "aaaaaaaaaaaa", model: "guided", seconds: 4, idea: "x", story: "bad" })).body.story, "bad");
+});

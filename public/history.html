@@ -168,14 +168,15 @@ function details(x){
   const dl=u=>u+(short?'?dl=1':'?download=1');
   const paint=more=>{
     const m=more||{};
-    const rows=[['Status',done?'done':x.status],['Kind',KIND[x.kind]||x.kind],['Model',x.model?(MODELS[x.model]||{}).name||x.model:''],['Provider',x.provider],
+    const rows=[['Status',done?'done':x.status],['Story',x.story?x.story+' · Part '+(x.part||1):''],['Kind',KIND[x.kind]||x.kind],['Model',x.model?(MODELS[x.model]||{}).name||x.model:''],['Provider',x.provider],
       ['Length',x.duration?x.duration+' s':m.length?m.length+' s':''],['Resolution',x.res],['Cost',x.cost!=null?S.money(x.cost,3):''],
       ['Made',new Date(x.t).toLocaleString([],{dateStyle:'full',timeStyle:'short'})],['ID',x.id],['Prompt',body.prompt],['Hook',m.hook],['Description',m.description],
       ['Hashtags',(m.hashtags||[]).map(h=>'#'+h).join(' ')],['Voiceover',(m.voiceover||[]).join('\n')],['Thumbnail text',m.thumbnailText],['Warning',m.warning],['Error',x.error]];
-    const chipKeys=['Status','Length','Resolution','Cost'], chips=rows.filter(r=>r[1]&&chipKeys.includes(r[0])), rest=rows.filter(r=>r[1]&&!chipKeys.includes(r[0]));
+    const chipKeys=['Status','Story','Length','Resolution','Cost'], chips=rows.filter(r=>r[1]&&chipKeys.includes(r[0])), rest=rows.filter(r=>r[1]&&!chipKeys.includes(r[0]));
     const isRun=/^(pending|in_progress|running|queued)$/.test(x.status);
+    const nextBtn=done&&x.story&&x.url?`<button class="btn" type="button" data-next title="Continue this story with the next part"><svg class=ic aria-hidden=true><use href=#i-film></use></svg><span>Next part</span></button>`:'';
     const redoBtn=x.retry&&!isRun?'<button class="btn" type="button" data-r title="Redo"><svg class=ic aria-hidden=true><use href=#i-refresh></use></svg><span>Redo</span></button>':'';
-    const acts=(done&&x.url)||redoBtn?`<div class="da">${done&&x.url?`<a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg><span>Download</span></a>`:''}${done&&x.url&&x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg" title="Download the thumbnail"><svg class=ic aria-hidden=true><use href=#i-image></use></svg><span>Cover</span></a>`:''}${redoBtn}</div>`:'';
+    const acts=(done&&x.url)||redoBtn||nextBtn?`<div class="da">${done&&x.url?`<a class="btn primary" href="${S.esc(dl(x.url))}"><svg class=ic aria-hidden=true><use href=#i-download></use></svg><span>Download</span></a>`:''}${done&&x.url&&x.thumb?`<a class="btn" href="${S.esc(x.thumb+(short?'?dl=1':''))}" download="thumbnail-${S.esc(x.id)}.jpg" title="Download the thumbnail"><svg class=ic aria-hidden=true><use href=#i-image></use></svg><span>Cover</span></a>`:''}${nextBtn}${redoBtn}</div>`:'';
     const when=new Date(x.t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}), mdl=x.model?(MODELS[x.model]||{}).name||x.model:'';
     const meta=`<p class="dmeta">${S.esc([KIND[x.kind]||x.kind,mdl,when].filter(Boolean).join(' · '))}</p>`;
     $('detBody').innerHTML=(done&&x.thumb?`<div class="dth" style="--bg:url('${S.esc(x.thumb)}')"><img src="${S.esc(x.thumb)}" alt="Thumbnail">${x.url?`<button class="playc" type="button" data-play="${S.esc(x.url)}" aria-label="Play"><svg class=ic aria-hidden=true><use href=#i-play></use></svg></button>`:''}</div>`:'')+
@@ -200,6 +201,7 @@ function details(x){
 }
 $('detDlg').addEventListener('click',e=>{
   const pl=e.target.closest('[data-play]'); if(pl){ const title=pl.dataset.name?$('detTitle').textContent+' · '+pl.dataset.name:$('detTitle').textContent; $('detDlg').close(); S.playVideo(pl.dataset.play,title); return; }
+  if(e.target.closest('[data-next]')){ const x=items.find(i=>i.id===detId); if(x&&x.story){ try{ sessionStorage.setItem('g3Next',JSON.stringify({story:x.story,part:(x.part||1)+1,idea:x.idea||'',from:x.id})); sessionStorage.setItem('storyMode','guide'); }catch(_){} location.href='/story'; } return; }
   if(e.target.closest('[data-r]')){ const x=items.find(i=>i.id===detId); $('detDlg').close(); if(x) redo(x); return; }
   if(e.target.closest('[data-x]')||e.target===$('detDlg')) $('detDlg').close();
 });

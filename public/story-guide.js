@@ -94,6 +94,9 @@
   #g3Panel #g3Draw::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--fill,0%);background:linear-gradient(90deg,rgba(79,209,197,.22),rgba(79,209,197,.42));z-index:-1;transition:width .35s ease-out,opacity .3s;opacity:0}
   #g3Panel #g3Draw[data-fill]::before{opacity:1}
   @media (prefers-reduced-motion:reduce){#g3Panel #g3Draw::before{transition:none}}
+  #g3Panel .g3-storybar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid rgba(79,209,197,.4);border-radius:14px;background:rgba(79,209,197,.08)}
+  #g3Panel .g3-storybar small{display:block;opacity:.7;font-size:12px;margin-top:2px}
+  #g3Panel .g3-storybar button{min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line2,#2a3358);background:transparent;color:inherit;font:inherit;cursor:pointer}
   #g3Panel .g3-edit{margin-top:12px;display:grid;gap:8px}
   #g3Panel .g3-edit label{font-size:13px;font-weight:600}
   #g3Panel .g3-edit textarea{width:100%;min-height:64px;resize:vertical;border-radius:12px;padding:10px 12px;box-sizing:border-box}
@@ -259,6 +262,7 @@
   function draw() {
     const sc = cfg.scenes.find((x) => !x.generic && x.id === 'dunes') || cfg.scenes[0];
     panel.innerHTML = `
+      ${storyCtx ? `<div class="g3-storybar" id="g3StoryBar"><span><b>Part ${storyCtx.part}</b> of story <span class="mono">${esc(storyCtx.story)}</span><small>Continues the last part: same place, characters and look</small></span><button type="button" id="g3StoryNew">New story</button></div>` : ''}
       <section class="g3-step"><div class="g3-lab"><i>1</i>Your idea <span class="meta">optional</span></div>
         <div class="g3-ideabox"><textarea id="g3Idea" rows="1" maxlength="300" placeholder="Describe the scene, e.g. a stormy dusk…" title="Say '5 sec' for a shorter film. Default is 10 sec." aria-label="Your idea"></textarea><button type="button" id="g3Dice" class="g3-dice" aria-label="Give me a random idea" title="Give me a random idea">${window.dice ? window.dice.markup() : '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>'}</button></div>
                 <div class="g3-modes" id="g3Modes" role="radiogroup" aria-label="Make the film from">${MODES().map((m, i) => `<button type="button" role="radio" data-id="${m.id}" aria-checked="${i === 0}" aria-label="${esc(m.name + ': ' + m.desc)}" title="${esc(m.desc)}">${m.icon}<b>${esc(m.name)}</b></button>`).join('')}</div>
@@ -289,6 +293,7 @@
     $('#g3Dice').onclick = roll;
     $('#g3Auto').onclick = go;
     $('#g3Draw').onclick = drawNow;
+    const sn = $('#g3StoryNew'); if (sn) sn.onclick = () => { storyCtx = null; try { sessionStorage.removeItem('g3Next'); } catch (e) { /* no storage */ } const bar = $('#g3StoryBar'); if (bar) bar.remove(); };
     $('#g3SceneGo').onclick = editScene;
     $('#g3Accept').onclick = acceptFilm; $('#g3Redo').onclick = () => autoAll();
     $('#g3Car').addEventListener('scroll', () => { const c = $('#g3Car'), n = c.children.length; if (!n) return; const i = Math.round(c.scrollLeft / (c.scrollWidth / n)); document.querySelectorAll('#g3CarDots i').forEach((d, j) => d.classList.toggle('on', j === i)); }, { passive: true });
@@ -384,6 +389,9 @@
   }
   // one style drives the 3D look, the picture prompt and the film prompt (the server builds all three from the same preset)
   let styleId = 'real';
+  // continuing a story from History: all its parts share one story value and a part number
+  let storyCtx = null; try { const n = JSON.parse(sessionStorage.getItem('g3Next') || 'null'); if (n && /^ST-[0-9A-F]{8}$/.test(n.story)) storyCtx = { story: n.story, part: Math.max(2, Number(n.part) || 2), prev: String(n.idea || '').slice(0, 300) }; } catch (e) { /* no storage */ }
+  const storyBody = () => (storyCtx ? { story: storyCtx.story, part: storyCtx.part } : {});
   let sceneNote = '';
   // the look is cinematic unless the idea (or a scene note) names another one
   const curStyle = () => { const t = (($('#g3Idea') || {}).value || '') + ' ' + sceneNote; return /\b(anime|manga|cel[- ]?shad\w*)\b/i.test(t) ? 'anime' : /\b(ps2|ps1|playstation|retro (?:video )?game|low[- ]?poly)\b/i.test(t) ? 'ps2' : /\b(horror|scary|creepy|haunted|nightmare)\b/i.test(t) ? 'horror' : /\b(fantasy|magical|dragon|elves?|wizard|enchanted)\b/i.test(t) ? 'fantasy' : styleId; };
@@ -422,7 +430,7 @@
     try {
       pause(); const g = await makeGuideFile(seconds, say);
       say('Sending the guide video…');
-      const r = await api('/video', { guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: curStyle() });
+      const r = await api('/video', { ...storyBody(), guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: curStyle() });
       film = r.id;
       for (;;) {
         await new Promise((x) => setTimeout(x, 4000));
@@ -562,7 +570,7 @@
   // what is sent for the pictures and the film: the idea made richer in the background (the text in the box stays exactly as typed)
   let better = { for: '', text: '' };
   // what the user told the scene editor (e.g. "the block is a fox in a jungle") also goes to every picture and film prompt, next to the exact 3D render
-  const ideaText = () => { const b = better.for && better.for === idea() ? better.text : idea(); return sceneNote ? (b ? b + ' ' : '') + 'Note about the 3D reference (its simple shapes are stand-ins): ' + sceneNote : b; };
+  const ideaText = () => { const b = better.for && better.for === idea() ? better.text : idea(); const withNote = sceneNote ? (b ? b + ' ' : '') + 'Note about the 3D reference (its simple shapes are stand-ins): ' + sceneNote : b; return storyCtx && storyCtx.prev ? (withNote ? withNote + ' ' : '') + 'This is part ' + storyCtx.part + ' of one story and continues the previous part (' + storyCtx.prev + '). Keep the same place, characters and look.' : withNote; };
   async function improveIdea() {
     const from = idea(); if (!from || kind === 'world') return;
     if (better.for === from) return;
@@ -685,7 +693,7 @@
     const out = $('#g3Out'); out.innerHTML = '<p class="meta">Starting…</p>'; hideFilm();
     try {
       const sel = {}; need().forEach((id) => { sel[id] = stills[id].image; });
-      const r = await api('/video', { camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
+      const r = await api('/video', { ...storyBody(), camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
       film = r.id;
       for (;;) {
         await new Promise((s) => setTimeout(s, 4000));

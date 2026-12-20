@@ -94,9 +94,15 @@ module.exports = function guide3dRoutes(ctx) {
     return { ok: true, url: "/api/guide3d/export-" + sid + ".mp4" };
   }
 
-  async function make(id, request, title, modelId) {
+  // every film belongs to a story: a short unique value shared by all its parts, plus the part number and the idea behind it
+  function storyOf(b) {
+    const story = /^ST-[0-9A-F]{8}$/.test(String(b.story || "")) ? String(b.story) : "ST-" + crypto.randomBytes(4).toString("hex").toUpperCase();
+    const part = Math.max(1, Math.min(99, Math.floor(Number(b.part)) || 1));
+    return { story, part, idea: g3.cleanIdea ? g3.cleanIdea(b.idea, 300) : String(b.idea || "").slice(0, 300) };
+  }
+  async function make(id, request, title, modelId, meta = {}) {
     const job = jobs.get(id), dir = dirOf(id), who = job.who;
-    const note = (more) => { try { history && space.run(who, () => history.put("guide3d-" + id, { kind: "story", url: `/api/guide3d/${id}/final.mp4`, thumb: `/api/guide3d/${id}/thumb.jpg`, title, ...more })); } catch (e) { console.error("guide3d history:", e.message); } };
+    const note = (more) => { try { history && space.run(who, () => history.put("guide3d-" + id, { kind: "story", url: `/api/guide3d/${id}/final.mp4`, thumb: `/api/guide3d/${id}/thumb.jpg`, title: meta.part > 1 ? `${title} · Part ${meta.part}` : title, ...(meta.story ? { story: meta.story, part: meta.part, idea: meta.idea } : {}), ...more })); } catch (e) { console.error("guide3d history:", e.message); } };
     try {
       note({ status: "pending", error: null });
       job.step = "Sending the pictures to the video model";
@@ -191,15 +197,16 @@ module.exports = function guide3dRoutes(ctx) {
         if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
         const id = crypto.randomBytes(6).toString("hex"); fs.mkdirSync(dirOf(id), { recursive: true });
         const probe = g3.guideVideoRequest(b.model, b.seconds, "https://x.invalid/g.mp4", b.idea, b.style); if (probe.error) return done(400, { error: probe.error });
+        const meta = storyOf(b);
         jobs.set(id, { status: "running", step: "Sending the guide video", who: space.current() });
         (async () => {
           try {
             const url = await ctx.providers.falUpload(fs.readFileSync(file), "video/mp4", "guide.mp4");
             const request = g3.guideVideoRequest(b.model, b.seconds, url, b.idea, b.style);
-            await make(id, request, "3D guide film", g3.GUIDE_MODELS[b.model].id);
+            await make(id, request, "3D guide film", g3.GUIDE_MODELS[b.model].id, meta);
           } catch (e) { const j = jobs.get(id); if (j) Object.assign(j, { status: "failed", error: e.message }); }
         })();
-        return done(200, { id, estimate: { video: probe.video, seconds: probe.seconds } });
+        return done(200, { id, story: meta.story, part: meta.part, estimate: { video: probe.video, seconds: probe.seconds } });
       }
       const request = g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills || {}, b.idea, b.cameo, b.camera, b.style);
       if (request.error) return done(400, { error: request.error });
@@ -208,8 +215,9 @@ module.exports = function guide3dRoutes(ctx) {
       fs.mkdirSync(dirOf(id), { recursive: true });
       const sc = g3.scene(b.scene), model = g3.MODELS[b.model];
       jobs.set(id, { status: "running", step: "Starting", who: space.current() });
-      make(id, request, `3D guide: ${sc.name}`, model.id);
-      return done(200, { id, estimate: { video: request.video, seconds: request.seconds } });
+      const meta = storyOf(b);
+      make(id, request, `3D guide: ${sc.name}`, model.id, meta);
+      return done(200, { id, story: meta.story, part: meta.part, estimate: { video: request.video, seconds: request.seconds } });
     } catch (e) {
       return done(e.status || 500, { error: e.message });
     }
