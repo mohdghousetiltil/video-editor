@@ -22,6 +22,8 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
   body{display:grid;place-items:center;min-height:100dvh;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:hidden}
+  /* iPhone home-screen app: at 100vh iOS gives the app the whole screen (see shell.html) */
+  @supports (-webkit-touch-callout:none){@media (display-mode:standalone),(display-mode:fullscreen){html,body{min-height:100vh}}}
   /* grid floor, scanlines and the top glow */
   body::before{content:"";position:fixed;left:-50%;right:-50%;bottom:-10%;height:55%;transform:perspective(420px) rotateX(62deg);transform-origin:bottom;pointer-events:none;
     background:linear-gradient(rgba(66,214,208,.4) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(66,214,208,.4) 1px,transparent 1px) 0 0/44px 44px;

@@ -20,6 +20,10 @@
   /* The shell: one page that never reloads. It owns the music (so it keeps playing between pages) and shows every
      page of the app in a full-screen frame. */
   html,body{margin:0;height:100%;background:#161C2A;overflow:hidden;overscroll-behavior:none}
+  /* iPhone home-screen app: iOS opens it one status bar short of the screen (879 of 926) and draws nothing below that. With
+     the page itself at 100vh it grows to the full screen within a second and sends a resize (fit() below follows it). 100%
+     and 100dvh are the short height, so they keep the gap. Never in a browser tab: there 100vh is taller than what is seen. */
+  @supports (-webkit-touch-callout:none){@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}}
   /* The frame sits in a fixed box pinned to all four screen edges, exactly like the old bottom bar was; the pages are shown
      inside it at 100%. A fixed frame sized with width/height 100% stopped well short of the bottom edge on an iPhone
      home-screen app, leaving dead space under the tab bar. */
@@ -431,7 +435,7 @@
   [150, 500, 1200, 2500, 5000].forEach(function (ms) { setTimeout(fit, ms); });
   // The screen numbers: a small readout that says which shell version this is and where the frame ends. Turn it on with
   // /shell?debug, or from Settings > "Show screen numbers" (inside the home-screen app there is no address bar).
-  var VERSION = 'shell 8', pre = null, timer = 0;
+  var VERSION = 'shell 9', pre = null, timer = 0;
   function readout() {
     var r = frame.getBoundingClientRect(), st = stage.getBoundingClientRect(), c = frame.contentWindow, doc = c && c.document, tb = doc && doc.querySelector('.tabbar');
     var tr = tb ? tb.getBoundingClientRect() : null;
