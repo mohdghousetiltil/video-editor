@@ -257,6 +257,15 @@
   var startTo = (function () {
     var t = new URLSearchParams(location.search).get('to') || (/^\/shell/.test(location.pathname) ? '/story' : location.pathname + location.search + location.hash);
     if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/story' + t.replace(/^\/(index(\.html)?)?/, '');
+    // plain Story opens on the mode you were last on (modes.js keeps it); a link that asks for something itself is left alone
+    if (/^\/story(\.html)?$/.test(t)) {
+      var last = ''; try { last = localStorage.getItem('vd0StoryMode') || ''; } catch (e) {}
+      try {
+        if (last === 'film' || last === 'guide3d') sessionStorage.setItem('storyMode', last === 'film' ? 'story' : 'guide');
+        else if (last === 'clips' || last === 'map' || last === 'archive') { sessionStorage.setItem('storyMode', 'story'); localStorage.setItem('storyLookPick', last); t = '/story?format=2.5d'; }
+        else if (last === 'estudio') { sessionStorage.setItem('storyMode', 'story'); t = '/estudio'; }
+      } catch (e) {}
+    }
     
     return t;
   })();

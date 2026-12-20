@@ -106,6 +106,19 @@
   document.addEventListener('keydown', () => el.classList.add('keys'), true);
   document.addEventListener('pointerdown', () => el.classList.remove('keys'), true);
 
+  // the mode you are on is kept on this device, so the app opens on it next time (shell.html reads it). Not for a page loaded
+  // out of sight, and not while a page is still switching itself from its first mode to the one that was asked for.
+  let kept = '';
+  function remember(k) {
+    if (k === kept || away()) return;
+    try {
+      if (k === 'film' && sessionStorage.getItem('storyMode') === 'guide') return;
+      if (localStorage.getItem('storyLookPick')) return;
+      localStorage.setItem('vd0StoryMode', k); kept = k;
+    } catch (e) { /* no storage */ }
+  }
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'shown') { kept = ''; soon(); } });
+
   function sync() {
     if (!innerWidth) return; // out of sight: nothing to measure
     const id = FIELDS.find((f) => $(f) && $(f).offsetParent), host = id && ($(id).closest('.xp-idea,.g3-ideabox') || $(id));
@@ -113,6 +126,7 @@
     if (host && i >= 0) { if (host.nextElementSibling !== el) host.after(el); if (!document.body.classList.contains('ring-on')) document.body.classList.add('ring-on'); }
     else if (i >= 0 && !id) { if (document.body.classList.contains('ring-on')) document.body.classList.remove('ring-on'); }
     if (i < 0) return;
+    remember(MODES[i][0]);
     if (cur < 0) { rot = i; mark(i); paint(); cur = i; try { if (sessionStorage.getItem('ringFocus')) { sessionStorage.removeItem('ringFocus'); el.classList.add('keys'); btns[i].focus({ preventScroll: true }); } } catch (e) { /* no storage */ } }
     else if (Date.now() > busyUntil || i === btns.findIndex((b) => b.tabIndex === 0)) { if (Date.now() > busyUntil && mod(Math.round(rot), N) !== i) { if (away()) { rot = i; mark(i); } else turnTo(i); } cur = i; }
     paint();

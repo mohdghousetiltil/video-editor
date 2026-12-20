@@ -275,7 +275,7 @@
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
-<script src="/studio.js"></script>
+<script src="/dice.js"></script><script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
@@ -332,7 +332,7 @@
       </details>
 
       <label class="seedrow">Seed (keeps the look similar between videos)
-        <span class="row"><input type="text" id="seed" style="flex:1;width:auto"><button class="btn" id="dice" type="button" aria-label="New random seed"><svg class=ic aria-hidden=true><use href=#i-dice></use></svg></button></span></label>
+        <span class="row"><input type="text" id="seed" style="flex:1;width:auto"><button class="btn" id="dice" type="button" aria-label="New random seed"></button></span></label>
       <div class="err" id="err"></div>
       <div class="row save-row">
         <button class="btn" id="reset" type="button">Clear</button>
@@ -459,7 +459,8 @@ $('upFile').onchange=e=>upload(e.target.files[0]);
 ['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,ev=>{ev.preventDefault();$('drop').classList.remove('over')}));
 $('drop').addEventListener('drop',ev=>upload(ev.dataTransfer.files[0]));
 const newSeed=()=>Math.floor(Math.random()*2e9);
-$('dice').onclick=()=>{$('seed').value=newSeed()};
+$('dice').innerHTML=window.dice.markup();
+$('dice').onclick=(e)=>{const d=e.currentTarget;$('seed').value=newSeed();window.dice.start(d);setTimeout(()=>window.dice.stop(d),700)};
 
 // Make influencer from my photo: which style to turn it into (all made so the video models accept the picture)
 // [id, name, icon, note shown under the button]

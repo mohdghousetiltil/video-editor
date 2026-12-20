@@ -190,14 +190,14 @@
   /* tidy layout: slim ideas bar, 2x2 ability buttons, compact brief bubble, timing above each story line on phones */
   /* the message box stays on screen, just above the bottom bar */
   html body .wrap,html[data-ui-theme] body .wrap{padding-bottom:0 !important}
-  html body{padding-bottom:calc(61px + var(--sab,0px)) !important}
+  html body{padding-bottom:var(--bar,61px) !important}
   .pagehead{position:relative}
   /* idea cards show the title and the genre only: the line of text under the genre is hidden */
   html body .idea small{font-size:0 !important;line-height:0 !important;display:block !important;overflow:visible !important;-webkit-line-clamp:unset !important;text-overflow:clip !important}
   html body .idea small em{font-size:12px;line-height:1.35;display:block;font-style:normal;color:var(--n)}
   html body .cbox textarea,html body .cbox textarea:focus,html body .cbox textarea:focus-visible{outline:none !important;box-shadow:none !important;border:0 !important}
   /* an empty chat still puts the message box at the bottom of the screen, right above the tab bar */
-  html body .wrap{display:flex !important;flex-direction:column;min-height:calc(100vh - 53px - max(8px, calc(var(--sab,0px) - 12px)))}
+  html body .wrap{display:flex !important;flex-direction:column;min-height:calc(100vh - var(--bar,61px))}
   html body .wrap>.compose{margin-top:auto}
   html body .wrap>.chat{flex:none}
   /* the Ideas bar: one slim row */
@@ -217,7 +217,7 @@
   .compose .cbox{border-radius:10px !important}
   #clear{right:10px}
   .compose{position:sticky;bottom:calc(64px + var(--sab,0px));z-index:5;margin:0 -16px;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -10px 18px -8px var(--bg)}
-  .compose{bottom:calc(61px + var(--sab,0px));padding:8px 12px 10px}
+  .compose{bottom:var(--bar,61px);padding:8px 12px 10px}
   /* one rounded box: the words on top, a slim bar below with New chat on the left and a round send button on the right */
   .cbox{border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:10px 8px 8px 14px;transition:border-color .15s,box-shadow .15s}
   .cbox:focus-within{border-color:var(--acc,#42D6D0);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc,#42D6D0) 22%,transparent)}

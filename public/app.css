@@ -1,5 +1,6 @@
 /* Shared design layer: "neon HUD" gaming theme. Loaded after each page's own styles, so it wins on conflicts. */
-:root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);
+:root{--barpad:max(8px, calc(var(--sab) - 12px));--bar:calc(53px + var(--barpad)); /* the phone tab bar: the space under its icons, and its whole height */
+  --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);
   --bg:#161C2A;--panel:#1E2637;--panel2:#1E2637;--line:#2C3750;--line2:#3D4A6B;--text:#EEF2F8;--mute:#9AA6BC;
   --acc:#42D6D0;--acc2:#7CE6E1;--pink:#9275FF;--violet:#9275FF;--ai:#9275FF;--hi:#FFB454;--ink:#0D1420;--ok:#42C995;--err:#FF7185;--warn:#FFB454;
   --radius:4px;--sbw:248px;--cut:12px;
@@ -64,7 +65,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;op
 @media(max-width:900px){
   body{padding-left:0;padding-bottom:78px}
   .sb{display:none}
-  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 8px max(8px, calc(var(--sab) - 12px)); /* iPhone home line: the icons sit just above it, as in Apple's own bars */
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 8px var(--barpad); /* iPhone home line: the icons sit just above it, as in Apple's own bars */
     background:rgba(22,28,42,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line2);box-shadow:0 -10px 30px -18px rgba(66,214,208,.5)}
   .tabbar a{margin:0;border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:48px;padding:6px 2px;color:var(--mute);text-decoration:none;
     font-family:var(--font-ui);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;transition:color .15s,background .15s}
@@ -672,10 +673,6 @@ html[data-ui-theme="normal"] .guest-bar .btn{flex:none;min-height:38px;padding:0
 .lcam-opt.sel .lcam-ic{color:#0D1420;border-color:transparent;background:linear-gradient(135deg,var(--acc),var(--violet));filter:drop-shadow(0 0 8px rgba(66,214,208,.6))}
 .lcam-opt.sel .lcam-dot{border-color:var(--acc);background:radial-gradient(circle,var(--acc) 0 3px,transparent 3.5px);box-shadow:0 0 8px rgba(66,214,208,.7)}
 @media(max-width:420px){.lcam-opts{grid-template-columns:1fr;gap:8px}.lcam-opt{min-height:56px}}
-.look-char-btn{all:unset;cursor:pointer;font-size:14px;color:var(--text);padding:4px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.look-char-btn:hover,.look-char-btn:focus-visible{color:var(--acc)}
-.look-char textarea{min-height:70px;width:100%}
-.look-char .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 /* Single clip model choice: Auto or one dropdown */
 .models.model-pick{grid-template-columns:1fr 1fr}
 .model.pick select{margin-top:6px;width:100%}
@@ -901,13 +898,9 @@ html.hold-gesture,html.hold-gesture *{-webkit-user-select:none !important;user-s
 /* animated dots after a busy label: Writing... Planning... */
 .wdots{display:inline-block;width:1.1em;text-align:left}.wdots::after{content:'';animation:wdots 1.2s steps(1,end) infinite}@keyframes wdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}@media(prefers-reduced-motion:reduce){.wdots::after{animation:none;content:'...'}}
 
-/* Idea dice: while an idea is fetched the die spins on the spot at its centre */
+/* Every dice moves the same way, only when tapped: the die stays still and its dots change until it lands (window.dice in looks.js) */
 html body #xpDice{overflow:visible}
-html body #xpDice .die{transform-origin:50% 50%}
-html body #xpDice.rolling .die{animation:die-roll-in .7s cubic-bezier(.45,.05,.55,.95) infinite}
-@keyframes die-roll-in{from{transform:rotate(0)}to{transform:rotate(360deg)}}
-html body #xpDice.landed .die{animation:die-land .32s cubic-bezier(.3,1.5,.5,1)}
-@media(prefers-reduced-motion:reduce){html body #xpDice.rolling .die{animation:none;opacity:.55}}
+html body :is(#xpDice,#dice,#g3Dice) .die,html body #xpDice:active .ic{animation:none !important;transform:none !important;transition:none !important}
 
 /* one frame per panel: an .xp block sitting inside a .panel has no second border, background or corner marks of its own */
 html body .panel .xp,html body .panel .st-box{border:0 !important;padding:0 !important;background:none !important;box-shadow:none !important;clip-path:none !important;margin-left:0 !important;margin-right:0 !important}

@@ -165,7 +165,7 @@
 <script src="/feedback.js"></script>
 <script src="/mood.js"></script>
 <script src="/look-art-normal.js"></script>
-<script src="/explainer.js"></script>
+<script src="/dice.js"></script><script src="/explainer.js"></script>
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
@@ -386,6 +386,8 @@
       /* a studio tab has its own Options bar: the page-level one only shows while a budget amount has to be typed */
       body.fmt-explainer #quickFold:not(:has(#budgetAmtRow:not([hidden]))){display:none}
       /* AI film is automatic: no Options or Advanced rows, the Director sizes the film to the default 100 credits. Only the optional main character stays. */
+      /* Main character is hidden for now: take this one rule out to show it again (and put castInf back in persistForm) */
+      body:not(.fmt-explainer) #quickFold{display:none !important}
       body:not(.fmt-explainer) #quickFold>summary{display:none}body:not(.fmt-explainer) #quickFold .quick>label:not(:has(#castInf)){display:none}body:not(.fmt-explainer) #quickFold{margin-top:0}#adv{display:none}body:not(.fmt-explainer) #quickFold .quick{display:block;margin:0}body:not(.fmt-explainer) #quickFold .quick>label:has(#castInf){display:block;width:100%;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}body:not(.fmt-explainer) #castInf{display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:6px;padding:0 14px;font-size:16px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);text-overflow:ellipsis}</style>
     <style>.drl{display:flex;align-items:center;gap:10px;font-size:14px}.drl i{flex:none;width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:drl-spin .9s linear infinite}
       .drl small{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}@keyframes drl-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.drl i{animation:none}}</style>
@@ -2019,7 +2021,7 @@ try{ if(!localStorage.getItem('storyAutoV1')){ localStorage.setItem('storyAutoV1
 function lenOption(v){ const s=$('quickLen'); if(+v&&![...s.options].some(o=>o.value===String(v))) s.add(new Option(v+' s',String(v))); }
 const FORM=XP_PAGE?'story25':'story';
 lenOption(S.formValue(FORM,'quickLen'));
-S.persistForm(FORM,['script','preset','quickLen','quickLook','castInf','lock','budgetAmt']);
+S.persistForm(FORM,['script','preset','quickLen','quickLook','lock','budgetAmt']); // not castInf: the Main character picker is hidden for now, so an old pick must not slip into a new film
 // once: a length remembered from when 30 s was the default moves to the new 25 s default
 try{ if(!XP_PAGE&&!localStorage.getItem('filmLen25')){ localStorage.setItem('filmLen25','1'); if($('quickLen').value==='30'){ $('quickLen').value='25'; $('quickLen').dispatchEvent(new Event('change')); } } }catch(e){}
 presetNote();

@@ -225,7 +225,7 @@ const API = "https://openrouter.ai/api/v1";
 const ownerSettings = require("./lib/settings")(DATA), guestSettings = require("./lib/settings")(path.join(DATA, "guest"));
 const GUEST_KEYS = ["themeId", "themeLock", "character", "camera"];
 const settings = {
-  get: () => (space.isGuest() ? { ...ownerSettings.get(), profileName: "", ...Object.fromEntries(GUEST_KEYS.map((k) => [k, guestSettings.get()[k]])) } : ownerSettings.get()),
+  get: () => (space.isGuest() ? { ...ownerSettings.get(), profileName: "", ...Object.fromEntries(GUEST_KEYS.map((k) => [k, guestSettings.get()[k]])), character: "" } : { ...ownerSettings.get(), character: "" }), // the Character box is gone: an old saved text must not slip into new videos
   set: (patch) => {
     if (!space.isGuest()) return ownerSettings.set(patch);
     guestSettings.set(Object.fromEntries(Object.entries(patch || {}).filter(([k]) => GUEST_KEYS.includes(k))));
@@ -274,6 +274,7 @@ history.put = renderSlot.capture("history.put", history.put); // same for Histor
 const intelDb = ROLE === "web" ? [["primary", process.env.DATABASE_URL], ["mirror", process.env.DATABASE_URL_MIRROR]].filter(([, u]) => u)
   .map(([name, u]) => ({ name, db: connectDb(u, { name: "video-studio-intelligence", max: 2 }) })) : [];
 require("./lib/outcomes").init({ dir: DATA, database: intelDb[0]?.db || null }); // how every AI call went
+require("./lib/falbackup").init({ dir: DATA }); // films the fal.ai backup is making
 const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb.length ? intelDb : null, space: who, settings: () => settings.get() }));
 // what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
 // render worker it is replayed by the web service. Recording never makes a job fail.
