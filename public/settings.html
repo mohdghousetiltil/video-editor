@@ -181,7 +181,7 @@
       <label>Delete working files after (days)<input id="keepDays" type="number" min="1" max="365"></label>
       <label>Delete finished Shorts after (days)<input id="keepShortsDays" type="number" min="1" max="3650"></label>
     </div>
-    <p class="meta">Download anything you want to keep.</p>
+    <p class="meta" id="filmStore">Download anything you want to keep.</p>
     <label class="toggle" style="margin-top:10px"><input type="checkbox" id="eggs"> Little easter-egg glitches around the app</label>
     <p class="meta" id="queue" style="margin-top:10px"></p>
     <div style="margin-top:10px"><button class="btn" id="screenCheck" type="button">Show screen numbers</button> <span class="meta" id="screenMsg">For support: shows where the app ends on your screen.</span></div>
@@ -291,6 +291,11 @@ paintBalances(false);
 fetch('/api/spend').then((r) => r.json()).then((j) => {
   $('spendNow').textContent = 'Since the 9th: $' + (j.capUsed || 0).toFixed(2) + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
   const L = j.limits; if (L) $('videoNote').textContent = 'Video today: $' + (L.today + L.pending).toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '') + ' · this week: $' + (L.week + L.pending).toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');
+}).catch(() => {});
+fetch('/api/film-storage').then((r) => r.json()).then((s) => {
+  if (!s.on) return;
+  const gb = (n) => (n / 1e9).toFixed(n < 1e8 ? 2 : 1);
+  $('filmStore').textContent = `Cloud copies: ${s.films} finished film${s.films === 1 ? '' : 's'}` + (s.used == null ? '' : `, ${gb(s.used)} of ${gb(s.limit)} GB used`) + '. ' + (s.error ? 'The last save failed and is tried again every 10 minutes.' : s.full ? 'Full: new films stay on the server only. Delete old ones from History to make room.' : 'They still play from History after the clean-up. Deleting a film removes its copy too.');
 }).catch(() => {});
 fetch('/api/queue').then((r) => r.json()).then((q) => { $('queue').textContent = `Render queue: ${q.active} running, ${q.waiting} waiting (${q.slots} at a time).`; }).catch(() => {});
 document.querySelectorAll('.prov').forEach((b) => b.onclick = () => save({ provider: b.dataset.p }));

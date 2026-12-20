@@ -265,7 +265,13 @@ async function agentCall(model, messages, ms, tools, extra = {}) {
   return { message: { ...m, content: cleanScript(m.content) }, cost: j.usage?.cost || 0 };
 }
 const prices = createPrices({ API, getKey: () => KEY });
-const history = space.perSpace((who) => createHistory(space.dirFor(DATA, who)));
+const history = space.perSpace((who) => {
+  const h = createHistory(space.dirFor(DATA, who)), del = h.del;
+  if (who === "owner") h.del = (id) => { filmVault.forget(id); return del(id); }; // deleted from History: out of the bucket too
+  return h;
+});
+// the owner's finished films are also kept in Cloudflare R2, under its free limits (lib/filmvault.js); off without its keys
+const filmVault = require("./lib/filmvault").create({ root: STORE, data: DATA, films: () => space.run("owner", () => history.list({ status: "completed", limit: 1000 })), makeThumb: (video, thumb) => ensureThumb(video, thumb) });
 history.put = renderSlot.capture("history.put", history.put); // same for History records
 // The Intelligence Core (lib/intelligence): remembers every generated shot per space, in data/intelligence/ (and in
 // PostgreSQL as well when DATABASE_URL is set). It makes no AI calls (see aiJudge below for the optional paid judge).
@@ -450,6 +456,7 @@ function ensureVideo(id) {
   let p = videoFetches.get(id);
   if (!p) {
     p = (async () => {
+      if (await filmVault.bring(`work/videos/${id}.mp4`)) return f;
       const ext = providers.isExternal(id) && jobs.get(id)?.videoUrl;
       // 2 minutes at most: a stalled download must not hold a render slot forever
       const signal = AbortSignal.timeout(120000);
@@ -466,17 +473,21 @@ function ensureVideo(id) {
 }
 // a JPEG frame (1 s in) for sharing alongside a video; made once and kept next to it
 const thumbMaking = new Map();
+async function ensureThumb(video, thumb) {
+  if (fs.existsSync(thumb)) return;
+  let p = thumbMaking.get(thumb);
+  if (!p) {
+    const d = await mediaDuration(video);
+    p = run(["-y", "-ss", String(Math.min(1, d / 3)), "-i", video, "-frames:v", "1", "-vf", "scale='min(1080,iw)':-2", "-q:v", "3", thumb], path.dirname(thumb)).finally(() => thumbMaking.delete(thumb));
+    thumbMaking.set(thumb, p);
+  }
+  await p;
+}
 async function serveThumb(res, video, thumb) {
   try {
     if (!fs.existsSync(thumb)) {
       if (!fs.existsSync(video)) { res.writeHead(404); return res.end("Not found"); }
-      let p = thumbMaking.get(thumb);
-      if (!p) {
-        const d = await mediaDuration(video);
-        p = run(["-y", "-ss", String(Math.min(1, d / 3)), "-i", video, "-frames:v", "1", "-vf", "scale='min(1080,iw)':-2", "-q:v", "3", thumb], path.dirname(thumb)).finally(() => thumbMaking.delete(thumb));
-        thumbMaking.set(thumb, p);
-      }
-      await p;
+      await ensureThumb(video, thumb);
     }
     res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" });
     fs.createReadStream(thumb).pipe(res);
@@ -675,7 +686,8 @@ const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "a
 if (ROLE === "web") setInterval(() => space.run("owner", () => coreAuto.tick()).catch((e) => console.error("core schedule:", e.message)), 30000).unref();
 const coreChatRoutes = require("./lib/core-chats").createCoreChats({ file: path.join(DATA, "core-chats.json"), send, readBody, isGuest: () => space.isGuest() });
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
-if (ROLE === "web") startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id));
+// old films are saved to the bucket first, then the clean-up starts
+if (ROLE === "web") filmVault.start().catch(() => {}).then(() => startCleanup(STORE, () => settings.get(), (id) => story.busy(id) || shorts.busy(id)));
 
 // OpenRouter reports only a status, never a percentage, so pages show the stage and the time elapsed (no countdown).
 function stage(job) {
@@ -790,6 +802,8 @@ async function handleRequest(req, res) {
       const gb = guestBlock(0);
       if (gb) return send(res, 402, { error: gb, cap: true, guestLimit: true });
     }
+    if (await filmVault.handle(req, res, url)) return; // a film no longer on this disk comes back from the bucket first
+    if (req.method === "GET" && url.pathname === "/api/film-storage") return send(res, 200, filmVault.status());
     if (req.method === "GET" && url.pathname === "/api/agents/activity") return send(res, 200, { agents: agentActivity.snapshot() });
     if (await intelRoutes(req, res, url)) return;
     if (await cameraRoutes(req, res, url)) return;
