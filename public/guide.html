@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="VD0">
 <title>How it works</title>
 <style>
-  :root{--bg:#0b0d12;--panel:#12151c;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff}
+  :root{--bg:#161C2A;--panel:#1E2637;--line:#2C3750;--text:#EEF2F8;--mute:#9AA6BC;--acc:#9275FF}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
   .wrap{max-width:780px;margin:0 auto;padding:22px 18px 60px}
@@ -129,6 +129,6 @@
 const open = () => { const d = location.hash && document.querySelector(location.hash); if (d && d.tagName === 'DETAILS') { d.open = true; d.scrollIntoView({ block: 'start' }); } };
 addEventListener('hashchange', open); open();
 </script>
-<script src="/app.js"></script>
+<script src="/app.js"></script><script src="/live-button.js"></script>
 </body>
 </html>

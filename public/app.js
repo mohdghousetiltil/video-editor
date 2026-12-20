@@ -2,13 +2,13 @@
 // UI theme (Neon or Normal), this browser's own choice from Settings; for now both look the same. CSS can target html[data-ui-theme="normal"].
 try { document.documentElement.dataset.uiTheme = localStorage.getItem('uiTheme') !== 'neon' ? 'normal' : 'neon'; } catch {}
 // Normal theme font (Jost), loaded only when that theme is on
-const loadNormalFont = () => { if (document.documentElement.dataset.uiTheme !== 'normal' || document.getElementById('jost-font')) return; const l = document.createElement('link'); l.id = 'jost-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap'; document.head.append(l); };
+const loadNormalFont = () => { if (document.documentElement.dataset.uiTheme !== 'normal' || document.getElementById('jost-font')) return; const l = document.createElement('link'); l.id = 'jost-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap'; document.head.append(l); };
 loadNormalFont();
 // Settings changes the theme in another page (all pages sit side by side in the shell): the browser tells the others through a storage event
 window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; document.documentElement.dataset.uiTheme = e.newValue !== 'neon' ? 'normal' : 'neon'; loadNormalFont(); window.dispatchEvent(new Event('ui-theme-changed')); });
 (function () {
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
-  // The app's version, shown in every page footer and on the boot screen. Raise it with each release and add a line to
+  // The app's version, shown in every page footer. Raise it with each release and add a line to
   // CHANGELOG.md; v1.0 is kept for the first public release.
   const VERSION = '0.0.014631';
   const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -43,13 +43,12 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
   };
 
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
-  const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story', '/ink': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
+  const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
   const items = [
     ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
     ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Product, influencer, one finished clip'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
-    ['/ink', 'Ink Motion', ICON.motion, 'Stickman films drawn in code, free'],
     ['/estudio', 'Explainer Studio', ICON.story, 'Charts, maps, diagrams drawn in code, free'],
     ['/scripts', 'Core', ICON.agent, 'Researches what is viral, writes your story (chat)'],
     ['/influencers', 'Influencers', ICON.people, 'Your AI influencer library'],
@@ -272,19 +271,6 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
     h.dataset.sys = (here.replace(/\W/g, '') || 'core').toUpperCase().slice(0, 8) + '.0x' + ((title.length * 2654435761) >>> 0).toString(16).slice(0, 4).toUpperCase();
     wrap.prepend(h);
   }
-  // pages that are modes of one another get a switch under the title (the Story page has its own look cards)
-  {
-    const STORY = [['/story', 'AI film'], ['/story?format=2.5d', '2.5D clips'], ['/estudio', 'Explainer Studio']];
-    const MODES = { '/ink': STORY }[here];
-    const head = document.querySelector('.pagehead');
-    if (MODES && head) {
-      const bar = document.createElement('nav');
-      bar.className = 'modebar'; bar.setAttribute('aria-label', 'Mode');
-      bar.innerHTML = MODES.map(([href, name]) => `<a href="${href}"${href === here ? ' class="on" aria-current="page"' : ''}>${name}</a>`).join('');
-      head.after(bar);
-    }
-  }
-
   // ---------- Spend tracker: this month's AI spend (OpenRouter's own figure) + where it went (local log) ----------
   const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default ($1 = 100 credits); dollars when switched in the credits dialog
   const creditNum = (usd) => { const c = usd * 100; return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
@@ -424,7 +410,6 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
   //  · type "glitch" anywhere outside a text box → the screen tears
   //  · phones: hold the centre orb 1.5 s without moving → OVERDRIVE; shake hard → tear (Android)
   //  · touch: 2-finger tap, 3-finger tap, hold the title, pull down 3 times, turn sideways and back (see below)
-  //  · iPhone home-screen app: a boot screen at most once an hour
   //  · after midnight the server light says NETRUNNER ONLINE
   //  · netrunner mode, phones: the first tap on + breaks the screen (breach.js), once per app launch
   (() => {
@@ -555,8 +540,6 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
     //  · two-finger tap → RGB split flash   · three-finger tap → the nav gets hacked
     //  · hold the page title 1 s → hologram title   · pull down hard at the top 3 times → SYSTEM REBOOT sweep
     //  · turn the phone sideways and back within 2 s → barrel roll
-    //  · home-screen app: a boot screen for 3.756 s, at most once an hour (tap to skip)
-    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
     if (matchMedia('(pointer: coarse)').matches) {
       const rgb = () => { if (!eggsOn()) return; document.body.classList.remove('eg-rgb'); void document.body.offsetWidth; document.body.classList.add('eg-rgb'); setTimeout(() => document.body.classList.remove('eg-rgb'), 650); };
       let multi = null;
@@ -594,25 +577,6 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
         else if (eggsOn() && turned && Date.now() - turned < 2000) { turned = 0; document.body.classList.add('eg-roll'); setTimeout(() => document.body.classList.remove('eg-roll'), 1100); }
       };
       so && so.addEventListener ? so.addEventListener('change', onTurn) : addEventListener('orientationchange', onTurn);
-    }
-    if (standalone && eggsOn()) {
-      // at most once an hour; the login entry screen (shell.html) counts as one, so the two never play together
-      const HOUR = 3600000, now = Date.now();
-      let last = 0; try { last = Number(localStorage.getItem('egBootAt')) || 0; } catch {}
-      if (now - last >= HOUR) {
-        try { localStorage.setItem('egBootAt', String(now)); } catch {}
-        const boot = document.createElement('div');
-        boot.className = 'eg-boot'; boot.setAttribute('aria-hidden', 'true');
-        // a different crew each boot
-        const CREWS = ['NETRUNNER', 'FIXER', 'TECHIE', 'NOMAD', 'SOLO', 'ROCKERBOY', 'MEDTECH', 'MEDIA'];
-        const crew = new Date().getHours() < 4 ? 'NETRUNNER' : CREWS[Math.floor(Math.random() * CREWS.length)];
-        const lines = [`VD0 APPLICATION v${VERSION}`, 'LINKING NEURAL RENDER CORE ......... OK', `JACKING IN ${crew} CREW .............. OK`, 'CALIBRATING LOOKS ...................... OK', `WELCOME BACK, ${crew}`];
-        // on screen for 3.756 s: the lines type in over the first ~2.4 s, then it holds and fades
-        boot.innerHTML = lines.map((l, i) => `<div style="--d:${i * 600}ms">${l}</div>`).join('');
-        const end = () => { boot.classList.add('out'); setTimeout(() => boot.remove(), 300); };
-        boot.addEventListener('click', end);
-        document.body.append(boot); setTimeout(end, 3756);
-      }
     }
 
   })();
@@ -794,7 +758,7 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
     orb.classList.add('eg-glitch'); setTimeout(() => orb.classList.remove('eg-glitch'), 500);
     const d = document.createElement('div');
     d.textContent = on ? 'DIVING IN. LOCATION: SOUTH ASIA' : 'PUBLIC SERVER REINSTATED';
-    d.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;z-index:2147483000;text-align:center;font:700 17px/1.5 var(--font-hud,Orbitron,sans-serif);letter-spacing:.14em;padding:0 22px;box-sizing:border-box;color:#00e5ff;background:rgba(5,8,20,.82);text-shadow:0 0 12px #00e5ff,0 0 28px #ff2e93;pointer-events:none;animation:eg-flash .3s steps(2) 3';
+    d.style.cssText = 'position:fixed;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;z-index:2147483000;text-align:center;font:700 17px/1.5 var(--font-hud,Orbitron,sans-serif);letter-spacing:.14em;padding:0 22px;box-sizing:border-box;color:#42D6D0;background:rgba(22,28,42,.82);text-shadow:0 0 12px #42D6D0,0 0 28px #9275FF;pointer-events:none;animation:eg-flash .3s steps(2) 3';
     if (!document.getElementById('eg-flash-kf')) { const k = document.createElement('style'); k.id = 'eg-flash-kf'; k.textContent = '@keyframes eg-flash{0%{opacity:.35;transform:translateX(-4px)}50%{opacity:1;transform:translateX(3px)}100%{opacity:1;transform:none}}'; document.head.appendChild(k); }
     document.documentElement.appendChild(d);
     setTimeout(() => location.reload(), 1700);
@@ -815,4 +779,15 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
   document.addEventListener('click', (e) => { if (fired && e.target.closest && e.target.closest('.tb-more')) { e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
   // if a selection still starts while the button is held, it is cleared at once
   document.addEventListener('selectionchange', () => { if (holding) { try { getSelection().removeAllRanges(); } catch {} } });
+})();
+
+// "1 · Script": the step number gets its own small colour (.step-no, theme-normal.css); the words are left as they are
+(() => {
+  const paint = () => document.querySelectorAll('h2').forEach((h) => {
+    const t = h.firstChild, m = t && t.nodeType === 3 && /^\s*\d+(?=\s*·)/.exec(t.data); if (!m) return;
+    const w = document.createElement('span'), s = document.createElement('span'); s.className = 'step-no'; s.textContent = m[0].trim(); t.replaceWith(w); w.append(s, t.data.slice(m[0].length)); // one piece, so a heading laid out in a row keeps its spacing
+  });
+  let due = 0; const soon = () => { if (!due) due = setTimeout(() => { due = 0; paint(); }, 80); };
+  const start = () => { paint(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); };
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', start) : start();
 })();

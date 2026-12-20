@@ -18,32 +18,32 @@
   .cam .pill{padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.55);font-size:13px;font-variant-numeric:tabular-nums}
   .cam .pill.rec{background:#e5484d}
   .cam .ib{width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;cursor:pointer}
-  .cam .bot{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;background:#0b0f18}
+  .cam .bot{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;background:#161C2A}
   .cam .shut{justify-self:center;width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
-  .cam .shut i{display:block;width:100%;height:100%;border-radius:50%;background:#e5484d;transition:border-radius .2s,transform .2s}
-  .cam .shut.on i{border-radius:12px;transform:scale(.62)}
+  .cam .shut i{display:block;width:100%;height:100%;border-radius:50%;background:var(--acc,#42D6D0);transition:border-radius .2s,transform .2s}
+  .cam .shut.on i{border-radius:6px;transform:scale(.62)}
   .cam .shut:disabled{opacity:.4;cursor:default}
   .cam .who{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px}
-  .cam .who button{flex:none;width:76px;border:2px solid transparent;border-radius:16px;background:#171e2d;color:#cfd8e8;padding:6px 4px;font:500 12px inherit;cursor:pointer}
-  .cam .who button.on{border-color:#4f8bff;color:#fff}
+  .cam .who button{flex:none;width:76px;border:2px solid transparent;border-radius:8px;background:#1E2637;color:#cfd8e8;padding:6px 4px;font:500 12px inherit;cursor:pointer}
+  .cam .who button.on{border-color:var(--pick,#42D6D0);color:#fff}
   .cam .who img{display:block;width:56px;height:56px;margin:0 auto 5px;border-radius:50%;object-fit:cover}
   .cam .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cam select{width:100%;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:#171e2d;color:#fff;padding:0 12px}
+  .cam select{width:100%;height:44px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:#1E2637;color:#fff;padding:0 12px}
   .cam label.ok{text-transform:none;letter-spacing:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#aab6ca}
   .cam .acts2{display:flex;gap:10px}
-  .cam .acts2 button{height:48px;border-radius:14px;border:0;cursor:pointer;font:600 15px inherit;background:#1f2a3d;color:#fff;padding:0 18px}
-  .cam .acts2 button.go{flex:1;background:linear-gradient(135deg,#6ee7d8,#4f8bff);color:#07101c}
+  .cam .acts2 button{height:48px;border-radius:8px;border:0;cursor:pointer;font:600 15px inherit;background:#252F45;color:#fff;padding:0 18px}
+  .cam .acts2 button.go{flex:1;background:var(--acc,#42D6D0);color:#0D1420}
   .cam .acts2 button:disabled{opacity:.5;cursor:default}
   .cam .msg2{font-size:13px;color:#ff8f9c}.cam .msg2:empty{display:none}
   .cam [hidden]{display:none!important}
   .swapv{margin-top:10px}
-  .swapv video{display:block;width:100%;max-width:300px;border-radius:16px;background:#000}
+  .swapv video{display:block;width:100%;max-width:300px;border-radius:8px;background:#000}
   .swapv .st{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
   .swapv .st i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:camSpin .8s linear infinite}
   .swapv a{display:inline-block;margin-top:8px}
   .swapv .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;max-width:300px}
-  .swapv .pick button{min-width:0;text-align:center;padding:11px 6px;border-radius:14px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}
-  .swapv .pick button:active{border-color:#4fd1c5}
+  .swapv .pick button{min-width:0;text-align:center;padding:11px 6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}
+  .swapv .pick button:active{border-color:#42D6D0}
   .swapv .pick button:disabled{opacity:.5;cursor:default}
   .swapv .pick b{font-size:14px;font-weight:600}.swapv .pick small{font-size:12px;color:var(--mute)}
   @keyframes camSpin{to{transform:rotate(360deg)}}`;

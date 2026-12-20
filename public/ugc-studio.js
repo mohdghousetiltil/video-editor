@@ -23,9 +23,9 @@
   const PIC_PRICE = 0.05, ANGLE_KINDS = ['angle', 'packaging', 'detail'], MAX_PICS = 10; // what the product pictures cost each (the server checks the same numbers)
   const missingAngles = (imgs) => ANGLE_KINDS.filter((k) => !imgs.some((i) => i.kind === k)).slice(0, Math.max(0, MAX_PICS - imgs.length));
   // the "let the AI do it" panel (a new product) and the "more pictures" buttons (a saved one)
-  const aiDesignPanel = () => `<details class="panel ai-panel"><summary><h2>Or let the AI design one</h2></summary><p class="meta">Say what you want in a few words, or leave it blank. The AI invents the product, writes its name and description and makes the picture. About ${money(PIC_PRICE)}.</p>
+  const aiDesignPanel = () => `<details class="panel ai-panel"><summary><h2>Or let the AI design one</h2></summary>
     <div data-form="design"><label>Idea (optional)<input type="text" name="idea" maxlength="200" placeholder="e.g. a matte black insulated water bottle"></label></div>
-    <div class="row"><button class="btn primary" type="button" data-act="designProduct" data-busy="Designing">Design it for me</button></div></details>`;
+    <div class="row"><button class="btn primary" type="button" data-act="designProduct" data-busy="Designing">Design it for me · ${money(PIC_PRICE)}</button></div></details>`;
   const aiPicturesRow = (pr, canHold) => { const miss = missingAngles(pr.images || []), big = ['table', 'floor', 'vehicle'].includes(pr.place); // a big product is stood beside the creator, a small one is held
     const mk = (a, busy, label, tip, extra = '') => `<button type="button" class="mk" data-act="${a}" data-busy="${busy}" title="${tip}" ${extra}>+ ${label}</button>`;
     return `<div class="miss"><b>Make with AI</b>${miss.length ? mk('productAngles', 'Making pictures', `${miss.length} more angle${miss.length > 1 ? 's' : ''}`, 'Side, back and close-up, made from your own photo') : ''}${canHold ? mk('holding', 'Making the picture', p.holding ? 'Make creator picture again' : big ? 'Show the creator with it' : 'Show the creator holding it', p.creatorId ? 'One picture of your creator and the product' : 'Choose a creator first', p.creatorId ? '' : 'disabled') : ''}</div>${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"><span>${big ? 'Creator with it' : 'Creator holding it'}</span></div></div>` : ''}`; };
@@ -281,7 +281,7 @@
         ${s.job?.error ? `<div class="flag fail">${esc(s.job.error)}</div>` : ''}${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}
         ${s.clipCheck ? (s.clipCheck.ok ? '<div class="flag">Words check: every word was said.</div>' : s.clipCheck.problems.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('')) : ''}${s.clipVoice ? '<div class="flag">Voice: the creator\u2019s ElevenLabs voice.</div>' : ''}
         ${s.clip ? `<video class="out" src="${s.clip}" controls playsinline preload="metadata"></video>` : ''}
-        <div class="row">${s.source === 'video' ? `<button class="btn small" type="button" data-act="gen" ${!p.approvedNow || s.blockers.length || st === 'Generating' ? 'disabled' : ''}>${s.clip ? 'Generate again' : st === 'Failed' ? 'Try again' : 'Generate'}</button>` : ''}
+        <div class="row">${s.source === 'video' ? `<button class="btn small" type="button" data-act="gen" ${!p.approvedNow || s.blockers.length || st === 'Generating' ? 'disabled' : ''}>${st === 'Generating' ? 'Making this clip…' : s.clip ? 'Generate again' : st === 'Failed' ? 'Try again' : 'Generate'}</button>` : ''}
           ${s.clip ? `<a class="btn small" href="${s.clip}?download=1">Download this clip</a>` : ''}
           ${s.clip && s.speech === 'native' ? `${meta.check ? '<button class="btn small" type="button" data-act="checkWords">Check the words</button>' : ''}${meta.eleven ? `<button class="btn small" type="button" data-act="swapVoice" title="Uses your ElevenLabs credits. The lips stay in sync.">Use the creator's voice</button>${s.clipOriginal ? '<button class="btn small" type="button" data-act="revertVoice">Original voice</button>' : ''}` : ''}` : ''}
           <label class="btn small">Upload a clip<input type="file" accept="video/*" data-change="uploadClip" hidden></label></div>
@@ -308,7 +308,7 @@
       <label>Caption colour<input type="color" name="color" value="${c.color}"></label><label>Outline colour<input type="color" name="outline" value="${c.outline}"></label>
       ${pick('Grade look', 'look', { '': 'As planned', ...meta.looks }, g.look)}<label>Grade strength<input type="number" name="strength" min="0" max="100" value="${g.strength}"></label>
       <label>Music below the voice (dB)<input type="number" name="below" min="8" max="34" value="${o.music.below}"></label>`;
-    h += `</div></div><div class="row split"><button class="btn" type="button" data-act="savePost">Save</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.file ? 'Assemble again' : 'Assemble video'} · free</button></div></div>`;
+    h += `</div></div><div class="row split"><button class="btn" type="button" data-act="savePost">Save</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.status === 'Generating' ? 'Assembling your video…' : (r?.file ? 'Assemble again' : 'Assemble video') + ' · free'}</button></div></div>`;
     if (r) h += `<div class="panel"><h2>Assembly</h2>${status(r.stale ? 'Requires attention' : r.status)}${r.stale ? '<p class="meta">Something changed since this was assembled.</p>' : ''}${r.error ? `<div class="flag fail">${esc(r.error)}</div>` : ''}
       ${r.url ? `<video class="out" src="${r.url}" controls playsinline></video><p class="meta">${r.seconds} s · ${r.width}×${r.height} · ${r.fps} fps · music: ${esc(r.music)} · captions: ${r.captions.count} (${esc(r.captions.level)})</p>${r.notes.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}` : ''}</div>${r.url ? next('review', 'Next: review') : ''}`;
     return h;
@@ -380,9 +380,9 @@
       <label class="wide" id="qMoveWrap" ${s?.movement ? '' : 'hidden'}>Movement plan (edit freely)<textarea name="movement" style="min-height:120px">${esc(s?.movement || '')}</textarea></label></div>
       <div class="total"><span>Cost for this clip</span><b>${s && s.price ? '≈ ' + money(s.price) : 'Save to see the price'}</b></div>
       ${s?.blockers?.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('') || ''}${(s?.warnings || []).map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
-      <div class="row"><button class="btn primary" type="button" data-act="qGenerate" ${missing ? 'disabled' : ''}>${s?.clip ? 'Generate again' : 'Generate the clip'}</button></div></div>`;
+      <div class="row"><button class="btn primary" type="button" data-act="qGenerate" ${missing || s?.job?.status === 'Generating' ? 'disabled' : ''}>${s?.job?.status === 'Generating' ? 'Making your clip…' : s?.clip ? 'Generate again' : 'Generate the clip'}</button></div></div>`;
     if (s?.job?.error) h += `<div class="flag fail">${esc(s.job.error)}</div>`;
-    if (s?.job?.status === 'Generating') h += '<div class="panel meta">Generating… this page checks every few seconds.</div>';
+    // while it is being made the button itself says so (live-button.js)
     if (s?.clip) h += `<div class="panel"><h2>Result</h2><video class="out" src="${s.clip}" controls playsinline></video>
       <div class="row"><a class="btn" href="${s.clip}?download=1">Download MP4</a>${s.stale ? '<span class="meta">The prompt or settings changed since this clip was made.</span>' : ''}</div>
       ${(s.job?.issues || []).map((x) => `<div class="flag">Clip check: ${esc(x)}</div>`).join('')}

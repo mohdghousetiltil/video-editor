@@ -46,7 +46,7 @@
   };
   const markNear = (track, c) => track.querySelectorAll('.look-card').forEach((x) => x.classList.toggle('near', x === c));
   // each look is a neon icon in its own colour
-  const NEON = { real: '#00e5ff', disney: '#ffd84d', pixar: '#ff8a3d', anime: '#ff7ad9', brainrot: '#c6ff00', gametrailer: '#4da3ff', horror: '#ff3b4a', fantasy: '#7dffb0', retro35: '#ffb86b', painterly: '#ff9ecb', luxury: '#e6d6a3', docu: '#9ad0ff', securitycam: '#7fff7f', estate: '#6fe3d1', toon3d: '#ffe066', indie: '#d9b38c', action: '#ff7a3d', inkpaint: '#b3a8ff', epicfilm: '#f5f5f5', toon: '#ffd84d', handheld: '#7fff7f', travel: '#6fe3d1', surreal: '#c08cff', vhs: '#ff6fb5', none: '#8a92a6' };
+  const NEON = { real: '#42D6D0', disney: '#FFB454', pixar: '#ff8a3d', anime: '#9275FF', brainrot: '#c6ff00', gametrailer: '#4da3ff', horror: '#ff3b4a', fantasy: '#42C995', retro35: '#ffb86b', painterly: '#ff9ecb', luxury: '#e6d6a3', docu: '#9ad0ff', securitycam: '#7fff7f', estate: '#42D6D0', toon3d: '#ffe066', indie: '#d9b38c', action: '#ff7a3d', inkpaint: '#b3a8ff', epicfilm: '#f5f5f5', toon: '#FFB454', handheld: '#7fff7f', travel: '#42D6D0', surreal: '#c08cff', vhs: '#ff6fb5', none: '#9AA6BC' };
   function buildTrack(bar) {
     const opts = [...state.themes.map((x) => [x.id, x.name, x.icon]), [null, 'None', 'x']];
     const wrap = bar.querySelector('.look-swipe');

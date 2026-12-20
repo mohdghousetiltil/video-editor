@@ -10,7 +10,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#05060d">
+<meta name="theme-color" content="#161C2A">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,14 +21,14 @@
 <style>
   .makego{width:100%;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 10px 0 18px;font-size:15px}
   .makego .mk-l{display:inline-flex;align-items:center;gap:10px}
-  .makego .mk-p{display:inline-flex;align-items:center;padding:7px 12px;background:rgba(4,16,28,.82);color:var(--warn);font:700 13px/1 var(--font-hud);letter-spacing:.05em;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px);text-shadow:0 0 10px rgba(255,210,63,.35)}
+  .makego .mk-p{display:inline-flex;align-items:center;padding:7px 12px;background:rgba(4,16,28,.82);color:var(--warn);font:700 13px/1 var(--font-hud);letter-spacing:.05em;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px);text-shadow:0 0 10px rgba(255,180,84,.35)}
   .makego .mk-p b{color:inherit;font:inherit}
   .makego:disabled .mk-p{opacity:.6}
-  :root{--bg:#0b0d12;--panel:#12151c;--panel2:#171b24;--line:#232836;--text:#eceef4;--mute:#8a92a6;--acc:#7c5cff;--acc2:#b39bff;--ok:#34d399;--err:#ff6b6b;--warn:#fbbf24}
+  :root{--bg:#161C2A;--panel:#1E2637;--panel2:#252F45;--line:#2C3750;--text:#EEF2F8;--mute:#9AA6BC;--acc:#9275FF;--acc2:#B9A6FF;--ok:#42C995;--err:#FF7185;--warn:#FFB454}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
   .wrap{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:18px}
   h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;font-weight:600}
   textarea,select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px;font:inherit;outline:none;width:100%}
   textarea{min-height:90px;resize:vertical;line-height:1.55}
@@ -37,32 +37,32 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0;align-items:end}
   .grid>label{justify-content:flex-end}
   .grid>label:has(#sfx){min-height:50px;justify-content:flex-start}
-  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
   .btn:disabled{opacity:.5;cursor:not-allowed}
-  .primary{background:linear-gradient(135deg,var(--acc),#9a6bff);border:0;color:#fff}
+  .primary{background:var(--acc);border:0;color:#0D1420}
   .err{color:var(--err);margin-top:10px}
   .meta{color:var(--mute);font-size:13px}
   /* source picker: one connected control, three equal tabs, the chosen one lit */
-  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-bottom:14px;padding:4px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(16,20,42,.9),rgba(8,10,22,.95));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-bottom:14px;padding:4px;border:1px solid var(--line2);background:linear-gradient(180deg,rgba(30,38,55,.9),rgba(22,28,42,.95));clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
   .seg .chip{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 8px !important;border:0 !important;background:transparent !important;color:var(--mute) !important;clip-path:none;font-size:14px;letter-spacing:.08em;text-transform:uppercase;transform:none !important;box-shadow:none}
   .seg .chip .ic{width:18px;height:18px;margin:0;opacity:.85}
-  .seg .chip:hover{color:var(--text) !important;background:rgba(0,229,255,.07) !important}
-  .seg .chip.sel{color:#03101a !important;background:linear-gradient(135deg,var(--acc),var(--violet)) !important;box-shadow:0 0 18px -4px rgba(0,229,255,.8);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+  .seg .chip:hover{color:var(--text) !important;background:rgba(66,214,208,.07) !important}
+  .seg .chip.sel{color:#0D1420 !important;background:linear-gradient(135deg,var(--acc),var(--violet)) !important;box-shadow:0 0 18px -4px rgba(66,214,208,.8);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
   .seg .chip.sel .ic{opacity:1}
   @media(max-width:420px){.seg .chip{font-size:12.5px;letter-spacing:.04em;gap:6px}.seg .chip .ic{width:16px;height:16px}}
   /* the choice under a source (Link: what to do with it): quieter than the source tabs above, and on one line */
   .seg.sub{grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px;padding:0;border:0;background:none;clip-path:none}
-  .seg.sub .chip{min-height:44px;font-size:14px !important;letter-spacing:.01em;text-transform:none;white-space:nowrap;border:1px solid var(--line2) !important;border-radius:10px !important}
-  .seg.sub .chip.sel{color:var(--text) !important;background:rgba(0,229,255,.12) !important;border-color:var(--acc) !important;box-shadow:none;clip-path:none}
-  .drop{border:2px dashed var(--line);border-radius:12px;padding:30px 16px;text-align:center;cursor:pointer;color:var(--mute)}
+  .seg.sub .chip{min-height:44px;font-size:14px !important;letter-spacing:.01em;text-transform:none;white-space:nowrap;border:1px solid var(--line2) !important;border-radius:6px !important}
+  .seg.sub .chip.sel{color:var(--text) !important;background:rgba(66,214,208,.12) !important;border-color:var(--acc) !important;box-shadow:none;clip-path:none}
+  .drop{border:2px dashed var(--line);border-radius:6px;padding:30px 16px;text-align:center;cursor:pointer;color:var(--mute)}
   .drop.over{border-color:var(--acc)}
   .drop b{color:var(--text);display:block;font-size:15px;margin-bottom:4px;word-break:break-all}
   .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:8px}
-  .fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),#ff7ab6);transition:width .6s}
+  .fill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),#9275FF);transition:width .6s}
   .prog{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
   .pct{font-size:22px;font-weight:700}
   .out{display:grid;grid-template-columns:minmax(0,300px) minmax(0,220px) minmax(0,1fr);gap:18px;align-items:start}
-  .out video,.out img{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:12px;display:block}
+  .out video,.out img{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:6px;display:block}
   .fields{display:flex;flex-direction:column;gap:12px;min-width:0}
   .row{display:flex;gap:8px;align-items:flex-end}
   .row label{flex:1;min-width:0}
@@ -77,7 +77,7 @@
   .card .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.7);border:0;color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;line-height:1}
   .note{font-size:12px;color:var(--mute);margin-top:10px}
   .vwrap{position:relative}
-  .vmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:rgba(0,0,0,.8);border-radius:12px;font-size:13px;color:var(--text)}
+  .vmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:rgba(0,0,0,.8);border-radius:6px;font-size:13px;color:var(--text)}
   .vmsg a{color:var(--acc)}
   .linkstat{font-size:13px;margin-top:8px;min-height:20px;color:var(--mute)}
   .linkstat.ok{color:var(--ok)}.linkstat.bad{color:var(--err)}
@@ -93,20 +93,20 @@
   /* videos: the link box with its Add button on one row, files below */
   .rs-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.rs-add input{min-width:0;margin:0}
   .rs-add .btn{justify-content:center;min-height:48px;margin:0}
-  .rs-add #rsAddFile{grid-column:1/-1;background:transparent;border:1px dashed var(--line2);border-radius:10px;clip-path:none}
+  .rs-add #rsAddFile{grid-column:1/-1;background:transparent;border:1px dashed var(--line2);border-radius:6px;clip-path:none}
   #rsAddStat:empty,#rsList:empty{display:none}
   .rs-lookh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}.rs-lookh .rs-h{margin:0}
   .rs-ai{flex-direction:row;align-items:center;gap:8px;min-height:36px;margin:0;color:var(--mute);font-size:13px;text-transform:none;letter-spacing:0;cursor:pointer}
   #rsList .rs-row{grid-template-columns:52px minmax(0,1fr) auto}#rsList .rs-th{width:52px}#rsList .rs-bt{grid-column:auto}
   .rs-ai small{font-size:12px;font-weight:400}.rs-ai small:empty{display:none}
-  .rs-ai input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px !important;height:26px !important;min-width:46px;min-height:26px;margin:0 !important;padding:0 !important;clip-path:none;box-shadow:none;border-radius:99px !important;border:1px solid var(--line2);background:#0a0d1c;position:relative;cursor:pointer}
+  .rs-ai input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:46px !important;height:26px !important;min-width:46px;min-height:26px;margin:0 !important;padding:0 !important;clip-path:none;box-shadow:none;border-radius:99px !important;border:1px solid var(--line2);background:#111622;position:relative;cursor:pointer}
   .rs-ai input[type=checkbox]::after{content:"";position:absolute;inset:auto;top:3px;left:3px;margin:0;border:0;width:18px;height:18px;border-radius:50%;background:var(--mute);transition:transform .18s,background .18s}
-  .rs-ai input[type=checkbox]:checked{background:rgba(0,229,255,.25);border-color:var(--acc)}.rs-ai input[type=checkbox]:checked::after{transform:translateX(20px);background:var(--acc)}
+  .rs-ai input[type=checkbox]:checked{background:rgba(66,214,208,.25);border-color:var(--acc)}.rs-ai input[type=checkbox]:checked::after{transform:translateX(20px);background:var(--acc)}
   #srcVid .rs-list{margin-bottom:10px}#srcVid.over .rs-add{outline:1px dashed var(--acc);outline-offset:4px}
   .seg.two{grid-template-columns:repeat(2,1fr)}.rs-mode label:has(:disabled){opacity:.5;cursor:not-allowed}
   #rsAnalyse{width:100%;justify-content:center;min-height:52px;white-space:nowrap}
   .rs-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-  .rs-row{display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);padding:8px;border-radius:10px}
+  .rs-row{display:grid;grid-template-columns:auto 64px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);padding:8px;border-radius:6px}
   .rs-row:not(:has(.rs-on)){grid-template-columns:64px minmax(0,1fr) auto}
   .rs-row.bad{border-color:var(--err)}.rs-row.off{opacity:.55}
   .rs-th{width:64px;aspect-ratio:9/12;background:#000 center/cover no-repeat;border-radius:6px;display:grid;place-items:center;color:var(--mute);font-size:12px}
@@ -119,11 +119,11 @@
   #rsLooks .look-card{flex-basis:120px}#rsLooks .look-card b{white-space:normal;font-size:12px;line-height:1.35}
   #rsLooks .look-track{padding-left:calc(50% - 60px);padding-right:calc(50% - 60px)}
   .rs-look{margin-top:10px;font-size:13px;display:flex;flex-direction:column;gap:6px}.rs-does{padding:8px 10px;border-left:3px solid var(--acc);background:var(--panel2);font-size:12.5px}
-  .rs-eng{display:grid;gap:8px;margin-top:10px}.rs-eng label,.rs-mode label,.rs-chk{flex-direction:row;align-items:flex-start;gap:10px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .rs-eng{display:grid;gap:8px;margin-top:10px}.rs-eng label,.rs-mode label,.rs-chk{flex-direction:row;align-items:flex-start;gap:10px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:10px}
   .rs-eng input,.rs-chk input{width:auto;margin-top:3px}.rs-eng small,.rs-mode small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.rs-eng-off{opacity:.65}
   .rs-snd{display:flex;flex-direction:column;gap:8px;margin-top:10px}
   /* Sound is folded away; its one line says what is set. A control that does not apply is not shown. */
-  .rs-sndbox{margin:16px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:0 10px}
+  .rs-sndbox{margin:16px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 10px}
   .rs-sndbox[open]{padding-bottom:10px}
   .rs-sndbox summary{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer;list-style:none}
   .rs-sndbox summary::-webkit-details-marker{display:none}
@@ -138,9 +138,9 @@
   .rs-mode label{position:relative;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;min-height:60px;margin:0;padding:10px 8px;text-transform:none;letter-spacing:0;cursor:pointer}
   .rs-mode input{position:absolute;opacity:0;pointer-events:none}
   .rs-mode b{font-size:14px}.rs-mode small{margin:0;font-weight:400}
-  .rs-mode label:has(:checked){border-color:var(--acc);background:rgba(0,229,255,.12)}
+  .rs-mode label:has(:checked){border-color:var(--acc);background:rgba(66,214,208,.12)}
   .rs-mode label:has(:focus-visible){outline:1px dashed var(--acc);outline-offset:2px}
-  .rs-presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px}
+  .rs-presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:6px}
   .rs-presets button{background:none;border:0;border-radius:7px;min-height:36px;padding:4px 6px;font:600 13px/1.2 var(--font-ui,Inter);color:var(--mute);cursor:pointer}
   .rs-presets button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--text)}
   #rsFxCtl{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:12px;margin:6px 2px 0}
@@ -186,7 +186,7 @@
   #rsGo{margin-top:10px}
   .rs-pv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.rs-pv.hidden{display:none}.rs-pv figure{margin:0;min-width:0}.rs-pv video{width:100%;max-height:420px;background:#000;border-radius:8px}.rs-pv figcaption{font-size:12px;color:var(--mute);text-align:center}
   .rs-rng{flex-direction:column;gap:4px}.rs-rng output{color:var(--text);font-weight:600;margin-left:6px}.rs-rng input[type=range]{padding:0}
-  .rs-cost dl{margin:0}.rs-res{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}.rs-res video{width:100%;max-height:70vh;background:#000;border-radius:12px}
+  .rs-cost dl{margin:0}.rs-res{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}.rs-res video{width:100%;max-height:70vh;background:#000;border-radius:6px}
   .rs-sum{display:flex;flex-direction:column;gap:2px;margin:4px 0}.rs-sum b{font-size:18px}.rs-sum .meta{margin:0}
   .rs-qc{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:13px;padding:2px 0}.rs-qc.pass{color:var(--ok)}.rs-qc.warning{color:var(--warn)}.rs-qc.fail{color:var(--err)}.rs-qc.info{color:var(--mute)}.rs-qc b{color:var(--text)}
   @media(max-width:700px){.rs-res{grid-template-columns:1fr}.rs-row{grid-template-columns:auto 52px minmax(0,1fr)}.rs-bt{grid-column:1/-1}.rs-th{width:52px}}
@@ -430,7 +430,7 @@
     <div class="hgrid" id="hist"></div>
   </div>
 </div>
-<script src="/app.js"></script>
+<script src="/app.js"></script><script src="/live-button.js"></script>
 <script>
 const $ = (id) => document.getElementById(id), S = window.studio;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1008,8 +1008,8 @@ $('rsPv').onclick = async () => {
 };
 // the same swipe carousel as the Look picker: the card that lands in the middle is the look. Built once per kind of
 // effect, so choosing a card never jumps the strip.
-const RS_CARD = { none: ['film', '#9fb4c7'], pixelate: ['dots', '#00e5ff'], mosaic: ['box', '#7dffb0'], poster: ['pen', '#ff7ad9'], print: ['zap', '#ff4d4d'], grade: ['clapper', '#ffbf69'], vhs: ['camera', '#ffd84d'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#b388ff'],
-  'pixel-art': ['dots', '#00e5ff'], voxel: ['box', '#7dffb0'], anime: ['sparkles', '#ff7ad9'], 'game-cinematic': ['clapper', '#ffbf69'], comic: ['zap', '#ff4d4d'] };
+const RS_CARD = { none: ['film', '#9fb4c7'], pixelate: ['dots', '#42D6D0'], mosaic: ['box', '#42C995'], poster: ['pen', '#9275FF'], print: ['zap', '#FF7185'], grade: ['clapper', '#FFB454'], vhs: ['camera', '#FFB454'], grain: ['film', '#e0e0ff'], sepia: ['coffee', '#d9a066'], mono: ['moon', '#c8d1ff'], glitch: ['waves', '#B9A6FF'],
+  'pixel-art': ['dots', '#42D6D0'], voxel: ['box', '#42C995'], anime: ['sparkles', '#9275FF'], 'game-cinematic': ['clapper', '#FFB454'], comic: ['zap', '#FF7185'] };
 let rsQuiet = 0;
 function rsCarousel(list, ai) {
   const box = $('rsLooks'), key = (ai ? 'ai:' : 'fx:') + list.map((l) => l.id).join();
@@ -1017,7 +1017,7 @@ function rsCarousel(list, ai) {
   const near = (c) => cards().forEach((x) => x.classList.toggle('near', x === c));
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    box.innerHTML = `<button type="button" class="look-arrow prev" aria-label="Previous look">${ic('chevron')}</button><div class="look-track" role="radiogroup" aria-label="Look">${list.map((l) => { const [i, n] = RS_CARD[l.id] || ['sparkles', '#00e5ff']; return `<button type="button" class="look-card" role="radio" data-look="${l.id}" style="--n:${n}" title="${esc(ai ? l.hint + ' · not available yet' : l.hint)}"><span class="lc-ic">${ic(i)}</span><b>${esc(l.label)}</b></button>`; }).join('')}</div><button type="button" class="look-arrow next" aria-label="Next look">${ic('chevron')}</button>`;
+    box.innerHTML = `<button type="button" class="look-arrow prev" aria-label="Previous look">${ic('chevron')}</button><div class="look-track" role="radiogroup" aria-label="Look">${list.map((l) => { const [i, n] = RS_CARD[l.id] || ['sparkles', '#42D6D0']; return `<button type="button" class="look-card" role="radio" data-look="${l.id}" style="--n:${n}" title="${esc(ai ? l.hint + ' · not available yet' : l.hint)}"><span class="lc-ic">${ic(i)}</span><b>${esc(l.label)}</b></button>`; }).join('')}</div><button type="button" class="look-arrow next" aria-label="Next look">${ic('chevron')}</button>`;
     const track = box.querySelector('.look-track');
     const mid = () => { const m = track.scrollLeft + track.clientWidth / 2; return cards().reduce((b, c) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - m) < Math.abs(b.offsetLeft + b.offsetWidth / 2 - m) ? c : b)); };
     const centre = (c, smooth) => { rsQuiet = Date.now() + (smooth ? 700 : 350); track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'instant' }); near(c); };

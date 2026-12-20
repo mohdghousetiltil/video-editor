@@ -1,47 +1,47 @@
 /* Normal theme: soft dark glass, rounded cards, plain fonts, no neon HUD (html[data-ui-theme="normal"]).
    Loaded after app.css; most pages link it (all but Single clip, Poses and the old UGC page). The look cards (.xp-looks pictures) are left as they are. */
 html[data-ui-theme="normal"]{
-  --bg:#0c1118;--panel:#121923;--panel2:#0a0f16;--line:#1f2a38;--line2:#2a3646;--text:#e9eef5;--mute:#8b98ab;
-  --acc:#4fd1c5;--acc2:#7ee7de;--radius:14px;--cut:0px;--glow:0 0 0 1px rgba(79,209,197,.35);
-  --font-hud:Jost,Inter,system-ui,sans-serif;--font-ui:Jost,Inter,system-ui,sans-serif}
-html[data-ui-theme="normal"] body{background:radial-gradient(900px 500px at 50% -10%,#16202e,transparent 70%),var(--bg) !important;background-attachment:fixed !important}
+  --bg:#161C2A;--panel:#1E2637;--panel2:#111622;--line:#2C3750;--line2:#3D4A6B;--text:#EEF2F8;--mute:#9AA6BC;
+  --acc:#42D6D0;--acc2:#7CE6E1;--radius:8px;--cut:0px;--glow:0 0 0 1px rgba(66,214,208,.35);
+  --font-hud:var(--face,Jost),Inter,system-ui,sans-serif;--font-ui:var(--face,Jost),Inter,system-ui,sans-serif}
+html[data-ui-theme="normal"] body{background:radial-gradient(max(340px,36vw) 130px at 18% 42px,rgba(90,169,255,.38),transparent 72%),radial-gradient(max(360px,38vw) 150px at 82% 101px,rgba(66,214,208,.30),transparent 72%),radial-gradient(max(420px,44vw) 120px at 50% 177px,rgba(60,110,230,.26),transparent 75%),#131926 !important;background-attachment:fixed !important} /* Ocean aurora: still, blue to cyan */
 html[data-ui-theme="normal"] body::after{display:none}
 html[data-ui-theme="normal"] *{text-shadow:none !important}
-html[data-ui-theme="normal"] .panel{background:linear-gradient(180deg,rgba(24,33,46,.72),rgba(15,21,30,.82)) !important;border:1px solid var(--line) !important;border-radius:16px !important;box-shadow:0 8px 24px -12px rgba(0,0,0,.6) !important;clip-path:none !important}
+html[data-ui-theme="normal"] .panel{background:linear-gradient(180deg,rgba(30,38,55,.72),rgba(22,28,42,.82)) !important;border:1px solid var(--line) !important;border-radius:8px !important;box-shadow:0 8px 24px -12px rgba(0,0,0,.6) !important;clip-path:none !important}
 html[data-ui-theme="normal"] .panel::before,html[data-ui-theme="normal"] .panel::after{display:none !important}
-html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2,html[data-ui-theme="normal"] h3{background:none !important;-webkit-text-fill-color:currentColor !important;color:var(--text) !important;font-family:Jost,Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;filter:none !important}
+html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2,html[data-ui-theme="normal"] h3{background:none !important;-webkit-text-fill-color:currentColor !important;color:var(--text) !important;font-family:var(--face,Jost),Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;filter:none !important}
 html[data-ui-theme="normal"] h1{font-weight:700}
 html[data-ui-theme="normal"] .scr-head h2,html[data-ui-theme="normal"] h2{font-size:15px;font-weight:600}
-html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] select{background:#0a0f16 !important;color:var(--text) !important;border:1px solid var(--line) !important;border-radius:12px !important;box-shadow:none !important;clip-path:none !important}
-html[data-ui-theme="normal"] textarea:focus,html[data-ui-theme="normal"] input:focus{border-color:rgba(79,209,197,.55) !important;outline:none}
-html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{background:rgba(255,255,255,.04) !important;border:1px solid var(--line2) !important;color:var(--text) !important;border-radius:12px !important;box-shadow:none !important;clip-path:none !important;font-family:Jost,Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;font-weight:600}
-html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;border:0 !important;color:#04121a !important;box-shadow:0 6px 18px -8px rgba(79,140,255,.6) !important}
-html[data-ui-theme="normal"] .quick-fold>summary,html[data-ui-theme="normal"] #planOpts>summary,html[data-ui-theme="normal"] .opts>summary{border:1px solid var(--line) !important;border-radius:12px !important;background:rgba(255,255,255,.02);text-transform:none !important;letter-spacing:0 !important;color:var(--text) !important;clip-path:none !important}
+html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] select{background:#111622 !important;color:var(--text) !important;border:1px solid var(--line) !important;border-radius:6px !important;box-shadow:none !important;clip-path:none !important}
+html[data-ui-theme="normal"] textarea:focus,html[data-ui-theme="normal"] input:focus{border-color:rgba(66,214,208,.55) !important;outline:none}
+html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{background:rgba(255,255,255,.04) !important;border:1px solid var(--line2) !important;color:var(--text) !important;border-radius:6px !important;box-shadow:none !important;clip-path:none !important;font-family:var(--face,Jost),Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;font-weight:600}
+html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{background:var(--acc,#42D6D0) !important;border:0 !important;color:#0D1420 !important;box-shadow:0 6px 18px -8px rgba(66,214,208,.6) !important}
+html[data-ui-theme="normal"] .quick-fold>summary,html[data-ui-theme="normal"] #planOpts>summary,html[data-ui-theme="normal"] .opts>summary{border:1px solid var(--line) !important;border-radius:6px !important;background:rgba(255,255,255,.02);text-transform:none !important;letter-spacing:0 !important;color:var(--text) !important;clip-path:none !important}
 html[data-ui-theme="normal"] .quick-fold>summary small{color:var(--mute)}
-html[data-ui-theme="normal"] .story-look{background:rgba(255,255,255,.02) !important;border:1px solid var(--line) !important;border-radius:12px !important}
+html[data-ui-theme="normal"] .story-look{background:rgba(255,255,255,.02) !important;border:1px solid var(--line) !important;border-radius:6px !important}
 html[data-ui-theme="normal"] .st-scriptbox small,html[data-ui-theme="normal"] .xp small{color:var(--mute) !important;letter-spacing:0 !important;text-transform:none !important}
-html[data-ui-theme="normal"] .lcam-opt,html[data-ui-theme="normal"] .cont-bar,html[data-ui-theme="normal"] dialog{border-radius:12px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .lcam-opt,html[data-ui-theme="normal"] .cont-bar,html[data-ui-theme="normal"] dialog{border-radius:6px !important;clip-path:none !important}
 /* mode cards (AI Film / 2.5D Clips / Map Film): rounded soft cards, pictures untouched */
 html[data-ui-theme="normal"] .xp-looks{gap:10px}
-html[data-ui-theme="normal"] .xp-looks button{border-radius:16px !important;overflow:hidden;padding:0 0 12px !important;background:linear-gradient(180deg,rgba(24,33,46,.8),rgba(15,21,30,.9)) !important;border:1px solid var(--line) !important;box-shadow:0 8px 20px -12px rgba(0,0,0,.7);clip-path:none !important;transition:border-color .2s,box-shadow .2s,transform .2s}
+html[data-ui-theme="normal"] .xp-looks button{border-radius:8px !important;overflow:hidden;padding:0 0 12px !important;background:linear-gradient(180deg,rgba(30,38,55,.8),rgba(22,28,42,.9)) !important;border:1px solid var(--line) !important;box-shadow:0 8px 20px -12px rgba(0,0,0,.7);clip-path:none !important;transition:border-color .2s,box-shadow .2s,transform .2s}
 html[data-ui-theme="normal"] .xp-looks button:hover{border-color:var(--line2) !important;transform:translateY(-1px)}
 html[data-ui-theme="normal"] .xp-thumb{margin-bottom:10px;opacity:.85;filter:saturate(.85)}
 html[data-ui-theme="normal"] .xp-looks b{font-size:14px;font-weight:600;color:var(--text);padding:0 12px;letter-spacing:0;text-transform:none}
 html[data-ui-theme="normal"] .xp-looks small{font-size:12px;color:var(--mute) !important;padding:0 12px}
-html[data-ui-theme="normal"] .xp-looks button[aria-checked=true]{border-color:#4fd1c5 !important;box-shadow:0 0 0 1px rgba(79,209,197,.55),0 8px 24px -10px rgba(79,209,197,.35) !important}
+html[data-ui-theme="normal"] .xp-looks button[aria-checked=true]{border-color:#42D6D0 !important;box-shadow:0 0 0 1px rgba(66,214,208,.55),0 8px 24px -10px rgba(66,214,208,.35) !important}
 html[data-ui-theme="normal"] .xp-looks button[aria-checked=true] .xp-thumb{opacity:1;filter:none}
-html[data-ui-theme="normal"] .xp-tick{top:8px;right:8px;background:rgba(10,15,22,.85);color:#4fd1c5;box-shadow:0 0 0 1px rgba(79,209,197,.5)}
+html[data-ui-theme="normal"] .xp-tick{top:8px;right:8px;background:rgba(22,28,42,.85);color:#42D6D0;box-shadow:0 0 0 1px rgba(66,214,208,.5)}
 /* closer to the reference: taller picture filling the top of the card, tight text underneath */
 html[data-ui-theme="normal"] .xp-thumb{margin-bottom:9px;opacity:.9;filter:none}
-html[data-ui-theme="normal"] .xp-looks button{padding:0 0 11px !important;background:rgba(20,28,40,.85) !important;border-radius:14px !important}
+html[data-ui-theme="normal"] .xp-looks button{padding:0 0 11px !important;background:rgba(30,38,55,.85) !important;border-radius:8px !important}
 html[data-ui-theme="normal"] .xp-looks b{font-size:14.5px;font-weight:700;padding:0 12px}
 html[data-ui-theme="normal"] .xp-looks small{font-size:12px;padding:0 12px}
-html[data-ui-theme="normal"] .xp-looks button[aria-checked=true]{border-color:#4fd1c5 !important;box-shadow:0 0 0 1px #4fd1c5,0 0 18px -4px rgba(79,209,197,.45) !important}
-html[data-ui-theme="normal"] .xp-tick{top:7px;right:7px;width:22px;height:22px;background:#4fd1c5;color:#04201d;box-shadow:none}
-/* the page's other yellow accents (#ffd54a) become the theme's teal */
+html[data-ui-theme="normal"] .xp-looks button[aria-checked=true]{border-color:#42D6D0 !important;box-shadow:0 0 0 1px #42D6D0,0 0 18px -4px rgba(66,214,208,.45) !important}
+html[data-ui-theme="normal"] .xp-tick{top:7px;right:7px;width:22px;height:22px;background:#42D6D0;color:#0D1420;box-shadow:none}
+/* the page's other yellow accents (#FFB454) become the theme's teal */
 html[data-ui-theme="normal"] .xp-prog i{background:var(--acc)}
 html[data-ui-theme="normal"] #xpText.typing,html[data-ui-theme="normal"] #xpIdeaText.typing{caret-color:var(--acc);border-color:var(--acc) !important;box-shadow:none}
-html[data-ui-theme="normal"] .modebar a.on{border-color:var(--acc);box-shadow:none;background:rgba(79,209,197,.08)}
+html[data-ui-theme="normal"] .modebar a.on{border-color:var(--acc);box-shadow:none;background:rgba(66,214,208,.08)}
 html[data-ui-theme="normal"] #xpDice .ic,html[data-ui-theme="normal"] .xp-star.on,html[data-ui-theme="normal"] .xp-start-h{color:var(--acc)}
 html[data-ui-theme="normal"] .xp-star.on .ic{filter:none}
 html[data-ui-theme="normal"] #xpDice{color:var(--acc) !important;border-color:transparent !important}
@@ -60,47 +60,47 @@ html[data-ui-theme="normal"] .look-card b{font-size:11px;letter-spacing:.04em}
 html[data-ui-theme="normal"] .story-look{padding:10px 10px 0}
 html[data-ui-theme="normal"] .story-look .look-bar.inline{margin:0 0 8px}
 /* UGC Studio and Influencers: rounded, soft, no HUD corners */
-html[data-ui-theme="normal"] .drop,html[data-ui-theme="normal"] .mode button,html[data-ui-theme="normal"] .adv-switch,html[data-ui-theme="normal"] .cont-bar,html[data-ui-theme="normal"] .card,html[data-ui-theme="normal"] .menu,html[data-ui-theme="normal"] .miss span,html[data-ui-theme="normal"] .miss .mk,html[data-ui-theme="normal"] .empty{border-radius:14px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .drop,html[data-ui-theme="normal"] .mode button,html[data-ui-theme="normal"] .adv-switch,html[data-ui-theme="normal"] .cont-bar,html[data-ui-theme="normal"] .card,html[data-ui-theme="normal"] .menu,html[data-ui-theme="normal"] .miss span,html[data-ui-theme="normal"] .miss .mk,html[data-ui-theme="normal"] .empty{border-radius:8px !important;clip-path:none !important}
 html[data-ui-theme="normal"] .drop{background:rgba(255,255,255,.02) !important;border-color:var(--line2) !important;color:var(--mute)}
 html[data-ui-theme="normal"] .drop *{text-transform:none !important;letter-spacing:0 !important}
-html[data-ui-theme="normal"] .cont-bar{background:rgba(20,28,40,.85) !important;border:1px solid var(--line) !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .cont-bar{background:rgba(30,38,55,.85) !important;border:1px solid var(--line) !important;box-shadow:none !important}
 html[data-ui-theme="normal"] button,html[data-ui-theme="normal"] a.btn,html[data-ui-theme="normal"] label.btn{clip-path:none !important}
 html[data-ui-theme="normal"] .stages button i{box-shadow:none !important}
-html[data-ui-theme="normal"] .pd-item,html[data-ui-theme="normal"] .pd-pic,html[data-ui-theme="normal"] .inf,html[data-ui-theme="normal"] .tile{border-radius:14px !important;clip-path:none !important}
-html[data-ui-theme="normal"] .vtabs{border-radius:14px !important;background:rgba(255,255,255,.03) !important;border:1px solid var(--line) !important;padding:4px;clip-path:none !important;box-shadow:none !important}
-html[data-ui-theme="normal"] .vtabs button{border-radius:10px !important;background:transparent !important;border:0 !important;text-transform:none !important;letter-spacing:0 !important;color:var(--mute) !important;box-shadow:none !important}
-html[data-ui-theme="normal"] .vtabs button.on{background:rgba(79,209,197,.16) !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .pd-item,html[data-ui-theme="normal"] .pd-pic,html[data-ui-theme="normal"] .inf,html[data-ui-theme="normal"] .tile{border-radius:8px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .vtabs{border-radius:8px !important;background:rgba(255,255,255,.03) !important;border:1px solid var(--line) !important;padding:4px;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .vtabs button{border-radius:6px !important;background:transparent !important;border:0 !important;text-transform:none !important;letter-spacing:0 !important;color:var(--mute) !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .vtabs button.on{background:rgba(66,214,208,.16) !important;color:var(--text) !important}
 html[data-ui-theme="normal"] .vtabs button.on *{background:none !important;color:inherit !important}
 /* UGC "Pick up where you left off" bar: a soft floating card, not a neon box */
-html[data-ui-theme="normal"] .resume button{border:1px solid var(--line2) !important;border-radius:14px !important;background:rgba(20,28,40,.92) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 24px -10px rgba(0,0,0,.7) !important}
+html[data-ui-theme="normal"] .resume button{border:1px solid var(--line2) !important;border-radius:8px !important;background:rgba(30,38,55,.92) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 24px -10px rgba(0,0,0,.7) !important}
 html[data-ui-theme="normal"] .resume small{letter-spacing:0;color:var(--mute)}
 html[data-ui-theme="normal"] .resume i{letter-spacing:0;text-transform:none;font-size:13px;color:var(--acc)}
 /* titles in capitals */
 html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2{text-transform:uppercase !important;letter-spacing:.06em !important}
 /* "too long for N s" notice: one calm card with a single button */
-html[data-ui-theme="normal"] #capWarn,html[data-ui-theme="normal"] #budgetWarn{border:1px solid var(--line2) !important;border-radius:14px !important;background:rgba(255,255,255,.03) !important;padding:12px 14px !important;align-items:center}
-html[data-ui-theme="normal"] #capWarn .ic,html[data-ui-theme="normal"] #budgetWarn .ic{color:#f2b24c !important}
+html[data-ui-theme="normal"] #capWarn,html[data-ui-theme="normal"] #budgetWarn{border:1px solid var(--line2) !important;border-radius:8px !important;background:rgba(255,255,255,.03) !important;padding:12px 14px !important;align-items:center}
+html[data-ui-theme="normal"] #capWarn .ic,html[data-ui-theme="normal"] #budgetWarn .ic{color:#FFB454 !important}
 html[data-ui-theme="normal"] #capWarn b{display:block;font-size:15px;color:var(--text)}
 html[data-ui-theme="normal"] #capWarn span{font-size:13.5px;color:var(--mute)}
-html[data-ui-theme="normal"] #capWarn .btn{background:#18212d !important;color:var(--text) !important;border:1px solid var(--line2) !important;font-size:14.5px}
-html[data-ui-theme="normal"] #capWarn #capAgain{background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;color:#04121a !important;border:0 !important}
+html[data-ui-theme="normal"] #capWarn .btn{background:#252F45 !important;color:var(--text) !important;border:1px solid var(--line2) !important;font-size:14.5px}
+html[data-ui-theme="normal"] #capWarn #capAgain{background:var(--acc,#42D6D0) !important;color:#0D1420 !important;border:0 !important}
 html[data-ui-theme="normal"] #capWarn .capbtns{margin-top:12px}
 /* cost confirmation card (Draw the storyboard? / Generate?): soft card, teal total, calm notice */
-html[data-ui-theme="normal"] .inline-confirm{border:1px solid var(--line) !important;border-radius:16px !important;background:rgba(20,28,40,.7) !important;box-shadow:none !important;clip-path:none !important;padding:16px !important}
+html[data-ui-theme="normal"] .inline-confirm{border:1px solid var(--line) !important;border-radius:8px !important;background:rgba(30,38,55,.7) !important;box-shadow:none !important;clip-path:none !important;padding:16px !important}
 html[data-ui-theme="normal"] .inline-confirm::before{display:none !important}
 html[data-ui-theme="normal"] .inline-confirm h3{font-size:15px !important;letter-spacing:0 !important;text-transform:none !important;color:var(--text) !important;margin-bottom:12px}
 html[data-ui-theme="normal"] .inline-confirm h3::before{display:none !important}
-html[data-ui-theme="normal"] .inline-confirm .cf-hero{border:0 !important;border-radius:12px !important;background:rgba(79,209,197,.1) !important;clip-path:none !important;padding:12px 14px}
+html[data-ui-theme="normal"] .inline-confirm .cf-hero{border:0 !important;border-radius:6px !important;background:rgba(66,214,208,.1) !important;clip-path:none !important;padding:12px 14px}
 html[data-ui-theme="normal"] .inline-confirm .cf-hero .cf-hl{letter-spacing:0;text-transform:none;font-size:13px}
 html[data-ui-theme="normal"] .inline-confirm .cf-total{color:var(--acc) !important;text-shadow:none !important;letter-spacing:0 !important}
 html[data-ui-theme="normal"] .inline-confirm dt{letter-spacing:0 !important;text-transform:none !important;font-size:13px !important}
 html[data-ui-theme="normal"] .inline-confirm dd{letter-spacing:0 !important}
-html[data-ui-theme="normal"] .inline-confirm .cf-warn{border:0 !important;border-radius:12px !important;background:rgba(255,255,255,.04) !important;padding:10px 12px !important;color:var(--mute)}
+html[data-ui-theme="normal"] .inline-confirm .cf-warn{border:0 !important;border-radius:6px !important;background:rgba(255,255,255,.04) !important;padding:10px 12px !important;color:var(--mute)}
 html[data-ui-theme="normal"] .inline-confirm .cf-warn::before{display:none !important}
-html[data-ui-theme="normal"] .inline-confirm .cf-warn b{letter-spacing:0 !important;text-transform:none !important;font:600 13px/1.4 Jost,Inter,sans-serif !important;color:var(--text) !important}
-html[data-ui-theme="normal"] .inline-confirm .cf-act .btn{border-radius:12px !important;clip-path:none !important;letter-spacing:0 !important;text-transform:none !important;font-size:14px !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-warn b{letter-spacing:0 !important;text-transform:none !important;font:600 13px/1.4 var(--face,Jost),Inter,sans-serif !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .inline-confirm .cf-act .btn{border-radius:6px !important;clip-path:none !important;letter-spacing:0 !important;text-transform:none !important;font-size:14px !important}
 /* mode cards: picture fills the card, the title sits on a dark fade at the bottom and the subtitle rises in on hover (always shown on the picked card, since touch has no hover) */
-html[data-ui-theme="normal"] .xp-looks button{position:relative;isolation:isolate;min-height:124px;justify-content:flex-end;padding:0 0 12px !important;background:#101722 !important}
+html[data-ui-theme="normal"] .xp-looks button{position:relative;isolation:isolate;min-height:124px;justify-content:flex-end;padding:0 0 12px !important;background:#1E2637 !important}
 html[data-ui-theme="normal"] .xp-thumb{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;margin:0;opacity:1 !important;filter:none !important;z-index:0}
 html[data-ui-theme="normal"] .xp-looks button::before{content:"";position:absolute;left:0;right:0;bottom:0;height:75%;z-index:1;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.78),transparent)}
 html[data-ui-theme="normal"] .xp-looks b,html[data-ui-theme="normal"] .xp-looks small{position:relative;z-index:2;padding:0 14px;color:#fff !important;text-shadow:0 1px 6px rgba(0,0,0,.4) !important;transform:translateY(1.35em);transition:transform .35s ease,opacity .35s ease .08s}
@@ -111,17 +111,17 @@ html[data-ui-theme="normal"] .xp-tick{z-index:3}
 @media (prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .xp-looks b,html[data-ui-theme="normal"] .xp-looks small{transition:none}}
 /* section headings lose the neon diamond and the glowing rule; selected chips and segments are a soft teal, not violet */
 html[data-ui-theme="normal"] h2::before,html[data-ui-theme="normal"] h2::after{display:none !important}
-html[data-ui-theme="normal"] .chip,html[data-ui-theme="normal"] .seg button{border-radius:12px !important;clip-path:none !important;box-shadow:none !important}
-html[data-ui-theme="normal"] .chip.sel,html[data-ui-theme="normal"] .seg button.sel,html[data-ui-theme="normal"] .seg button.on{background:rgba(79,209,197,.16) !important;border:1px solid rgba(79,209,197,.55) !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .chip,html[data-ui-theme="normal"] .seg button{border-radius:6px !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .chip.sel,html[data-ui-theme="normal"] .seg button.sel,html[data-ui-theme="normal"] .seg button.on{background:rgba(66,214,208,.16) !important;border:1px solid rgba(66,214,208,.55) !important;color:var(--text) !important}
 /* Settings: provider cards; Intelligence: tiles; Scripts: idea cards. Rounded, one calm accent, no multi-colour neon. */
-html[data-ui-theme="normal"] .prov{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .prov{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .prov.on{border-color:var(--acc) !important;box-shadow:0 0 0 1px var(--acc) !important}
 html[data-ui-theme="normal"] .prov.on::after{content:none !important;display:none !important}
 html[data-ui-theme="normal"] .prov .tag{color:var(--mute) !important;letter-spacing:0 !important;text-transform:none !important}
 html[data-ui-theme="normal"] .prov b{letter-spacing:.04em}
-html[data-ui-theme="normal"] .hero>div,html[data-ui-theme="normal"] .tile{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .hero>div,html[data-ui-theme="normal"] .tile{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .tag{border-radius:999px !important;clip-path:none !important}
-html[data-ui-theme="normal"] .idea{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .idea{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .idea b{color:var(--text) !important;text-shadow:none !important;letter-spacing:0 !important;text-transform:none !important}
 html[data-ui-theme="normal"] .idea .ic{color:var(--acc) !important;filter:none !important}
 html[data-ui-theme="normal"] .idea em{color:var(--acc) !important;letter-spacing:0;text-transform:none}
@@ -162,50 +162,50 @@ html[data-ui-theme="normal"] .xp-lookwrap{margin-bottom:16px}
 html[data-ui-theme="normal"] #starters .idea:nth-child(n+3){display:none}
 
 /* ---- Normal: shared pieces for every page (loaders, progress, stages, toasts, dialogs, buttons) ---- */
-html[data-ui-theme="normal"] .bar{height:8px !important;background:#18212d !important;border:0;border-radius:99px !important;clip-path:none;overflow:hidden}
-html[data-ui-theme="normal"] .fill{border-radius:99px !important;background:linear-gradient(90deg,#6ee7d8,#4f8cff) !important;background-size:100% 100% !important;animation:none;box-shadow:none}
+html[data-ui-theme="normal"] .bar{height:8px !important;background:#252F45 !important;border:0;border-radius:99px !important;clip-path:none;overflow:hidden}
+html[data-ui-theme="normal"] .fill{border-radius:99px !important;background:var(--acc) !important;background-size:100% 100% !important;animation:none;box-shadow:none}
 html[data-ui-theme="normal"] .bar.indet .fill{animation:indet 1.4s ease-in-out infinite}
-html[data-ui-theme="normal"] .prog .stages li{border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font-family:Jost,Inter,sans-serif;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:13px;padding:5px 13px}
-html[data-ui-theme="normal"] .prog .stages li.past{color:#4fd1c5;border-color:rgba(79,209,197,.35);background:rgba(79,209,197,.08)}
-html[data-ui-theme="normal"] .prog .stages li.now{color:#fff;border-color:#4fd1c5;background:rgba(79,209,197,.16);box-shadow:none}
-html[data-ui-theme="normal"] .toast{border-radius:14px;border:1px solid var(--line);border-left-width:1px;background:rgba(18,25,35,.97);box-shadow:0 12px 32px -12px rgba(0,0,0,.6);font-family:Jost,Inter,sans-serif}
-html[data-ui-theme="normal"] .toast.ok{border-color:rgba(79,209,197,.5)}html[data-ui-theme="normal"] .toast.err{border-color:rgba(255,107,129,.5)}
-html[data-ui-theme="normal"] .confirm-dlg .cf-total{color:#4fd1c5;font-family:Jost,Inter,sans-serif}
-html[data-ui-theme="normal"] .cf-warn{border-radius:12px;border-color:rgba(255,200,87,.35);background:rgba(255,200,87,.07)}
+html[data-ui-theme="normal"] .prog .stages li{border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font-family:var(--face,Jost),Inter,sans-serif;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:13px;padding:5px 13px}
+html[data-ui-theme="normal"] .prog .stages li.past{color:var(--ok);border-color:rgba(66,201,149,.35);background:rgba(66,201,149,.08)}
+html[data-ui-theme="normal"] .prog .stages li.now{color:#fff;border-color:#42D6D0;background:rgba(66,214,208,.16);box-shadow:none}
+html[data-ui-theme="normal"] .toast{border-radius:8px;border:1px solid var(--line);border-left-width:1px;background:rgba(30,38,55,.97);box-shadow:0 12px 32px -12px rgba(0,0,0,.6);font-family:var(--face,Jost),Inter,sans-serif}
+html[data-ui-theme="normal"] .toast.ok{border-color:rgba(66,201,149,.5)}html[data-ui-theme="normal"] .toast.err{border-color:rgba(255,113,133,.5)}
+html[data-ui-theme="normal"] .confirm-dlg .cf-total{color:#42D6D0;font-family:var(--face,Jost),Inter,sans-serif}
+html[data-ui-theme="normal"] .cf-warn{border-radius:6px;border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.07)}
 /* buttons: soft rounded, no cut corners, no capitals */
-html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{clip-path:none;border-radius:12px !important;background:#18212d !important;border:1px solid var(--line) !important;font-family:Jost,Inter,sans-serif;font-weight:600;letter-spacing:.01em;text-transform:none;box-shadow:none}
-html[data-ui-theme="normal"] .btn:hover:not(:disabled){border-color:#35506b !important;background:#1e2a39 !important;color:var(--text) !important;box-shadow:none}
-html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{clip-path:none;border-radius:12px !important;background:linear-gradient(110deg,#6ee7d8,#4f8cff) !important;border:0 !important;color:#06202a !important;font-family:Jost,Inter,sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;text-transform:none;box-shadow:0 8px 22px -10px rgba(79,209,197,.55)}
-html[data-ui-theme="normal"] .primary:hover:not(:disabled){background-position:0 0 !important;filter:brightness(1.07);color:#06202a !important;box-shadow:0 10px 26px -10px rgba(79,209,197,.7)}
-html[data-ui-theme="normal"] .btn.danger:hover{border-color:#ff6b81 !important;color:#ff6b81 !important;box-shadow:none}
-html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select{border-radius:12px !important}
-html[data-ui-theme="normal"] .btn:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{clip-path:none;border-radius:6px !important;background:#252F45 !important;border:1px solid var(--line) !important;font-family:var(--face,Jost),Inter,sans-serif;font-weight:600;letter-spacing:.01em;text-transform:none;box-shadow:none}
+html[data-ui-theme="normal"] .btn:hover:not(:disabled){border-color:#3D4A6B !important;background:#252F45 !important;color:var(--text) !important;box-shadow:none}
+html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{clip-path:none;border-radius:6px !important;background:var(--acc,#42D6D0) !important;border:0 !important;color:#0D1420 !important;font-family:var(--face,Jost),Inter,sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;text-transform:none;box-shadow:0 8px 22px -10px rgba(66,214,208,.55)}
+html[data-ui-theme="normal"] .primary:hover:not(:disabled){background-position:0 0 !important;filter:brightness(1.07);color:#0D1420 !important;box-shadow:0 10px 26px -10px rgba(66,214,208,.7)}
+html[data-ui-theme="normal"] .btn.danger:hover{border-color:#FF7185 !important;color:#FF7185 !important;box-shadow:none}
+html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select{border-radius:6px !important}
+html[data-ui-theme="normal"] .btn:focus-visible{outline:2px solid #42D6D0;outline-offset:2px}
 /* page-load and cyber effects off */
 html[data-ui-theme="normal"] body::before,html[data-ui-theme="normal"] body::after,html[data-ui-theme="normal"] html::before{animation:none !important}
 
 /* Single clip, Poses and Ink */
-html[data-ui-theme="normal"] .tier{border-radius:99px;padding:2px 9px;font-size:11px;letter-spacing:.03em;text-transform:none;border:1px solid var(--line);color:var(--mute);font-family:Jost,Inter,sans-serif}
-html[data-ui-theme="normal"] .tier.hero{color:#4fd1c5;border-color:rgba(79,209,197,.4);background:rgba(79,209,197,.1)}
-html[data-ui-theme="normal"] .model{border-radius:14px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important;clip-path:none !important}
-html[data-ui-theme="normal"] .model.sel{border-color:#4fd1c5 !important;background:rgba(79,209,197,.09) !important}
-html[data-ui-theme="normal"] .tabs{clip-path:none !important;border-radius:14px;border:1px solid var(--line);background:#101722;padding:4px;gap:4px}
-html[data-ui-theme="normal"] .tab{border-radius:10px;text-transform:none;letter-spacing:0;font-size:14.5px;font-family:Jost,Inter,sans-serif}
+html[data-ui-theme="normal"] .tier{border-radius:99px;padding:2px 9px;font-size:11px;letter-spacing:.03em;text-transform:none;border:1px solid var(--line);color:var(--mute);font-family:var(--face,Jost),Inter,sans-serif}
+html[data-ui-theme="normal"] .tier.hero{color:var(--hi);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.1)}
+html[data-ui-theme="normal"] .model{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important;clip-path:none !important}
+html[data-ui-theme="normal"] .model.sel{border-color:#42D6D0 !important;background:rgba(66,214,208,.09) !important}
+html[data-ui-theme="normal"] .tabs{clip-path:none !important;border-radius:8px;border:1px solid var(--line);background:#1E2637;padding:4px;gap:4px}
+html[data-ui-theme="normal"] .tab{border-radius:6px;text-transform:none;letter-spacing:0;font-size:14.5px;font-family:var(--face,Jost),Inter,sans-serif}
 html[data-ui-theme="normal"] .tab:hover{background:rgba(255,255,255,.05)}
-html[data-ui-theme="normal"] .tab.on{clip-path:none !important;color:#06202a;background:linear-gradient(110deg,#6ee7d8,#4f8cff);box-shadow:none}
+html[data-ui-theme="normal"] .tab.on{clip-path:none !important;color:#0D1420;background:var(--acc,#42D6D0);box-shadow:none}
 html[data-ui-theme="normal"] .badge{border-radius:99px}
 
 /* file pickers: a dashed drop-style box with one clear button, no "No file chosen" text */
-html[data-ui-theme="normal"] input[type=file]{box-sizing:border-box;width:100%;min-height:56px;padding:8px !important;border:1.5px dashed #2c3b4f !important;border-radius:14px !important;background:rgba(255,255,255,.02) !important;color:transparent !important;font-size:0 !important;cursor:pointer;transition:border-color .15s,background .15s}
-html[data-ui-theme="normal"] input[type=file]:hover{border-color:#4fd1c5 !important;background:rgba(79,209,197,.06) !important}
-html[data-ui-theme="normal"] input[type=file]::file-selector-button{margin:0;width:100%;min-height:38px;padding:0 16px;border:0;border-radius:10px;background:rgba(79,209,197,.14);color:#4fd1c5;font:600 15px Jost,Inter,sans-serif;cursor:pointer;transition:background .15s}
-html[data-ui-theme="normal"] input[type=file]:hover::file-selector-button{background:rgba(79,209,197,.24)}
+html[data-ui-theme="normal"] input[type=file]{box-sizing:border-box;width:100%;min-height:56px;padding:8px !important;border:1.5px dashed #3D4A6B !important;border-radius:8px !important;background:rgba(255,255,255,.02) !important;color:transparent !important;font-size:0 !important;cursor:pointer;transition:border-color .15s,background .15s}
+html[data-ui-theme="normal"] input[type=file]:hover{border-color:#42D6D0 !important;background:rgba(66,214,208,.06) !important}
+html[data-ui-theme="normal"] input[type=file]::file-selector-button{margin:0;width:100%;min-height:38px;padding:0 16px;border:0;border-radius:6px;background:rgba(66,214,208,.14);color:#42D6D0;font:600 15px var(--face,Jost),Inter,sans-serif;cursor:pointer;transition:background .15s}
+html[data-ui-theme="normal"] input[type=file]:hover::file-selector-button{background:rgba(66,214,208,.24)}
 html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr 1fr;align-items:start;gap:12px}
 html[data-ui-theme="normal"] .grid:has(input[type=file]) select{min-height:56px}
 @media(max-width:420px){html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr}}
 
 /* working button: calm tinted pill with a small spinner, readable text, no faded gradient */
-html[data-ui-theme="normal"] .btn[aria-busy=true],html[data-ui-theme="normal"] .btn.primary[aria-busy=true]{opacity:1 !important;cursor:progress;background:rgba(79,209,197,.14) !important;color:#4fd1c5 !important;border:1px solid rgba(79,209,197,.35) !important;box-shadow:none !important;display:inline-flex;align-items:center;justify-content:center;gap:10px}
-html[data-ui-theme="normal"] .btn[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(79,209,197,.3);border-top-color:#4fd1c5;animation:vd0spin .8s linear infinite;flex:none}
+html[data-ui-theme="normal"] .btn[aria-busy=true],html[data-ui-theme="normal"] .btn.primary[aria-busy=true]{opacity:1 !important;cursor:progress;background:rgba(66,214,208,.14) !important;color:#42D6D0 !important;border:1px solid rgba(66,214,208,.35) !important;box-shadow:none !important;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+html[data-ui-theme="normal"] .btn[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(66,214,208,.3);border-top-color:#42D6D0;animation:vd0spin .8s linear infinite;flex:none}
 html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
 @keyframes vd0spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .btn[aria-busy=true]::before{animation-duration:2s}}
@@ -214,31 +214,31 @@ html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
 html[data-ui-theme="normal"] .grid{gap:14px}
 html[data-ui-theme="normal"] .grid>label input:not([type=checkbox]):not([type=file]),html[data-ui-theme="normal"] .grid>label select,html[data-ui-theme="normal"] .grid>label textarea{width:100%;box-sizing:border-box}
 html[data-ui-theme="normal"] .grid>label textarea{min-height:96px}
-html[data-ui-theme="normal"] label.check{display:flex !important;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03);cursor:pointer;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;line-height:1.4;color:var(--text) !important;transition:border-color .15s,background .15s}
+html[data-ui-theme="normal"] label.check{display:flex !important;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.03);cursor:pointer;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;line-height:1.4;color:var(--text) !important;transition:border-color .15s,background .15s}
 html[data-ui-theme="normal"] label.check span{text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;color:var(--text)}
-html[data-ui-theme="normal"] label.check:hover{border-color:#35506b}
-html[data-ui-theme="normal"] label.check:has(input:checked){border-color:rgba(79,209,197,.5);background:rgba(79,209,197,.08)}
-html[data-ui-theme="normal"] input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid #3a4b61;border-radius:7px;background:#0b1017;display:inline-grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s}
-html[data-ui-theme="normal"] input[type=checkbox]::after{content:"";width:6px;height:11px;border:solid #06202a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .12s}
-html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#4fd1c5;border-color:#4fd1c5}
+html[data-ui-theme="normal"] label.check:hover{border-color:#3D4A6B}
+html[data-ui-theme="normal"] label.check:has(input:checked){border-color:rgba(66,214,208,.5);background:rgba(66,214,208,.08)}
+html[data-ui-theme="normal"] input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid #5A6A94;border-radius:7px;background:#111622;display:inline-grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s}
+html[data-ui-theme="normal"] input[type=checkbox]::after{content:"";width:6px;height:11px;border:solid #0D1420;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .12s}
+html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#42D6D0;border-color:#42D6D0}
 html[data-ui-theme="normal"] input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
-html[data-ui-theme="normal"] input[type=checkbox]:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+html[data-ui-theme="normal"] input[type=checkbox]:focus-visible{outline:2px solid #42D6D0;outline-offset:2px}
 
 /* "let the AI do it" panel */
-html[data-ui-theme="normal"] .ai-panel{border-color:rgba(79,209,197,.3);background:linear-gradient(180deg,rgba(79,209,197,.07),rgba(79,209,197,.02))}
+html[data-ui-theme="normal"] .ai-panel{border-color:rgba(146,117,255,.4);background:linear-gradient(180deg,rgba(146,117,255,.1),rgba(146,117,255,.03))}
 
 
-/* prices, small headings and links: teal instead of yellow (real warnings stay amber) */
-html[data-ui-theme="normal"] .sum b,html[data-ui-theme="normal"] .cost b{color:#4fd1c5 !important;text-shadow:none !important;font-family:Jost,Inter,sans-serif;font-weight:700;letter-spacing:0;font-size:22px}
-html[data-ui-theme="normal"] .sum{border-radius:14px 14px 0 0}
-html[data-ui-theme="normal"] #breakdown{border-radius:0 0 14px 14px !important;border-color:var(--line) !important;background:rgba(255,255,255,.02) !important}
-html[data-ui-theme="normal"] .confirm-dlg .cf-total,html[data-ui-theme="normal"] .xp-start-h,html[data-ui-theme="normal"] .xp-modal-in h4,html[data-ui-theme="normal"] #xpIdea small,html[data-ui-theme="normal"] .st-idea label small,html[data-ui-theme="normal"] .st-scriptbox small,html[data-ui-theme="normal"] .xp-idea label small,html[data-ui-theme="normal"] .xp-legacy a{color:#4fd1c5 !important}
-html[data-ui-theme="normal"] .xp-bud-r .btn{color:#4fd1c5 !important;border-color:rgba(79,209,197,.4) !important}
-html[data-ui-theme="normal"] .xp-note.warn,html[data-ui-theme="normal"] .xp-chip.warn{color:#ffc857;border-color:rgba(255,200,87,.45)}
+/* prices, small headings and links: small headings and links cyan; money, favourites and warnings amber */
+html[data-ui-theme="normal"] .sum b,html[data-ui-theme="normal"] .cost b{color:#42D6D0 !important;text-shadow:none !important;font-family:var(--face,Jost),Inter,sans-serif;font-weight:700;letter-spacing:0;font-size:22px}
+html[data-ui-theme="normal"] .sum{border-radius:8px 8px 0 0}
+html[data-ui-theme="normal"] #breakdown{border-radius:0 0 8px 8px !important;border-color:var(--line) !important;background:rgba(255,255,255,.02) !important}
+html[data-ui-theme="normal"] .confirm-dlg .cf-total,html[data-ui-theme="normal"] .xp-start-h,html[data-ui-theme="normal"] .xp-modal-in h4,html[data-ui-theme="normal"] #xpIdea small,html[data-ui-theme="normal"] .st-idea label small,html[data-ui-theme="normal"] .st-scriptbox small,html[data-ui-theme="normal"] .xp-idea label small,html[data-ui-theme="normal"] .xp-legacy a{color:#42D6D0 !important}
+html[data-ui-theme="normal"] .xp-bud-r .btn{color:#42D6D0 !important;border-color:rgba(66,214,208,.4) !important}
+html[data-ui-theme="normal"] .xp-note.warn,html[data-ui-theme="normal"] .xp-chip.warn{color:#FFB454;border-color:rgba(255,180,84,.45)}
 
 /* Normal: scenes as a segmented progress bar + numbers; only the chosen scene's card shows under it */
 html:not([data-ui-theme="normal"]) #sceneStrip{display:none}
-html[data-ui-theme="normal"]{--sc0:#4fd1c5;--sc1:#4f8cff;--sc2:#a78bfa;--sc3:#f59ec9}
+html[data-ui-theme="normal"]{--sc0:#42D6D0;--sc1:#9275FF;--sc2:#9275FF;--sc3:#8FB3E8}
 html[data-ui-theme="normal"] #sceneStrip{margin:14px 0 4px;display:grid;gap:12px}
 html[data-ui-theme="normal"] .sg-track{display:flex;gap:4px;height:14px}
 html[data-ui-theme="normal"] .sg-seg{all:unset;box-sizing:border-box;flex:1;min-width:6px;border-radius:99px;background:var(--k);opacity:.5;cursor:pointer;transform-origin:center;transition:opacity .2s,transform .2s}
@@ -246,69 +246,107 @@ html[data-ui-theme="normal"] #sceneStrip.fresh .sg-seg{animation:sg-in .9s cubic
 html[data-ui-theme="normal"] .sg-seg.key{opacity:.72}
 html[data-ui-theme="normal"] .sg-seg:hover{opacity:.85}
 html[data-ui-theme="normal"] .sg-seg.on{opacity:1;transform:scaleY(1.45);box-shadow:0 0 14px -2px var(--k)}
-html[data-ui-theme="normal"] .sg-seg:focus-visible,html[data-ui-theme="normal"] .sg-no:focus-visible{outline:2px solid #4fd1c5;outline-offset:2px}
+html[data-ui-theme="normal"] .sg-seg:focus-visible,html[data-ui-theme="normal"] .sg-no:focus-visible{outline:2px solid #42D6D0;outline-offset:2px}
 html[data-ui-theme="normal"] .sg-legend{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}
 html[data-ui-theme="normal"] .sg-legend::-webkit-scrollbar{display:none}
-html[data-ui-theme="normal"] .sg-no{all:unset;box-sizing:border-box;position:relative;flex:1 0 30px;min-width:30px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font:600 15px Jost,Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+html[data-ui-theme="normal"] .sg-no{all:unset;box-sizing:border-box;position:relative;flex:1 0 30px;min-width:30px;height:38px;padding:0;display:inline-grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font:600 15px var(--face,Jost),Inter,sans-serif;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
 html[data-ui-theme="normal"] .sg-no::before{content:"";position:absolute;left:50%;bottom:4px;width:14px;height:3px;margin-left:-7px;border-radius:3px;background:var(--k);opacity:.9}
 html[data-ui-theme="normal"] .sg-no i{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--k)}
-html[data-ui-theme="normal"] .sg-no:hover{color:var(--text);border-color:#35506b}
+html[data-ui-theme="normal"] .sg-no:hover{color:var(--text);border-color:#3D4A6B}
 html[data-ui-theme="normal"] .sg-no.on{color:#fff;border-color:var(--k);background:color-mix(in srgb,var(--k) 14%,transparent)}
 html[data-ui-theme="normal"] #scenes .scene:not(.sel){display:none}
 @keyframes sg-in{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .sg-seg{animation:none}}
 html[data-ui-theme="normal"] #scenes .scene.sel>.top:first-child{cursor:pointer}
-html[data-ui-theme="normal"] #scenes .scene .chev{color:#4fd1c5;font-size:13px;padding:0 4px}
+html[data-ui-theme="normal"] #scenes .scene .chev{color:#42D6D0;font-size:13px;padding:0 4px}
 
 /* the toast already says it; the page-head copy stays only for screen readers (errors still show) */
 html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* tick boxes: the all-inputs rule above forces a dark fill, which hid the ticked state */
-html[data-ui-theme="normal"] input[type=checkbox]{background:#0b1017 !important;border:1.5px solid #3a4b61 !important;border-radius:7px !important}
-html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#4fd1c5 !important;border-color:#4fd1c5 !important}
+html[data-ui-theme="normal"] input[type=checkbox]{background:#111622 !important;border:1.5px solid #5A6A94 !important;border-radius:7px !important}
+html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#42D6D0 !important;border-color:#42D6D0 !important}
 
 /* the segmented switches (Clipper Videos/Pictures, and others): a rounded track that matches the rounded buttons inside it */
-html[data-ui-theme="normal"] .seg:not(.sub){border-radius:16px !important;clip-path:none !important;background:#0b1017 !important;border:1px solid var(--line2) !important;gap:4px !important;padding:4px !important;overflow:hidden}
-html[data-ui-theme="normal"] .seg:not(.sub) .chip,html[data-ui-theme="normal"] .seg:not(.sub) button{border-radius:12px !important;min-height:44px}
+html[data-ui-theme="normal"] .seg:not(.sub){border-radius:8px !important;clip-path:none !important;background:#111622 !important;border:1px solid var(--line2) !important;gap:4px !important;padding:4px !important;overflow:hidden}
+html[data-ui-theme="normal"] .seg:not(.sub) .chip,html[data-ui-theme="normal"] .seg:not(.sub) button{border-radius:6px !important;min-height:44px}
 
 /* dialogs (History details and the like): rounded, softer, readable title */
-html[data-ui-theme="normal"] .spend-dlg{border-radius:22px !important;clip-path:none !important;border:1px solid rgba(255,255,255,.1) !important;background:linear-gradient(180deg,#121a27,#0c121c) !important;box-shadow:0 24px 70px -10px rgba(0,0,0,.7) !important}
-html[data-ui-theme="normal"] .spend-dlg .sd-x{border-radius:12px !important;clip-path:none !important}
+html[data-ui-theme="normal"] .spend-dlg{border-radius:10px !important;clip-path:none !important;border:1px solid rgba(255,255,255,.1) !important;background:linear-gradient(180deg,#252F45,#1E2637) !important;box-shadow:0 24px 70px -10px rgba(0,0,0,.7) !important}
+html[data-ui-theme="normal"] .spend-dlg .sd-x{border-radius:6px !important;clip-path:none !important}
 html[data-ui-theme="normal"] .det .sd-head h2{text-transform:none !important;letter-spacing:0 !important;font-family:inherit !important;font-weight:700 !important;font-size:17px !important}
 html[data-ui-theme="normal"] .det .da .btn{display:inline-flex !important;flex-direction:row !important;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 
 /* credits slider on confirm cards: Normal theme gives every input a dark box, so the range input is reset here */
 html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important;min-height:22px !important;height:22px !important}
-html[data-ui-theme="normal"] .inline-confirm .cf-slide{background:transparent;border-color:rgba(255,255,255,.1);border-radius:12px}
-html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#4fd1c5 var(--p),rgba(255,255,255,.16) var(--p))}
+html[data-ui-theme="normal"] .inline-confirm .cf-slide{background:transparent;border-color:rgba(255,255,255,.1);border-radius:6px}
+html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,#42D6D0 var(--p),rgba(255,255,255,.16) var(--p))}
 html[data-ui-theme="normal"] .inline-confirm .cf-slide input[type=range]::-webkit-slider-thumb{width:20px;height:20px;margin-top:-7.5px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 
 /* the + on the bottom bar is a plain icon like the others: no circle, no raised orb */
 html[data-ui-theme="normal"] .tabbar .tb-more{align-self:stretch;justify-content:center;padding:6px 2px;min-height:44px;color:var(--mute)}
 html[data-ui-theme="normal"] .tabbar .tb-orb{width:auto;height:auto;margin:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;animation:none}
 html[data-ui-theme="normal"] .tabbar .tb-orb svg{width:24px;height:24px;stroke-width:1.8}
-html[data-ui-theme="normal"] .tabbar .tb-more.on,html[data-ui-theme="normal"] .tabbar .tb-more.on .tb-orb{color:#4fd1c5;box-shadow:none}
-html[data-ui-theme="normal"] .radial-open .tabbar .tb-orb{background:none;color:#e9eef5}
+html[data-ui-theme="normal"] .tabbar .tb-more.on,html[data-ui-theme="normal"] .tabbar .tb-more.on .tb-orb{color:#42D6D0;box-shadow:none}
+html[data-ui-theme="normal"] .radial-open .tabbar .tb-orb{background:none;color:#EEF2F8}
 
 /* Agent page message box in the Normal theme: one rounded box, teal focus, round teal-to-blue send button */
-html[data-ui-theme="normal"] .cbox{background:#111823;border-color:#26344a;border-radius:18px;clip-path:none}
-html[data-ui-theme="normal"] .cbox:focus-within{border-color:#4fd1c5;box-shadow:0 0 0 3px rgba(79,209,197,.18)}
+html[data-ui-theme="normal"] .cbox{background:#111622;border-color:#3D4A6B;border-radius:8px;clip-path:none}
+html[data-ui-theme="normal"] .cbox:focus-within{border-color:#42D6D0;box-shadow:0 0 0 3px rgba(66,214,208,.18)}
 html[data-ui-theme="normal"] .compose textarea{background:none !important;border:0 !important;box-shadow:none !important;clip-path:none}
 html[data-ui-theme="normal"] .compose #send{border-radius:50% !important;width:38px;height:38px;padding:0 !important;clip-path:none !important}
 html[data-ui-theme="normal"] .compose #send:disabled{opacity:.45;box-shadow:none !important}
-html[data-ui-theme="normal"] #clear{clip-path:none !important;border-radius:999px !important;background:#101722 !important;box-shadow:0 4px 14px -4px rgba(0,0,0,.8) !important;border:1px solid #26344a !important;color:#8fa0b6 !important}
-html[data-ui-theme="normal"] #clear:hover{color:#e9eef5 !important;border-color:#4fd1c5 !important}
-html[data-ui-theme="normal"] .compose{background:#0c1118}
+html[data-ui-theme="normal"] #clear{clip-path:none !important;border-radius:999px !important;background:#1E2637 !important;box-shadow:0 4px 14px -4px rgba(0,0,0,.8) !important;border:1px solid #3D4A6B !important;color:#9AA6BC !important}
+html[data-ui-theme="normal"] #clear:hover{color:#EEF2F8 !important;border-color:#42D6D0 !important}
+html[data-ui-theme="normal"] .compose{background:#161C2A}
 
 /* Agent page: New chat as a neat compact pill at the top right */
-html[data-ui-theme="normal"] #clear{height:34px !important;padding:0 13px 0 11px !important;gap:7px !important;font:600 13.5px/1 Jost,Inter,system-ui,sans-serif !important;letter-spacing:.01em;color:#a9b9cf !important;background:rgba(14,21,31,.92) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid #2a3a52 !important;box-shadow:0 6px 16px -8px rgba(0,0,0,.85) !important;top:2px !important;right:0 !important;transition:color .15s,border-color .15s,background .15s}
-html[data-ui-theme="normal"] #clear .ic{width:15px;height:15px;color:#4fd1c5}
-html[data-ui-theme="normal"] #clear:hover,html[data-ui-theme="normal"] #clear:focus-visible{color:#e9eef5 !important;border-color:#4fd1c5 !important;background:rgba(79,209,197,.12) !important}
+html[data-ui-theme="normal"] #clear{height:34px !important;padding:0 13px 0 11px !important;gap:7px !important;font:600 13.5px/1 var(--face,Jost),Inter,system-ui,sans-serif !important;letter-spacing:.01em;color:#a9b9cf !important;background:rgba(30,38,55,.92) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid #3D4A6B !important;box-shadow:0 6px 16px -8px rgba(0,0,0,.85) !important;top:2px !important;right:0 !important;transition:color .15s,border-color .15s,background .15s}
+html[data-ui-theme="normal"] #clear .ic{width:15px;height:15px;color:#42D6D0}
+html[data-ui-theme="normal"] #clear:hover,html[data-ui-theme="normal"] #clear:focus-visible{color:#EEF2F8 !important;border-color:#42D6D0 !important;background:rgba(66,214,208,.12) !important}
 html[data-ui-theme="normal"] #clear:active{transform:scale(.96)}
 
 /* Agent page: no outline around the text itself; the box already shows focus */
 html[data-ui-theme="normal"] .cbox textarea,html[data-ui-theme="normal"] .cbox textarea:focus,html[data-ui-theme="normal"] .cbox textarea:focus-visible{outline:none !important;box-shadow:none !important;border:0 !important;background:transparent !important}
 
 /* Agent page: a clearer pill border on the message box, nothing around the text inside */
-html[data-ui-theme="normal"] .compose .cbox{border:1.5px solid #3a4d6a !important;border-radius:14px !important;box-shadow:none !important}
-html[data-ui-theme="normal"] .compose .cbox:focus-within{border-color:#4fd1c5 !important;box-shadow:0 0 0 3px rgba(79,209,197,.14) !important}
+html[data-ui-theme="normal"] .compose .cbox{border:1.5px solid #3D4A6B !important;border-radius:8px !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .compose .cbox:focus-within{border-color:#42D6D0 !important;box-shadow:0 0 0 3px rgba(66,214,208,.14) !important}
 html[data-ui-theme="normal"] .compose .cbox textarea,html[data-ui-theme="normal"] .compose .cbox textarea:focus,html[data-ui-theme="normal"] .compose .cbox textarea:focus-visible{outline:0 none !important;box-shadow:none !important;border:0 !important;border-radius:0 !important;-webkit-tap-highlight-color:transparent}
+
+/* page switches (Clipper Videos/Pictures, UGC Studio Quick clip/Full campaign/Life): the same tabs as Influencers Library/Add */
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg){display:flex !important;gap:4px !important;padding:4px !important;margin-bottom:18px;border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button:is(button){flex:1;display:inline-flex !important;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;margin:0;padding:0 8px !important;border:0 !important;border-radius:6px !important;background:transparent !important;box-shadow:none !important;color:var(--mute) !important;font:700 13px/1.2 var(--face,Jost),Inter,system-ui,sans-serif !important;white-space:nowrap}
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button:is(.on,.sel){background:rgba(66,214,208,.16) !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button:not(.on):not(.sel):hover{background:rgba(66,214,208,.07) !important;color:var(--text) !important}
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button *{background:none !important;color:inherit !important;font-size:inherit !important;font-weight:inherit}
+html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button .ic{width:16px;height:16px;margin:0}
+@media(max-width:700px){html[data-ui-theme="normal"] .seg:is(.two,#modeseg) button:is(button){font-size:12px !important}}
+/* Bigger dice in the Script box, the same on every mode */
+html body .st-idea #xpDice,html body .xp .xp-idea #xpDice{width:44px !important;height:44px !important;min-width:0;padding:0 !important;right:2px !important;bottom:2px !important}
+html body .xp-idea #xpDice .ic{width:28px !important;height:28px !important}
+html body .xp-idea textarea{padding-bottom:48px !important}
+body.ring-on #g3Panel{margin-top:16px !important}
+/* Changing mode cross-fades in place; no header slide, no page blur */
+html[data-ui-theme="normal"].vd-enter .pagehead{animation:none !important}
+::view-transition-old(root){animation:none !important}
+::view-transition-new(root){animation:vd-fade .16s ease-out both !important}
+html body .g3-step{animation:none !important}
+html body[data-page-explainer] .pagehead{margin-bottom:16px !important}
+html[data-ui-theme="normal"] .mring~*,html[data-ui-theme="normal"] [role=tabpanel]:not([hidden]){animation:none !important}
+
+/* Two small accents (Normal theme). Sky = the outline of a picked card or picture. Orchid = step numbers and the field you are typing in.
+   Nothing else uses them: buttons, switches, chips and the tab bar stay cyan. */
+html[data-ui-theme="normal"]{--pick:#5AA9FF;--pick-bg:rgba(90,169,255,.1);--mark:#F58AD8}
+html[data-ui-theme="normal"] body :is(.model.sel,.model.auto.sel,.lcam-opt.sel,.prov.on,.vm-card.sel,.m.sel,.card.sel,.tile.sel,.pcard.on,.pcard.fm.on,.vopt.on,.g3-models label:has(input:checked),.xp-looks button[aria-checked=true],.xp-person[aria-pressed=true],.rs-mode label:has(:checked),.concepts button.sel,.xp-appr.on){border-color:var(--pick) !important;box-shadow:0 0 0 1px var(--pick) !important}
+html[data-ui-theme="normal"] body :is(.model.sel,.lcam-opt.sel,.vm-card.sel,.m.sel,.pcard.fm.on,.rs-mode label:has(:checked),.xp-appr.on){background:var(--pick-bg) !important}
+html[data-ui-theme="normal"] body #g3Panel :is(.g3-modes button[aria-checked="true"],.g3-cams button[aria-checked=true]){border-color:var(--pick) !important;background:var(--pick-bg) !important;color:var(--pick) !important}
+html[data-ui-theme="normal"] body :is(.cands img.sel,.lk-it .lk-pick.sel,.meet-strip button.sel,.people .pc.sel img,.saved-row button.sel,.infs button.sel,.g3-cameo button[aria-checked=true] img,.g3-cameo button[aria-checked=true] .none){border-color:var(--pick) !important;box-shadow:0 0 0 1px var(--pick) !important}
+html[data-ui-theme="normal"] body .saved-row button.sel::after{background:var(--pick) !important}
+html[data-ui-theme="normal"] body .mring .mring-b[aria-checked=true] .mring-c{box-shadow:0 0 0 2px var(--panel,#1E2637),0 0 0 4px var(--pick) !important}
+html[data-ui-theme="normal"] body .mring .mring-b[aria-checked=true] .mring-n{color:var(--pick)}
+html[data-ui-theme="normal"] body .mring.keys .mring-b:focus-visible .mring-c{box-shadow:0 0 0 2px var(--panel,#1E2637),0 0 0 6px var(--pick) !important}
+html[data-ui-theme="normal"] body :is(.step-no,.g3-lab i){color:var(--mark)}
+html[data-ui-theme="normal"] body :is(textarea,select,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=button],[type=submit],[type=color])):focus{border-color:var(--mark) !important;box-shadow:0 0 0 1px var(--mark) !important;outline:0 !important}
+html[data-ui-theme="normal"] body #g3Panel .g3-ideabox:focus-within:has(textarea:focus){border-color:var(--mark) !important;box-shadow:0 0 0 1px var(--mark) !important}
+html[data-ui-theme="normal"] body #g3Panel .g3-ideabox textarea:focus{box-shadow:none !important}
+html[data-ui-theme="normal"] body .compose .cbox:focus-within:has(textarea:focus){border-color:var(--mark) !important;box-shadow:0 0 0 1px var(--mark) !important}

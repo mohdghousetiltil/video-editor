@@ -2,7 +2,7 @@
 <html lang="en" data-shell>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -10,7 +10,7 @@
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#05060d">
+<meta name="theme-color" content="#161C2A">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,12 +19,12 @@
 <style>
   /* The shell: one page that never reloads. It owns the music (so it keeps playing between pages) and shows every
      page of the app in a full-screen frame. */
-  html,body{margin:0;height:100%;background:#05060d;overflow:hidden;overscroll-behavior:none}
+  html,body{margin:0;height:100%;background:#161C2A;overflow:hidden;overscroll-behavior:none}
   /* The frame sits in a fixed box pinned to all four screen edges, exactly like the old bottom bar was; the pages are shown
      inside it at 100%. A fixed frame sized with width/height 100% stopped well short of the bottom edge on an iPhone
      home-screen app, leaving dead space under the tab bar. */
-  #stage{position:fixed;top:0;right:0;bottom:0;left:0;background:#05060d}
-  #stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;display:block;background:#05060d;-webkit-transform:translateZ(0);transform:translateZ(0);will-change:opacity;-webkit-backface-visibility:hidden;backface-visibility:hidden} /* every page's frame */
+  #stage{position:fixed;top:0;right:0;bottom:0;left:0;background:#161C2A}
+  #stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;display:block;background:#161C2A;-webkit-transform:translateZ(0);transform:translateZ(0);will-change:opacity;-webkit-backface-visibility:hidden;backface-visibility:hidden} /* every page's frame */
   /* measuring boxes (invisible): #vp is pinned to all four edges of the viewport, the others are 100vh / 100lvh / 100dvh tall */
   #vp,#vh,#lvh,#dvh{position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none}
   #vp{bottom:0}
@@ -35,11 +35,11 @@
   #probe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
     padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
   /* Entry screen: plays once per browser session, right after login, in the app's HUD look. Tap to skip. */
-  #intro{--acc:#00e5ff;--pink:#ff2e93;--violet:#8b5cff;--text:#e8f1ff;--mute:#8793b8;--line2:#2b3768;
-    position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#000;overflow:hidden;cursor:pointer;
+  #intro{--acc:#42D6D0;--pink:#9275FF;--violet:#9275FF;--text:#EEF2F8;--mute:#9AA6BC;--line2:#3D4A6B;
+    position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#161C2A;overflow:hidden;cursor:pointer;
     font-family:Rajdhani,Inter,system-ui,sans-serif;color:var(--text)}
   #intro::before{content:"";position:absolute;left:-50%;right:-50%;bottom:-10%;height:60%;transform:perspective(420px) rotateX(62deg);transform-origin:bottom;
-    background:linear-gradient(rgba(0,229,255,.45) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(0,229,255,.45) 1px,transparent 1px) 0 0/44px 44px;
+    background:linear-gradient(rgba(66,214,208,.45) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(66,214,208,.45) 1px,transparent 1px) 0 0/44px 44px;
     -webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);opacity:0;animation:inFade .8s ease .1s forwards,gridRun 1.2s linear infinite}
   #intro::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)}
   #intro .sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,var(--acc),var(--pink),transparent);
@@ -47,7 +47,7 @@
   #intro .term{position:relative;max-width:90vw;font:600 13px/1.9 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--acc);white-space:pre}
   #intro .term div{opacity:0;animation:inFade .2s var(--d) forwards}
   #intro .term div:first-child{font:700 18px/1.4 Orbitron,Rajdhani,system-ui,sans-serif;letter-spacing:.12em;color:#fff;margin-bottom:10px}
-  #intro .term .ok{color:#39ff9c}
+  #intro .term .ok{color:#42C995}
   #intro.out{animation:introOut .55s cubic-bezier(.7,0,.2,1) forwards}
   @keyframes inFade{to{opacity:1}}
   @keyframes gridRun{to{background-position:0 44px,0 44px}}
@@ -55,38 +55,33 @@
   @keyframes introOut{0%{opacity:1;clip-path:inset(0 0 0 0)}60%{opacity:1;clip-path:inset(49.5% 0 49.5% 0);filter:brightness(2)}100%{opacity:0;clip-path:inset(50% 0 50% 0)}}
   @media (prefers-reduced-motion:reduce){#intro,#intro *,#intro::before{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 
-  /* Normal theme entry screen: the Play-V mark draws itself over a slow teal and violet aurora with drifting dust, a wordmark rises under it, then it opens out into the app. Neon keeps the HUD screen above. */
-  #intro .fx,#intro .nl{display:none}
-  html[data-ui-theme="normal"] #intro{background:#05070f;font-family:Jost,Inter,system-ui,sans-serif}
+  /* Normal theme entry screen: a slow teal and violet aurora, then the app fades in. Neon keeps the HUD screen above. */
+  #intro .fx{display:none}
+  html[data-ui-theme="normal"] #intro{background:#161C2A;font-family:var(--face,Jost),Inter,system-ui,sans-serif}
   html[data-ui-theme="normal"] #intro::before,html[data-ui-theme="normal"] #intro::after,html[data-ui-theme="normal"] #intro .sweep,html[data-ui-theme="normal"] #intro .term{display:none}
   html[data-ui-theme="normal"] #intro .fx{display:block;position:absolute;inset:0;overflow:hidden}
-  html[data-ui-theme="normal"] #intro .nl{display:grid;justify-items:center;gap:14px;position:absolute;left:0;right:0;top:50%;margin-top:clamp(70px,16vmin,110px)}
   html[data-ui-theme="normal"] #intro.out{animation:nlOut .6s cubic-bezier(.5,0,.2,1) forwards}
   #intro .au{position:absolute;width:90vmax;height:90vmax;border-radius:50%;opacity:0;animation:auIn 1.6s ease .1s forwards}
   #intro .au i{position:absolute;inset:0;border-radius:50%}
-  #intro .au.a{left:-30vmax;top:-45vmax}#intro .au.a i{background:radial-gradient(circle,rgba(45,212,191,.30),transparent 62%);animation:auA 14s ease-in-out infinite alternate}
-  #intro .au.b{right:-35vmax;bottom:-50vmax}#intro .au.b i{background:radial-gradient(circle,rgba(124,92,255,.34),transparent 62%);animation:auB 17s ease-in-out infinite alternate}
-  #intro canvas.bd{position:absolute;inset:0;width:100%;height:100%}
+  #intro .au.a{left:-30vmax;top:-45vmax}#intro .au.a i{background:radial-gradient(circle,rgba(66,214,208,.30),transparent 62%);animation:auA 14s ease-in-out infinite alternate}
+  #intro .au.b{right:-35vmax;bottom:-50vmax}#intro .au.b i{background:radial-gradient(circle,rgba(146,117,255,.34),transparent 62%);animation:auB 17s ease-in-out infinite alternate}
   #intro .mark{position:absolute;left:50%;top:50%;width:min(36vmin,190px);aspect-ratio:1;margin:calc(min(36vmin,190px) / -2 - clamp(40px,8vmin,70px)) 0 0 calc(min(36vmin,190px) / -2)}
   #intro .mark svg{position:relative;width:100%;height:100%;overflow:visible;animation:mkFloat 5s ease-in-out 1.6s infinite}
   #intro .mark .tile{transform-origin:100px 100px;transform:scale(.55);opacity:0;animation:tileIn .7s cubic-bezier(.2,1.3,.4,1) .15s forwards}
   #intro .mark .vee{fill:#0F1720;fill-opacity:0;stroke:#0F1720;stroke-width:12.5;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100;animation:veeDraw .9s cubic-bezier(.6,0,.3,1) .5s forwards,veeFill .4s ease 1.25s forwards}
-  #intro .mark .pl{fill:#2DD4BF;stroke:#2DD4BF;stroke-width:6;stroke-linejoin:round;transform-origin:100px 93px;transform:scale(0);animation:plIn .55s cubic-bezier(.2,1.5,.4,1) 1.45s forwards}
-  #intro .mark .ring{position:absolute;inset:0;border-radius:22%;border:2px solid rgba(45,212,191,.7);opacity:0;animation:ringPulse 2.6s ease-out 1.9s infinite}
-  #intro .mark .ring.r2{animation-delay:3.2s;border-color:rgba(124,92,255,.7)}
-  #intro .word{position:absolute;left:0;right:0;top:50%;margin-top:clamp(52px,12vmin,100px);display:flex;justify-content:center;gap:.18em;font:500 clamp(22px,5.4vmin,34px)/1 Jost,Inter,system-ui,sans-serif;letter-spacing:.32em;text-indent:.32em;color:#EAF0FF}
+  #intro .mark .pl{fill:#42D6D0;stroke:#42D6D0;stroke-width:6;stroke-linejoin:round;transform-origin:100px 93px;transform:scale(0);animation:plIn .55s cubic-bezier(.2,1.5,.4,1) 1.45s forwards}
+  #intro .mark .ring{position:absolute;inset:0;border-radius:22%;border:2px solid rgba(66,214,208,.7);opacity:0;animation:ringPulse 2.6s ease-out 1.9s infinite}
+  #intro .mark .ring.r2{animation-delay:3.2s;border-color:rgba(146,117,255,.7)}
+  #intro .word{position:absolute;left:0;right:0;top:50%;margin-top:clamp(52px,12vmin,100px);display:flex;justify-content:center;gap:.18em;font:500 clamp(22px,5.4vmin,34px)/1 var(--face,Jost),Inter,system-ui,sans-serif;letter-spacing:.32em;text-indent:.32em;color:#EAF0FF}
   #intro .word span{opacity:0;transform:translateY(14px);animation:wdIn .6s cubic-bezier(.2,.8,.2,1) forwards}
   #intro .word span:nth-child(1){animation-delay:1.7s}#intro .word span:nth-child(2){animation-delay:1.8s}#intro .word span:nth-child(3){animation-delay:1.9s}
-  #intro .nl-bar{width:min(220px,54vw);height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-  #intro .nl-bar b{display:block;height:100%;width:8%;border-radius:3px;background:linear-gradient(90deg,#2DD4BF,#7C5CFF);transition:width .5s cubic-bezier(.3,.7,.2,1)}
-  #intro .nl-sub{font:500 11px/1 Jost,Inter,system-ui,sans-serif;letter-spacing:.28em;text-indent:.28em;text-transform:uppercase;color:#9fb0d8;min-height:11px}
   #intro.go .mark svg{animation:mkGo .9s cubic-bezier(.5,0,.2,1) forwards}
-  #intro.go .word,#intro.go .nl{animation:wdOut .5s ease forwards}
+  #intro.go .word{animation:wdOut .5s ease forwards}
   #intro.go .au{animation:auGo .9s ease forwards}
   @keyframes nlOut{0%{opacity:1}100%{opacity:0}}
-  html[data-ui-theme="normal"] #intro .mark,html[data-ui-theme="normal"] #intro .nl{display:none}
+  html[data-ui-theme="normal"] #intro .mark{display:none}
   /* right after the orb zoom on /login: the same orb, already filling the screen, opens from the middle onto the app */
-  html[data-ui-theme="normal"] #intro.orb{background:#4f8bff}
+  html[data-ui-theme="normal"] #intro.orb{background:#9275FF}
   html[data-ui-theme="normal"] #intro.orb>*{display:none}
   html[data-ui-theme="normal"] #intro.orb>canvas.ob{display:block;position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
   @keyframes auIn{to{opacity:1}}
@@ -110,18 +105,15 @@
 <script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
 </head>
 <body data-shell>
-<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><div class="fx" aria-hidden="true"><div class="au a"><i></i></div><div class="au b"><i></i></div><canvas class="bd"></canvas><div class="mark"><div class="ring"></div><div class="ring r2"></div><svg viewBox="0 0 200 200"><rect class="tile" width="200" height="200" rx="44" fill="#2DD4BF"/><polygon class="vee" pathLength="100" points="43,53 157,53 100,154.5"/><polygon class="pl" points="86.3,77.7 86.3,108.5 116.8,93"/></svg></div></div><div class="nl"><div class="nl-bar"><b id="nlBar"></b></div><div class="nl-sub" id="nlSub">Starting</div></div></div></div>
+<div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><div class="fx" aria-hidden="true"><div class="au a"><i></i></div><div class="au b"><i></i></div><div class="mark"><div class="ring"></div><div class="ring r2"></div><svg viewBox="0 0 200 200"><rect class="tile" width="200" height="200" rx="44" fill="#42D6D0"/><polygon class="vee" pathLength="100" points="43,53 157,53 100,154.5"/><polygon class="pl" points="86.3,77.7 86.3,108.5 116.8,93"/></svg></div></div></div></div>
 <script>
   // The entry screen plays right after the password: the password screen (/login) sets a short-lived vd0_intro cookie on a
   // right password, and the entry screen plays once for it and clears it (not on reloads, new tabs or later visits). Tap to skip.
-  // While its lines type in, every page of the app is loaded in the background (the progress line counts them), so no tab
-  // is a wait later. It never plays together with the hourly home-screen boot screen (app.js, inside the frame): playing
-  // counts as that hour's boot, so the boot screen skips and its hour starts from now.
+  // While its lines type in, every page of the app is loaded in the background, so no tab is a wait later.
   (function () {
     var el = document.getElementById('intro');
     if (!/(?:^|;\s*)vd0_intro=1/.test(document.cookie)) return el.remove();
     document.cookie = 'vd0_intro=; path=/; max-age=0; SameSite=Lax';
-    try { localStorage.setItem('egBootAt', String(Date.now())); } catch (e) {}
     var fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var orb = null;
     try { orb = JSON.parse(sessionStorage.getItem('vd0Orb') || 'null'); sessionStorage.removeItem('vd0Orb'); } catch (e) {}
@@ -168,7 +160,7 @@
         gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
         gl.viewport(0, 0, cv.width, cv.height);
         gl.uniform2f(gl.getUniformLocation(pr, 'u_resolution'), cv.width, cv.height);
-        gl.uniform3f(gl.getUniformLocation(pr, 'u_color'), 0x4f / 255, 0x8b / 255, 1);
+        gl.uniform3f(gl.getUniformLocation(pr, 'u_color'), 0x92 / 255, 0x75 / 255, 1);
         var time = gl.getUniformLocation(pr, 'u_time');
         (function draw() {
           if (!document.body.contains(el)) return;
@@ -180,7 +172,7 @@
     }
     // the white and blue clouds slowly thin out and drift away, and the app shows through (no circle opening from the middle)
     function openOrb() {
-      var t0 = Date.now(), D = 1800, lift = Math.round(innerHeight * .08);
+      var t0 = Date.now(), D = 1000, lift = Math.round(innerHeight * .08);
       var iv = setInterval(function () {
         var k = Math.min(1, (Date.now() - t0) / D), e = k * k * (3 - 2 * k);
         el.style.opacity = String(1 - e);
@@ -190,28 +182,23 @@
     }
     var CREWS = ['NETRUNNER', 'FIXER', 'TECHIE', 'NOMAD', 'SOLO', 'ROCKERBOY', 'MEDTECH', 'MEDIA'];
     var crew = new Date().getHours() < 4 ? 'NETRUNNER' : CREWS[Math.floor(Math.random() * CREWS.length)];
-    var lines = ['VD0 APPLICATION', 'LINKING NEURAL RENDER CORE ......... OK', 'JACKING IN ' + crew + ' CREW .............. OK', 'CALIBRATING LOOKS ...................... OK', 'LOADING PAGES ......................... ...', ''];
+    var lines = ['VD0 APPLICATION', 'LINKING NEURAL RENDER CORE ......... OK', 'JACKING IN ' + crew + ' CREW .............. OK', 'CALIBRATING LOOKS ...................... OK'];
     var term = document.getElementById('introTerm');
-    term.innerHTML = lines.map(function (l, i) { return '<div style="--d:' + (i * 600) + 'ms">' + l + '</div>'; }).join('');
-    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : orb ? 250 : (document.documentElement.dataset.uiTheme === 'normal' ? 1800 : 3200), MAX = 6000;
+    term.innerHTML = lines.map(function (l, i) { return '<div style="--d:' + (i * 250) + 'ms">' + l + '</div>'; }).join('');
+    var rows = term.children, started = Date.now(), done = false, pagesDone = false, mainDone = false, MIN = fast ? 500 : orb ? 250 : (document.documentElement.dataset.uiTheme === 'normal' ? 1000 : 1200), MAX = 6000;
     fetch('/app.js').then(function (r) { return r.text(); }).then(function (t) { var m = /VERSION = '([^']+)'/.exec(t); if (m) rows[0].textContent = 'VD0 APPLICATION v' + m[1]; }).catch(function () {});
     function out() { if (done) return; done = true; if (orb) { el.style.pointerEvents = 'none'; return openOrb(); } el.classList.add('out'); setTimeout(function () { el.remove(); }, 600); }
     function check() {
       if (done || !mainDone) return;
-      if (!pagesDone && Date.now() - started < (orb ? 900 : 4000)) return void setTimeout(check, 250); // the first page is what counts; the rest keep loading behind the app
+      // the app opens after 1 s even if some pages are still loading: they carry on in the background. Only the start page is waited for.
+      var left = 1000 - (Date.now() - started);
+      if (!pagesDone && left > 0) return void setTimeout(check, left);
       var wait = Math.max(0, MIN - (Date.now() - started));
-      setTimeout(function () {
-        var ns2 = document.getElementById('nlSub'); if (ns2) ns2.textContent = 'Welcome back';
-        rows[5].textContent = 'WELCOME BACK, ' + crew; rows[5].style.animationDelay = '0s';
-        if (window.__introFx) window.__introFx.release();
-        setTimeout(out, fast || orb ? 200 : (document.documentElement.dataset.uiTheme === 'normal' ? 1000 : 700));
-      }, wait);
+      setTimeout(out, wait);
     }
     window.__intro = {
       step: function (fin, total) {
         var ok = fin >= total;
-        var nb = document.getElementById('nlBar'), ns = document.getElementById('nlSub'); if (nb) nb.style.width = (ok ? 100 : Math.max(8, Math.round(fin / total * 100))) + '%'; if (ns) ns.textContent = ok ? 'Ready' : 'Loading pages ' + fin + ' / ' + total;
-        rows[4].innerHTML = 'LOADING PAGES ' + '.'.repeat(Math.max(3, 24 - String(fin + '/' + total).length)) + ' ' + (ok ? '<span class="ok">OK</span>' : fin + '/' + total);
         if (ok) { pagesDone = true; check(); }
       },
       main: function () { mainDone = true; check(); }
@@ -219,38 +206,6 @@
     setTimeout(function () { pagesDone = mainDone = true; check(); }, MAX); // never held longer than this, whatever a page does
     el.addEventListener('click', out);
   })();
-</script>
-<script>
-// Normal-theme entry screen, the drifting dust: a few hundred soft teal and violet specks rise slowly behind the mark,
-// then rush outward when the app is ready. The mark, aurora and wordmark are CSS (see the styles above).
-(function () {
-  var el = document.getElementById('intro'), cv = el && el.querySelector('canvas.bd');
-  if (!el || !cv || document.documentElement.dataset.uiTheme !== 'normal') return;
-  var ctx = cv.getContext('2d'); if (!ctx) return;
-  var fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var W = innerWidth, H = innerHeight, D = Math.min(2, window.devicePixelRatio || 1), go = -1, dead = false, last = 0, t0 = 0, i;
-  cv.width = Math.round(W * D); cv.height = Math.round(H * D);
-  var N = Math.max(40, Math.min(110, Math.round(W * H / 14000))), X = [], Y = [], R = [], V = [], A = [], C = [], T = [];
-  for (i = 0; i < N; i++) { X[i] = Math.random() * W; Y[i] = Math.random() * H; R[i] = 0.6 + Math.random() * 1.8; V[i] = 6 + Math.random() * 22; A[i] = 0.15 + Math.random() * 0.5; C[i] = Math.random() < 0.55 ? '45,212,191' : '150,125,255'; T[i] = Math.random() * 6.283; }
-  function draw(t, dt) {
-    ctx.setTransform(D, 0, 0, D, 0, 0); ctx.clearRect(0, 0, W, H);
-    var rel = go >= 0 ? t - go : -1, cx = W / 2, cy = H / 2 - 30;
-    for (var i = 0; i < N; i++) {
-      if (rel >= 0) { var dx = X[i] - cx, dy = Y[i] - cy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, rel / 0.3) * (260 + V[i] * 14); X[i] += dx / d * k * dt; Y[i] += dy / d * k * dt; }
-      else { Y[i] -= V[i] * dt; X[i] += Math.sin(t * 0.6 + T[i]) * 5 * dt; if (Y[i] < -4) { Y[i] = H + 4; X[i] = Math.random() * W; } }
-      var a = A[i] * (rel >= 0 ? Math.max(0, 1 - rel / 0.8) : 1);
-      if (a <= 0.01) continue;
-      ctx.fillStyle = 'rgba(' + C[i] + ',' + a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(X[i], Y[i], R[i], 0, 6.283); ctx.fill();
-    }
-  }
-  function frame(now) {
-    if (dead) return; if (!document.body.contains(el)) { dead = true; return; }
-    if (!t0) { t0 = now; last = now; }
-    var t = (now - t0) / 1000, dt = Math.min(0.04, (now - last) / 1000 || 0.016); last = now; draw(t, dt); requestAnimationFrame(frame);
-  }
-  window.__introFx = { release: function () { if (go < 0) go = t0 ? (performance.now() - t0) / 1000 : 0; el.classList.add('go'); } };
-  if (fast) draw(0, 0); else requestAnimationFrame(frame);
-})();
 </script>
 <div id="probe"></div>
 <div id="vp" aria-hidden="true"></div>
@@ -296,7 +251,7 @@
   var keyOf = function (url) { var u = new URL(url, location.href), p = u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/'); p = !p || p === '/' ? '/story' : p; return p === '/story' && u.searchParams.get('format') ? p + '?' + u.searchParams.get('format') : p; };
   // the app opens on the 2.5D look; "/" and /index are Story
   var startTo = (function () {
-    var t = new URLSearchParams(location.search).get('to') || '/story';
+    var t = new URLSearchParams(location.search).get('to') || (/^\/shell/.test(location.pathname) ? '/story' : location.pathname + location.search + location.hash);
     if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/story' + t.replace(/^\/(index(\.html)?)?/, '');
     
     return t;
@@ -360,7 +315,7 @@
   }
   // Story mode is a family of pages (AI film, 2.5D clips, Explainer Studio). The app opens on AI film; after that, tapping the
   // Story tab returns to whichever of them you were last on, instead of always jumping back to AI film.
-  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio', '/ink': '/ink' };
+  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio' };
   var lastStory = STORY_KEYS[keyOf(startTo)] ? keyOf(startTo) : '/story';
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
@@ -381,11 +336,30 @@
     show(f);
     return true;
   };
+  // The six Story modes live on three pages. The page you leave stays on screen while the next one is set to the picked
+  // mode, at the same scroll place, then fades in over it. Nothing reloads.
+  var HOME = { film: '/story', guide3d: '/story', clips: '/story?2.5d', map: '/story?2.5d', archive: '/story?2.5d', estudio: '/estudio' }, turn = 0;
+  var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var ringOf = function (f) { try { var r = f.contentWindow.__ring; return r && r.ready() ? r : null; } catch (e) { return null; } };
+  window.__shell.owns = function (mode, win) { var f = frames[HOME[mode]]; return !!f && f.contentWindow === win; };
+  window.__shell.stay = function () { turn++; };
+  window.__shell.mode = async function (mode, glide) {
+    var me = ++turn, k = HOME[mode], from = frame, f = frames[k] || make(k, new URL(STORY_KEYS[k], location.href));
+    if (f !== from) { f.style.transition = 'none'; f.style.opacity = '0.01'; f.style.pointerEvents = 'none'; f.style.visibility = ''; f.style.display = 'block'; }
+    if (!f.__ready) hurry(f);
+    for (var i = 0; i < 160 && !ringOf(f); i++) { await pause(50); if (me !== turn) return; }
+    await glide; if (me !== turn || frame !== from) return;
+    var a = ringOf(from), b = ringOf(f);
+    if (b) b.set(mode, from.contentWindow.pageYOffset || 0);
+    lastStory = k; show(f);
+    if (a && b && a.keys()) setTimeout(function () { b.focus(true); }, 60);
+  };
   // Every other page is loaded in the background, one at a time, once the first page is up: a tab change is then a swap of
   // two pages that are already there, not a wait. Hidden (not display:none) so each page measures itself at the real size,
   // and never on a data-saving connection. A page you open before its turn is simply opened as before.
-  var EARLY = ['/story', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/scripts', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/ink', '/story?format=2.5d'];
-  // par = how many load at once (the entry screen loads three at a time); step(finished, total) reports progress
+  // Story and Core (/scripts) come first
+  var EARLY = ['/story', '/scripts', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/story?format=2.5d'];
+  // par = how many load at once (the entry screen loads five at a time); step(finished, total) reports progress
   // the page you tapped goes first: background loading pauses until it is there (or 20 s have passed)
   var urgent = null;
   function hurry(f) { urgent = f; var off = function () { if (urgent === f) urgent = null; }; f.addEventListener('load', off); setTimeout(off, 20000); }
@@ -405,14 +379,14 @@
     }
     for (var k = 0; k < (par || 1); k++) next();
   }
+  // /shell?to=/story opens that page (inside this site only); it starts loading before the others
+  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story';
   if (window.__intro) { // right after the password: load every page now, while the entry screen is up
     frame.addEventListener('load', function () { window.__intro.main(); }, { once: true });
-    warm(3, window.__intro.step);
+    warm(5, window.__intro.step);
   } else {
     frame.addEventListener('load', function once() { frame.removeEventListener('load', once); setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(function () { warm(1); }, { timeout: 4000 }); else warm(1); }, 1500); });
   }
-  // /shell?to=/story opens that page (inside this site only)
-  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story';
   // the frame is given the box's real height in pixels (the box is pinned to the screen edges, so this is the whole screen)
   var stage = document.getElementById('stage'), vp = document.getElementById('vp'), vhB = document.getElementById('vh'), lvhB = document.getElementById('lvh'), dvhB = document.getElementById('dvh');
   // How tall the app is. Normally that is the viewport the browser reports. On an iPhone home-screen app the viewport can
@@ -473,7 +447,7 @@
     if (on === undefined) on = !pre;
     if (on && !pre) {
       pre = document.createElement('pre');
-      pre.style.cssText = 'position:fixed;z-index:2147483647;left:6px;top:calc(env(safe-area-inset-top,0px) + 6px);margin:0;padding:6px;background:rgba(0,0,0,.85);color:#7df3ff;font:11px/1.35 monospace;pointer-events:none;white-space:pre';
+      pre.style.cssText = 'position:fixed;z-index:2147483647;left:6px;top:calc(env(safe-area-inset-top,0px) + 6px);margin:0;padding:6px;background:rgba(0,0,0,.85);color:#7CE6E1;font:11px/1.35 monospace;pointer-events:none;white-space:pre';
       document.body.appendChild(pre); readout(); timer = setInterval(readout, 1000);
     } else if (!on && pre) { clearInterval(timer); pre.remove(); pre = null; }
     try { localStorage.setItem('shellDebug', on ? '1' : '0'); } catch (e) {}

@@ -132,7 +132,7 @@
   const flagged = () => { try { return Date.now() - Number(sessionStorage.getItem(FLAG) || 0) < 6000; } catch { return false; } };
   let el = null, safety = 0;
   const set = (blur, ms) => {
-    const f = `blur(${blur}px)`, bg = blur ? 'rgba(5,6,13,.22)' : 'rgba(5,6,13,0)';
+    const f = `blur(${blur}px)`, bg = blur ? 'rgba(22,28,42,.22)' : 'rgba(22,28,42,0)';
     el.style.transition = ms ? `backdrop-filter ${ms}ms linear,-webkit-backdrop-filter ${ms}ms linear,background-color ${ms}ms linear` : 'none';
     el.style.backdropFilter = el.style.webkitBackdropFilter = f; el.style.backgroundColor = bg;
   };
@@ -558,8 +558,8 @@
     if (!box) {
       box = document.createElement('div');
       box.setAttribute('role', 'status');
-      box.style.cssText = 'position:fixed;z-index:2147483000;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--sab, env(safe-area-inset-bottom)));display:flex;align-items:center;gap:12px;padding:7px 7px 7px 18px;border-radius:999px;background:#161d2b;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 34px -12px rgba(0,0,0,.8);color:#f1f5fb;font:500 15px Jost,system-ui,sans-serif;white-space:nowrap;transition:opacity .25s';
-      box.innerHTML = '<span>Sign in please</span><button type="button" data-guest-ok style="height:36px;padding:0 16px;border:0;border-radius:999px;background:linear-gradient(135deg,#6ee7d8,#4f8bff);color:#07101c;font:600 14px Jost,system-ui,sans-serif;cursor:pointer">Sign in</button>';
+      box.style.cssText = 'position:fixed;z-index:2147483000;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--sab, env(safe-area-inset-bottom)));display:flex;align-items:center;gap:12px;padding:7px 7px 7px 18px;border-radius:999px;background:#1E2637;border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 34px -12px rgba(0,0,0,.8);color:#EEF2F8;font:500 15px Jost,system-ui,sans-serif;white-space:nowrap;transition:opacity .25s';
+      box.innerHTML = '<span>Sign in please</span><button type="button" data-guest-ok style="height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--acc,#42D6D0);color:#0D1420;font:600 14px var(--face,Jost),system-ui,sans-serif;cursor:pointer">Sign in</button>';
       box.querySelector('button').onclick = () => { (window.top || window).location.href = '/auth/logout'; };
       document.body.appendChild(box);
     }

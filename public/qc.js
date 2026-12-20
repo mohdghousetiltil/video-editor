@@ -12,13 +12,13 @@
   const css = `.qc{margin-top:14px;padding:12px 14px;border:1px solid var(--line2,#333);background:var(--panel2,transparent);text-align:left}
 .qc h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:15px}.qc p{margin:8px 0;font-size:13.5px;color:var(--mute,#999)}
 .qc-b{font-size:11px;padding:2px 7px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
-.qc-b.pass{color:#3ddc84}.qc-b.warning{color:#ffb020}.qc-b.fail{color:#ff4d6d}.qc-b.unchecked,.qc-b.info{color:var(--mute,#999)}
+.qc-b.pass{color:#3ddc84}.qc-b.warning{color:#FFB454}.qc-b.fail{color:#FF7185}.qc-b.unchecked,.qc-b.info{color:var(--mute,#999)}
 .qc-open{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;margin-top:14px;padding:10px 14px;border:1px solid var(--line2,#333);background:var(--panel2,transparent);text-align:left}
-.qc-open:hover,.qc-open:focus-visible{border-color:var(--acc,#00e5ff)}
+.qc-open:hover,.qc-open:focus-visible{border-color:var(--acc,#42D6D0)}
 .qc-ring{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-size:18px;font-weight:700;color:var(--text,#fff);border:3px solid currentColor}
-.qc-ring.pass{border-color:#3ddc84}.qc-ring.warning{border-color:#ffb020}.qc-ring.fail{border-color:#ff4d6d}.qc-ring.unchecked{border-color:var(--line2,#555)}
+.qc-ring.pass{border-color:#3ddc84}.qc-ring.warning{border-color:#FFB454}.qc-ring.fail{border-color:#FF7185}.qc-ring.unchecked{border-color:var(--line2,#555)}
 .qc-t{flex:1;min-width:0}.qc-t b{display:block;font-size:14.5px;color:var(--text,#fff)}.qc-t span{display:block;font-size:13px;color:var(--mute,#999)}
-.qc-go{flex:none;font-size:13px;color:var(--acc,#00e5ff)}
+.qc-go{flex:none;font-size:13px;color:var(--acc,#42D6D0)}
 .qc-dlg .qc{margin:0;padding:0;border:0;background:none}
 .qc-p{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px;margin:6px 0}
 .qc-a{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;font-size:13px}.qc-a>span{display:flex;gap:6px;align-items:center}

@@ -225,7 +225,7 @@ const API = "https://openrouter.ai/api/v1";
 const ownerSettings = require("./lib/settings")(DATA), guestSettings = require("./lib/settings")(path.join(DATA, "guest"));
 const GUEST_KEYS = ["themeId", "themeLock", "character", "camera"];
 const settings = {
-  get: () => (space.isGuest() ? { ...ownerSettings.get(), ...Object.fromEntries(GUEST_KEYS.map((k) => [k, guestSettings.get()[k]])) } : ownerSettings.get()),
+  get: () => (space.isGuest() ? { ...ownerSettings.get(), profileName: "", ...Object.fromEntries(GUEST_KEYS.map((k) => [k, guestSettings.get()[k]])) } : ownerSettings.get()),
   set: (patch) => {
     if (!space.isGuest()) return ownerSettings.set(patch);
     guestSettings.set(Object.fromEntries(Object.entries(patch || {}).filter(([k]) => GUEST_KEYS.includes(k))));
@@ -2037,7 +2037,9 @@ async function handleRequest(req, res) {
         const b = await readBody(req);
         const rating = Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : undefined, kept = typeof b.kept === "boolean" ? b.kept : undefined;
         if (rating || kept !== undefined) { try { intel.rate(rec.kind === "story" ? rec.retry?.body?.ids || [] : [rec.id], { rating, kept }); } catch (e) { console.error("intelligence rate:", e.message); } }
-        return send(res, 200, history.put(m[1], { title: typeof b.title === "string" ? b.title : undefined, rating, kept }));
+        // Next part on a video that has no story yet: it becomes part 1 of a new one
+        const startStory = b.story === true && !rec.story ? { story: "ST-" + crypto.randomBytes(4).toString("hex").toUpperCase(), part: 1 } : {};
+        return send(res, 200, history.put(m[1], { title: typeof b.title === "string" ? b.title : undefined, rating, kept, ...startStory }));
       }
     }
     if (req.method === "GET" && url.pathname === "/api/models") {
