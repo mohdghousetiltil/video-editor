@@ -587,14 +587,45 @@ let save=()=>{ msgs.forEach(m=>{ if(!m.at) m.at=Date.now(); }); msgs=fresh(msgs)
 const beats=list=>list.map(([when,line])=>`<p>${when?`<span class="when">${esc(when.replace(/[\[\]]/g,''))}</span>`:''}<span>${esc(line)}</span></p>`).join('');
 // how the script measures against the length it was written for
 function fitTag(t,m){ const s=m.secs&&K.check(t,m.secs); return s?` <span class="gtag${s.long||s.short?' off':''}">${m.secs} s · ${s.words}/${s.maxWords} words${s.long?' · long':s.short?' · short':m.trimmed?' · cut to fit':''}</span>`:''; }
+// the Orchestrator makes the film on the server (lib/film-producer.js); the card follows it and plays the finished film
+const FILM_SAY=f=>f.status==='done'?'Your film is ready':f.status==='failed'?'The film was not finished':f.status==='stopped'?'Stopped':'The Orchestrator is making your film';
+function filmCard(p,i){
+  const f=p.film, live=f.status==='planning'||f.status==='filming', d=f.director;
+  return `<div class="prop${f.status==='done'?' sent':''}"><div class="prop-h">${ic('film')}<b>${FILM_SAY(f)}</b></div>${f.title?`<div class="prop-r"><span>Title</span><b>${esc(f.title)}</b></div>`:''}
+    ${f.url?`<video src="${esc(f.url)}" controls playsinline preload="metadata"></video>`:''}
+    ${live?`<div class="prop-n" style="color:inherit" data-filmstep="${i}" role="status">${esc(f.step||'Starting')}</div>`:''}
+    ${f.error||f.note?`<div class="prop-n"${f.error?' role="alert"':''}>${esc(f.error||f.note)}</div>`:''}
+    <div class="prop-a">${live?`<button type="button" class="btn" data-filmstop="${i}">Stop</button>`:f.status==='done'?`<a class="btn" href="/history">Open History</a>`:`<button type="button" class="btn primary" data-film="${i}">Try again</button><button type="button" class="btn" data-make="${i}">Open in Story</button>`}</div>
+    ${live?`<div class="prop-n">It spends up to ${Number(p.cap).toLocaleString()} credits for everything. You can leave this page.</div>`:''}</div>`;
+}
+const filmWatching=new Set();
+async function filmWatch(m){
+  const p=m.proposal; if(!p||!p.film||!p.film.id||filmWatching.has(p.film.id)) return; const id=p.film.id; filmWatching.add(id);
+  try{ while(msgs.includes(m)&&m.proposal===p&&p.film&&p.film.id===id&&['planning','filming'].includes(p.film.status)){
+    let r,j; try{ r=await fetch('/api/film/run/'+id,{cache:'no-store'}); j=await r.json(); }catch{ await new Promise(r=>setTimeout(r,4000)); continue; }
+    if(r.status===404) j={...p.film,status:'failed',error:'The server no longer has this film. Finished shots are in History.'}; else if(!r.ok){ await new Promise(r=>setTimeout(r,4000)); continue; }
+    const changed=j.status!==p.film.status||j.title!==p.film.title; p.film=j;
+    if(changed){ save(); render(); } else { const el=document.querySelector('[data-filmstep="'+msgs.indexOf(m)+'"]'); if(el&&el.textContent!==j.step) el.textContent=j.step; }
+    await new Promise(r=>setTimeout(r,3000));
+  } }finally{ filmWatching.delete(id); }
+}
+async function filmStart(i){
+  const m=msgs[i], p=m&&m.proposal; if(!p||window.vd0Guest||(p.film&&['planning','filming'].includes(p.film.status))) return;
+  p.film={status:'planning',step:'Starting'}; p.key=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2); save(); render();
+  try{ const r=await fetch('/api/film/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:p.key,script:K.spoken(m.content),seconds:p.seconds,credits:p.cap})}), j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||'The film could not start.'); p.film=j; }
+  catch(e){ p.film={status:'failed',error:e.message}; }
+  save(); render(); filmWatch(m);
+}
 function propCard(p,i){
-  const sent=p.state==='sent', cr=n=>Number(n).toLocaleString();
+  if(p.film) return filmCard(p,i);
+  const sent=p.state==='sent', cr=n=>Number(n).toLocaleString(), own=!window.vd0Guest&&p.cap>=20;
   return `<div class="prop${sent?' sent':''}"><div class="prop-h">${ic('film')}<b>${sent?'Sent to the Director and Orchestrator':'Ready to make'}</b></div>
     <div class="prop-r"><span>Length</span><b>${p.seconds} s · ${p.shots} shots</b></div>
     <div class="prop-r"><span>Planned price</span><b>${cr(p.estimate)} credits</b></div>
     <div class="prop-r"><span>Your cap</span><b>${cr(p.cap)} credits</b></div>
     ${p.music?`<div class="prop-r"><span>Music</span><b>${esc(p.music)}</b></div>`:''}
-    ${sent?'<div class="prop-n">The Story page is building it now.</div>':`<div class="prop-a"><button type="button" class="btn primary" data-make="${i}">Make it</button><button type="button" class="btn" data-nomake="${i}">Not yet</button></div><div class="prop-n">Spends up to ${cr(p.cap)} credits on the Story page. Nothing is charged until you tap Make it.</div>`}</div>`;
+    ${sent?'<div class="prop-n">The Story page is building it now.</div>':`<div class="prop-a"><button type="button" class="btn primary" ${own?'data-film':'data-make'}="${i}">Make it</button>${own?`<button type="button" class="btn" data-make="${i}">Open in Story</button>`:''}<button type="button" class="btn" data-nomake="${i}">Not yet</button></div><div class="prop-n">${own?`Make it: the Orchestrator makes a narrated film by itself and the Director fixes weak shots, all within ${cr(p.cap)} credits. Open in Story: the Story page builds it there, with speaking characters if the script has them.`:`Spends up to ${cr(p.cap)} credits on the Story page.`} Nothing is charged until you choose.</div>`}</div>`;
 }
 // An explainer video (Explainer Studio): the card shows the price, Make video starts it, and the finished film plays right in the chat.
 function explainerCard(x,i){
@@ -854,7 +885,7 @@ function autoCard(a,i){
     <div class="prop-n" style="color:inherit">${esc(a.title)}</div>
     <div class="prop-r"><span>When</span><b>${esc(a.when)}</b></div>
     ${run?`<div class="prop-n">${esc(a.task||'')}</div>`:''}
-    ${v?`<div class="prop-r"><span>Video</span><b>${a.style==='map'?'Map documentary':'AI film'}</b></div><div class="prop-r"><span>Length</span><b>about ${+a.seconds} s</b></div><div class="prop-r"><span>Spends up to</span><b>${+a.credits} cr each time</b></div><div class="prop-r"><span>After</span><b>${esc(postText(a.post))}</b></div>`:''}
+    ${v&&a.style!=='map'?'<div class="prop-r"><span>Director</span><b>checks and fixes shots</b></div>':''}${v?`<div class="prop-r"><span>Video</span><b>${a.style==='map'?'Map documentary':'AI film'}</b></div><div class="prop-r"><span>Length</span><b>about ${+a.seconds} s</b></div><div class="prop-r"><span>Spends up to</span><b>${+a.credits} cr each time</b></div><div class="prop-r"><span>After</span><b>${esc(postText(a.post))}</b></div>`:''}
     ${a.gone?'':`<div class="prop-a">${a.on?`<button type="button" class="btn" data-auto="${i}" data-act="off">Turn off</button>`:`<button type="button" class="btn primary" data-auto="${i}" data-act="on">Turn on</button>`}${hasBell?`<button type="button" class="btn" data-auto="${i}" data-act="delete">Delete</button>`:`<button type="button" class="btn" data-auto="${i}" data-act="bell">Turn on notifications</button>`}</div>`}
     ${a.error?`<div class="prop-n">${esc(a.error)}</div>`:''}</div>`;
 }
@@ -1146,7 +1177,9 @@ $('chat').onclick=async e=>{
   if(b.dataset.life){ const m=msgs[b.dataset.life]; if(!m||!m.life) return; m.life.state='opened'; save(); render();
     const url='/ugc-studio?project='+encodeURIComponent(m.life.projectId)+'&stage=director', sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go(url,{reload:true}))) location.href=url; return; }
   if(b.dataset.nomake){ const m=msgs[b.dataset.nomake]; if(m&&m.proposal){ delete m.proposal; save(); render(); } return; }
-  if(b.dataset.make){ const m=msgs[b.dataset.make]; if(!m||!m.proposal||m.proposal.state==='sent') return;
+  if(b.dataset.film){ filmStart(+b.dataset.film); return; }
+  if(b.dataset.filmstop){ const p=(msgs[b.dataset.filmstop]||{}).proposal; if(p&&p.film&&p.film.id){ b.disabled=true; fetch('/api/film/run/'+p.film.id+'/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{ b.disabled=false; }); } return; }
+  if(b.dataset.make){ const m=msgs[b.dataset.make]; if(!m||!m.proposal||m.proposal.state==='sent') return; delete m.proposal.film;
     try{ sessionStorage.setItem('scriptToStory',K.spoken(m.content)); sessionStorage.setItem('scriptToStoryLen',m.proposal.seconds); sessionStorage.setItem('scriptToStoryAuto',JSON.stringify({credits:m.proposal.cap,t:Date.now()})); sessionStorage.removeItem('scriptToStoryTip'); }catch{}
     m.proposal.state='sent'; save(); render();
     const sh=window.parent!==window&&window.parent.__shell; if(!(sh&&sh.go&&sh.go('/story',{reload:true}))) location.href='/story'; return; }
@@ -1181,6 +1214,7 @@ showFits();
 dealIdeas();
 render();
 // a film that was being made when the page closed: keep following it (one with no id never started, so it is offered again)
+msgs.forEach(m=>{ const f=m.proposal&&m.proposal.film; if(f&&f.id) filmWatch(m); else if(f&&f.status==='planning'){ delete m.proposal.film; save(); render(); } });
 msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if(x.id) expRun(i); else { x.state='ready'; save(); render(); } });
 // an open earlier chat shows its end (the newest message), not its top
 // New chat sits in the page header, top right, and scrolls away with it

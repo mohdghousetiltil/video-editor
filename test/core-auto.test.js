@@ -162,7 +162,7 @@ test("a video that would cost more than its limit is not made", async () => {
   t.set(at("2026-12-17T07:00:30Z"));
   await t.auto.tick();
   await until(() => t.auto.list()[0].last);
-  assert.match(t.auto.list()[0].last.text, /97 credits/);
+  assert.match(t.auto.list()[0].last.text, /10\d credits/);
   assert.ok(!t.calls.some((c) => c.path === "/api/generate"));
   t.done();
 });

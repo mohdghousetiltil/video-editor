@@ -12,8 +12,36 @@
   css.textContent = `
   .cam{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden}
   .cam[open]{display:flex;flex-direction:column}
-  .cam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
-  .cam video.mirror{transform:scaleX(-1)}
+  .cam .stage{flex:1;min-height:0;position:relative;background:#000}
+  .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .cam video[data-take]{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+  .cam .mirror{transform:scaleX(-1)}
+  .cam .stage>video.ai-under{opacity:0}
+  .cam .stage>canvas.ai-hud{background:transparent;pointer-events:none}
+  .cam .ai-pills{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px;pointer-events:none}
+  .cam .ai-pill{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(13,20,32,.72);font:500 12px Outfit,system-ui,sans-serif;color:#EEF2F8}
+  .cam .ai-pill b{position:relative;font-weight:500}
+  .cam .ai-pill::before{content:"";position:relative;width:7px;height:7px;border-radius:50%;background:#F5B544}
+  .cam .ai-pill.ok::before{background:#3DD68C}
+  .cam .ai-pill.hold::before{background:#9B7BFF}
+  .cam .ai-pill i{position:absolute;left:0;top:0;bottom:0;background:rgba(155,123,255,.35)}
+  .cam .ai-track{position:absolute;left:14px;top:calc(62px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:999px;background:rgba(13,20,32,.6);font:500 12px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#cfd8e8;pointer-events:none}
+  .cam .ai-track:empty{display:none}
+  .cam .count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(34vw,220px)/1 Urbanist,system-ui,sans-serif;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
+  .cam .count:empty{display:none}
+  .cam .tr{display:flex;gap:8px}
+  .cam .ib{display:grid;place-items:center}
+  .cam .ib svg{width:20px;height:20px}
+  .cam .ib.tg{color:#8a96ab}
+  .cam .ib.tg[aria-pressed="true"]{color:#42D6D0;box-shadow:inset 0 0 0 2px #42D6D0}
+  .cam .ib:active{transform:scale(.92)}
+  .cam .trim{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#aab6ca}
+  .cam .trim button{flex:none;height:34px;border-radius:8px;border:1px solid #42D6D0;background:transparent;color:#42D6D0;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .trim button:active{transform:scale(.96)}
+  .cam .trim:empty{display:none}
+  .cam .trim button{display:inline-flex;align-items:center;gap:6px}
+  .cam .trim button svg{width:16px;height:16px}
+  @media (max-width:600px){.cam .trim button span{display:none}.cam .trim button{width:40px;justify-content:center;padding:0}}
   .cam .top{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
   .cam .pill{padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.55);font-size:13px;font-variant-numeric:tabular-nums}
   .cam .pill.rec{background:#e5484d}
@@ -52,10 +80,11 @@
   const d = document.createElement('dialog');
   d.className = 'cam'; d.setAttribute('aria-label', 'Camera');
   d.innerHTML = `
-    <div class="top"><button type="button" class="ib" data-x aria-label="Close">✕</button><span class="pill" data-info>Starting camera…</span><button type="button" class="ib" data-flip aria-label="Switch camera">⟲</button></div>
-    <video data-live muted playsinline autoplay></video><video data-take playsinline loop controls hidden></video>
+    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button></span></div>
+    <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
     <div class="bot" data-rec><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><div class="msg2" data-err1></div></div>
     <div class="bot" data-review hidden>
+      <div class="trim" data-trim></div>
       <div class="who" data-who></div>
       <select data-voice aria-label="Voice"><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
       <label class="ok"><input type="checkbox" data-ok> This is me, or I have permission from everyone in the video and from the person I'm swapping in.</label>
@@ -65,11 +94,48 @@
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
   let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
+  // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
+  const stage = q('[data-stage]'), countEl = q('[data-count]'), frameBtn = q('[data-frame]'), handsBtn = q('[data-hands]');
+  let ai = null, aiNote = '', counting = 0, trim = null, keepAll = false, line = [], stopAt = null, recStart = 0;
+  const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
+  frameBtn.setAttribute('aria-pressed', String(pref('frame'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
+  const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  async function startAI() {
+    if (!stream) return;
+    try { await loadAI(); } catch { aiNote = 'Camera AI could not load.'; return; }
+    if (!stream || !d.open) return;
+    if (!ai) ai = CameraAI.create({ video: live, stage, onPalm: palm, onState: (st) => {
+      if (st.loading && !ai) { if (!rec) info.textContent = 'Loading camera AI…'; return; }
+      if (st.ai === true) { frameBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); }
+      if (st.ai === false) { aiNote = st.why; frameBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop(); if (!rec && stream) info.textContent = liveText(); }
+    } });
+    ai.setFrame(pref('frame')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user');
+    if (await ai.ready && stream && d.open) ai.start();
+  }
+  let resNote = '';
+  const liveText = () => 'Live' + resNote + (ai && ai.ai ? (pref('hands') && !matchMedia('(max-width: 600px)').matches ? ' · palm up to record' : '') : aiNote ? ' · AI off' : '');
+  // an open palm held for a second: start (after 3-2-1), or stop while recording
+  function palm(p) {
+    if (!stream || !d.open || q('[data-rec]').hidden) return;
+    if (rec && rec.state === 'recording') { if (performance.now() - recStart > 1500) { stopAt = p.heldFrom; rec.stop(); } return; }
+    if (!counting) countdown();
+  }
+  function countdown() {
+    let n = 3; const mine = ++counting; countEl.textContent = n; shut.classList.add('on');
+    const step = () => {
+      if (mine !== counting) return;
+      if (--n > 0) { countEl.textContent = n; setTimeout(step, 1000); return; }
+      countEl.textContent = ''; counting = 0; shut.classList.remove('on');
+      if (stream && d.open && !rec) record();
+    };
+    setTimeout(step, 1000);
+  }
+  const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
   const label = () => 'Send to Core';
   const partsOf = (a) => a.parts || [a];
   const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0), 0);
 
-  const stopStream = () => { opening++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; live.srcObject = null; };
+  const stopStream = () => { opening++; cancelCount(); if (ai) ai.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; live.srcObject = null; };
   async function startCam() {
     stopStream(); const mine = opening;
     shut.disabled = true; info.textContent = 'Starting camera…'; q('[data-err1]').textContent = '';
@@ -78,37 +144,67 @@
       if (mine !== opening || !d.open) return s.getTracks().forEach((t) => t.stop()); // closed or flipped while the phone was asking
       stream = s; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
       const v = s.getVideoTracks()[0].getSettings(), p = Math.min(v.width || 0, v.height || 0);
-      info.textContent = 'Live' + (p ? ' · ' + p + 'p' : '');
+      resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
       shut.disabled = false;
+      startAI();
     } catch (e) {
       info.textContent = 'No camera';
       q('[data-err1]').textContent = e && e.name === 'NotAllowedError' ? 'Allow the camera and microphone for this site, then open this again.' : 'The camera could not start: ' + ((e && e.message) || e);
     }
   }
   function mode(review) {
-    q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; live.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
-    if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; startCam(); }
+    q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; stage.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
+    frameBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
+    if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
   }
   function record() {
     const type = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const parts = []; discard = false;
-    rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 });
+    const src = ai ? ai.recordStream(stream) : stream; stopAt = null; recStart = performance.now();
+    rec = new MediaRecorder(src, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 });
+    if (ai && ai.ai) ai.startTimeline(stream);
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     rec.onstop = () => {
       clearInterval(timer); shut.classList.remove('on'); info.classList.remove('rec');
       const t = rec.mimeType; rec = null;
+      line = ai && ai.ai ? ai.stopTimeline() : [];
+      if (src !== stream) src.getVideoTracks().forEach((x) => x.stop()); // the canvas copy, not the camera
       if (discard || !d.open) return;
       blob = new Blob(parts, { type: t }); took = Math.min(MAX, (Date.now() - t0) / 1000);
+      trim = window.CameraAI ? CameraAI.trimRange(line, took, { stopAt }) : null; keepAll = false;
       q('[data-go]').textContent = label();
       stopStream(); mode(true); info.textContent = 'Your take';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
-      loadWho();
+      showTrim(); loadWho();
     };
     rec.start(500);
     shut.classList.add('on'); info.classList.add('rec'); q('[data-flip]').hidden = true;
     const t0 = Date.now();
     const tick = () => { const s = (Date.now() - t0) / 1000; info.textContent = '● ' + s.toFixed(0) + ' / ' + MAX + ' s'; if (s >= MAX && rec && rec.state === 'recording') rec.stop(); };
     tick(); timer = setInterval(tick, 250);
+  }
+  // the quiet or still start and end are left out, so only the part that matters goes to the paid video model
+  const span = () => (trim && !keepAll ? trim : [0, took]);
+  function showTrim() {
+    const box = q('[data-trim]');
+    if (!trim) { box.innerHTML = ''; return; }
+    const cut = took - (trim[1] - trim[0]);
+    box.innerHTML = keepAll ? `<span>Keeping the whole take, ${took.toFixed(1)} s.</span><button type="button" data-trim-on aria-label="Trim ${cut.toFixed(1)} s" title="Trim ${cut.toFixed(1)} s"><svg class="ic" aria-hidden="true"><use href="#i-scissors"/></svg><span>Trim ${cut.toFixed(1)} s</span></button>`
+      : `<span>Trimmed ${cut.toFixed(1)} s of quiet start and end: ${(trim[1] - trim[0]).toFixed(1)} s is sent.</span><button type="button" data-trim-off aria-label="Keep the whole take" title="Keep the whole take"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Keep all</span></button>`;
+    try { take.currentTime = span()[0]; } catch {}
+  }
+  q('[data-trim]').onclick = (e) => { if (e.target.closest('[data-trim-off]')) keepAll = true; else if (e.target.closest('[data-trim-on]')) keepAll = false; else return; showTrim(); };
+  take.addEventListener('timeupdate', () => { const [a, b] = span(); if (take.currentTime > b + 0.05 || take.currentTime < a - 0.3) { try { take.currentTime = a; } catch {} } });
+  // straight to the bucket with a presigned link when the server has one; the server then cuts it from there
+  async function sendDirect() {
+    try {
+      const r = await fetch('/api/swap/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ size: blob.size, type: blob.type }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 413 || r.status === 507) throw Object.assign(new Error(j.error), { final: true });
+      if (!r.ok || !j.direct) return null;
+      const put = await fetch(j.url, { method: 'PUT', headers: j.headers, body: blob });
+      return put.ok ? j.key : null; // the bucket refused or can't be reached from here: uploaded to the server instead
+    } catch (e) { if (e.final) throw e; return null; }
   }
   async function loadWho() {
     const box = q('[data-who]'), err = q('[data-err2]'); err.textContent = '';
@@ -131,10 +227,13 @@
     try {
       const eng = await (await fetch('/api/swap/engines')).json();
       if (!eng.ready) throw new Error('Face swap needs FAL_KEY set on the server first.');
-      const n = Math.max(1, Math.ceil((took - 0.5) / PART)), len = n > 1 ? took / n : PART, parts = [];
+      const [a0, b0] = span(), dur = b0 - a0, cut = a0 > 0 || b0 < took;
+      const n = Math.max(1, Math.ceil((dur - 0.5) / PART)), len = n > 1 || cut ? Math.min(PART, dur / n) : PART, parts = [];
+      const key = await sendDirect();
       for (let k = 0; k < n; k++) {
-        go.textContent = n > 1 ? 'Uploading part ' + (k + 1) + ' of ' + n + '…' : 'Uploading…';
-        const r = await fetch('/api/swap/source' + (n > 1 ? '?start=' + (k * len).toFixed(3) + '&len=' + len.toFixed(3) : ''), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+        go.textContent = n > 1 ? (key ? 'Preparing part ' : 'Uploading part ') + (k + 1) + ' of ' + n + '…' : key ? 'Preparing…' : 'Uploading…';
+        const qs = [...(key ? ['key=' + encodeURIComponent(key)] : []), ...(n > 1 || cut ? ['start=' + (a0 + k * len).toFixed(3), 'len=' + len.toFixed(3)] : []), ...(key && k === n - 1 ? ['last=1'] : [])].join('&');
+        const r = await fetch('/api/swap/source' + (qs ? '?' + qs : ''), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: key ? '' : blob });
         const src = await r.json().catch(() => ({})); if (!r.ok) throw new Error(src.error || 'The upload failed.');
         const one = { token: src.token, secs: Math.max(1, Math.ceil(src.duration)) };
         go.textContent = 'Looking at your video…';
@@ -238,10 +337,12 @@
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
     d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
-  d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(); take.pause(); });
+  d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(); take.pause(); if (ai) ai.closeAudio(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
-  shut.onclick = () => { if (rec) rec.stop(); else if (stream) record(); };
+  shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) record(); };
+  frameBtn.onclick = () => { const v = !pref('frame'); pref('frame', v); frameBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setFrame(v); };
+  handsBtn.onclick = () => { const v = !pref('hands'); pref('hands', v); handsBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setGestures(v); if (!v) cancelCount(); if (!rec && stream) info.textContent = liveText(); };
   q('[data-again]').onclick = () => mode(false);
   q('[data-go]').onclick = make;
   q('[data-voice]').onchange = () => { q('[data-go]').textContent = label(); };

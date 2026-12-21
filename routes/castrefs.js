@@ -11,7 +11,8 @@ module.exports = ({ send, readBody, store }) => async (req, res, url) => {
     const ext = f.split(".").pop(); res.writeHead(200, { "Content-Type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg", "Cache-Control": "no-cache" });
     res.end(require("fs").readFileSync(f)); return true;
   }
-  if (req.method !== "POST") return false;
+  // only its own four: POST /api/cast (the character sheet) belongs to routes/story.js, and a body can be read only once
+  if (req.method !== "POST" || !/^\/api\/cast\/(add|view|approve|remove)$/.test(p)) return false;
   const b = await body(); if (!b) { send(res, 400, { error: "Bad request." }); return true; }
   const out = (r) => send(res, r.error ? 400 : 200, r);
   if (p === "/api/cast/add") { out(store.add(b)); return true; }

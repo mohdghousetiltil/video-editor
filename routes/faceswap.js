@@ -145,7 +145,7 @@ function pasteFilter(b, W, H, fps = 24, hide = [], text = []) {
 
 module.exports = function swapRoutes(ctx) {
   const { spawn } = require("child_process");
-  const { STORE, API, send, readBody, run, spend, serveMp4, mediaDuration, history, jobs, imgFile, viewFile, frameToJpeg, providers, fetchLink, FFMPEG, orFetch, orHeaders, ensureVideo, readInf, hasAudio } = ctx;
+  const { STORE, API, send, readBody, run, spend, serveMp4, mediaDuration, history, jobs, imgFile, viewFile, frameToJpeg, providers, fetchLink, FFMPEG, orFetch, orHeaders, ensureVideo, readInf, hasAudio, takes, isGuest } = ctx;
   const genderCache = new Map();
   // who is speaking now: the influencer's description first, else a quick look at the picture (a fraction of a cent)
   async function faceGender(influencerId, faceDataUrl) {
@@ -279,11 +279,27 @@ module.exports = function swapRoutes(ctx) {
     if (req.method === "GET" && url.pathname === "/api/swap/engines") {
       return send(res, 200, { ready: !!providers.configured().fal, engines: Object.entries(ENGINES).map(([id, e]) => ({ id, name: e.name, keepsSound: e.keepsSound, price: e.flat ? { flat: e.flat() } : { perSecond: e.perSec() } })) }), true;
     }
-    // the video: an upload, or a link (Instagram, X, TikTok, YouTube, a direct MP4 ...) that the server fetches itself
+    // the camera's recording goes from the browser straight to the bucket (lib/filmvault.js takeUpload), never through
+    // this server; { direct: false } when the bucket is off or for a guest, and the page then uploads here as before
+    if (req.method === "POST" && url.pathname === "/api/swap/upload") {
+      const b = await readBody(req);
+      if (!takes || (isGuest && isGuest())) return send(res, 200, { direct: false }), true;
+      try {
+        const up = await takes.takeUpload({ size: b.size, type: b.type });
+        return send(res, 200, up ? { direct: true, ...up } : { direct: false }), true;
+      } catch (e) { return send(res, e.status && e.status < 600 ? e.status : 502, { error: String(e.message).slice(0, 200) }), true; }
+    }
+    // the video: an upload, a take already in the bucket (?key=), or a link (Instagram, X, TikTok, YouTube, a direct MP4 ...) that the server fetches itself
     if (req.method === "POST" && (url.pathname === "/api/swap/source" || url.pathname === "/api/swap/link")) {
       const token = crypto.randomBytes(12).toString("hex");
-      let raw = path.join(DIR, token + ".src"), dl = null;
-      if (url.pathname === "/api/swap/link") {
+      let raw = path.join(DIR, token + ".src"), dl = null, remote = false;
+      const key = url.pathname === "/api/swap/source" ? url.searchParams.get("key") : null;
+      if (key) {
+        req.resume();
+        const src = takes && !(isGuest && isGuest()) ? takes.takeSource(key) : null;
+        if (!src) return send(res, 400, { error: "That recording is no longer there. Record it again." }), true;
+        raw = src; remote = true;
+      } else if (url.pathname === "/api/swap/link") {
         const b = await readBody(req);
         dl = path.join(DIR, "dl-" + token);
         try { raw = await fetchLink(b.url, dl, { maxMb: 150, ffmpeg: FFMPEG }); } catch (e) { fs.rm(dl, { recursive: true, force: true }, () => {}); return send(res, e.status || 400, { error: String(e.message).slice(-300) }), true; }
@@ -293,13 +309,17 @@ module.exports = function swapRoutes(ctx) {
         if (!size) return send(res, 400, { error: "Empty upload." }), true;
         fs.writeFileSync(raw, Buffer.concat(chunks));
       }
-      const cleanup = () => { if (dl) fs.rm(dl, { recursive: true, force: true }, () => {}); else fs.unlink(raw, () => {}); };
+      const cleanup = () => {
+        if (remote) { if (url.searchParams.get("last") === "1") takes.dropTake(key).catch(() => {}); } // the last part read: the take leaves the bucket
+        else if (dl) fs.rm(dl, { recursive: true, force: true }, () => {}); else fs.unlink(raw, () => {});
+      };
       try {
         // first 15 s, short side at most 720 px, the sound is kept (PixVerse hands it back), a size small enough to send inline
         // ?start=&len= takes one part of a longer recording (Core swaps those in parts of up to 15 s and joins them)
         const start = Math.min(600, Math.max(0, Number(url.searchParams.get("start")) || 0)), len = Math.min(15, Math.max(1, Number(url.searchParams.get("len")) || 15));
-        await run(["-y", "-i", raw, ...(start ? ["-ss", start.toFixed(3)] : []), "-t", len.toFixed(3), "-vf", "scale='if(lt(iw,ih),min(iw,720),-2)':'if(lt(iw,ih),-2,min(ih,720))',fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", file(token)], DIR);
-      } catch (e) { cleanup(); return send(res, 400, { error: "Couldn't read that video: " + String(e.message).slice(-160) }), true; }
+        // from the bucket ffmpeg seeks before reading, so only the part it needs is fetched
+        await run(["-y", ...(remote && start ? ["-ss", start.toFixed(3)] : []), "-i", raw, ...(!remote && start ? ["-ss", start.toFixed(3)] : []), "-t", len.toFixed(3), "-vf", "scale='if(lt(iw,ih),min(iw,720),-2)':'if(lt(iw,ih),-2,min(ih,720))',fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", file(token)], DIR);
+      } catch (e) { cleanup(); return send(res, 400, { error: "Couldn't read that video: " + String(e.message).split(raw).join("the recording").slice(-160) }), true; }
       cleanup();
       if (fs.statSync(file(token)).size > MAX_VIDEO_FILE) { fs.unlink(file(token), () => {}); return send(res, 413, { error: "That video is too heavy even after shrinking it. Try a shorter one." }), true; }
       return send(res, 200, { token, duration: await mediaDuration(file(token)), previewUrl: `/api/swap/source/${token}.mp4` }), true;

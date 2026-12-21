@@ -399,7 +399,7 @@ async function planMotion(req, res, b, p, page) {
   const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
   return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
 }
-const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|swap\/check|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|swap\/check|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|film\/(check|rewrite|run)|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -586,7 +586,7 @@ const agentNotes = require("./lib/agent-notes").createNotes(DATA); // what the A
 const trends = require("./lib/trends")(DATA, { providers: [require("./lib/trends/providers/monid").createMonid()] }); // viral-post collection (read-only)
 const agentTracker = require("./lib/agent-tracker").createTracker(DATA, { trends, notes: agentNotes }); // posted videos the owner follows: numbers now, at 1 and 7 days
 setInterval(() => { agentTracker.checkDue().catch((e) => console.error("tracking posted videos failed:", e.message)); }, 3 * 3600e3).unref();
-const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG };
+const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG, takes: filmVault, isGuest: () => space.isGuest() };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
 ctx.intelStill = intelStill;
@@ -614,7 +614,27 @@ const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, se
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
-const bgRunner = require("./lib/bgrun").createBgRun({ file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders,
+// one shared record per film (what each shot was for, every take, what the Director thought of it, what it cost)
+const films = require("./lib/film-record").createFilms({ file: path.join(DATA, "films.json") });
+// the Director's look at a finished shot: one small vision request, kept by the clip. It only advises; lib/bgrun.js decides
+const shotDirector = require("./lib/shot-director").createShotDirector({ run, mediaDuration, ensureVideo, stillFile, cacheDir: path.join(DATA, "film-checks"), model: () => settings.get().visionModel,
+  ask: async ({ model, messages, what = "Director shot check" }) => {
+    // never retried: a second try could be a second charge
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({ model, max_tokens: 1500, reasoning: { effort: "low" }, response_format: { type: "json_object" }, messages }) }, { retries: 0, safe: false });
+    const j = await r.json().catch(() => ({})), cost = typeof j.usage?.cost === "number" ? j.usage.cost : null;
+    if (cost !== null || r.ok) logSpend(what, cost ?? require("./lib/shot-director").UNKNOWN_COST, model);
+    if (!r.ok) throw Object.assign(new Error(j.error?.message || `The check failed (${r.status}).`), { status: r.status >= 400 && r.status < 500 && cost === null ? 422 : 502 });
+    return { text: j.choices?.[0]?.message?.content || "", cost };
+  },
+  // Intelligence learns from it, the same way as from the AI judge
+  onVerdict: (id, v) => { if (intel.get(id) && v.verdict !== "unsure") intel.verdict(id, { verdict: v.verdict === "keep" ? "good" : "bad", summary: v.summary, issues: v.issues, model: v.model, method: v.method, cost: v.cost, t: Date.now() }); } });
+const bgRunner = require("./lib/bgrun").createBgRun({ films,
+  // another model for a shot that keeps failing: from the same catalog, prices and track record the Director plans with
+  swap: async (body, how) => {
+    const measured = intel.adjustments(), catalog = Object.fromEntries(Object.entries(await liveModels()).map(([id, m]) => [id, measured[id] ? { ...m, history: measured[id] } : m]));
+    return require("./lib/director").alternative(catalog, body, { ...how, available: (m) => m.live !== false || providers.pickRoute(m.id, { orAvailable: false }).provider !== "openrouter" });
+  }, file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders,
   notify: (run) => webPush.notify(run.who, { ...(run.note || {}), url: "/story" }) });
 if (ROLE === "web") bgRunner.resume();
 // phone notification when any finished video is ready, whatever made it: the Story film (also 2.5D), a Short, an enhanced
@@ -668,10 +688,8 @@ const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, 
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
 // Core's brain (data/agent/brain.md) and its clock: reminders, scheduled videos and posts, the low-credit alert
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
-const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
-  ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
-  // a scheduled video's finished file, measured with ffmpeg (no AI, no cost) before it may be posted
-  check: async (id, expect) => {
+// a finished film's file, measured with ffmpeg (no AI, no cost) before it may be called done or posted
+const checkFinished = async (id, expect) => {
     const rec = history.get(id);
     if (!rec || !/^\/api\//.test(String(rec.url || ""))) return { ok: false, why: "the finished file is missing" };
     const r = await fetch(`http://127.0.0.1:${PORT}` + rec.url, { headers: selfHeaders(), signal: AbortSignal.timeout(120000) });
@@ -680,8 +698,15 @@ const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "a
     fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
     try { return require("./lib/core-auto").verdict(await require("./lib/clipcheck").checkClip(file, { FFMPEG, expect })); }
     finally { fs.unlink(file, () => {}); }
-  },
-  balance: async () => { const o = await spend.openrouter(true); return o && o.balance != null ? o.balance * 100 : null; },
+  };
+const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? o.balance * 100 : null; };
+// the Orchestrator makes a whole film by itself, inside one budget (Core's Make it card)
+const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => webPush.notify(who, n) });
+const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody });
+const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
+  ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
+  check: checkFinished,
+  balance: creditsLeft, limits: () => spend.room(),
   tz: () => settings.get().tz || "Australia/Sydney", inOwner: (f) => space.run("owner", f), send, readBody, isGuest: () => space.isGuest() });
 if (ROLE === "web") setInterval(() => space.run("owner", () => coreAuto.tick()).catch((e) => console.error("core schedule:", e.message)), 30000).unref();
 const coreChatRoutes = require("./lib/core-chats").createCoreChats({ file: path.join(DATA, "core-chats.json"), send, readBody, isGuest: () => space.isGuest() });
@@ -829,6 +854,7 @@ async function handleRequest(req, res) {
     if (await motionStudioRoutes(req, res, url)) return;
     if (await story.handle(req, res, url)) return;
     if (await bgrunRoutes(req, res, url)) return;
+    if (await filmRoutes(req, res, url)) return;
     if (await shortsRoutes(req, res, url)) return;
     if (req.method === "POST" && url.pathname === "/api/generate") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
@@ -1475,7 +1501,7 @@ async function handleRequest(req, res) {
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
+        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
@@ -2079,10 +2105,12 @@ async function handleRequest(req, res) {
     let file = path.join(__dirname, "public", url.pathname === "/" ? "index.html" : path.normalize(url.pathname));
     if (!path.extname(file) && fs.existsSync(file + ".html")) file += ".html"; // clean URLs: /shorts -> shorts.html (same as Cloudflare)
     if (!file.startsWith(path.join(__dirname, "public")) || !fs.existsSync(file)) { res.writeHead(404); return res.end("Not found"); }
-    const MIME = { ".webp": "image/webp", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
+    const MIME = { ".webp": "image/webp", ".ico": "image/x-icon", ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm" };
     // the 3D guide runs AI-written scene code in a sandboxed frame (no origin): it may read the public Three.js files, nothing else
     const open = url.pathname.startsWith("/vendor/three/") ? { "Access-Control-Allow-Origin": "*" } : {};
-    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache", ...open });
+    // the camera's on-device AI (MediaPipe): the version or model name is in the path, so it is kept for a year
+    const forever = /^\/(vendor\/mediapipe|models\/mediapipe)\//.test(url.pathname);
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": forever ? "public, max-age=31536000, immutable" : "no-cache", ...open });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });

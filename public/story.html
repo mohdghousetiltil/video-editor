@@ -119,6 +119,31 @@
   .runbar #stopGen small{font-size:11.5px;font-weight:500;letter-spacing:.02em;text-transform:none;color:var(--mute)}
   .runbar #stopGen.hidden,.runbar #regen.hidden{display:none}
   .runbar #regen{min-height:44px;font-size:12.5px}
+  /* the Director: a choice of three, its limit, and its report under the film */
+  label.dirsw{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left;text-transform:none;letter-spacing:0;font-size:14px;width:auto !important;gap:12px;margin:14px 0 12px !important;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:rgba(30,38,55,.55);cursor:pointer;min-height:64px}
+  .dirsw:has(input:checked){border-color:rgba(146,117,255,.55);background:rgba(146,117,255,.08)}
+  .dirsw-i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(146,117,255,.14);color:var(--violet)}.dirsw-i .ic{width:22px;height:22px}
+  .dirsw-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.dirsw-t b{font:600 15px Urbanist,sans-serif;color:var(--text);text-transform:none;letter-spacing:0}
+  .dirsw-t small{font:13px/1.35 Jost,sans-serif;color:var(--mute);text-transform:none;letter-spacing:0}
+  .dirsw input{position:absolute;opacity:0;width:1px;height:1px}
+  .dirsw .sw{flex:none;position:relative;width:48px;height:28px;border-radius:14px;background:var(--line2);transition:background .15s}
+  .dirsw .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#EEF2F8;transition:transform .15s}
+  .dirsw input:checked~.sw{background:var(--acc)}.dirsw input:checked~.sw::after{transform:translateX(20px);background:var(--ink)}
+  .dirsw input:focus-visible~.sw{outline:2px solid var(--acc);outline-offset:3px}
+  @media (prefers-reduced-motion:reduce){.dirsw .sw,.dirsw .sw::after{transition:none}}
+  .vchip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font:600 12px Outfit,sans-serif;white-space:nowrap;border:1px solid currentColor}
+  .vchip .ic{width:13px;height:13px}.vchip.keep{color:var(--ok)}.vchip.remake{color:var(--hi)}.vchip.unsure,.vchip.unchecked{color:var(--mute)}
+  .dirsay{display:block;margin:6px 0}.dirsay p{margin:0}.takes .dirsay{flex-basis:100%;width:100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;color:var(--mute)}
+  .dirrep{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:rgba(30,38,55,.7)}
+  .dirrep-h{display:flex;align-items:center;gap:8px;font:600 15px Urbanist,sans-serif;color:var(--text)}.dirrep-h .ic{width:18px;height:18px;color:var(--violet)}.dirrep-h .vchip{margin-left:auto}
+  .dirstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 0}
+  .dirstats div{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);min-width:0}
+  .dirstats b{display:block;font:600 18px Outfit,sans-serif;color:var(--text);font-variant-numeric:tabular-nums}.dirstats span{font:12px Jost,sans-serif;color:var(--mute)}
+  .dirbar{height:6px;margin-top:6px;border-radius:2px;background:var(--line);overflow:hidden}.dirbar i{display:block;height:100%;background:var(--violet)}
+  @media (max-width:560px){.dirstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .dirshots{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+  .dirrow{display:flex;align-items:center;gap:12px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--hi);border-radius:6px;background:var(--panel2)}
+  .dirrow span{flex:1;min-width:0;color:var(--text);font:14px/1.45 Jost,sans-serif}.dirrow span b{font-family:Outfit,sans-serif}.dirrow .btn{flex:none;min-height:44px}
   .make #auto{font-size:16px}
   .make #newStory,.make #autoNote{grid-column:1/-1}
   .make #plan{background:transparent}
@@ -199,6 +224,9 @@
     <div class="warnbox" id="budgetWarn" hidden></div>
     <div class="dir-note" id="dirNote" hidden aria-live="polite"></div>
     <div class="meta" id="presetNote" style="margin:8px 0 12px"></div>
+    <label class="dirsw" id="dirSw"><span class="dirsw-i"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg></span>
+      <span class="dirsw-t"><b>AI Director</b><small id="dirSub">Watches every shot and remakes weak ones by itself.</small></span>
+      <input type="checkbox" id="dirOn" role="switch" aria-describedby="dirSub"><span class="sw" aria-hidden="true"></span></label>
     <div class="actions make">
       <button class="btn primary" id="auto" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video</button>
       <button class="btn" id="plan" type="button">Review scenes first</button>
@@ -655,7 +683,7 @@ function render(){
       <div class="bar"><div class="fill" id="f${i}"></div></div><div class="meta" id="m${i}" aria-live="polite"></div><div id="r${i}"></div>
     </div>`).join('');
   syncProcess(); showCast(); renderCast(); renderNarr();
-  scenes.forEach((_,i)=>renderTakes(i));
+  scenes.forEach((_,i)=>renderTakes(i)); dirList(); try{ dirPaint(); }catch{} // (before the Director code has run, at load)
   refreshChecks();
   $('scenes').querySelectorAll('[data-camdir]').forEach(box=>{
     const i=+box.closest('.scene').dataset.i, s=scenes[i];
@@ -1225,23 +1253,31 @@ function keepTake(i){
   const j=jobs[i], s=scenes[i]; if(!(j&&j.id&&j.done&&!j.failed)) return;
   s.takes=[{id:j.id,ownVoice:!!j.ownVoice},...(s.takes||[]).filter(t=>t.id!==j.id)].slice(0,5);
 }
-async function remakeShot(i){
+async function remakeShot(i,fix){
   if(!(await confirmScenes([i]))) return;
   const still=jobs[i]&&jobs[i].quality&&/static|frozen/.test(jobs[i].quality.verdict);
-  keepTake(i); jobs[i]={i,id:null,done:false,failed:false,boost:still?1:0}; delete scenes[i]._frame; render(); save(); execute([i],true);
+  keepTake(i); jobs[i]={i,id:null,done:false,failed:false,boost:still?1:0,fix:fix||''}; delete scenes[i]._frame; delete scenes[i].director; render(); save(); execute([i],true);
 }
 function useTake(i,id){
   const t=(scenes[i].takes||[]).find(x=>x.id===id); if(!t) return;
   keepTake(i); scenes[i].takes=scenes[i].takes.filter(x=>x.id!==id);
-  jobs[i]={i,id:t.id,done:true,failed:false,ownVoice:t.ownVoice}; render(); save(); updateGen();
+  jobs[i]={i,id:t.id,done:true,failed:false,ownVoice:t.ownVoice}; delete scenes[i].director; render(); save(); updateGen();
   toast('Earlier take put back. Press Update the final video to rebuild the film (no new video).','ok');
+}
+// what the Director said about the shot that is in the film (lib/bgrun.js)
+function dirLine(s){
+  const d=s.director; if(!d||!d.verdict) return '';
+  const why=d.verdict==='unchecked'?escH(dirDot(String(d.summary||'').replace(/^Not checked: /,''))):dirWhy(d);
+  return `<span class="dirsay meta">${dirChip(d.verdict,'Director')} ${why}${d.remakes?` Made again ${d.remakes===1?'once':d.remakes+' times'}.`:''}${d.model?` This take was made by ${escH(d.model)}.`:''}</span>`+
+    (d.verdict==='remake'&&d.fix&&!xpOn()?'<button type="button" class="btn" data-dirfix>Remake with its fix</button>':'');
 }
 function renderTakes(i){
   const box=$('scenes').querySelector('[data-takes="'+i+'"]'); if(!box) return;
   const j=jobs[i], done=j&&j.id&&j.done&&!j.failed, takes=scenes[i].takes||[];
-  box.innerHTML=(done?`<a href="/api/video/${j.id}" target="_blank" rel="noopener">Current take</a><button type="button" class="btn" data-remake>Remake this shot</button>`:'')+
+  box.innerHTML=(done?dirLine(scenes[i]):'')+(done?`<a href="/api/video/${j.id}" target="_blank" rel="noopener">Current take</a><button type="button" class="btn" data-remake>Remake this shot</button>`:'')+
     takes.map((t,k)=>`<a href="/api/video/${t.id}" target="_blank" rel="noopener">Earlier take ${takes.length-k}</a><button type="button" class="btn" data-take="${t.id}">Use it</button>`).join('');
   const r=box.querySelector('[data-remake]'); if(r) r.onclick=()=>remakeShot(i);
+  const df=box.querySelector('[data-dirfix]'); if(df) df.onclick=()=>remakeShot(i,scenes[i].director.fix);
   if(done&&window.shotFeedback) box.append(shotFeedback(j.id));
   box.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>useTake(i,b.dataset.take));
 }
@@ -1278,7 +1314,7 @@ async function prepare(i,prev){
   const asked={
     production:{id:projId,shot:s.sid,index:i},cast_names:projChars.map(c=>c.name),prev_shots:scenes.slice(Math.max(0,i-6),i).map(p=>({scene:p.scene,prompt:p.prompt,from:p.from,to:p.to})),
     // narrated stories: nobody talks on screen, so the clip never brings a second voice
-    model:um,prompt:ownLine(s),bible,shot:shotSpec(s),...(s.cast&&s.cast.length?{cast_refs:s.cast}:{}),...(s.cam&&s.cam.move?{camera_dir:{...s.cam,seconds:dur(sm)},camera_ref:s.camRef||undefined}:{}),story_state:s.state||undefined,narrated:$('narOn').checked,boost:job.boost?MOTION_BOOST:undefined,voice_mode:projVoiceMode,duration:dur(sm),
+    model:um,prompt:ownLine(s),bible,shot:shotSpec(s),...(s.cast&&s.cast.length?{cast_refs:s.cast}:{}),...(s.cam&&s.cam.move?{camera_dir:{...s.cam,seconds:dur(sm)},camera_ref:s.camRef||undefined}:{}),story_state:s.state||undefined,narrated:$('narOn').checked,boost:job.fix||(job.boost?MOTION_BOOST:undefined),voice_mode:projVoiceMode,duration:dur(sm),
     resolution:resOf(sm),aspect_ratio:$('aspect').value,generate_audio:(HSPEECH()&&GOOGLE_OK(um))||clipSound(sm),speech:HSPEECH()&&GOOGLE_OK(um),speech_line:HSPEECH()&&GOOGLE_OK(um)?(s.narration||''):undefined,frame_from_job:prev,seed:storySeed(),...(projMain&&projMain.desc?{character:projMain.desc}:{}),title:'Scene '+(i+1)+': '+(s.title||''),
     ...(pf?{still_id:s.still.id,last_still_id:endStill}:s._frame&&!prev?{frame_image:s._frame,frame_note:'Started from the locked character frame.'}:{})};
   return {body:xp?window.explainer.generateBody(asked,s):asked,pf,endStill};
@@ -1432,12 +1468,14 @@ async function confirmScenes(todo){
     const vid=todo.reduce((a,i)=>a+price(scenes[i]),0), secs=todo.reduce((a,i)=>a+dur(scenes[i]),0);
     const lock=xpOn()?window.explainer.frameCost(todo.map(i=>scenes[i])):($('lock').checked&&!projCast?lockCost():0)+stillCost(), nc=narCost();
     const names=[...new Set(todo.map(i=>NAME(scenes[i].model)))].join(', ');
-    return {total:vid+lock+nc,rows:[
+    const dm=dirPick(), dc=dm.mode==='fix'?dm.limit:dm.mode==='suggest'?todo.length*0.01:0;
+    return {film:vid+lock+nc,total:vid+lock+nc+dc,rows:[
+      ['Director',dm.mode==='fix'?'checks and fixes, at most '+S.money(dc):dm.mode==='suggest'?'checks each shot, about '+S.money(dc):''],
       ['Models',names],['Video',`${secs} s in ${todo.length} clips`],['Resolution',$('res').value],['Aspect',$('aspect').value],
       ['Pictures / character sheet',lock?S.money(lock):'already drawn'],['Voices (narration + dialogue)',nc?S.money(nc,3)+' (estimate)':'off'],['Look',S.theme&&S.theme()?S.theme().name:'none']],
       note:''};
   };
-  if(todo.length===scenes.length&&!xpOn()&&!XP_PAGE&&!(PREV.on&&PREV.phase==='preview')&&!(await withinCap(()=>state().total))) return false;
+  if(todo.length===scenes.length&&!xpOn()&&!XP_PAGE&&!(PREV.on&&PREV.phase==='preview')&&!(await withinCap(()=>state().film))) return false;
   const first=state();
   // a slider for the credits to spend: only before anything is made, so no finished clip is ever changed
   let slider=null;
@@ -1708,17 +1746,46 @@ async function stitch(ids){
 // The page prepares each scene's request exactly as it always did and hands the plan to the server (lib/bgrun.js), which
 // sends the scenes, waits for them, stitches, and sends a phone notification. This page only watches (and can Stop).
 const IC=n=>'<svg class=ic aria-hidden=true><use href=#i-'+n+'></use></svg> ';
-const bgOn=()=>!!$('bgOn')&&($('bgOn').checked||($('notifyBtn')&&$('notifyBtn').dataset.on==='1')); // the bell implies it: a phone notification needs the server to make the film
+const bgOn=()=>dirPick().mode!=='off'||!!$('bgOn')&&($('bgOn').checked||($('notifyBtn')&&$('notifyBtn').dataset.on==='1')); // the bell implies it: a phone notification needs the server to make the film
 let projBg=null, bgT=null;
+// the Director's switch: it works on the server while the film is made, so choosing it means a background run
+// the Director: on or off. It sets its own budget, about a third of the film's price (20 to 200 credits)
+const dirBudget=()=>{ let t=0; try{ t=scenes.reduce((a,s)=>a+price(s),0); }catch{} return t>0?Math.max(.2,Math.min(2,Math.round(t*30)/100)):.5; };
+function dirPick(){ return {mode:$('dirOn').checked?'fix':'off',limit:dirBudget()}; }
+function dirPaint(){ const on=$('dirOn').checked, cr=Math.round(dirBudget()*100);
+  $('dirSub').textContent=on?(scenes.length?`On. Remakes weak shots by itself, using up to ${cr} credits.`:'On. Remakes weak shots by itself, within a small part of the film\'s price.'):'Watches every shot and remakes weak ones by itself.'; }
+let dirTotals=null;
+function dirSays(d){ dirTotals=d.director||null; dirList(); }
+// under the film: what the Director did, and every shot it would still make again with a button (scene cards can be hidden)
+function dirList(){
+  let b=$('dirSays'); const seen=scenes.map((s,i)=>({d:s.director,i})).filter(x=>x.d&&x.d.verdict&&x.d.verdict!=='unchecked'), want=seen.filter(x=>x.d.verdict==='remake'&&jobs[x.i]&&jobs[x.i].done);
+  if(!dirTotals&&!seen.length){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('div'); b.id='dirSays'; b.className='dirrep'; $('final').after(b);
+    b.onclick=e=>{ const t=e.target.closest('[data-dirgo]'); if(t) remakeShot(+t.dataset.dirgo,scenes[+t.dataset.dirgo].director.fix); }; }
+  const m=dirTotals, live=!!projBg, pct=m&&m.mode==='fix'&&m.limit>0?Math.min(100,Math.round(m.spent/m.limit*100)):null;
+  const stat=(v,l,x='')=>`<div><b>${v}</b><span>${l}</span>${x}</div>`;
+  const t=`<div class="dirrep-h"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg>Director's report${live?'<span class="vchip unsure" role="status">Checking</span>':want.length?`<span class="vchip remake">${want.length} to look at</span>`:seen.length?'<span class="vchip keep">All approved</span>':''}</div>
+    <div class="dirstats"${m&&m.mode==='fix'?'':' style="grid-template-columns:repeat(2,minmax(0,1fr))"'}>${stat(seen.length+(scenes.length?' / '+scenes.length:''),'shots checked')+(m&&m.mode==='fix'?stat(m.remakes||0,'remade by itself')+stat(m.switches||0,'model changes'):'')+stat(m?S.money(m.spent,2):'—',pct==null?'used':'of '+S.money(m.limit)+' used',pct==null?'':`<div class="dirbar" role="img" aria-label="${pct}% of the limit used"><i style="width:${pct}%"></i></div>`)}</div>
+    ${seen.length?'<ul class="dirshots" aria-label="Each shot">'+scenes.map((s,i)=>s.director&&s.director.verdict?'<li>'+dirChip(s.director.verdict,'Shot '+(i+1))+'</li>':'').join('')+'</ul>':''}`+
+    want.map(x=>`<div class="dirrow"><span><b>Shot ${x.i+1}</b> ${dirWhy(x.d)}</span><button type="button" class="btn" data-dirgo="${x.i}"${projBg?' disabled':''}>Remake</button></div>`).join('');
+  if(b.dataset.t!==t){ b.dataset.t=t; b.innerHTML=t; }
+}
+const DIR_V={keep:['Approved','circle-check'],remake:['Remake','refresh'],unsure:['Not sure','help'],unchecked:['Not checked','circle']};
+const dirChip=(v,pre='')=>{ const x=DIR_V[v]||DIR_V.unsure; return `<span class="vchip ${DIR_V[v]?v:'unsure'}"><svg class=ic aria-hidden=true><use href=#i-${x[1]}></use></svg>${pre?pre+' · ':''}${x[0]}</span>`; };
+const dirDot=t=>{ t=String(t||'').trim(); return t&&!/[.!?]$/.test(t)?t+'.':t; };
+const dirWhy=d=>escH(dirDot(d.summary))+(d.why?' '+escH(dirDot(d.why.charAt(0).toUpperCase()+d.why.slice(1))):'');
+{ try{ const v=JSON.parse(localStorage.getItem('vd0.director')||'{}'); $('dirOn').checked=v.mode==='fix'||v.mode==='suggest'; }catch{}
+  $('dirOn').onchange=()=>{ dirPaint(); try{ localStorage.setItem('vd0.director',JSON.stringify({mode:dirPick().mode})); }catch{} }; dirPaint(); }
 async function bgStart(idxs){
   if(idxs.some(i=>jobs[i]&&jobs[i].id)) return false; // already running from this page: carry on as before
-  if(scenes.some((_,i)=>!idxs.includes(i)&&!(jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed))) return false; // a scene would be missing, so no film could be stitched anyway
+  if(scenes.some((_,i)=>!idxs.includes(i)&&!(jobs[i]&&jobs[i].id&&jobs[i].done&&!jobs[i].failed))){ if(dirPick().mode!=='off') toast('The Director checks shots only when every scene is being made, so this time it does not.'); return false; } // a scene would be missing, so no film could be stitched anyway
   $('final').textContent='Preparing the scenes…';
   try{
     const chain=chainOn, bodies={};
     await Promise.all(idxs.map(async i=>{ bodies[i]=(await prepare(i,chain(i)?'pending':null)).body; }));
     const stitchPlan=stitchAsked([]);
-    const plan={title:stitchPlan.title,stitch:stitchPlan,scenes:scenes.map((_,i)=>idxs.includes(i)?{body:bodies[i],chain:chain(i)}:{have:{id:jobs[i].id,ownVoice:!!jobs[i].ownVoice}})};
+    const plan={title:stitchPlan.title,stitch:stitchPlan,scenes:scenes.map((_,i)=>idxs.includes(i)?{body:bodies[i],chain:chain(i),sid:scenes[i].sid}:{have:{id:jobs[i].id,ownVoice:!!jobs[i].ownVoice},sid:scenes[i].sid}),
+      director:dirPick(),film:{project:projId,goal:$('script').value.slice(0,600)}};
     const r=await fetch('/api/bgrun',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(plan)});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'The server could not take the run.');
     save(); bgWatch(j.id);
@@ -1745,19 +1812,21 @@ function bgApply(d){
     const m=$('m'+i); if(!m) return;
     if(x.state==='done'){
       if(was==='done') return;
+      if(x.director){ scenes[i].director=x.director; const have=new Set([x.id,...(scenes[i].takes||[]).map(t=>t.id)]); scenes[i].takes=[...(x.director.others||[]).filter(t=>!have.has(t.id)),...(scenes[i].takes||[])].filter(t=>t.id!==x.id).slice(0,5); }
       j.cost=x.cost||0; j.quality=x.quality; $('f'+i).parentElement.classList.remove('indet'); $('f'+i).style.width='100%';
       m.innerHTML=IC('circle-check')+'done'+(x.cost!=null?' · '+S.money(+x.cost,3)+(x.estimated?' (estimate)':' (OpenRouter)'):'')+qcNote(x.quality); renderTakes(i);
     }else if(x.state==='failed'||x.state==='skipped'){
       if(was===x.state) return; m.innerHTML=IC('circle-x')+escH(x.error||'failed'); showRetry(i);
     }else if(x.state==='stopped'){ m.innerHTML=IC('x')+escH(x.error||'stopped'); }
     else if(x.state==='waiting'){ m.innerHTML=IC('hourglass')+'waiting on the server…'; }
+    else if(x.state==='checking'){ $('f'+i).parentElement.classList.add('indet'); m.innerHTML=IC('clapper')+'the Director is checking this shot…'; }
     else if(x.state==='submitting'){ m.innerHTML=IC('hourglass')+'sending…'; }
     else{ const l=x.live||{}; $('f'+i).parentElement.classList.add('indet'); $('f'+i).style.width='35%';
       m.innerHTML=(x.note?IC('alert')+escH(x.note)+' · ':'')+(l.stage==='queued'?'Queued':'Generating')+(l.elapsed!=null?' · '+l.elapsed+' s elapsed':'')+(l.typical?' · usually '+l.typical[0]+'–'+l.typical[1]+' s':''); }
   });
   const n=d.scenes.filter(x=>x.state==='done').length, ids=jobs.map(j=>j&&j.id);
-  if(d.status==='running'){ $('final').textContent=d.stopping?'Stopping…':d.step?d.step:'Making your film on the server… '+n+'/'+d.scenes.length+' scenes done. You can leave this page or lock your phone.'; return; }
-  clearInterval(bgT); projBg=null; $('stopGen').classList.add('hidden'); $('gen').disabled=false; updateGen(); save();
+  if(d.status==='running'){ dirSays(d); $('final').textContent=d.stopping?'Stopping…':d.step?d.step:'Making your film on the server… '+n+'/'+d.scenes.length+' scenes done. You can leave this page or lock your phone.'; return; }
+  clearInterval(bgT); projBg=null; dirSays(d); $('stopGen').classList.add('hidden'); $('gen').disabled=false; updateGen(); save();
   const bad=d.scenes.map((x,i)=>x.state==='failed'||x.state==='skipped'?i:-1).filter(i=>i>=0);
   if(d.status==='done'&&d.final) return stitchEnded(d.final,ids);
   if(d.status==='stopped'){ const left=pending().length; $('final').innerHTML=IC('x')+'Stopped. '+(left?left+' scene'+(left>1?'s were':' was')+' not made. ':'')+'Finished scenes are kept; press Generate to continue from here.'; return; }

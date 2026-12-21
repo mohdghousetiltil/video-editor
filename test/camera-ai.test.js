@@ -1,0 +1,40 @@
+// The camera AI's pure parts (public/camera-ai.js): which part of a take is trimmed, and how the frame follows the face.
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("fs"), path = require("path"), vm = require("vm");
+const box = { window: {}, matchMedia: () => ({ matches: false }) };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "public", "camera-ai.js"), "utf8"), box);
+const { trimRange, framing } = box.window.CameraAI;
+// a take as the camera AI records it: 10 samples a second of sound, movement and lip movement
+const take = (secs, busy) => Array.from({ length: secs * 10 }, (_, i) => { const t = i / 10, on = busy(t); return { t, rms: on ? 0.2 : 0.002, motion: on ? 12 : 1, mouth: on ? 0.05 : 0 }; });
+
+test("trim: the quiet, still start and end are cut, with a little room either side", () => {
+  const r = trimRange(take(10, (t) => t >= 3 && t < 6), 10);
+  assert.ok(Math.abs(r[0] - 2.6) < 0.05 && Math.abs(r[1] - 6.5) < 0.05, JSON.stringify(r));
+});
+test("trim: nothing is cut when it would save little, or when nothing can be measured", () => {
+  assert.equal(trimRange(take(10, (t) => t > 0.2 && t < 9.6), 10), null);
+  assert.equal(trimRange([], 10), null);
+  assert.equal(trimRange(take(10, () => false), 10), null, "a take with nothing happening is kept whole rather than guessed at");
+});
+test("trim: stopped with a palm, the raised hand at the end is cut off; very short activity keeps 1.5 s", () => {
+  const r = trimRange(take(10, (t) => (t >= 2 && t < 5) || t >= 8), 10, { stopAt: 8 });
+  assert.ok(r[1] <= 8 && r[1] > 5, JSON.stringify(r));
+  const s = trimRange(take(10, (t) => t >= 5 && t < 5.2), 10);
+  assert.ok(s[1] - s[0] >= 1.49, JSON.stringify(s));
+});
+test("trim: silence alone does not cut a take where the person moves or talks without a microphone", () => {
+  const line = take(10, (t) => t >= 3 && t < 6).map((x) => ({ ...x, rms: null }));
+  const r = trimRange(line, 10);
+  assert.ok(r && r[0] > 2 && r[1] < 7);
+});
+test("framing: the face is zoomed in to and centred, never past the edges, and the shape is kept", () => {
+  const W = 1280, H = 720, small = { x1: 0.6, x2: 0.7, y1: 0.4, y2: 0.55 };
+  const f = framing(small, W, H);
+  assert.ok(Math.abs(f.w / f.h - W / H) < 1e-9, "same shape as the camera");
+  assert.ok(f.w < W && f.w >= W / 1.8 - 1e-6, "zoomed in, at most 1.8x");
+  assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.w <= W + 1e-6 && f.y + f.h <= H + 1e-6, "inside the picture");
+  const big = framing({ x1: 0.2, x2: 0.8, y1: 0.05, y2: 0.95 }, W, H);
+  assert.deepEqual([big.w, big.h], [W, H], "a face that already fills the frame is not zoomed");
+  const edge = framing({ x1: 0.0, x2: 0.08, y1: 0.0, y2: 0.12 }, W, H);
+  assert.equal(edge.x, 0); assert.equal(edge.y, 0);
+  assert.deepEqual({ ...framing(null, W, H) }, { x: 0, y: 0, w: W, h: H });
+});
