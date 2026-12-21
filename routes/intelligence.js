@@ -11,9 +11,10 @@ module.exports = function intelligenceRoutes({ learning = null, intel, judge, se
     try {
       if (req.method === "GET" && p === "summary") return done(200, intel.summary());
       // the Intelligence agent's lessons for every agent (lib/intelligence/agent-learning.js); the owner's only
-      if (learning && req.method === "GET" && ["agents", "morning"].includes(p)) {
+      if (learning && req.method === "GET" && ["agents", "morning", "learning"].includes(p)) {
         if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
         if (p === "morning") return done(200, learning.morning());
+        if (p === "learning") { const s = learning.stats(); return done(200, { ...s, since: Number.isFinite(s.since) ? s.since : null }); }
         return done(200, { version: learning.version(), lessons: learning.lessons().sort((a, b) => b.created - a.created).slice(0, 200), bugs: learning.bugs(), history: learning.history().map(({ n, at, why }) => ({ n, at, why })).reverse() });
       }
       if (req.method === "GET" && p === "lessons") { const b = intel.rules(); return done(200, { lessons: intel.lessons(), version: b.version, history: b.history.map(({ version, t, action, lessonId, active }) => ({ version, t, action, lessonId, rules: active.length })).reverse() }); }

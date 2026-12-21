@@ -55,6 +55,54 @@
   .bars{display:flex;gap:6px;align-items:flex-end;height:90px;margin-top:8px}
   .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}
   .bars i{display:block;width:100%;background:var(--acc);opacity:.7;min-height:1px}
+  /* the simple view: four numbers, the radar, the node map */
+  .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  @media (min-width:900px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .st{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:14px;min-width:0}
+  .st span{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-family:Outfit,inherit}
+  .st b{display:block;font-family:Urbanist,inherit;font-size:34px;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums;color:var(--text)}
+  .st small{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:12.5px;margin-top:2px}
+  .st small.up{color:#42C995}.st small.down{color:#FF7185}
+  .viz .vhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.viz .vhead h2{margin:0}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.legend span{display:flex;align-items:center;gap:6px}
+  .sw{display:inline-block;width:16px;height:0;border-top:2px solid}.sw.now{border-color:#42D6D0}.sw.was{border-top-style:dashed;border-color:#7C89A6}.sw.rel{border-color:rgba(146,117,255,.7)}
+  .nd{display:inline-block;width:10px;height:10px;border-radius:50%}.nd.pr{background:#42C995;box-shadow:0 0 0 3px rgba(66,201,149,.25)}.nd.nw{background:#42D6D0}.nd.fx{width:7px;height:7px;background:#FFB454}.nd.dr{border:1.5px dashed #7C89A6}
+  .radar-box{position:relative;max-width:520px;margin:6px auto 0}.radar-box svg{display:block;width:100%;height:auto;overflow:visible}
+  .tip{position:absolute;z-index:5;pointer-events:none;background:#111622;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.4;color:var(--text);max-width:240px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+  .tip b{display:block;font-weight:600;margin-bottom:2px}.tip span{color:var(--mute)}
+  .empty{text-align:center;margin:6px 0 0}
+  .rgrid{fill:none;stroke:#2C3750;stroke-width:1}.raxis{stroke:#2C3750;stroke-width:1}
+  .rlab{fill:#C8D2E4;font:600 12px Outfit,system-ui,sans-serif}.rlab.none{fill:#7C89A6}.rval{fill:#9AA6BC;font:500 11px Jost,system-ui,sans-serif}
+  .rnow{fill:rgba(66,214,208,.16);stroke:#42D6D0;stroke-width:2;stroke-linejoin:round}.rwas{fill:none;stroke:#7C89A6;stroke-width:1.5;stroke-dasharray:4 4}
+  .rpt{fill:#42D6D0;stroke:#1E2637;stroke-width:2}.rhit{fill:transparent;cursor:pointer}
+  .grow{transform-origin:0 0;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}.grow.late{animation-delay:.15s}
+  @keyframes grow{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+  .wl{stroke:#2C3750;stroke-width:1.2}.wl.fx{stroke:rgba(255,180,84,.55);stroke-dasharray:2 3}.wl.rel{fill:none;stroke:rgba(146,117,255,.55);stroke-width:1.4}
+  .wn{cursor:pointer}.wn.hub{fill:#111622;stroke:#42D6D0;stroke-width:2}.wn.ag{fill:#1E2637;stroke:#9275FF;stroke-width:2}
+  .wn.pr{fill:#42C995;filter:drop-shadow(0 0 5px rgba(66,201,149,.7))}.wn.nw{fill:#42D6D0}.wn.fx{fill:#FFB454}.wn.dr{fill:#1E2637;stroke:#7C89A6;stroke-width:1.5;stroke-dasharray:2 2;opacity:.7}
+  .wt{fill:#C8D2E4;font:600 12.5px Outfit,system-ui,sans-serif;pointer-events:none}.wt.sub{fill:#9AA6BC;font:500 11px Jost,system-ui,sans-serif}.wt.cnt{fill:#EEF2F8;font:700 11px Urbanist,system-ui,sans-serif}.wt.lbl{fill:#9AA6BC;font:500 10.5px Jost,system-ui,sans-serif}
+  .ring{fill:none;stroke:#42D6D0;stroke-width:3;stroke-linecap:round;transform-box:fill-box;transform-origin:center;transform:rotate(-90deg);animation:ringIn 1.1s cubic-bezier(.2,.8,.2,1) .3s both}
+  @keyframes ringIn{from{stroke-dashoffset:var(--c)}}
+  .wtop{margin:8px 0 0}.wtop b{color:var(--text);font-weight:600}
+  .wlist{display:grid;gap:8px;margin-top:10px}
+  .wli{display:grid;grid-template-columns:12px 1fr;gap:10px;align-items:start;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:10px 12px;animation:fadeIn .5s ease-out both}
+  .wli>i{width:10px;height:10px;border-radius:50%;margin-top:5px}.wli>i.pr{background:#42C995;box-shadow:0 0 0 3px rgba(66,201,149,.25)}.wli>i.nw{background:#42D6D0}.wli>i.dr{border:1.5px dashed #7C89A6}
+  .wli b{display:block;font-weight:600;font-size:14px;line-height:1.4}.wli small{display:block;color:var(--mute);font-size:12.5px;margin-top:3px;line-height:1.4}
+  .wli small.fx{color:#FFB454}.wli em{font-style:normal;color:#C8D2E4;font-family:Outfit,inherit;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+  @media (prefers-reduced-motion:reduce){.ring,.wli{animation:none}}
+  .hubic{color:#42D6D0;stroke:#42D6D0;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .wt.hub{fill:#42D6D0;font:800 11px Urbanist,system-ui,sans-serif;letter-spacing:.04em}
+  /* the map builds once when it opens, in order: VD0, each agent clockwise with its success ring, then its lessons,
+     fixes and shared topics. After that nothing moves, so nothing blinks. */
+  .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .5s cubic-bezier(.3,.7,.2,1) forwards}
+  .fade{animation:fadeIn .45s ease-out both}
+  .wn.pr{filter:drop-shadow(0 0 5px rgba(66,201,149,.7))}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .pop{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+  @media (prefers-reduced-motion:reduce){.grow,.pop,.draw,.fade{animation:none;stroke-dashoffset:0}}
+  .btn.wide{width:100%;margin-bottom:18px}.btn.primary{background:#42D6D0;color:#0D1420;border-color:#42D6D0}
   .ags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   @media (min-width:900px){.ags{grid-template-columns:repeat(6,minmax(0,1fr))}}
   .ag{--c:var(--acc);border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:12px 4px 10px;text-align:center;min-width:0;transition:border-color .3s,opacity .3s}
@@ -95,22 +143,41 @@
 </head>
 <body data-title="Intelligence" data-sub="What the app has learnt from your productions.">
 <div class="wrap">
+<section id="simple">
   <div class="panel">
     <div class="hero">
       <div><span>Intelligence score</span><b id="score">0</b><i><u id="scoreBar"></u></i></div>
       <div><span>Experience</span><b id="xp">0</b></div>
     </div>
   </div>
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <div class="panel">
+    <h2>Agents</h2>
+    <div class="ags" id="ags"></div>
+  </div>
+  <div class="panel viz">
+    <div class="vhead"><h2>What they have learnt</h2><div class="legend"><span><i class="nd pr"></i>Proven</span><span><i class="nd nw"></i>New</span><span><i class="nd fx"></i>Fix that worked</span><span><i class="nd dr"></i>Dropped</span><span><i class="sw rel"></i>Same topic</span></div></div>
+    <p class="meta wtop" id="webTop"></p>
+    <div class="radar-box"><svg id="web" viewBox="-212 -196 424 392" role="img" aria-label="Every lesson each agent has learnt"></svg><div class="tip" id="wtip" hidden></div></div>
+    <p class="meta wsum" id="webSum"></p>
+    <div class="wlist" id="webList"></div>
+    <p class="meta empty" id="webEmpty" hidden>No lessons yet. A lesson appears here after the same mistake happens twice.</p>
+  </div>
+  <div class="panel viz">
+    <div class="vhead"><h2>How each agent is doing</h2><div class="legend"><span><i class="sw now"></i>This week</span><span><i class="sw was"></i>Last week</span></div></div>
+    <div class="radar-box"><svg id="radar" viewBox="-170 -150 340 300" role="img" aria-label="How often each agent's work succeeded, this week and last week"></svg><div class="tip" id="rtip" hidden></div></div>
+    <p class="meta empty" id="radarEmpty" hidden>The shape fills in as your agents work. Each point is how often an agent's work came out right.</p>
+  </div>
+  <button class="btn primary wide" type="button" id="toFull">Full analytics</button>
+</section>
+<section id="full" hidden>
+  <button class="btn wide back" type="button" id="toSimple">Back</button>
   <details class="panel fold">
     <summary><h2>Overview</h2></summary>
     <div class="tiles" id="tiles"></div>
     <div class="chips" id="chips"></div>
     <p class="meta" id="note"></p>
   </details>
-  <div class="panel">
-    <h2>Agents</h2>
-    <div class="ags" id="ags"></div>
-  </div>
   <div class="panel">
     <h2>What to improve</h2>
     <div id="health"><p class="meta">Nothing recorded yet.</p></div>
@@ -183,6 +250,7 @@
     </div>
     <p class="meta">Archive keeps the records; delete removes them. Videos and rules stay.</p>
   </div>
+</section>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -457,6 +525,151 @@ if ($('ags').children) (async function pollAgents() {
 let t;
 $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(library, 250); });
 window.studio.models().then(({ map }) => { NAMES = map; }).catch(() => {}).finally(load);
+// ---------- the simple view: four numbers, the radar, the knowledge map (lib/intelligence/agent-learning.js) ----------
+const AG = { core: 'Core', writer: 'Writer', video: 'Video', effects: 'Effects', 'ugc-shots': 'UGC clips', director: 'Director' };
+const agName = (a) => AG[a] || a.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+function tipAt(box, tip, x, y, html) { // x, y in the box's pixels
+  tip.innerHTML = html; tip.hidden = false;
+  const w = box.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(0, Math.min(w - tw, x - tw / 2)) + 'px'; tip.style.top = Math.max(0, y - th - 12) + 'px';
+}
+const toBox = (svg, x, y) => { const m = svg.getScreenCTM(), r = svg.parentNode.getBoundingClientRect(); const p = new DOMPoint(x, y).matrixTransform(m); return [p.x - r.left, p.y - r.top]; };
+
+function renderStats(st) {
+  const w = st.week, p = st.prev, l = st.lessons;
+  const trend = (now, was, lowerIsBetter) => {
+    if (!was) return '<small>first week</small>';
+    const d = now - was; if (!d) return '<small>same as last week</small>';
+    const good = lowerIsBetter ? d < 0 : d > 0;
+    return `<small class="${good ? 'up' : 'down'}">${d < 0 ? '▼' : '▲'} ${Math.abs(d)} vs last week</small>`;
+  };
+  const tile = (label, value, sub) => `<div class="st"><span>${label}</span><b>${value}</b>${sub}</div>`;
+  $('stats').innerHTML = tile('Mistakes this week', w.failures, trend(w.failures, p.failures, true))
+    + tile('Fixed', w.fixed, `<small>of ${w.failures} mistake${w.failures === 1 ? '' : 's'}</small>`)
+    + tile('Lessons learnt', l.active, `<small>${l.proven} proven${l.dropped ? ` · ${l.dropped} dropped` : ''}</small>`)
+    + tile('Bugs to fix', st.bugs, `<small>${st.bugs ? 'errors seen twice' : 'none open'}</small>`);
+}
+
+function renderRadar(st) {
+  const svg = $('radar'); svg.innerHTML = '';
+  const ags = st.agents.slice(0, 8), n = Math.max(3, ags.length), R = 105;
+  const at = (i, v) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [Math.cos(a) * R * v, Math.sin(a) * R * v]; };
+  for (const g of [0.25, 0.5, 0.75, 1]) svgEl('polygon', { class: 'rgrid', points: ags.map((_, i) => at(i, g).join(',')).join(' ') }, svg);
+  ags.forEach((a, i) => {
+    const [x, y] = at(i, 1); svgEl('line', { class: 'raxis', x1: 0, y1: 0, x2: x, y2: y }, svg);
+    const [lx, ly] = at(i, 1.2), t = svgEl('text', { class: 'rlab' + (a.week.success == null ? ' none' : ''), x: lx, y: ly, 'text-anchor': Math.abs(lx) < 8 ? 'middle' : lx > 0 ? 'start' : 'end', 'dominant-baseline': 'middle' }, svg);
+    t.textContent = agName(a.agent);
+    const v = svgEl('text', { class: 'rval', x: lx, y: ly + 14, 'text-anchor': Math.abs(lx) < 8 ? 'middle' : lx > 0 ? 'start' : 'end', 'dominant-baseline': 'middle' }, svg);
+    v.textContent = a.week.success == null ? 'no work yet' : a.week.success + '%';
+  });
+  const shape = (key) => ags.map((a, i) => (a[key].success == null ? null : at(i, a[key].success / 100).join(','))).filter(Boolean).join(' ');
+  const count = (key) => ags.filter((a) => a[key].success != null).length;
+  const has = (key) => ags.some((a) => a[key].success != null);
+  $('radarEmpty').hidden = has('week') || has('prev');
+  if (has('prev')) svgEl(count('prev') >= 3 ? 'polygon' : 'polyline', { class: 'rwas grow', points: shape('prev') }, svg);
+  if (has('week')) {
+    const g = svgEl('g', { class: 'grow late' }, svg);
+    if (count('week') >= 2) svgEl(count('week') >= 3 ? 'polygon' : 'polyline', { class: 'rnow', points: shape('week') }, g);
+    ags.forEach((a, i) => { if (a.week.success != null) { const [x, y] = at(i, a.week.success / 100); svgEl('circle', { class: 'rpt', cx: x, cy: y, r: 4.5 }, g); } });
+  }
+  // hover or tap an agent for its numbers
+  const box = svg.parentNode, tip = $('rtip');
+  ags.forEach((a, i) => {
+    const [x, y] = at(i, Math.max(0.15, (a.week.success ?? 0) / 100)), hit = svgEl('circle', { class: 'rhit', cx: x, cy: y, r: 18, tabindex: 0, 'aria-label': agName(a.agent) }, svg);
+    const show = () => { const [bx, by] = toBox(svg, x, y), w = a.week, p = a.prev;
+      tipAt(box, tip, bx, by, `<b>${esc(agName(a.agent))}</b>${w.attempts ? `${w.success}% came out right this week <span>(${w.attempts} tries, ${w.failures} mistakes${w.fixed ? ', ' + w.fixed + ' fixed' : ''})</span>` : '<span>No work this week.</span>'}${p.attempts ? `<br><span>Last week ${p.success}% (${p.attempts} tries)</span>` : ''}`); };
+    hit.addEventListener('pointerenter', show); hit.addEventListener('focus', show); hit.addEventListener('click', show);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; }); hit.addEventListener('blur', () => { tip.hidden = true; });
+  });
+}
+
+// the knowledge map: Intelligence in the middle, each agent a branch, its lessons around it, a fix that worked on each lesson,
+// and violet curves between lessons about the same thing in different agents
+function renderWeb(st, lessons) {
+  const svg = $('web'); svg.innerHTML = '';
+  const names = st.agents.map((a) => a.agent), n = Math.max(1, names.length);
+  const shown = lessons.filter((l) => names.includes(l.agent)).sort((a, b) => b.created - a.created).slice(0, 60);
+  $('webEmpty').hidden = shown.length > 0;
+  const act = shown.filter((l) => l.status === 'active'), mistakes = shown.reduce((n, l) => n + (l.evidence ? l.evidence.length : 0), 0);
+  const fixes = shown.filter((l) => l.fixes && l.fixes.length).length;
+  $('webTop').innerHTML = shown.length ? `<b>${act.length}</b> lessons from <b>${mistakes}</b> mistakes · <b>${act.filter((l) => l.proven).length}</b> proven · <b>${fixes}</b> with a fix that worked${shown.length - act.length ? ` · ${shown.length - act.length} dropped` : ''}. The ring round each agent is how often its work came out right this week.` : '';
+  $('webSum').textContent = shown.length ? 'Latest lessons' : '';
+  $('webList').innerHTML = shown.slice(0, 5).map((l, i) => {
+    const kind = l.status !== 'active' ? 'dr' : l.proven ? 'pr' : 'nw';
+    const how = kind === 'pr' && l.before && l.after && l.before.rate != null ? `Proven: mistakes went from ${pct(l.before.rate)} to ${pct(l.after.rate)}` : kind === 'dr' ? 'Dropped: ' + (l.endWhy || 'no longer used') : 'New: being measured';
+    const age = Math.max(0, Math.round((Date.now() - l.created) / 864e5));
+    return `<div class="wli" style="animation-delay:${0.2 + i * 0.06}s"><i class="${kind}"></i><div><em>${esc(agName(l.agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</em><b>${esc((l.when ? l.when + ': ' : '') + l.do)}</b><small>${esc(how)} · from ${(l.evidence || []).length} mistakes · ${age ? age + (age === 1 ? ' day' : ' days') + ' ago' : 'today'}</small>${l.fixes && l.fixes[0] ? `<small class="fx">Fix that worked: ${esc(l.fixes[0])}</small>` : ''}</div></div>`;
+  }).join('');
+  const lines = svgEl('g', {}, svg), nodes = svgEl('g', {}, svg), tip = $('wtip'), box = svg.parentNode;
+  const hover = (el, x, y, html) => { const show = () => { const [bx, by] = toBox(svg, x, y); tipAt(box, tip, bx, by, html); };
+    el.setAttribute('tabindex', 0); el.addEventListener('pointerenter', show); el.addEventListener('focus', show); el.addEventListener('click', show);
+    el.addEventListener('pointerleave', () => { tip.hidden = true; }); el.addEventListener('blur', () => { tip.hidden = true; }); };
+  const at = (t) => `animation-delay:${t.toFixed(2)}s`, T = (i) => 0.25 + i * 0.14;
+  const line = (x1, y1, x2, y2, cls, t) => svgEl('line', { class: 'wl ' + cls, x1, y1, x2, y2, pathLength: 1, style: at(t) }, lines);
+  const place = {}, words = (t) => new Set(String(t).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 4));
+  const hub = svgEl('circle', { class: 'wn hub pop', r: 22 }, nodes); svgEl('use', { href: '#i-brain', class: 'hubic pop', x: -12, y: -12, width: 24, height: 24 }, nodes); // the app's own brain icon
+  hover(hub, 0, -22, `<b>VD0 Intelligence</b><span>${st.lessons.active} lessons in use, ${st.lessons.proven} proven.</span>`);
+  names.forEach((agent, i) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n, ax = Math.cos(a) * 78, ay = Math.sin(a) * 78, t0 = T(i);
+    line(0, 0, ax, ay, 'draw', t0);
+        const mine = shown.filter((l) => l.agent === agent), spread = Math.min(Math.PI * 2 / n * 0.8, 0.32 * Math.max(1, mine.length - 1));
+    mine.forEach((l, k) => {
+      const b = a + (mine.length > 1 ? -spread / 2 + (spread * k) / (mine.length - 1) : 0), r = 132 + (k % 2) * 16, x = Math.cos(b) * r, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
+      const kind = l.status !== 'active' ? 'dr' : l.proven ? 'pr' : 'nw';
+      line(ax, ay, x, y, 'draw', tk);
+      if (l.fixes && l.fixes.length && kind !== 'dr') { // the fix that cured the mistake, joined to its lesson
+        const fx = Math.cos(b) * (r + 22), fy = Math.sin(b) * (r + 22);
+        line(x, y, fx, fy, 'fx fade', tk + 0.45);
+        const fn = svgEl('circle', { class: 'wn fx pop', cx: fx, cy: fy, r: 3.5, style: at(tk + 0.5) }, nodes);
+        hover(fn, fx, fy, `<b>Fix that worked</b><span>${esc(l.fixes[0])}</span>`);
+      }
+      const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: kind === 'pr' ? 7 : 6, style: at(tk + 0.3) }, nodes);
+      const status = kind === 'pr' ? `Proven: mistakes ${pct(l.before && l.before.rate)} → ${pct(l.after && l.after.rate)}` : kind === 'dr' ? 'Dropped: ' + (l.endWhy || 'no longer used') : 'New: being measured';
+      hover(c, x, y, `<b>${esc(agName(agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</b>${esc((l.when ? l.when + ': ' : '') + l.do)}<br><span>${esc(status)} · from ${l.evidence.length} mistakes</span>`);
+      const short = String(l.when || l.do).split(/\s+/).slice(0, 3).join(' ');
+      const lb = svgEl('text', { class: 'wt lbl fade', x: x + (x >= 0 ? 10 : -10), y: y + (Math.abs(x) < 20 ? (y < 0 ? -12 : 16) : 3), 'text-anchor': Math.abs(x) < 20 ? 'middle' : x >= 0 ? 'start' : 'end', style: at(tk + 0.45) }, nodes);
+      lb.textContent = short.length > 18 ? short.slice(0, 17) + '…' : short;
+      place[l.id] = { x, y, agent, w: words(l.when + ' ' + l.do) };
+    });
+    const s = st.agents.find((x) => x.agent === agent), C = 2 * Math.PI * 19, ok = s && s.week.success != null ? s.week.success : null;
+    if (ok != null) svgEl('circle', { class: 'ring', cx: ax, cy: ay, r: 19, 'stroke-dasharray': `${(C * ok) / 100} ${C}`, style: `--c:${(C * ok) / 100};${at(t0 + 0.45)}` }, nodes);
+    const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: 15, style: at(t0 + 0.3) }, nodes);
+    const cnt = svgEl('text', { class: 'wt cnt fade', x: ax, y: ay + 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle', style: at(t0 + 0.4) }, nodes); cnt.textContent = mine.filter((l) => l.status === 'active').length;
+    const up = ay < -10, tt = svgEl('text', { class: 'wt fade', x: ax, y: ay + (up ? -38 : 34), 'text-anchor': 'middle', style: at(t0 + 0.4) }, nodes); tt.textContent = agName(agent);
+    const sub = svgEl('text', { class: 'wt sub fade', x: ax, y: ay + (up ? -26 : 46), 'text-anchor': 'middle', style: at(t0 + 0.45) }, nodes); sub.textContent = ok == null ? 'no work yet' : ok + '% right';
+    hover(g, ax, ay - 15, `<b>${esc(agName(agent))}</b><span>${mine.filter((l) => l.status === 'active').length} lessons${s && s.week.attempts ? `, ${s.week.success}% right this week` : ''}</span>`);
+  });
+  // lessons about the same thing in different agents (three or more shared words), drawn last
+  const ids = Object.keys(place), end = T(n - 1) + 1.3;
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const p = place[ids[i]], q = place[ids[j]]; if (p.agent === q.agent) continue;
+    let same = 0; for (const w of p.w) if (q.w.has(w)) same++;
+    if (same >= 3) svgEl('path', { class: 'wl rel draw', d: `M${p.x},${p.y} Q${(p.x + q.x) * 0.3},${(p.y + q.y) * 0.3} ${q.x},${q.y}`, pathLength: 1, style: at(end) }, lines);
+  }
+}
+
+async function loadLearning() {
+  try {
+    const [st, ag] = await Promise.all([get('/api/intel/learning'), get('/api/intel/agents')]);
+    renderStats(st); renderRadar(st); renderWeb(st, ag.lessons || []);
+  } catch (e) {
+    $('stats').innerHTML = `<div class="st" style="grid-column:1/-1"><span>Learning</span><small>${esc(e.message)}</small></div>`;
+    renderRadar({ agents: Object.keys(AG).slice(0, 5).map((agent) => ({ agent, week: { success: null }, prev: { success: null } })) });
+    $('webEmpty').hidden = false;
+  }
+}
+// two views of one page: the simple one, and everything else under Full analytics (#analytics)
+function showView() {
+  const full = location.hash === '#analytics';
+  $('simple').hidden = full; $('full').hidden = !full;
+  window.scrollTo(0, 0);
+}
+$('toFull').onclick = () => { location.hash = 'analytics'; };
+$('toSimple').onclick = () => { if (location.hash === '#analytics') history.length > 1 ? history.back() : (location.hash = ''); };
+addEventListener('hashchange', showView);
+showView(); loadLearning();
 </script>
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 </body>

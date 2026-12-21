@@ -118,3 +118,20 @@ test("Core's question finds past failures and lessons", async () => {
   assert.ok(a.lessons.length && a.past_failures.length);
   assert.equal(L.answer("weather in paris").note, "Nothing like this has failed before.");
 });
+
+test("stats compare each agent's week with the week before, for the Intelligence page", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "al-st-"));
+  let t = Date.parse("2026-12-20T12:00:00Z");
+  const L = createAgentLearning({ dir, ask: async () => "{}", now: () => t });
+  L.record({ agent: "writer", task: "ugc script", ok: false, what: "not readable JSON" });
+  L.record({ agent: "writer", task: "ugc script", ok: false, what: "not readable JSON" });
+  t += 8 * DAY; // a new week
+  L.record({ agent: "writer", task: "ugc script", ok: true });
+  L.record({ agent: "writer", task: "ugc script", ok: false, what: "not readable JSON" });
+  L.record({ agent: "server", task: "GET /api/x", ok: false, what: "500" });
+  const s = L.stats(), w = s.agents.find((a) => a.agent === "writer");
+  assert.deepEqual([w.week.success, w.prev.success], [50, 0]);
+  assert.equal(s.week.failures, 1, "server errors are bugs, not agent mistakes");
+  assert.ok(!s.agents.some((a) => a.agent === "server"));
+  assert.ok(s.agents.some((a) => a.agent === "core" && a.week.success === null), "an idle agent still has a point on the radar");
+});
