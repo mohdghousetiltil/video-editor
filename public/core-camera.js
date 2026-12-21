@@ -39,6 +39,13 @@
   .cam .trim button{flex:none;height:34px;border-radius:8px;border:1px solid #42D6D0;background:transparent;color:#42D6D0;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
   .cam .trim button:active{transform:scale(.96)}
   .cam .trim:empty{display:none}
+  .cam .ainote{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#F5B544}
+  .cam .ainote span{flex:1}
+  .cam .ainote button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;border-radius:8px;border:1px solid #42D6D0;background:transparent;color:#42D6D0;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .ainote button svg{width:16px;height:16px}
+  .cam .ainote button:active{transform:scale(.96)}
+  .cam .ainote button:disabled{opacity:.5;cursor:default}
+  @media (max-width:600px){.cam .ainote button span{display:none}.cam .ainote button{width:40px;justify-content:center;padding:0}}
   .cam .trim button{display:inline-flex;align-items:center;gap:6px}
   .cam .trim button svg{width:16px;height:16px}
   @media (max-width:600px){.cam .trim button span{display:none}.cam .trim button{width:40px;justify-content:center;padding:0}}
@@ -82,7 +89,7 @@
   d.innerHTML = `
     <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button></span></div>
     <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
-    <div class="bot" data-rec><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><div class="msg2" data-err1></div></div>
+    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><div class="msg2" data-err1></div></div>
     <div class="bot" data-review hidden>
       <div class="trim" data-trim></div>
       <div class="who" data-who></div>
@@ -103,17 +110,29 @@
   // the camera AI is loaded when the app starts, a few seconds after the page settles, so it is ready before the camera opens.
   // Skipped when the phone asks to save data; the camera then loads it on opening, as before.
   if (!(navigator.connection && navigator.connection.saveData)) setTimeout(() => { const go = () => loadAI().then(() => window.CameraAI.supported() && window.CameraAI.warm()).catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else go(); }, 3000);
+  // "AI off" always says why, with a Retry; the camera itself keeps working without it
+  const aiOff = (why, detail) => {
+    aiNote = why; frameBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop();
+    q('[data-aiwhy]').textContent = 'Camera AI is off: ' + why + '. You can still record by tapping the button.';
+    q('[data-ainote]').title = detail || ''; q('[data-ainote]').hidden = false; q('[data-airetry]').disabled = false;
+    if (!rec && stream) info.textContent = liveText();
+  };
+  const aiOn = () => { aiNote = ''; q('[data-ainote]').hidden = true; frameBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); };
   async function startAI() {
     if (!stream) return;
-    try { await loadAI(); } catch { aiNote = 'Camera AI could not load.'; return; }
+    try { await loadAI(); } catch { return aiOff('the camera AI file could not be downloaded. Check the connection and press Retry'); }
     if (!stream || !d.open) return;
+    if (!CameraAI.supported()) return aiOff(CameraAI.why(new Error('no WebAssembly here')));
+    if (ai && aiNote) { ai.destroy(); ai = null; CameraAI.reset(); } // it failed before: every opening tries afresh
     if (!ai) ai = CameraAI.create({ video: live, stage, onPalm: palm, onState: (st) => {
       if (st.loading && !ai) { if (!rec) info.textContent = 'Loading camera AI…'; return; }
-      if (st.ai === true) { frameBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); }
-      if (st.ai === false) { aiNote = st.why; frameBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop(); if (!rec && stream) info.textContent = liveText(); }
+      if (st.note) { if (!rec) info.textContent = st.note; return; }
+      if (st.ai === true) aiOn();
+      if (st.ai === false) aiOff(st.why, st.detail);
     } });
     ai.setFrame(pref('frame')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user');
-    if (await ai.ready && stream && d.open) ai.start();
+    const me = ai;
+    if (await me.ready && ai === me && stream && d.open) ai.start();
   }
   let resNote = '';
   const liveText = () => 'Live' + resNote + (ai && ai.ai ? (pref('hands') && !matchMedia('(max-width: 600px)').matches ? ' · palm up to record' : '') : aiNote ? ' · AI off' : '');
@@ -367,6 +386,11 @@
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
   shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) record(); };
+  // Retry: a fresh start of the AI (a failed start is never kept for the next try)
+  q('[data-airetry]').onclick = () => {
+    q('[data-airetry]').disabled = true; q('[data-aiwhy]').textContent = 'Starting the camera AI again…';
+    if (ai) { ai.destroy(); ai = null; } if (window.CameraAI) CameraAI.reset(); aiNote = ''; startAI();
+  };
   frameBtn.onclick = () => { const v = !pref('frame'); pref('frame', v); frameBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setFrame(v); };
   handsBtn.onclick = () => { const v = !pref('hands'); pref('hands', v); handsBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setGestures(v); if (!v) cancelCount(); if (!rec && stream) info.textContent = liveText(); };
   q('[data-again]').onclick = () => mode(false);

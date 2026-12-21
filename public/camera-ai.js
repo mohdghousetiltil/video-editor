@@ -9,28 +9,43 @@
   const FACE_MODEL = '/models/mediapipe/face_landmarker-f16-v1.task', HAND_MODEL = '/models/mediapipe/gesture_recognizer-f16-v1.task';
   const HOLD = 1000, GAP = 250, REARM = 400; // an open palm held 1 s counts once; it must be put down before the next one
   const phone = matchMedia('(pointer: coarse)').matches;
-  let lib = null; // the loaded models are shared by every camera opened on this page
-  const glOk = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } };
+  let lib = null, models = null, cpuOnly = false; // the loaded models are shared by every camera opened on this page
+  const glOk = () => { // a test context, given back at once (a browser allows only a few)
+    try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return false; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; } catch { return false; }
+  };
   const supported = () => typeof WebAssembly === 'object' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!document.createElement('canvas').getContext;
+  // why the AI could not start, in plain words for the camera screen
+  function why(e) {
+    const m = String((e && (e.message || e)) || '');
+    if (/no WebAssembly/.test(m)) return 'this browser has WebAssembly switched off (Edge\'s "enhanced security", a work policy, or Lockdown Mode on an iPhone can do that)';
+    if (/fetch|import|404|network|Failed to load|dynamically imported/i.test(m)) return 'the AI files could not be downloaded. Check the connection and press Retry';
+    if (/memory|Aborted|OOM/i.test(m)) return 'this device ran out of memory for it. Close other tabs and press Retry';
+    return 'it failed on this device (' + m.slice(0, 120) + ')';
+  }
+  const free = (L) => { try { L.face.close(); } catch {} try { L.hand.close(); } catch {} };
 
-  async function load() {
+  // cpu: skip the graphics chip (it failed while running on this device)
+  async function load({ cpu = false } = {}) {
+    if (cpu && !cpuOnly) { cpuOnly = true; const old = lib; lib = null; models = null; if (old) old.then(free, () => {}); }
     if (lib) return lib;
     lib = (async () => {
       if (!supported()) throw new Error('no WebAssembly here');
       const mp = await import(BASE + '/vision_bundle.mjs');
       const files = await mp.FilesetResolver.forVisionTasks(BASE + '/wasm');
       const make = async (Task, model, extra) => {
-        for (const delegate of glOk() ? ['GPU', 'CPU'] : ['CPU']) { // the graphics chip first, the processor if that fails
-          try { return await Task.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', ...extra }); }
-          catch (e) { if (delegate === 'CPU') throw e; }
+        for (const delegate of !cpuOnly && glOk() ? ['GPU', 'CPU'] : ['CPU']) { // the graphics chip first, the processor if that fails
+          try { return Object.assign(await Task.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', ...extra }), { delegate }); }
+          catch (e) { console.warn('camera AI: ' + delegate + ' did not start:', e); if (delegate === 'CPU') throw e; }
         }
       };
       const face = await make(mp.FaceLandmarker, FACE_MODEL, { numFaces: 1, minFaceDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
       const hand = await make(mp.GestureRecognizer, HAND_MODEL, { numHands: 2, minHandDetectionConfidence: 0.5 });
-      return { mp, face, hand };
+      return (models = { mp, face, hand, cpu: face.delegate === 'CPU' && hand.delegate === 'CPU' });
     })();
-    try { return await lib; } catch (e) { lib = null; throw e; }
+    try { return await lib; } catch (e) { lib = null; models = null; console.error('camera AI did not start:', e); throw e; }
   }
+  // Retry: forget a failed or stopped load and start from the beginning (the processor stays if the chip failed)
+  function reset() { const old = lib; lib = null; models = null; if (old) old.then(free, () => {}); }
 
   // which part of the frame to show: a box with the frame's shape, around the face, never past the edges
   function framing(face, W, H) {
@@ -63,7 +78,7 @@
     const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18; // light and movement, from a tiny copy
     const px = probe.getContext('2d', { willReadFrequently: true });
     const S = { on: false, ready: false, frame: true, gestures: true, mirror: true, crop: null, aim: null, face: null, hands: [], seen: [], luma: 128, prev: null,
-      motion: 0, mouth: 0, mouthPrev: null, palm: { from: 0, last: 0, fired: false, gone: 0 }, recording: false, line: [], t0: 0, audio: null, lastT: 0, raf: 0, fails: 0 };
+      motion: 0, mouth: 0, mouthPrev: null, palm: { from: 0, last: 0, fired: false, gone: 0 }, recording: false, line: [], t0: 0, audio: null, lastT: 0, raf: 0, fails: { face: 0, hand: 0 } };
 
     const size = () => { // the output keeps the camera's shape; 1080p at most, 720p on a phone
       const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return false;
@@ -95,9 +110,10 @@
     }
     function detect(now) {
       const t = Math.max(now, S.lastT + 1); S.lastT = t;
-      const L = lib && lib.done; if (!L) return;
+      const L = models; if (!L || S.switching) return;
+      const which = (S.tick = (S.tick || 0) + 1) % 2 || !S.gestures ? 'face' : 'hand';
       try {
-        if ((S.tick = (S.tick || 0) + 1) % 2 || !S.gestures) { // face and hands take turns, about 15 times a second each
+        if (which === 'face') { // face and hands take turns, about 15 times a second each
           const r = L.face.detectForVideo(video, t), f = r.faceLandmarks && r.faceLandmarks[0];
           S.seen.push(!!f); if (S.seen.length > 30) S.seen.shift();
           if (f) {
@@ -112,9 +128,14 @@
           S.hands = (r.landmarks || []).map((pts, i) => ({ pts, g: ((r.gestures || [])[i] || [])[0] }));
           palm(now, S.hands.some((h) => h.g && h.g.categoryName === 'Open_Palm' && h.g.score > 0.6));
         }
-        if (S.tick % 2 === 0 || !S.gestures) S.fails = 0; // only after the hand model worked too
-      } catch (e) { // a model that keeps failing turns the AI off; the camera itself goes on
-        if (++S.fails > 10) { console.error('camera AI:', e); stop(); S.ready = false; onState({ ai: false, why: 'The camera AI stopped on this device.' }); }
+        S.fails[which] = 0;
+      } catch (e) { // a model that keeps failing (each counted on its own): the processor instead of the graphics chip, then off; the camera goes on
+        if (++S.fails[which] <= 10) return;
+        console.error('camera AI stopped (' + which + '):', e); S.fails = { face: 0, hand: 0 };
+        if (!L.cpu) {
+          S.switching = true; onState({ note: 'Camera AI: switching to the processor…' });
+          load({ cpu: true }).then(() => { S.switching = false; onState({ ai: true }); }).catch((x) => { S.switching = false; off(x); });
+        } else off(e);
       }
     }
     function palm(now, up) {
@@ -138,7 +159,8 @@
       const W = video.videoWidth, H = video.videoHeight, c = S.crop;
       return { dpr, f: (p) => [dx + ((p.x * W - c.x) / c.w) * dw, dy + ((p.y * H - c.y) / c.h) * dh], inFrame: (p) => [(p.x * W - c.x) / c.w, (p.y * H - c.y) / c.h] };
     }
-    const MESH = () => lib && lib.done ? [[lib.done.mp.FaceLandmarker.FACE_LANDMARKS_TESSELATION, 'rgba(255,255,255,.10)', 0.6], [lib.done.mp.FaceLandmarker.FACE_LANDMARKS_CONTOURS, 'rgba(66,214,208,.7)', 1.2]] : [];
+    const MESH = () => models ? [[models.mp.FaceLandmarker.FACE_LANDMARKS_TESSELATION, 'rgba(255,255,255,.10)', 0.6], [models.mp.FaceLandmarker.FACE_LANDMARKS_CONTOURS, 'rgba(66,214,208,.7)', 1.2]] : [];
+    function off(e) { stop(); S.ready = false; onState({ ai: false, why: why(e), detail: String((e && e.message) || e).slice(0, 300) }); }
     function overlay(now) {
       if (!S.crop || !out.width) return;
       const m = mapper(); hx.clearRect(0, 0, hud.width, hud.height);
@@ -182,8 +204,8 @@
       S.on = false; if (S.raf && video.cancelVideoFrameCallback) try { video.cancelVideoFrameCallback(S.raf); } catch {} cancelAnimationFrame(S.raf);
       out.hidden = hud.hidden = true; pills.innerHTML = ''; S.pillHtml = ''; track.textContent = ''; video.classList.remove('ai-under');
     }
-    const ready = load().then((L) => { lib.done = L; S.ready = true; hud.hidden = !S.on; onState({ ai: true }); return true; })
-      .catch((e) => { onState({ ai: false, why: 'Camera AI is off on this device (' + String((e && e.message) || e).slice(0, 80) + ').' }); return false; });
+    const ready = load().then(() => { S.ready = true; hud.hidden = !S.on; onState({ ai: true }); return true; })
+      .catch((e) => { onState({ ai: false, why: why(e), detail: String((e && e.message) || e).slice(0, 300) }); return false; });
     onState({ loading: true });
     return {
       ready, out, start, stop,
@@ -212,5 +234,5 @@
   }
   // warm(): loads and prepares the models ahead of time (Core calls it when the app starts), so the camera opens with the AI ready
   const warm = () => load().then(() => true, () => false);
-  window.CameraAI = { create, supported, trimRange, framing, warm };
+  window.CameraAI = { create, supported, trimRange, framing, warm, reset, why };
 })();
