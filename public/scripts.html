@@ -658,6 +658,39 @@ async function expRun(i){
     }
   }catch(e){ if(msgs[i]===m&&m.explainer===x){ x.state='failed'; x.error=e.message; delete x.id; save(); render(); } }
 }
+// A product ad (lib/ad-maker.js): the card shows the price, Make the ad starts it on the server, the card follows every step and plays the ad
+const AD_SAY=a=>a.status==='done'?'Your ad is ready':a.status==='failed'?'The ad was not finished':a.status==='stopped'?'Stopped':a.status?'Making your ad':'Product ad ready to make';
+function adCard(a,i){
+  const live=a.status==='reading'||a.status==='making', host=(()=>{ try{ return new URL(a.link).hostname.replace(/^www\./,''); }catch{ return a.photoToken?'your photo':''; } })();
+  return `<div class="prop${a.status==='done'?' sent':''}"><div class="prop-h">${ic('film')}<b>${AD_SAY(a)}</b></div>
+    ${a.title?`<div class="prop-r"><span>Product</span><b>${esc(a.title)}</b></div>`:host?`<div class="prop-r"><span>From</span><b>${esc(host)}</b></div>`:''}
+    ${a.status?'':`<div class="prop-r"><span>Length</span><b>${a.seconds} s</b></div><div class="prop-r"><span>Planned price</span><b>about ${Number(a.estimate).toLocaleString()} credits</b></div><div class="prop-r"><span>Your cap</span><b>${Number(a.cap).toLocaleString()} credits</b></div>`}
+    ${a.url?`<video src="${esc(a.url)}" controls playsinline preload="metadata"></video>`:''}
+    ${live?`<div class="prop-n" style="color:inherit" data-adstep="${i}" role="status">${esc(a.step||'Starting')}</div>`:''}
+    ${a.error||a.note?`<div class="prop-n"${a.error?' role="alert"':''}>${esc(a.error||a.note)}</div>`:''}
+    <div class="prop-a">${live?`<button type="button" class="btn" data-adstop="${i}">Stop</button>`:a.status==='done'?`<a class="btn primary" href="${esc(a.url)}" download>Download</a><a class="btn" href="/ugc-studio${a.project?'?project='+encodeURIComponent(a.project):''}">Open in UGC Studio</a>`:`<button type="button" class="btn primary" data-ad="${i}">${a.status?'Try again':'Make the ad'}</button>${a.status?(a.project?`<a class="btn" href="/ugc-studio?project=${encodeURIComponent(a.project)}">Open in UGC Studio</a>`:''):`<button type="button" class="btn" data-noad="${i}">Not yet</button>`}`}</div>
+    <div class="prop-n">${live?`It spends up to ${Number(a.cap).toLocaleString()} credits for everything. You can leave this page.`:a.status?'':'It reads the product, researches what already sells it, writes three scripts and keeps the best, films, checks the words and joins the ad. Nothing is charged until you tap Make the ad.'}</div></div>`;
+}
+const adWatching=new Set();
+async function adWatch(m){
+  const a=m.ad; if(!a||!a.id||adWatching.has(a.id)) return; const id=a.id; adWatching.add(id);
+  try{ while(msgs.includes(m)&&m.ad===a&&a.id===id&&['reading','making'].includes(a.status)){
+    await new Promise(r=>setTimeout(r,3000));
+    let r,j; try{ r=await fetch('/api/ad/run/'+id,{cache:'no-store'}); j=await r.json(); }catch{ continue; }
+    if(r.status===404){ Object.assign(a,{status:'failed',error:'The server no longer has this ad. What was made is in UGC Studio.'}); save(); render(); break; }
+    if(!r.ok) continue;
+    const changed=j.status!==a.status||j.title!==a.title; Object.assign(a,j);
+    if(changed){ save(); render(); } else { const el=document.querySelector('[data-adstep="'+msgs.indexOf(m)+'"]'); if(el&&el.textContent!==j.step) el.textContent=j.step; }
+  } }finally{ adWatching.delete(id); }
+}
+async function adStart(i){
+  const m=msgs[i], a=m&&m.ad; if(!a||window.vd0Guest||['reading','making'].includes(a.status)) return;
+  a.key=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2); Object.assign(a,{status:'reading',step:'Starting',error:null,note:''}); save(); render();
+  try{ const r=await fetch('/api/ad/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:a.key,link:a.link,photoToken:a.photoToken,seconds:a.seconds,credits:a.cap,creator:a.creator})}), j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||'The ad could not start.'); Object.assign(a,j); }
+  catch(e){ Object.assign(a,{status:'failed',error:e.message}); }
+  save(); render(); adWatch(m);
+}
 function lifeCard(l,i){
   const opened=l.state==='opened';
   return `<div class="prop${opened?' sent':''}"><div class="prop-h">${ic('camera')}<b>Life video ready to open</b></div>
@@ -922,7 +955,7 @@ setTimeout(pullCore,1500); setInterval(pullCore,20000);
 document.addEventListener('visibilitychange',()=>{ pullCore(); if(!document.hidden) loadPlan(); });
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown') pullCore(); });
 function render(typeLast){
-  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'';
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
@@ -978,7 +1011,7 @@ async function send(text,genre){
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     clearInterval(poll);
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.explainer&&j.explainer.manifest?{explainer:j.explainer}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; loadPlan(); msgs.push(m); save(); render(true);
+    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.ad&&(j.ad.link||j.ad.photoToken)?{ad:j.ad}:{}),...(j.explainer&&j.explainer.manifest?{explainer:j.explainer}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     if(last) toMsg(last);
@@ -1172,6 +1205,9 @@ $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.sug){ send(b.dataset.sug); return; }
   if(b.dataset.exp){ const m=msgs[b.dataset.exp], x=m&&m.explainer; if(!x||window.vd0Guest||x.state==='making') return; x.state='making'; x.step='Starting'; delete x.error; save(); render(); expRun(+b.dataset.exp); return; }
+  if(b.dataset.ad){ adStart(+b.dataset.ad); return; }
+  if(b.dataset.noad){ const m=msgs[b.dataset.noad]; if(m&&m.ad){ delete m.ad; save(); render(); } return; }
+  if(b.dataset.adstop){ const m=msgs[b.dataset.adstop], a=m&&m.ad; if(a&&a.id){ b.disabled=true; fetch('/api/ad/run/'+a.id+'/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{}); } return; }
   if(b.dataset.noexp){ const m=msgs[b.dataset.noexp]; if(m&&m.explainer){ delete m.explainer; save(); render(); } return; }
   if(b.dataset.expcancel){ const m=msgs[b.dataset.expcancel], x=m&&m.explainer; if(x){ const id=x.id; x.state='ready'; delete x.id; save(); render(); if(id) fetch('/api/estudio/'+id+'/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{}); } return; }
   if(b.dataset.life){ const m=msgs[b.dataset.life]; if(!m||!m.life) return; m.life.state='opened'; save(); render();
@@ -1215,6 +1251,7 @@ dealIdeas();
 render();
 // a film that was being made when the page closed: keep following it (one with no id never started, so it is offered again)
 msgs.forEach(m=>{ const f=m.proposal&&m.proposal.film; if(f&&f.id) filmWatch(m); else if(f&&f.status==='planning'){ delete m.proposal.film; save(); render(); } });
+msgs.forEach(m=>{ if(m.ad&&m.ad.id&&['reading','making'].includes(m.ad.status)) adWatch(m); });
 msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if(x.id) expRun(i); else { x.state='ready'; save(); render(); } });
 // an open earlier chat shows its end (the newest message), not its top
 // New chat sits in the page header, top right, and scrolls away with it

@@ -702,7 +702,20 @@ const checkFinished = async (id, expect) => {
 const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? o.balance * 100 : null; };
 // the Orchestrator makes a whole film by itself, inside one budget (Core's Make it card)
 const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => webPush.notify(who, n) });
-const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody });
+// the Ad Maker turns a product link or photo into a finished UGC ad, inside one budget (Core's "Make the ad" card, lib/ad-maker.js).
+// Its text calls: a picture goes to the vision model, research goes out with web search; every call is logged as spending.
+const adAsk = async ({ messages, web = false }) => {
+  const seesPicture = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c && c.type === "image_url"));
+  const model = seesPicture ? process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl" : settings.get().directorModel || "google/gemini-3.5-flash";
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(90000),
+    body: JSON.stringify({ model, max_tokens: 900, temperature: 0.3, reasoning: { enabled: false }, ...(web ? { plugins: [{ id: "web", max_results: 5 }] } : {}), messages }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(String(j.error?.message || "The text model answered " + r.status).slice(0, 200));
+  logSpend("UGC", j.usage?.cost, web ? "ad research" : "ad product reading");
+  return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
+};
+const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
+const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody, adMaker });
 const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
   ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
   check: checkFinished,
@@ -1503,7 +1516,7 @@ async function handleRequest(req, res) {
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras };
+        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
@@ -1516,7 +1529,7 @@ async function handleRequest(req, res) {
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
         const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
-        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) { return answer(e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)

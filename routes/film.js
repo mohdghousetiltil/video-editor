@@ -3,7 +3,7 @@ const space = require("../lib/space");
 const activity = require("../lib/agent-activity");
 const ID = /^[\w-]{1,80}$/;
 
-module.exports = function filmRoutes({ director, producer, films, send, readBody }) {
+module.exports = function filmRoutes({ director, producer, films, send, readBody, adMaker = null }) {
   return async function handle(req, res, url) {
     const p = url.pathname, who = space.current();
     // paid (about a credit at most): behind the same spending caps as every other paid call (PAID in server.js)
@@ -35,6 +35,17 @@ module.exports = function filmRoutes({ director, producer, films, send, readBody
     if (r && req.method === (r[2] ? "POST" : "GET")) {
       const j = r[2] ? await producer.stop(r[1], who) : producer.get(r[1], who);
       return send(res, j ? 200 : 404, j || { error: "No such film." }), true;
+    }
+    // the Ad Maker: a product link or photo -> a finished UGC ad, inside one budget (lib/ad-maker.js). The owner only: it spends their credits
+    if (adMaker && p === "/api/ad/run" && req.method === "POST") {
+      if (space.isGuest()) return send(res, 403, { error: "Sign in to have ads made for you.", guest: true }), true;
+      const b = await readBody(req, 100000);
+      try { return send(res, 202, await adMaker.start({ ...b, photo: adMaker.held(b.photoToken) }, { who, headers: req.headers })), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
+    }
+    const ad = adMaker && p.match(/^\/api\/ad\/run\/(a[a-f0-9]{12})(\/stop)?$/);
+    if (ad && req.method === (ad[2] ? "POST" : "GET")) {
+      const j = ad[2] ? adMaker.stop(ad[1], who) : adMaker.get(ad[1], who);
+      return send(res, j ? 200 : 404, j || { error: "No such ad." }), true;
     }
     if (p === "/api/films" && req.method === "GET") return send(res, 200, { films: films.list(who) }), true;
     const m = p.match(/^\/api\/films\/([\w-]{1,60})$/);
