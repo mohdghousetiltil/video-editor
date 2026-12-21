@@ -285,7 +285,13 @@ const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who)
 // what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
 // render worker it is replayed by the web service. Recording never makes a job fail.
 // lessons are learnt every night at 12 (server clock); a night the server was off is caught up when it next runs. Free: no AI calls.
-const learnNightly = () => space.run("owner", () => { try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); } });
+// every agent's mistakes and fixes, learnt from once a night (lib/intelligence/agent-learning.js): a few cents of AI a night
+const learning = require("./lib/intelligence/agent-learning").createAgentLearning({ dir: path.join(DATA, "intelligence"), ask: (q) => adAsk(q), embed: (texts) => embedTexts(texts) });
+const learnSafe = (e) => { try { return learning.record(e); } catch (err) { console.error("agent learning:", err.message); return null; } };
+const learnNightly = () => space.run("owner", () => {
+  try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); }
+  if (ROLE === "web" && KEY) learning.nightly().catch((e) => console.error("agent learning nightly:", e.message));
+});
 setTimeout(learnNightly, 30000).unref();
 setInterval(learnNightly, 5 * 60000).unref();
 const intelFilm = renderSlot.capture("intel.film", (a) => space.run(a.who || "owner", () => { try { intel.film(a); } catch (e) { console.error("intelligence film:", e.message); } }));
@@ -610,7 +616,7 @@ const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "c
 const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast-refs"), FFMPEG });
 const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
-const intelRoutes = require("./routes/intelligence")({ intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
+const intelRoutes = require("./routes/intelligence")({ learning, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
@@ -628,7 +634,7 @@ const shotDirector = require("./lib/shot-director").createShotDirector({ run, me
     return { text: j.choices?.[0]?.message?.content || "", cost };
   },
   // Intelligence learns from it, the same way as from the AI judge
-  onVerdict: (id, v) => { if (intel.get(id) && v.verdict !== "unsure") intel.verdict(id, { verdict: v.verdict === "keep" ? "good" : "bad", summary: v.summary, issues: v.issues, model: v.model, method: v.method, cost: v.cost, t: Date.now() }); } });
+  onVerdict: (id, v) => { if (v.verdict !== "unsure") learnSafe({ agent: "video", task: "film shot", model: v.shotModel || (history.get(id) || {}).model || null, ok: v.verdict === "keep", what: v.verdict === "keep" ? null : [v.summary, ...(v.issues || []).map((i) => i.reason)].filter(Boolean).join("; ") }); if (intel.get(id) && v.verdict !== "unsure") intel.verdict(id, { verdict: v.verdict === "keep" ? "good" : "bad", summary: v.summary, issues: v.issues, model: v.model, method: v.method, cost: v.cost, t: Date.now() }); } });
 const bgRunner = require("./lib/bgrun").createBgRun({ films,
   // another model for a shot that keeps failing: from the same catalog, prices and track record the Director plans with
   swap: async (body, how) => {
@@ -682,7 +688,7 @@ const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush,
 const themeRoutes = require("./routes/themes")(ctx);
 const trendRoutes = require("./routes/trends")(ctx);
 const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
-const studioRoutes = require("./lib/ugc/wiring")({ trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
+const studioRoutes = require("./lib/ugc/wiring")({ learning, trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
@@ -704,6 +710,16 @@ const creditsLeft = async () => { const o = await spend.openrouter(true); return
 const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => webPush.notify(who, n) });
 // the Ad Maker turns a product link or photo into a finished UGC ad, inside one budget (Core's "Make the ad" card, lib/ad-maker.js).
 // Its text calls: a picture goes to the vision model, research goes out with web search; every call is logged as spending.
+// meaning vectors for the Intelligence agent (grouping failures, picking lessons); a fraction of a cent, each text once
+const embedTexts = async (input) => {
+  if (!KEY) return null;
+  const model = process.env.EMBED_MODEL || "openai/text-embedding-3-small";
+  const r = await orFetch(`${API}/embeddings`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(30000), body: JSON.stringify({ model, input }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !Array.isArray(j.data)) throw new Error(j.error?.message || "embeddings " + r.status);
+  spend.log("Intelligence", j.usage?.cost, model);
+  return j.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
+};
 const adAsk = async ({ messages, web = false }) => {
   const seesPicture = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c && c.type === "image_url"));
   // pictures go to a strong multimodal model: it judges whether an effect looks real, not just what is in it
@@ -728,7 +744,7 @@ const clipFrames = async (id, n = 4) => {
   }
   return out;
 };
-const effectMaker = require("./lib/effects").createEffectMaker({ file: path.join(DATA, "effect-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, frames: clipFrames, models: liveModels, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
+const effectMaker = require("./lib/effects").createEffectMaker({ file: path.join(DATA, "effect-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, frames: clipFrames, learning, models: liveModels, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
 const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody, adMaker, effectMaker });
 const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
   ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
@@ -917,6 +933,8 @@ async function handleRequest(req, res) {
         b.prompt = shots.clipPrompt({ bible: b.bible, prompt: b.prompt, shot, native: ownVoice, narrated: !!b.narrated, boost: b.boost, notes: [smart?.notes, typeof b.story_state === "string" ? b.story_state.slice(0, 900) : ""].filter(Boolean).join(" ") });
         if (ownVoice) b.generate_audio = true;
       }
+      // what the Intelligence agent learnt from this model's earlier mistakes on this kind of work, added to the request
+      if (!MODELS[model]?.bare) { const learnt = await learning.requestLine({ agent: "video", task: pageFeature(req).toLowerCase(), model, text: b.prompt }).catch(() => ""); if (learnt) b.prompt = String(b.prompt).slice(0, 2500 - learnt.length - 1) + " " + learnt; }
       b.prompt = String(b.prompt).slice(0, 2500);
       if (b.duration && !MODELS[model]?.bare) {
         const d = modelsLib.allowedDuration(live, b.duration);
@@ -1440,6 +1458,10 @@ async function handleRequest(req, res) {
       const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
         .slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 9000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return send(res, 400, { error: "Write a message first." });
+      // the owner correcting Core is a mistake to learn from, kept with what Core had said
+      if (!space.isGuest() && msgs.length > 1 && msgs[msgs.length - 2].role === "assistant" && learning.isCorrection(msgs[msgs.length - 1].content))
+        learnSafe({ agent: "core", task: "chat", ok: false, what: "The owner corrected Core: " + msgs[msgs.length - 1].content, text: msgs[msgs.length - 2].content, by: "owner" });
+      const learnt = space.isGuest() ? "" : await learning.briefFor({ agent: "core", task: "chat", text: msgs[msgs.length - 1].content }).catch(() => "");
       // a length asked for in the message ("15 sec") wins over the page's Length choice
       const asked = scriptKit.askedSecs(msgs[msgs.length - 1].content);
       const secs = asked || (Number(b.length) ? scriptKit.clampSecs(Number(b.length)) : 60);
@@ -1526,11 +1548,11 @@ async function handleRequest(req, res) {
         if (track) { scriptProgress.set(pid, track); setTimeout(() => scriptProgress.delete(pid), 10 * 60000).unref(); }
         // the owner's Core does its own work and can hand bigger jobs to a team of agents (lib/core-team.js); a guest keeps the one read-only writer
         const team = useAgent && !space.isGuest() && b.scheduled !== true; // a scheduled run is one agent, so every part of its task is answered
-        const known = ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") : "");
+        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
@@ -2024,6 +2046,8 @@ async function handleRequest(req, res) {
       }
       // remember how it went (once; face swaps and other jobs not recorded at submit are recorded here)
       if (j.status === "completed" || j.status === "failed") {
+        { const q = job.quality, bad = j.status === "failed" || (q && q.status === "fail"); // the video model's attempt, for the Intelligence agent
+          learnSafe({ agent: "video", task: job.feature || "clip", model: job.model, ok: !bad, cost, what: bad ? (job.error || (q.issues || []).filter((i) => i.severity !== "info").map((i) => i.problem).join("; ") || "the clip check failed") : null }); }
         try { intel.finish(id, { status: j.status, error: job.error, cost, quality: job.quality }, { feature: job.feature, model: job.model, provider: job.provider, prompt: history.get(id)?.title, duration: history.get(id)?.duration, resolution: history.get(id)?.res, t: job.startedAt }); }
         catch (e) { console.error("intelligence finish:", e.message); }
       }
@@ -2142,6 +2166,7 @@ async function handleRequest(req, res) {
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": forever ? "public, max-age=31536000, immutable" : "no-cache", ...open });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
+    if (!(e.status < 500)) learnSafe({ agent: "server", task: url.pathname.replace(/\b[0-9a-f]{8,}\b|\/\d+/g, "/:id"), ok: false, what: e.message }); // a bug report when seen twice
     if (!res.headersSent) send(res, e.status || 500, { error: e.message });
   }
 }

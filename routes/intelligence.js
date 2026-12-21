@@ -3,13 +3,19 @@
 const outcomes = require("../lib/outcomes");
 const registry = require("../lib/intelligence/model-capabilities");
 
-module.exports = function intelligenceRoutes({ intel, judge, send, readBody, liveModels, isGuest }) {
+module.exports = function intelligenceRoutes({ learning = null, intel, judge, send, readBody, liveModels, isGuest }) {
   return async (req, res, url) => {
     if (!url.pathname.startsWith("/api/intel/")) return false;
     const done = (code, body) => { send(res, code, body); return true; };
     const q = url.searchParams, p = url.pathname.slice("/api/intel/".length);
     try {
       if (req.method === "GET" && p === "summary") return done(200, intel.summary());
+      // the Intelligence agent's lessons for every agent (lib/intelligence/agent-learning.js); the owner's only
+      if (learning && req.method === "GET" && ["agents", "morning"].includes(p)) {
+        if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
+        if (p === "morning") return done(200, learning.morning());
+        return done(200, { version: learning.version(), lessons: learning.lessons().sort((a, b) => b.created - a.created).slice(0, 200), bugs: learning.bugs(), history: learning.history().map(({ n, at, why }) => ({ n, at, why })).reverse() });
+      }
       if (req.method === "GET" && p === "lessons") { const b = intel.rules(); return done(200, { lessons: intel.lessons(), version: b.version, history: b.history.map(({ version, t, action, lessonId, active }) => ({ version, t, action, lessonId, rules: active.length })).reverse() }); }
       if (req.method === "GET" && p === "experiences") return done(200, { items: intel.experiences({ outcome: q.get("outcome") || undefined, model: q.get("model") || undefined, task: q.get("task") || undefined, kind: q.get("kind") === "all" ? undefined : q.get("kind") || "shots", limit: Number(q.get("limit")) || 100 }) });
       if (req.method === "GET" && p === "successes") return done(200, { items: intel.successes({ q: q.get("q"), model: q.get("model") || undefined, task: q.get("task") || undefined }) });
@@ -34,6 +40,8 @@ module.exports = function intelligenceRoutes({ intel, judge, send, readBody, liv
       if (isGuest()) return done(403, { error: "Only the owner can change what the app has learnt.", guest: true });
       if (p === "lessons") { intel.decide(String(b.id || ""), String(b.action || "")); return done(200, { version: intel.rules().version }); }
       if (p === "rollback") { intel.rollback(b.version); return done(200, { version: intel.rules().version }); }
+      if (learning && p === "agents/decide") return done(200, { version: learning.decide(String(b.id || ""), String(b.action || "")) });
+      if (learning && p === "agents/rollback") return done(200, { version: learning.rollback(b.version) });
       // one shot per request, and only with the cost the user accepted
       if (p === "judge") {
         if (b.confirm !== true || !(Number(b.maxCost) >= 0)) return done(400, { error: "Confirm the estimated cost first." });
