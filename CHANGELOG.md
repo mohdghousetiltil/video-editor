@@ -5,6 +5,7 @@ v1.0 is kept for the first public release.
 
 ## Unreleased
 
+- Core camera: closing the camera pauses it instead of switching it off, so reopening within 3 minutes does not ask for permission again; on iPhone a one-time tip says where to set the camera to Allow (public/core-camera.js).
 - Influencers: the pose sheet now matches a real character sheet: full body front, side and back, the face from the front and turned slightly left and right, and half body. The face poses are no longer full side profiles, which changed the face shape (lib/identity-prompt.js).
 - UGC: video prompts follow the phone-video template (what the picture is for, one continuous phone shot, the exact words with nothing added, hold at the end, phone-mic sound); scripts sound like a voice note with five hook angles; a new Realistic influencer starts from a phone-video frame (lib/ugc/director.js, server.js).
 - Core camera: the camera AI loads in the background when the app starts, so it is ready when the camera opens (public/core-camera.js).

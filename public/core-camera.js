@@ -138,21 +138,44 @@
   const partsOf = (a) => a.parts || [a];
   const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0), 0);
 
-  const stopStream = () => { opening++; cancelCount(); if (ai) ai.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; live.srcObject = null; };
+  // The camera is paused, not stopped, when it closes: a phone asks for permission again on every fresh start (iPhone), so
+  // reopening within 3 minutes switches the same camera back on without asking. Paused tracks are disabled, so nothing is
+  // recorded or shown, and after 3 minutes, or when the app goes to the background, the camera is fully released.
+  let parked = null, parkTimer = 0;
+  const release = () => { clearTimeout(parkTimer); if (parked) parked.stream.getTracks().forEach((t) => t.stop()); parked = null; };
+  const stopStream = (keep) => {
+    opening++; cancelCount(); if (ai) ai.stop();
+    if (stream) {
+      if (keep && stream.getTracks().every((t) => t.readyState === 'live')) { release(); stream.getTracks().forEach((t) => { t.enabled = false; }); parked = { stream, facing: camFacing }; parkTimer = setTimeout(release, 180000); }
+      else stream.getTracks().forEach((t) => t.stop());
+    }
+    stream = null; live.srcObject = null;
+  };
+  let camFacing = 'user';
+  // iPhone and iPad ask again unless the site is set to Allow: say where, once, the first time the camera starts there
+  const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const allowSteps = navigator.standalone ? 'Settings › Apps › Safari › Camera and Microphone › Allow' : 'in Safari tap aA › Website Settings › Camera and Microphone › Allow';
+  const tipOnce = () => { try { if (!iOS || localStorage.getItem('vd0-cam-tip')) return; localStorage.setItem('vd0-cam-tip', '1'); } catch { return; } q('[data-err1]').textContent = 'Tip: so iPhone stops asking each time, ' + allowSteps + '.'; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !stream) release(); });
   async function startCam() {
-    stopStream(); const mine = opening;
+    stopStream(true); const mine = opening;
     shut.disabled = true; info.textContent = 'Starting camera…'; q('[data-err1]').textContent = '';
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: true });
+      const reuse = parked && parked.facing === facing && parked.stream.getTracks().every((t) => t.readyState === 'live') ? parked.stream : null;
+      if (reuse) { clearTimeout(parkTimer); parked = null; reuse.getTracks().forEach((t) => { t.enabled = true; }); }
+      // a new camera is asked for while the paused one is still on, then the paused one is let go
+      const s = reuse || await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: true });
       if (mine !== opening || !d.open) return s.getTracks().forEach((t) => t.stop()); // closed or flipped while the phone was asking
-      stream = s; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
+      if (!reuse) release();
+      stream = s; camFacing = facing; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
       const v = s.getVideoTracks()[0].getSettings(), p = Math.min(v.width || 0, v.height || 0);
       resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
       shut.disabled = false;
+      if (!reuse) tipOnce();
       startAI();
     } catch (e) {
       info.textContent = 'No camera';
-      q('[data-err1]').textContent = e && e.name === 'NotAllowedError' ? 'Allow the camera and microphone for this site, then open this again.' : 'The camera could not start: ' + ((e && e.message) || e);
+      q('[data-err1]').textContent = e && e.name === 'NotAllowedError' ? (iOS ? 'The camera is blocked. To allow it: ' + allowSteps + ', then open this again.' : 'Allow the camera and microphone for this site, then open this again.') : 'The camera could not start: ' + ((e && e.message) || e);
     }
   }
   function mode(review) {
@@ -176,7 +199,7 @@
       blob = new Blob(parts, { type: t }); took = Math.min(MAX, (Date.now() - t0) / 1000);
       trim = window.CameraAI ? CameraAI.trimRange(line, took, { stopAt }) : null; keepAll = false;
       q('[data-go]').textContent = label();
-      stopStream(); mode(true); info.textContent = 'Your take';
+      stopStream(true); mode(true); info.textContent = 'Your take';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
       showTrim(); loadWho();
     };
@@ -340,7 +363,7 @@
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
     d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
-  d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(); take.pause(); if (ai) ai.closeAudio(); });
+  d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(true); take.pause(); if (ai) ai.closeAudio(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
   shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) record(); };
