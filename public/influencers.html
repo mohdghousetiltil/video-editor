@@ -611,14 +611,14 @@ async function del(p){
 }
 
 // ---------- body profiles: front, left, right, back, half body, full body of the same person ----------
-const VIEWS=[['front','Front'],['left','Left'],['right','Right'],['back','Back'],['half','Half'],['full','Full']], VIEW_PRICE=0.04, busy={};
+const VIEWS=[['full','Full body'],['side','Side'],['back','Back'],['front','Face'],['left','Face, left'],['right','Face, right'],['half','Half']], VIEW_PRICE=0.04, busy={};
 async function makeProfiles(p,fresh,only){
   const have=Object.keys(p.views||{}), missing=VIEWS.map(v=>v[0]).filter(v=>!have.includes(v));
   // fresh influencer or some missing: make only those; all there already: redo all
   // only: just these poses (Redo in Manage poses); otherwise the missing ones, or all when none is missing
   const views=only&&only.length?only:missing.length?missing:VIEWS.map(v=>v[0]);
-  if(!(await S.confirmSpend({title:(fresh?'Make body profiles for ':'Body profiles for ')+p.name+'?',total:VIEW_PRICE*(views.length+(p.canMatch?views.filter(v=>['front','half','full'].includes(v)).length:0)),
-    rows:[['Profiles',views.map(v=>VIEWS.find(x=>x[0]===v)[1]).join(', ')],['Pictures',views.length+' × ~'+S.money(VIEW_PRICE)+(p.canMatch?' (front, half and full try once more if the face does not match; you pay for the extra try only then)':'')],['Model','Gemini 3.1 Flash Image (price not checked)']],
+  if(!(await S.confirmSpend({title:(fresh?'Make body profiles for ':'Body profiles for ')+p.name+'?',total:VIEW_PRICE*(views.length+(p.canMatch?views.filter(v=>['front','left','right','half','full'].includes(v)).length:0)),
+    rows:[['Profiles',views.map(v=>VIEWS.find(x=>x[0]===v)[1]).join(', ')],['Pictures',views.length+' × ~'+S.money(VIEW_PRICE)+(p.canMatch?' (the face, half and full body try once more if the face does not match; you pay for the extra try only then)':'')],['Model','Gemini 3.1 Flash Image (price not checked)']],
     note:'Made from the main picture, so it is the same person from every side. Video and face swap use them to keep the character the same.'}))) return;
   busy[p.id]='Making '+views.length+' profiles, about 20-60 seconds…'; render();
   try{
@@ -640,8 +640,8 @@ async function makeProfiles(p,fresh,only){
 }
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 // ---------- card picture: swipe through the profiles in a loop, starting on the front face ----------
-// order: left, front, right, back, half body, full body, then left again (both directions)
-const LOOP=['left','front','right','back','half','full'], TALL={back:1,half:1,full:1}, LABEL=Object.fromEntries(VIEWS);
+// order: face left, face front, face right, half body, full body, side, back, then face left again (both directions)
+const LOOP=['left','front','right','half','full','side','back'], TALL={back:1,half:1,full:1,side:1}, LABEL=Object.fromEntries(VIEWS);
 function slideList(p){
   // the front is always the influencer's own main picture (a generated front pose must never replace their face on the card);
   // the other sides are the generated profiles, and ones not made yet are skipped
@@ -741,21 +741,21 @@ function render(){
         <div class="cap"><b>${esc(p.name)}</b>${seedBadge(p)}</div>
         ${p.image?`<button type="button" class="hang${p.look?' on':''}" data-lk="${p.id}" title="Looks" aria-label="Choose a look for ${esc(p.name)}">${HANGER}${p.looks?.length?`<i>${p.looks.length}</i>`:''}</button>`:''}</div>
       <div class="info">
-        ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of 6 poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
+        ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of '+VIEWS.length+' poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
         ${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}
         <div class="actions">
           ${!p.image?`<button class="btn primary" data-e="${p.id}">${ic('image')} Add a picture</button>`
             // animated already: Meet plays their clip (Animate again and the poses stay in the menu)
             :p.video||p.clips?.length?`<button class="btn primary" data-meet="${p.id}">${ic('play')} Meet</button>`
             // no poses (body profiles) yet: making them comes first; once there are poses the button is Animate
-            :!nViews(p)?`<button class="btn primary" data-v="${p.id}" ${busy[p.id]?'disabled':''} title="Make the poses: front, sides, back, half and full body">${ic(busy[p.id]?'hourglass':'person')} ${busy[p.id]?'Posing…':'Pose'}</button>`
+            :!nViews(p)?`<button class="btn primary" data-v="${p.id}" ${busy[p.id]?'disabled':''} title="Make the poses: full body front, side and back, face front, left and right, and half body">${ic(busy[p.id]?'hourglass':'person')} ${busy[p.id]?'Posing…':'Pose'}</button>`
             :`<button class="btn primary" data-a="${p.id}">${ic('clapper')} Animate</button>`}
           <button class="btn more" data-m="${p.id}" aria-label="More for ${esc(p.name)}" aria-haspopup="menu" aria-expanded="false">${ic('dots')}</button>
           <div class="menu" role="menu" id="menu-${p.id}" hidden>
             <a role="menuitem" href="/ugc-studio?inf=${p.id}">${ic('box')} Use in UGC</a>
             ${p.image&&!nViews(p)&&!p.video?`<button role="menuitem" data-a="${p.id}">${ic('clapper')} Animate<span class="sub">no poses yet</span></button>`:''}
             ${p.video?`<button role="menuitem" data-a="${p.id}">${ic('clapper')} Animate again<span class="sub">replaces Meet</span></button>`:''}
-            ${p.image?`<button role="menuitem" data-v="${p.id}" ${busy[p.id]?'disabled':''}>${ic('person')} ${nViews(p)===VIEWS.length?'Redo':'Make'} body profiles<span class="sub">${nViews(p)}/6</span></button>
+            ${p.image?`<button role="menuitem" data-v="${p.id}" ${busy[p.id]?'disabled':''}>${ic('person')} ${nViews(p)===VIEWS.length?'Redo':'Make'} body profiles<span class="sub">${nViews(p)}/${VIEWS.length}</span></button>
             <button role="menuitem" data-t="${p.id}">${ic('zap')} Test with Seedance<span class="sub">${p.seedance==='ok'?'accepts':p.seedance==='blocked'?'blocks':'untested'}</span></button>`:''}
             ${p.image?`<button role="menuitem" data-pm="${p.id}">${ic('image')} Manage poses<span class="sub">redo / delete one</span></button>`:''}
             ${p.image?`<button role="menuitem" data-id="${p.id}">${ic('user')} Identity<span class="sub">photos, analysis</span></button>`:''}

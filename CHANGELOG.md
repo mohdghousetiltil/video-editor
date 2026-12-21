@@ -5,6 +5,9 @@ v1.0 is kept for the first public release.
 
 ## Unreleased
 
+- Influencers: the pose sheet now matches a real character sheet: full body front, side and back, the face from the front and turned slightly left and right, and half body. The face poses are no longer full side profiles, which changed the face shape (lib/identity-prompt.js).
+- UGC: video prompts follow the phone-video template (what the picture is for, one continuous phone shot, the exact words with nothing added, hold at the end, phone-mic sound); scripts sound like a voice note with five hook angles; a new Realistic influencer starts from a phone-video frame (lib/ugc/director.js, server.js).
+- Core camera: the camera AI loads in the background when the app starts, so it is ready when the camera opens (public/core-camera.js).
 - Core camera: on-device camera AI (MediaPipe, runs on the phone, no server cost). Open palm starts and stops recording, a face mesh shows framing, auto-framing and trimming, and takes go straight to R2 (public/camera-ai.js, public/core-camera.js).
 - Story: the Director can check every finished shot (Off, Check, Check and fix). Check says which shots to remake and why; Check and fix remakes them itself, at most twice each, inside a credit limit you set, and keeps the best take. Every film has one shared record (shots, takes, scores, money) that Core's agents can read (lib/shot-director.js, lib/film-record.js, lib/bgrun.js).
 - The Orchestrator makes a whole film by itself from Core's Make it card: script, shots, pictures, models, remakes, join and a last check, all inside one credit budget (lib/film-producer.js). Scheduled films use the same maker, so the Director checks them too. A shot that fails twice is staged more simply and can go to another model.

@@ -100,6 +100,9 @@
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
   frameBtn.setAttribute('aria-pressed', String(pref('frame'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
   const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  // the camera AI is loaded when the app starts, a few seconds after the page settles, so it is ready before the camera opens.
+  // Skipped when the phone asks to save data; the camera then loads it on opening, as before.
+  if (!(navigator.connection && navigator.connection.saveData)) setTimeout(() => { const go = () => loadAI().then(() => window.CameraAI.supported() && window.CameraAI.warm()).catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else go(); }, 3000);
   async function startAI() {
     if (!stream) return;
     try { await loadAI(); } catch { aiNote = 'Camera AI could not load.'; return; }

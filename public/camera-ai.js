@@ -210,5 +210,7 @@
       destroy() { stop(); out.remove(); hud.remove(); pills.remove(); track.remove(); if (S.audio) S.audio.ctx.close().catch(() => {}); S.audio = null; },
     };
   }
-  window.CameraAI = { create, supported, trimRange, framing };
+  // warm(): loads and prepares the models ahead of time (Core calls it when the app starts), so the camera opens with the AI ready
+  const warm = () => load().then(() => true, () => false);
+  window.CameraAI = { create, supported, trimRange, framing, warm };
 })();

@@ -62,8 +62,8 @@ const dbFile = () => path.join(space.dirFor(DATA), "influencers.json");
 const readInf = () => { try { return JSON.parse(fs.readFileSync(dbFile(), "utf8")); } catch { return []; } };
 const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); fs.writeFileSync(dbFile(), JSON.stringify(a, null, 2)); };
 const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(imgDir(), `${id}.${e}`)).find((f) => fs.existsSync(f));
-// Body profiles of an influencer (front, left, right, back, half body, full body), generated from the main picture: data/img/<id>.views/<view>.<ext>
-const INF_VIEWS = ["front", "left", "right", "back", "half", "full"];
+// Body profiles of an influencer (face front, face turned left and right, back, half body, full body front and side), generated from the main picture: data/img/<id>.views/<view>.<ext>
+const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side"];
 const profileTasks = new Map(); // influencer id -> body-profile task running in the background (see POST …/profiles)
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
 const viewDir = (id) => path.join(imgDir(), `${id}.views`);
@@ -1328,7 +1328,9 @@ async function handleRequest(req, res) {
         clay: "Handmade stop-motion claymation figure, visible fingerprints in the plasticine, miniature set lighting, of ",
         comic: "Bold comic-book illustration, thick ink outlines, halftone shading, flat vivid colours, of ",
         neon: "Cyberpunk digital illustration lit by pink and cyan neon signs, glowing rim light, rainy night city behind, of " }[b.style] || "Realistic smartphone selfie portrait photo of ";
-      const prompt = `${lead}${desc}. Head and shoulders, looking at the camera, front-facing, relaxed expression with a slight smile, soft natural light, clean simple background${(b.style || "photo") === "photo" ? ", visible skin pores and fine peach fuzz, slight natural asymmetry, a few flyaway hairs, warm window light with soft falloff, none of the plastic over-retouched AI look, no beauty filter" : ""}. Vertical 9:16 framing.` + ((b.style || "photo") === "photo" ? "\n\n" + house.PHOTO_REALISM : "");
+      // Realistic (photo): the master photo is a frame from a real phone video, so the clips made from it look like phone videos too (creator prompt library)
+      const phoneFrame = "A frame from a real phone video, front camera, phone propped at chest height, framed mid-chest up and slightly off-centre. Looking into the lens, relaxed neutral expression, mouth closed. Plain everyday clothes. A normal lived-in room in the morning, window light from one side, a few everyday objects in the background, everything in focus, no background blur. Uneven natural skin tone, visible pores and fine peach fuzz, slight natural asymmetry, a few flyaway hairs. Phone-camera look: mild compression, auto exposure, flat everyday colours. No beauty filter, no studio light, no text, no logos";
+      const prompt = `${lead}${desc}. ${(b.style || "photo") === "photo" ? phoneFrame : "Head and shoulders, looking at the camera, front-facing, relaxed expression with a slight smile, soft natural light, clean simple background"}. Vertical 9:16 framing.` + ((b.style || "photo") === "photo" ? "\n\n" + house.PHOTO_REALISM : "");
       // from your photo: a NEW character in the chosen style that keeps your look (video models refuse real people's photos)
       const REF_STYLE = {
         // real = true to the photo: the same face, nothing beautified (it used to idealise the face; the polished look is now "glam")
@@ -1620,7 +1622,7 @@ async function handleRequest(req, res) {
       // the real pictures the result is compared with: the main picture and the extra photos the user added
       const realFiles = [f, ...(p.refs || []).map((r) => refFile(p.id, r.id))].filter(Boolean);
       // views where the face is seen from the front are worth another try when it does not look like the person
-      const TRIES = faceMatch.available() ? { front: 2, half: 2, full: 2 } : {};
+      const TRIES = faceMatch.available() ? { front: 2, left: 2, right: 2, half: 2, full: 2 } : {};
       const one = async (v) => {
         // identity first, then the camera angle for this pose (see lib/identity-prompt.js)
         const prompt = viewPrompt(v, p.desc);

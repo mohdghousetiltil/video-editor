@@ -29,7 +29,7 @@
   const aiPicturesRow = (pr, canHold) => { const miss = missingAngles(pr.images || []), big = ['table', 'floor', 'vehicle'].includes(pr.place); // a big product is stood beside the creator, a small one is held
     const mk = (a, busy, label, tip, extra = '') => `<button type="button" class="mk" data-act="${a}" data-busy="${busy}" title="${tip}" ${extra}>+ ${label}</button>`;
     return `<div class="miss"><b>Make with AI</b>${miss.length ? mk('productAngles', 'Making pictures', `${miss.length} more angle${miss.length > 1 ? 's' : ''}`, 'Side, back and close-up, made from your own photo') : ''}${canHold ? mk('holding', 'Making the picture', p.holding ? 'Make creator picture again' : big ? 'Show the creator with it' : 'Show the creator holding it', p.creatorId ? 'One picture of your creator and the product' : 'Choose a creator first', p.creatorId ? '' : 'disabled') : ''}</div>${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"><span>${big ? 'Creator with it' : 'Creator holding it'}</span></div></div>` : ''}`; };
-  const MAKEABLE = { side: 'left', upper_body: 'half', full_body: 'full' }, VIEW_PRICE = 0.04; // creator picture slot -> the Influencers body view that fills it
+  const MAKEABLE = { side: 'side', upper_body: 'half', full_body: 'full' }, VIEW_PRICE = 0.04; // creator picture slot -> the Influencers body view that fills it
   const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
     const was = btn && btn.dataset.busy ? btn.innerHTML : null;
