@@ -94,6 +94,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "shot" && action === "generate") return done(await studio.generate(pid, sid, b, req));
         if (what === "shot" && action === "voice") return done(await studio.makeVoice(pid, sid, b));
         if (what === "shot" && action === "check") return done(await studio.checkWords(pid, sid));
+        if (what === "shot" && action === "look") return done(await studio.lookShot(pid, sid, req)); // paid: one small vision check
         if (what === "shot" && action === "swap") return done(await studio.swapVoice(pid, sid));
         if (what === "shot" && action === "revert") return done(studio.revertVoice(pid, sid));
       }

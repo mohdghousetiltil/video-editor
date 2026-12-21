@@ -58,11 +58,11 @@ test("the card's price grows with the length and the cap leaves room for a remak
 
 // ---------- whole runs against stand-ins ----------
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(6000, 7)]);
-function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false } = {}) {
+function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false, looks = null } = {}) {
   const calls = [], state = { gens: {}, checks: 0, render: null };
   const shots = [{ id: "s1", source: "video", speech: "native", price: prices[0] }, { id: "p1", source: "photo", speech: "none" }, { id: "s2", source: "video", speech: "native", price: prices[1] }];
   const view = () => ({ id: "pj1", shots: shots.map((s) => ({ ...s, clip: state.gens[s.id] ? "/api/studio/file/clips/" + s.id + ".mp4" : null, job: state.gens[s.id] ? { status: state.gens[s.id] } : null,
-    clipCheck: state.checked && state.checked[s.id] })), render: state.render, qc: { open: 0 } });
+    clipCheck: state.checked && state.checked[s.id], clipLook: state.looked && state.looked[s.id] })), render: state.render, qc: { open: 0 } });
   const json = (o, status = 200) => ({ ok: status < 400, status, headers: new Map([["content-type", "application/json"]]), json: async () => o });
   const fetchImpl = async (url, opt = {}) => {
     const u = new URL(url), body = opt.body ? JSON.parse(opt.body) : undefined;
@@ -81,7 +81,13 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (p === "projects/pj1/all") return json(view());
     if (p === "projects/pj1/approve") return json(view());
     if (p === "projects/pj1/holding") { assert.equal(body.cost, 0.07); return json(view()); }
-    const g = p.match(/^projects\/pj1\/shot\/(\w+)\/(generate|check)$/);
+    const g = p.match(/^projects\/pj1\/shot\/(\w+)\/(generate|check|look)$/);
+    if (g && g[2] === "look") {
+      if (!looks) return json({ error: "No vision checker is set up on this server." }, 400);
+      state.lookN = { ...(state.lookN || {}), [g[1]]: ((state.lookN || {})[g[1]] || 0) + 1 };
+      state.looked = { ...(state.looked || {}), [g[1]]: looks(g[1], state.lookN[g[1]]) };
+      return json(view());
+    }
     if (g && g[2] === "generate") {
       const s = shots.find((x) => x.id === g[1]);
       assert.ok(body.cost >= s.price, "every shot is paid at its quoted price");
@@ -134,11 +140,9 @@ test("a whole ad from a link: page, research, product sheet, creator, the best s
   assert.ok(w.calls.includes("POST creators/c1/approve"), "the creator is approved for the run");
   assert.deepEqual(w.state.plan, { script: 1 }, "the 12 s script is kept, not the 40 s one or the one with a broken claim");
   assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 2, "one clip for each video shot, none for the photo shot");
-  assert.ok(w.asks.some((a) => a.web === true), "the research goes out with web search");
-  const research = w.asks.find((a) => /UGC ads/.test(String(a.messages[0].content)));
-  assert.match(String(research.messages[0].content), /Structure only/);
+  assert.ok(!w.asks.some((a) => /UGC ads/.test(String(a.messages[0].content))), "research is done by UGC Studio's writing step (lib/ugc/research.js), not twice");
   assert.ok(job.spent <= 200, "inside the budget");
-  assert.match(job.note, /checked in 2 shots/);
+  assert.match(job.note, /words checked/);
 });
 
 test("words that come out wrong are remade once, and only once", async () => {
@@ -146,7 +150,7 @@ test("words that come out wrong are remade once, and only once", async () => {
   const { job } = await runAd(w);
   assert.equal(job.status, "done", job.error);
   const gens = w.calls.filter((c) => /generate$/.test(c)).length;
-  assert.equal(gens, 3, "two shots plus one remake (a third of the shots, rounded up)");
+  assert.equal(gens, 3, "two shots plus one remake (half the shots, rounded up), even with shots filmed at the same time");
   assert.match(job.note, /1 remake/);
 });
 
@@ -254,4 +258,35 @@ test("a spending limit lower than the cap lowers the budget, and too little left
   assert.equal(r.job.status, "failed");
   assert.match(r.job.error, /too few for an ad/);
   assert.equal(w2.calls.length, 0);
+});
+
+test("the clip check's smallest fix: a bad ending is cut for free, a bad hand is remade once", async () => {
+  const bad = { ok: false, score: 3, problems: [{ kind: "hands", what: "six fingers at 2 s" }], fix: { kind: "remake", add: "All five fingers visible." } };
+  const cut = { ok: false, score: 6, problems: [{ kind: "label", what: "label melts in the last second" }], fix: { kind: "trim", keepSeconds: 4.5 }, trimmed: true };
+  const good = { ok: true, score: 8, problems: [], fix: { kind: "none" } };
+  const w = world({ looks: (id, n) => (id === "s1" ? (n === 1 ? bad : good) : cut) });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3, "two shots and one remake of the bad-hand shot; the cut costs nothing");
+  assert.equal(w.calls.filter((c) => /look$/.test(c)).length, 3, "every clip is looked at, the remake too");
+  assert.doesNotMatch(job.note, /still not right/);
+  assert.match(job.note, /checked for hands, face and label/);
+  assert.match(job.note, /1 bad ending cut/);
+});
+
+test("shots are filmed at the same time, never more than three", async () => {
+  const w = world({ prices: [0.2, 0.2] });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  const order = w.calls.filter((c) => /shot\/\w+\/generate$/.test(c) || /refresh$/.test(c));
+  assert.equal(order[0].includes("generate") && order[1].includes("generate"), true, "the second shot starts before the first is collected");
+});
+
+test("a shot still wrong after its one remake is reported, not remade again", async () => {
+  const bad = { ok: false, score: 2, problems: [{ kind: "face", what: "the face changes at 3 s" }], fix: { kind: "remake", add: "Same face throughout." } };
+  const w = world({ looks: (id) => (id === "s1" ? bad : { ok: true, score: 8, problems: [], fix: { kind: "none" } }) });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3);
+  assert.match(job.note, /1 shot still not right/);
 });

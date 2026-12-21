@@ -18,6 +18,18 @@
 
 ---
 
+## Priority: do next (added 2026-12-22)
+
+These come before any new feature. Each needs the owner present, and the paid ones need a test budget agreed first.
+
+1. ⬜ **First real effect run.** No effect (lib/effects.js) has been made for real yet: tests used stand-ins and a keyless copy of the server. Make one effect from each group (product, camera, change, people) and confirm the clip, the camera check and the director's score all work.
+2. ⬜ **Tune the 23 effect recipes on real runs (paid test round).** Run each recipe 2–4 times on real products and influencers, fix the prompts, models and lengths until every clip passes the director's check at 7/10 or more. About 5–10 dollars for all of them.
+3. ⬜ **Confirm the camera AI fix on a real camera.** The "AI off" fix (reason shown under the picture, Retry button, processor fallback) has only been tried with a fake camera feed. Try it on the owner's phone and computer; the session that built it is waiting on a restart of the 3400 test server.
+4. ⬜ **Check research and the clip check on real runs.** Look at what the research finds for 3 real products (are the videos really selling ones, are the notes useful), and whether the clip check catches real hand, face and label problems without failing good clips.
+5. ⬜ **First real product ad run.** The Ad Maker (lib/ad-maker.js, link to finished ad) has also only been tested with stand-ins. "Try again" after a failure currently starts over and pays for filming again.
+
+---
+
 ## 1. Product vision
 
 VD0 is intended to become an AI-native video production studio and programmable creative platform. It should coordinate multiple AI providers and specialised models to plan, generate, edit, inspect and prepare video content while maintaining control over quality, cost, identity consistency and user approval.

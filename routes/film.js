@@ -3,7 +3,7 @@ const space = require("../lib/space");
 const activity = require("../lib/agent-activity");
 const ID = /^[\w-]{1,80}$/;
 
-module.exports = function filmRoutes({ director, producer, films, send, readBody, adMaker = null }) {
+module.exports = function filmRoutes({ director, producer, films, send, readBody, adMaker = null, effectMaker = null }) {
   return async function handle(req, res, url) {
     const p = url.pathname, who = space.current();
     // paid (about a credit at most): behind the same spending caps as every other paid call (PAID in server.js)
@@ -42,6 +42,14 @@ module.exports = function filmRoutes({ director, producer, films, send, readBody
       const b = await readBody(req, 100000);
       try { return send(res, 202, await adMaker.start({ ...b, photo: adMaker.held(b.photoToken) }, { who, headers: req.headers })), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
     }
+    // Effects (lib/effects.js): one named effect, one clip, inside one budget. The owner only
+    if (effectMaker && p === "/api/effect/run" && req.method === "POST") {
+      if (space.isGuest()) return send(res, 403, { error: "Sign in to have effects made for you.", guest: true }), true;
+      const b = await readBody(req, 100000);
+      try { return send(res, 202, await effectMaker.start({ ...b, photo: adMaker ? adMaker.held(b.photoToken) : null }, { who, headers: req.headers })), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
+    }
+    const fx = effectMaker && req.method === "GET" && p.match(/^\/api\/effect\/run\/(e[a-f0-9]{12})$/);
+    if (fx) { const j = effectMaker.get(fx[1], who); return send(res, j ? 200 : 404, j || { error: "No such effect." }), true; }
     const ad = adMaker && p.match(/^\/api\/ad\/run\/(a[a-f0-9]{12})(\/stop)?$/);
     if (ad && req.method === (ad[2] ? "POST" : "GET")) {
       const j = ad[2] ? adMaker.stop(ad[1], who) : adMaker.get(ad[1], who);

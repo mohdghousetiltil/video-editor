@@ -92,6 +92,9 @@
   .prop-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#EEF2F8;font-size:15px}.prop-h .ic{width:18px;height:18px;color:#42D6D0}
   .prop-r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px;color:#9AA6BC}.prop-r b{color:#EEF2F8;font-weight:600}
   .prop-a{display:flex;gap:10px;margin-top:12px}.prop-a .btn{flex:1;min-height:44px}
+  /* a link that is a button looks like one: no underline, one centred line, icon beside the words (icons only on very small phones) */
+  .prop-a a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;height:44px;padding:0 12px;text-decoration:none;white-space:nowrap;overflow:hidden}.prop-a a.btn .ic{width:18px;height:18px;flex:none}.prop-a a.btn span{white-space:nowrap}
+  @media (max-width:360px){.prop-a a.btn span{display:none}}
   .prop-n{margin-top:10px;font-size:12.5px;color:#9AA6BC;line-height:1.4}
   .prop.sent{opacity:.85}
   .trk{display:flex;flex-direction:column;gap:8px;margin-top:12px;white-space:normal}
@@ -627,15 +630,22 @@ function propCard(p,i){
     ${p.music?`<div class="prop-r"><span>Music</span><b>${esc(p.music)}</b></div>`:''}
     ${sent?'<div class="prop-n">The Story page is building it now.</div>':`<div class="prop-a"><button type="button" class="btn primary" ${own?'data-film':'data-make'}="${i}">Make it</button>${own?`<button type="button" class="btn" data-make="${i}">Open in Story</button>`:''}<button type="button" class="btn" data-nomake="${i}">Not yet</button></div><div class="prop-n">${own?`Make it: the Orchestrator makes a narrated film by itself and the Director fixes weak shots, all within ${cr(p.cap)} credits. Open in Story: the Story page builds it there, with speaking characters if the script has them.`:`Spends up to ${cr(p.cap)} credits on the Story page.`} Nothing is charged until you choose.</div>`}</div>`;
 }
-// An explainer video (Explainer Studio): the card shows the price, Make video starts it, and the finished film plays right in the chat.
+// An explanation video in the kind Core chose: Explainer (charts, Explainer Studio), Map film or Archive film. The card shows the kind and
+// why, the price and Make video; the finished film plays right in the chat.
+const XK={explainer:{name:'Explainer',long:'Explainer with charts',api:'/api/estudio',note:'The charts and diagrams are free. Only the narrator\'s voice costs'},
+  map:{name:'Map film',long:'Map film',api:'/api/mapdoc',note:'The maps are free. Only the narrator\'s voice costs'},
+  archive:{name:'Archive film',long:'Archive film',api:'/api/archive',note:'The voice and the old pictures cost'}};
+const xk=x=>XK[x.kind]||XK.explainer;
 function explainerCard(x,i){
-  const st=x.state||'ready', usd=n=>'$'+(+n||0).toFixed(2);
-  const head=`<div class="prop-h">${ic('film')}<b>${st==='done'?'Your explainer video':st==='making'?'Making your video':'Explainer video ready to make'}</b></div>`;
-  if(st==='done') return `<div class="prop sent">${head}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><video src="/api/estudio/${esc(x.id)}/final.mp4" controls playsinline preload="metadata" poster="/api/estudio/${esc(x.id)}/thumb.jpg"></video><div class="prop-a"><a class="btn" href="/api/estudio/${esc(x.id)}/final.mp4?download=1" download>Download</a></div><div class="prop-n">Saved in History.</div></div>`;
-  if(st==='making') return `<div class="prop">${head}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><div class="prop-n" data-expstep="${i}">${esc(x.step||'Starting')}</div><div class="prop-a"><button type="button" class="btn" data-expcancel="${i}">Cancel</button></div></div>`;
-  return `<div class="prop">${head}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><div class="prop-r"><span>Length</span><b>${x.seconds} s · ${x.scenes} scenes</b></div><div class="prop-r"><span>Narrator</span><b>${esc((x.voiceName||'').replace(/ \(.*$/,''))} · picked for you</b></div><div class="prop-r"><span>Narration price</span><b>about ${usd(x.cost)}</b></div>
+  const st=x.state||'ready', usd=n=>'$'+(+n||0).toFixed(2), k=xk(x), api=k.api;
+  const head=`<div class="prop-h">${ic('film')}<b>${st==='done'?'Your '+k.name.toLowerCase():st==='making'?'Making your '+k.name.toLowerCase():k.name+' ready to make'}</b></div>`;
+  const kindRow=`<div class="prop-r"><span>Kind</span><b>${esc(k.long)}</b></div>${x.why&&st!=='done'?`<div class="prop-n" style="color:inherit">${esc(x.why)}</div>`:''}`;
+  if(st==='done') return `<div class="prop sent">${head}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><video src="${api}/${esc(x.id)}/final.mp4" controls playsinline preload="metadata" poster="${api}/${esc(x.id)}/thumb.jpg"></video><div class="prop-a"><a class="btn" href="${api}/${esc(x.id)}/final.mp4?download=1" download>Download</a></div><div class="prop-n">Saved in History.</div></div>`;
+  if(st==='making') return `<div class="prop">${head}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><div class="prop-n" data-expstep="${i}" role="status">${esc(x.step||'Starting')}</div>${api==='/api/estudio'?`<div class="prop-a"><button type="button" class="btn" data-expcancel="${i}">Cancel</button></div>`:'<div class="prop-n">You can leave this page.</div>'}</div>`;
+  return `<div class="prop">${head}${kindRow}<div class="prop-r"><span>Title</span><b>${esc(x.title)}</b></div><div class="prop-r"><span>Length</span><b>${x.seconds} s · ${x.scenes} scenes</b></div>${x.voiceName?`<div class="prop-r"><span>Narrator</span><b>${esc((x.voiceName||'').replace(/ \(.*$/,''))} · picked for you</b></div>`:''}<div class="prop-r"><span>Price</span><b>about ${usd(x.cost)}</b></div>
     ${st==='failed'?`<div class="prop-n" role="alert">${esc(x.error||'That did not work.')}</div>`:''}
-    <div class="prop-a"><button type="button" class="btn primary" data-exp="${i}">${st==='failed'?'Try again':'Make video'}</button><button type="button" class="btn" data-noexp="${i}">Not yet</button></div><div class="prop-n">The charts and maps are free. Only the narrator's voice costs, about ${usd(x.cost)}, and nothing is charged until you tap Make video.</div></div>`;
+    <div class="prop-a"><button type="button" class="btn primary" data-exp="${i}">${st==='failed'?'Try again':'Make video'}</button><button type="button" class="btn" data-noexp="${i}">Not yet</button></div>
+    <div class="prop-n">${k.note}, about ${usd(x.cost)}, and nothing is charged until you tap Make video.</div></div>`;
 }
 const expTimers={};
 async function expRun(i){
@@ -644,40 +654,43 @@ async function expRun(i){
   const stepEl=()=>document.querySelector('[data-expstep="'+i+'"]');
   try{
     if(!x.id){
-      const r=await fetch('/api/estudio/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({manifest:x.manifest,planned:true,audio:{narrate:true,voice:x.voice,captions:'burn',accept:true}})});
+      const api=xk(x).api, r=await fetch(api+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(api==='/api/estudio'?{manifest:x.manifest,planned:true,audio:{narrate:true,voice:x.voice,captions:'burn',accept:true}}:{plan:x.plan,voice:x.voice})});
       const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'The video could not start.');
       x.id=j.id; save();
     }
     while(live()){
       await new Promise(r=>setTimeout(r,3000)); if(!live()) return;
-      const r=await fetch('/api/estudio/'+x.id,{cache:'no-store'}), j=await r.json().catch(()=>({}));
+      const r=await fetch(xk(x).api+'/'+x.id,{cache:'no-store'}), j=await r.json().catch(()=>({}));
       if(r.status===404) throw new Error('The video was lost when the server restarted. Make it again.');
       x.step=(j.step||'Working')+(j.progress?' · '+Math.round(j.progress*100)+'%':''); const el=stepEl(); if(el) el.textContent=x.step;
-      if(j.status==='done'){ x.state='done'; delete x.manifest; save(); render(); return; }
+      if(j.status==='done'){ x.state='done'; delete x.manifest; delete x.plan; save(); render(); return; }
       if(j.status==='failed'||j.status==='cancelled') throw new Error(j.error||'The video failed.');
     }
   }catch(e){ if(msgs[i]===m&&m.explainer===x){ x.state='failed'; x.error=e.message; delete x.id; save(); render(); } }
 }
 // A product ad (lib/ad-maker.js): the card shows the price, Make the ad starts it on the server, the card follows every step and plays the ad
-const AD_SAY=a=>a.status==='done'?'Your ad is ready':a.status==='failed'?'The ad was not finished':a.status==='stopped'?'Stopped':a.status?'Making your ad':'Product ad ready to make';
+// the same card makes an effect (lib/effects.js): a.kind==='effect'
+const FX=a=>a.kind==='effect';
+const AD_SAY=a=>FX(a)?(a.status==='done'?'Your effect is ready':a.status==='failed'?'The effect was not finished':a.status?'Making your effect':esc(a.name||'Effect')+' ready to make'):a.status==='done'?'Your ad is ready':a.status==='failed'?'The ad was not finished':a.status==='stopped'?'Stopped':a.status?'Making your ad':'Product ad ready to make';
 function adCard(a,i){
   const live=a.status==='reading'||a.status==='making', host=(()=>{ try{ return new URL(a.link).hostname.replace(/^www\./,''); }catch{ return a.photoToken?'your photo':''; } })();
-  return `<div class="prop${a.status==='done'?' sent':''}"><div class="prop-h">${ic('film')}<b>${AD_SAY(a)}</b></div>
+  return `<div class="prop${a.status==='done'?' sent':''}"><div class="prop-h">${ic(FX(a)?'sparkles':'film')}<b>${AD_SAY(a)}</b></div>
     ${a.title?`<div class="prop-r"><span>Product</span><b>${esc(a.title)}</b></div>`:host?`<div class="prop-r"><span>From</span><b>${esc(host)}</b></div>`:''}
+    ${FX(a)&&!a.status&&a.model?`<div class="prop-r"><span>Model</span><b>${esc(a.model)}</b></div>`:''}
     ${a.status?'':`<div class="prop-r"><span>Length</span><b>${a.seconds} s</b></div><div class="prop-r"><span>Planned price</span><b>about ${Number(a.estimate).toLocaleString()} credits</b></div><div class="prop-r"><span>Your cap</span><b>${Number(a.cap).toLocaleString()} credits</b></div>`}
     ${a.url?`<video src="${esc(a.url)}" controls playsinline preload="metadata"></video>`:''}
     ${live?`<div class="prop-n" style="color:inherit" data-adstep="${i}" role="status">${esc(a.step||'Starting')}</div>`:''}
     ${a.error||a.note?`<div class="prop-n"${a.error?' role="alert"':''}>${esc(a.error||a.note)}</div>`:''}
-    <div class="prop-a">${live?`<button type="button" class="btn" data-adstop="${i}">Stop</button>`:a.status==='done'?`<a class="btn primary" href="${esc(a.url)}" download>Download</a><a class="btn" href="/ugc-studio${a.project?'?project='+encodeURIComponent(a.project):''}">Open in UGC Studio</a>`:`<button type="button" class="btn primary" data-ad="${i}">${a.status?'Try again':'Make the ad'}</button>${a.status?(a.project?`<a class="btn" href="/ugc-studio?project=${encodeURIComponent(a.project)}">Open in UGC Studio</a>`:''):`<button type="button" class="btn" data-noad="${i}">Not yet</button>`}`}</div>
-    <div class="prop-n">${live?`It spends up to ${Number(a.cap).toLocaleString()} credits for everything. You can leave this page.`:a.status?'':'It reads the product, researches what already sells it, writes three scripts and keeps the best, films, checks the words and joins the ad. Nothing is charged until you tap Make the ad.'}</div></div>`;
+    <div class="prop-a">${live?(FX(a)?'':`<button type="button" class="btn" data-adstop="${i}">Stop</button>`):a.status==='done'&&FX(a)?`<a class="btn primary" href="${esc(a.url)}" download aria-label="Download the clip">${ic('download')}<span>Download</span></a>`:a.status==='done'?`<a class="btn primary" href="${esc(a.url)}" download aria-label="Download the ad">${ic('download')}<span>Download</span></a><a class="btn" href="/ugc-studio${a.project?'?project='+encodeURIComponent(a.project):''}" aria-label="Open in UGC Studio">${ic('clapper')}<span>Studio</span></a>`:`<button type="button" class="btn primary" data-ad="${i}">${a.status?'Try again':FX(a)?'Make it':'Make the ad'}</button>${a.status?(a.project?`<a class="btn" href="/ugc-studio?project=${encodeURIComponent(a.project)}" aria-label="Open in UGC Studio">${ic('clapper')}<span>Studio</span></a>`:''):`<button type="button" class="btn" data-noad="${i}">Not yet</button>`}`}</div>
+    <div class="prop-n">${live?`Up to ${Number(a.cap).toLocaleString()} credits. You can leave this page.`:a.status?'':FX(a)?'One clip, checked after. Nothing is charged until you tap.':'Reads the product, writes the script, films and checks it. Nothing is charged until you tap.'}</div></div>`;
 }
 const adWatching=new Set();
 async function adWatch(m){
   const a=m.ad; if(!a||!a.id||adWatching.has(a.id)) return; const id=a.id; adWatching.add(id);
   try{ while(msgs.includes(m)&&m.ad===a&&a.id===id&&['reading','making'].includes(a.status)){
     await new Promise(r=>setTimeout(r,3000));
-    let r,j; try{ r=await fetch('/api/ad/run/'+id,{cache:'no-store'}); j=await r.json(); }catch{ continue; }
-    if(r.status===404){ Object.assign(a,{status:'failed',error:'The server no longer has this ad. What was made is in UGC Studio.'}); save(); render(); break; }
+    let r,j; try{ r=await fetch((FX(a)?'/api/effect/run/':'/api/ad/run/')+id,{cache:'no-store'}); j=await r.json(); }catch{ continue; }
+    if(r.status===404){ Object.assign(a,{status:'failed',error:FX(a)?'The server no longer has this effect. Look in History.':'The server no longer has this ad. What was made is in UGC Studio.'}); save(); render(); break; }
     if(!r.ok) continue;
     const changed=j.status!==a.status||j.title!==a.title; Object.assign(a,j);
     if(changed){ save(); render(); } else { const el=document.querySelector('[data-adstep="'+msgs.indexOf(m)+'"]'); if(el&&el.textContent!==j.step) el.textContent=j.step; }
@@ -685,9 +698,9 @@ async function adWatch(m){
 }
 async function adStart(i){
   const m=msgs[i], a=m&&m.ad; if(!a||window.vd0Guest||['reading','making'].includes(a.status)) return;
-  a.key=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2); Object.assign(a,{status:'reading',step:'Starting',error:null,note:''}); save(); render();
-  try{ const r=await fetch('/api/ad/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:a.key,link:a.link,photoToken:a.photoToken,seconds:a.seconds,credits:a.cap,creator:a.creator})}), j=await r.json().catch(()=>({}));
-    if(!r.ok) throw new Error(j.error||'The ad could not start.'); Object.assign(a,j); }
+  a.key=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2); Object.assign(a,{status:FX(a)?'making':'reading',step:'Starting',error:null,note:''}); save(); render();
+  try{ const r=await fetch(FX(a)?'/api/effect/run':'/api/ad/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:a.key,link:a.link,photoToken:a.photoToken,seconds:a.seconds,credits:a.cap,creator:a.creator,effect:a.effect,subject:a.subject,target:a.target})}), j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||(FX(a)?'The effect could not start.':'The ad could not start.')); Object.assign(a,j); }
   catch(e){ Object.assign(a,{status:'failed',error:e.message}); }
   save(); render(); adWatch(m);
 }

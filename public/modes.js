@@ -98,6 +98,15 @@
   const drop = () => { if (!g) return; const on = g.on; g = null; track.classList.remove('drag'); if (on) { swiped = Date.now(); pick(mod(Math.round(rot), N)); } };
   track.addEventListener('pointerup', drop); track.addEventListener('pointercancel', drop); track.addEventListener('lostpointercapture', drop);
   track.addEventListener('click', (e) => { const b = e.target.closest('.mring-b'); if (b && Date.now() - swiped > 250) pick(btns.indexOf(b)); });
+  // scroll: a sideways swipe on a trackpad, or Shift + mouse wheel, turns the ring; the nearest mode is picked once it stops
+  let wt = 0;
+  track.addEventListener('wheel', (e) => {
+    const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0; if (!dx || g) return;
+    e.preventDefault(); clearTimeout(timer); clearTimeout(wt); cancelAnimationFrame(raf); busyUntil = Infinity;
+    const px = e.deltaMode === 1 ? dx * 16 : e.deltaMode === 2 ? dx * track.clientWidth : dx;
+    rot += Math.max(-.6, Math.min(.6, px / gap())); paint();
+    wt = setTimeout(() => { swiped = Date.now(); pick(mod(Math.round(rot), N)); }, 140);
+  }, { passive: false });
   track.addEventListener('keydown', (e) => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!by) return; e.preventDefault();
     const i = mod(btns.findIndex((b) => b.tabIndex === 0) + by, N); pick(i, 600); btns[i].focus({ preventScroll: true }); // waits a moment, so you can step past a mode

@@ -107,10 +107,12 @@
   html[data-ui-theme="normal"] .foot{letter-spacing:.01em;text-transform:none;font-size:13px;color:#9AA6BC;text-align:center}
   .top{display:contents}
   .orb{display:none}
-  html[data-ui-theme="normal"] .top{display:grid;place-items:center;position:relative;margin-bottom:26px}
-  html[data-ui-theme="normal"] .top>*{grid-area:1/1}
-  html[data-ui-theme="normal"] .brand{position:relative;z-index:3;margin:0;font-size:42px;color:#0D1420;pointer-events:none;transition:opacity .25s}
-  html[data-ui-theme="normal"] .brand em{background:none;color:#0D1420;-webkit-text-fill-color:#0D1420}
+  /* the mark: the app icon's V is carved into the orb, and its play arrow is a window into the liquid; the name sits under it */
+  html[data-ui-theme="normal"] .top{display:flex;flex-direction:column;align-items:center;position:relative;margin-bottom:26px}
+  html[data-ui-theme="normal"] .brand{position:relative;z-index:3;margin:14px 0 0;font-size:22px;font-weight:700;letter-spacing:.28em;padding-left:.28em;color:var(--text);pointer-events:none;transition:opacity .25s}
+  html[data-ui-theme="normal"] .brand em{background:none;color:var(--text);-webkit-text-fill-color:currentColor}
+  .orb .mark{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .2s}
+  html[data-ui-theme="normal"] .card.open .orb .mark{opacity:0}
   /* right password: the orb swells over the whole screen and the app opens out of it */
   html[data-ui-theme="normal"] .card{transition:background .35s,border-color .35s,box-shadow .35s}
   html[data-ui-theme="normal"] .card.open{animation:none;background:transparent;border-color:transparent;box-shadow:none}
@@ -138,7 +140,7 @@
 <body>
 <main class="card" aria-labelledby="t">
   <div class="hud" aria-hidden="true"><i></i><i></i></div>
-  <div class="top"><div class="orb" aria-hidden="true"><canvas id="orb"></canvas></div><h1 class="brand" id="t">VD<em>0</em></h1></div>
+  <div class="top"><div class="orb" aria-hidden="true"><canvas id="orb"></canvas><svg class="mark" viewBox="0 0 144 144"><defs><mask id="playHole"><rect width="144" height="144" fill="#fff"/><polygon points="63.1,58.1 63.1,76.5 82.5,67.3" fill="#000" stroke="#000" stroke-width="3.6" stroke-linejoin="round"/></mask></defs><polygon points="35.7,43.2 108.3,43.2 72,105.6" fill="#0D1420" stroke="#0D1420" stroke-width="7.2" stroke-linejoin="round" mask="url(#playHole)"/></svg></div><h1 class="brand" id="t">VD<em>0</em></h1></div>
   <form id="f" autocomplete="on" novalidate>
     <!-- a hidden user name helps password managers save and fill this login -->
     <input class="sr" type="text" name="username" autocomplete="username" value="VD0" tabindex="-1" aria-hidden="true">

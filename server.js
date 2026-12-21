@@ -682,7 +682,7 @@ const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush,
 const themeRoutes = require("./routes/themes")(ctx);
 const trendRoutes = require("./routes/trends")(ctx);
 const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
-const studioRoutes = require("./lib/ugc/wiring")({ DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
+const studioRoutes = require("./lib/ugc/wiring")({ trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
@@ -706,7 +706,8 @@ const producer = require("./lib/film-producer").createProducer({ file: path.join
 // Its text calls: a picture goes to the vision model, research goes out with web search; every call is logged as spending.
 const adAsk = async ({ messages, web = false }) => {
   const seesPicture = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c && c.type === "image_url"));
-  const model = seesPicture ? process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl" : settings.get().directorModel || "google/gemini-3.5-flash";
+  // pictures go to a strong multimodal model: it judges whether an effect looks real, not just what is in it
+  const model = seesPicture ? process.env.JUDGE_MODEL || "google/gemini-3.5-flash" : settings.get().directorModel || "google/gemini-3.5-flash";
   const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(90000),
     body: JSON.stringify({ model, max_tokens: 900, temperature: 0.3, reasoning: { enabled: false }, ...(web ? { plugins: [{ id: "web", max_results: 5 }] } : {}), messages }) });
   const j = await r.json().catch(() => ({}));
@@ -715,7 +716,20 @@ const adAsk = async ({ messages, web = false }) => {
   return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
 };
 const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
-const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody, adMaker });
+// Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
+// n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
+const clipFrames = async (id, n = 4) => {
+  const file = await ensureVideo(id), out = [];
+  const secs = Number(await new Promise((res) => require("child_process").execFile(FFMPEG, ["-i", file], (e, so, se) => { const m = String(se).match(/Duration: (\d+):(\d+):([\d.]+)/); res(m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 5); }))) || 5;
+  for (let k = 0; k < n; k++) {
+    const at = (secs * (k + 0.5)) / n;
+    const buf = await new Promise((res) => require("child_process").execFile(FFMPEG, ["-v", "error", "-ss", at.toFixed(2), "-i", file, "-frames:v", "1", "-vf", "scale=512:-2", "-f", "image2pipe", "-vcodec", "mjpeg", "-"], { encoding: "buffer", maxBuffer: 8e6, timeout: 30000 }, (e, so) => res(e ? null : so)));
+    if (buf && buf.length) out.push("data:image/jpeg;base64," + buf.toString("base64"));
+  }
+  return out;
+};
+const effectMaker = require("./lib/effects").createEffectMaker({ file: path.join(DATA, "effect-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, frames: clipFrames, models: liveModels, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
+const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody, adMaker, effectMaker });
 const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
   ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
   check: checkFinished,
@@ -1516,7 +1530,7 @@ async function handleRequest(req, res) {
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools

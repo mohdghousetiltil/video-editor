@@ -453,3 +453,71 @@ test("life: each shot starts from the last frame of the shot before, and can't b
     assert.equal(sent.last_frame_image, undefined);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("the clip check: a bad ending is cut for free, a bad hand prepares a remake with one sentence and keeps the approval", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, calls, picture } = studioIn(root);
+    const answers = [];
+    deps.look = async ({ messages }) => { answers.sent = messages; return { text: JSON.stringify(answers.shift()), cost: 0.004 }; };
+    let p = await studio.create({ name: "Bottle ad" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    p = await studio.holdingPicture(p.id, { cost: 0.07 });
+    const shot = p.shots.find((s) => s.source === "video");
+    await studio.generate(p.id, shot.id, { cost: 99 });
+    p = await studio.refresh(p.id);
+    assert.ok(p.shots.find((s) => s.id === shot.id).clip);
+
+    answers.push({ ok: false, score: 6, problems: [{ kind: "label", what: "label melts at 3.8 s" }], fix: { kind: "trim", keepSeconds: 3.3 } });
+    p = await studio.lookShot(p.id, shot.id);
+    let s = p.shots.find((x) => x.id === shot.id);
+    assert.equal(s.clipLook.trimmed, true);
+    assert.ok(s.clipOriginal, "the uncut clip is kept");
+    const len = await deps.duration(path.join(root, "ugc", s.clip.replace("/api/studio/file/", "")));
+    assert.ok(len > 3 && len < 3.7, "cut to the clean part: " + len);
+    assert.equal(s.stale, false, "a cut clip still matches its shot");
+    const pics = answers.sent[1].content.filter((c) => c.type === "image_url").length;
+    assert.ok(pics >= 5, "frames plus the creator and product pictures");
+
+    answers.push({ ok: false, score: 3, problems: [{ kind: "hands", what: "six fingers at 1 s" }], fix: { kind: "remake", add: "Her right hand holds the bottle by its base, five fingers visible." } });
+    p = await studio.lookShot(p.id, shot.id);
+    s = p.shots.find((x) => x.id === shot.id);
+    assert.equal(s.clipLook.fix.kind, "remake");
+    assert.equal(s.stale, true, "the shot now asks for something new");
+    assert.equal(p.stages.director, "Completed", "the app's fix keeps your approval");
+    const before = calls.generate.length;
+    await studio.generate(p.id, shot.id, { cost: 99, again: true });
+    assert.equal(calls.generate.length, before + 1);
+    assert.match(calls.generate.at(-1).prompt, /five fingers visible\.$/, "the fix sentence is in the remake's request");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("research before writing: what sells reaches the writer once, and is reused for the next scripts", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, deps, picture } = studioIn(root);
+    const prompts = [], ask = deps.ask;
+    deps.ask = async (q) => { prompts.push(q.messages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n")); return ask(q); };
+    let lookups = 0;
+    deps.research = { lookup: async () => { lookups++; return [1, 2, 3].map((i) => ({ key: "t" + i, platform: "tiktok", url: "https://t.test/" + i, title: "bottle " + i, author: "a" + i, views: i * 100, duration: 20 })); },
+      ask: async () => ({ text: JSON.stringify({ structures: [{ name: "Spill test", beats: ["0-2 s: tips the bottle over"], why: "proof first" }], hooks: ["a dare"] }), cost: 0.002 }) };
+    let p = await studio.create({ name: "Bottle ad" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+    p = await studio.writeScripts(p.id);
+    assert.match(prompts.at(-1), /WHAT ALREADY SELLS THIS KIND OF PRODUCT/);
+    assert.match(prompts.at(-1), /Spill test: 0-2 s: tips the bottle over/);
+    const spent = lookups;
+    await studio.writeScripts(p.id, { fresh: true });
+    assert.equal(lookups, spent, "the study is kept on the product, not bought again");
+    assert.match(prompts.at(-1), /Spill test/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
