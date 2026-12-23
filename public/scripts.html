@@ -389,6 +389,28 @@ html[data-ui-theme="normal"] body #chatpill button:active{transform:scale(.9)}
 html[data-ui-theme="normal"] body #chatpill button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #chatsDlg{box-sizing:border-box;width:min(440px,calc(100vw - 20px));max-height:70dvh;padding:14px;border:1px solid var(--c-line-strong);border-radius:10px;background:var(--c-panel);color:var(--c-text)}
 #chatsDlg::backdrop{background:rgba(3,6,10,.65)}
+#memDlg{box-sizing:border-box;width:min(520px,calc(100vw - 20px));max-height:80dvh;padding:14px 16px;border:1px solid var(--c-line-strong);border-radius:var(--r-lg);background:var(--c-panel);color:var(--c-text);box-shadow:var(--e-3)}
+#memDlg::backdrop{background:rgba(3,6,10,.65)}
+#memDlg header{display:flex;align-items:center;justify-content:space-between}
+#memDlg header b{font-family:var(--f-title);font-size:16px;font-weight:600}
+#memDlg button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+#memDlg .x,#memDlg .i{flex:none;min-width:36px;height:36px;border-radius:var(--r-sm);font-size:18px;color:var(--c-mute)}
+#memDlg .i{font-family:var(--f-ui);font-size:13px;padding:0 8px}
+#memDlg .x:hover,#memDlg .i:hover{color:var(--c-text);background:var(--c-fill-04)}
+#memDlg .lead,#memDlg .none,#memDlg .foot{font-size:13px;color:var(--c-mute);margin:4px 0 8px}
+#memDlg .err{font-size:13px;color:var(--c-alert);margin:0}
+#memDlg .err:empty{display:none}
+#memDlg h3{font-family:var(--f-ui);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c-mute);margin:16px 0 6px}
+#memDlg .row{display:flex;align-items:center;gap:4px;padding:6px 4px 6px 12px;border-radius:var(--r-md);background:var(--c-fill-02);margin-top:6px}
+#memDlg .row .t{flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#memDlg .row small{font-size:12px;color:var(--c-mute);padding-right:8px}
+#memDlg .row.sm .t{font-size:13px}
+#memDlg .row em{font-style:normal;font-family:var(--f-ui);font-size:11px;font-weight:600;color:var(--c-primary);margin-right:4px}
+#memDlg .proj{border:1px solid var(--c-line);border-radius:var(--r-md);padding:8px;margin-top:8px}
+#memDlg .proj.done{opacity:.6}
+#memDlg .ph{display:flex;align-items:center;gap:6px}
+#memDlg .ph b{font-size:14px;font-weight:600}
+#memDlg .ph small{flex:1;min-width:0;font-size:12px;color:var(--c-mute)}
 #chatsDlg header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 #chatsDlg header b{font-size:16px;font-weight:600}
 #chatsDlg button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -782,7 +804,7 @@ async function postNow(m,draft){
   p.state='posting'; delete p.error; save(); render();
   let j={}, ok=false;
   try{ const r=await fetch('/api/core/post',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true,platform:p.platform,id:p.id,title:p.title,description:p.description,privacy:p.privacy||'private',...(p.direct&&!draft?{direct:true,comment:!!p.comment,duet:!!p.duet,stitch:!!p.stitch}:{})})}); j=await r.json().catch(()=>({})); ok=r.ok; }catch(e){ j={error:e.message}; }
-  if(ok){ p.state='posted'; p.note=j.note; p.url=j.url; } else { delete p.state; p.error=j.error||'It could not be posted, try again.'; }
+  if(ok){ p.state='posted'; p.note=j.note; p.url=j.url; coreSignal({kind:'posted',what:'video',detail:p.platform}); } else { delete p.state; p.error=j.error||'It could not be posted, try again.'; }
   save(); render();
 }
 $('chat').addEventListener('change',e=>{ const s=e.target.closest&&e.target.closest('[data-privacy]'); if(!s) return; const m=msgs[s.dataset.privacy]; if(m&&m.social&&m.social.post){ m.social.post.privacy=s.value; save(); if(m.social.post.direct) render(); } });
@@ -960,7 +982,7 @@ async function pullCore(){
     const r=await fetch('/api/core/automations',{cache:'no-store'}); if(!r.ok) return;
     const list=(await r.json()).messages||[]; if(!list.length||$('send').disabled) return;
     const have=new Set(msgs.map(m=>m.nid)), fresh=list.filter(x=>!have.has(x.id));
-    if(fresh.length){ fresh.forEach(x=>msgs.push({role:'assistant',content:x.text,nid:x.id,...(x.social?{social:x.social}:{}),...(x.proposal&&x.proposal.cap?{proposal:x.proposal}:{})})); setIdeas(false); save(); render(); toBottom(); }
+    if(fresh.length){ fresh.forEach(x=>msgs.push({role:'assistant',content:x.text,nid:x.id,...(x.social?{social:x.social}:{}),...(x.video?{video:x.video}:{}),...(x.proposal&&x.proposal.cap?{proposal:x.proposal}:{})})); setIdeas(false); save(); render(); toBottom(); }
     await fetch('/api/core/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seen:list.map(x=>x.id)})});
   }catch{} finally{ pulling=false; }
 }
@@ -968,7 +990,7 @@ setTimeout(pullCore,1500); setInterval(pullCore,20000);
 document.addEventListener('visibilitychange',()=>{ pullCore(); if(!document.hidden) loadPlan(); });
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown') pullCore(); });
 function render(typeLast){
-  $('chat').innerHTML=(MORNING?morningCard(MORNING):'')+(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=(MORNING?morningCard(MORNING):'')+(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed&&/^\/[a-z-]*$/.test(m.video.url||'')?`<div class="row" style="margin-top:12px;white-space:normal"><a class="btn primary" href="${m.video.url}" target="_top">Open it</a></div>`:'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'');
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
@@ -1019,7 +1041,7 @@ async function send(text,genre){
   if($('input').value.trim()===text) fly($('input').value);
   $('send').disabled=true; $('input').value=''; fit();
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     let j=await r.json().catch(()=>({}));
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
@@ -1210,6 +1232,49 @@ $('clear').onclick=()=>{
     else if(!confirm('Start a new chat? This one will be cleared.')) return;
   }
   msgs=[]; save(); render(); $('err').textContent=''; setIdeas(true,true); dealIdeas(); };
+// ---- what Core learns from: approvals, stops and posts (stages 4-5; turned into lasting memory on the server) ----
+function coreSignal(sig){ if(GUEST||window.vd0Guest) return; fetch('/api/core/memory/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sig)}).catch(()=>{}); }
+function coreSig(b){ try{
+  const d=b.dataset, at=k=>msgs[d[k]]||{};
+  if(d.ad){ const a=at('ad').ad||{}; coreSignal({kind:'approved',what:FX(a)?'effect':'ad',style:a.effect||(a.creator?'creator-led':'product-only')}); }
+  else if(d.noad||d.adstop){ const a=at(d.noad?'noad':'adstop').ad||{}; coreSignal({kind:'stopped',what:FX(a)?'effect':'ad',style:a.effect||(a.creator?'creator-led':'product-only')}); }
+  else if(d.film||d.make){ const p=at(d.film?'film':'make').proposal||{}; coreSignal({kind:'approved',what:'film',style:p.style||p.genre||''}); }
+  else if(d.nomake||d.filmstop){ const p=at(d.nomake?'nomake':'filmstop').proposal||{}; coreSignal({kind:'stopped',what:'film',style:p.style||p.genre||''}); }
+  else if(d.exp){ coreSignal({kind:'approved',what:'explainer'}); }
+  else if(d.noexp||d.expcancel){ coreSignal({kind:'stopped',what:'explainer'}); }
+}catch{} }
+// ---- the memory panel: what Core knows and uses, to see, fix and delete ----
+async function showMemory(){
+  let d=$('memDlg');
+  if(!d){
+    d=document.createElement('dialog'); d.id='memDlg'; d.setAttribute('aria-label','What Core knows'); document.body.appendChild(d);
+    d.addEventListener('click',async e=>{
+      if(e.target===d||e.target.closest('[data-close]')) return void d.close();
+      const b=e.target.closest('button'); if(!b) return;
+      let body=null;
+      if(b.dataset.forget){ if(!confirm('Delete this from Core\'s memory?')) return; body={action:'forget',n:+b.dataset.forget}; }
+      else if(b.dataset.edit){ const f=(d._data.facts||[]).find(x=>x.n===+b.dataset.edit); const t=f&&prompt('Correct what Core knows:',f.text); if(!t||t.trim()===f.text) return; body={action:'edit',n:f.n,text:t.trim()}; }
+      else if(b.dataset.proj){ const [id,change,at]=b.dataset.proj.split('|'); if(change==='delete'&&!confirm('Delete this project and its record?')) return; body={action:'project',id,change,at:at?+at:undefined}; }
+      if(!body) return;
+      b.disabled=true;
+      try{ const r=await fetch('/api/core/memory',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}), j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'That did not save, try again.'); d._data=j; paint(); }
+      catch(err){ b.disabled=false; const n=d.querySelector('.err'); if(n) n.textContent=err.message; }
+    });
+  }
+  const day=t=>{ try{ return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }catch{ return ''; } };
+  const paint=()=>{ const m=d._data||{}, facts=m.facts||[], sec=m.sections||{}, proj=m.projects||[], chats=m.chats||[], learnt=m.learnt||{};
+    const groups=Object.keys(sec).filter(k=>k!=='log').map(k=>[sec[k],facts.filter(f=>f.section===k)]).filter(g=>g[1].length);
+    d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="lead">Core uses this in every chat. Fix or delete anything that is wrong.</p><p class="err" role="alert"></p>'+
+      (groups.length?groups.map(([name,list])=>'<h3>'+esc(name)+'</h3>'+list.map(f=>'<div class="row"><span class="t">'+esc(f.text)+'</span><button type="button" class="i" data-edit="'+f.n+'" aria-label="Correct this">✎</button><button type="button" class="x" data-forget="'+f.n+'" aria-label="Delete this">×</button></div>').join('')).join(''):'<p class="none">Nothing yet. Core saves lasting things you tell it, and what it learns from your results.</p>')+
+      '<h3>Projects</h3>'+(proj.length?proj.map(p=>'<div class="proj'+(p.status==='done'?' done':'')+'"><div class="ph"><b>'+esc(p.name)+'</b><small>'+esc(p.kind)+' · '+esc(p.status==='done'?'finished':'last touched '+day(p.updated))+'</small><button type="button" class="i" data-proj="'+esc(p.id)+'|'+(p.status==='done'?'reopen':'done')+'">'+(p.status==='done'?'Reopen':'Finish')+'</button><button type="button" class="x" data-proj="'+esc(p.id)+'|delete" aria-label="Delete this project">×</button></div>'+
+        (p.entries||[]).filter(e=>!e.replaced&&!e.closed).slice(-6).map(e=>'<div class="row sm"><span class="t"><em>'+esc(e.type==='open'?'open':e.type==='decision'?'decided':e.type==='resolved'?'solved':'note')+'</em> '+esc(e.text)+'</span><button type="button" class="x" data-proj="'+esc(p.id)+'|remove|'+e.at+'" aria-label="Remove this line">×</button></div>').join('')+'</div>').join(''):'<p class="none">No ongoing projects yet. Core starts one when work lasts longer than one chat.</p>')+
+      '<h3>Recent chats Core can look back at</h3>'+(chats.length?chats.map(c=>'<div class="row sm"><span class="t">'+esc(c.title)+'</span><small>'+esc(day(c.when))+'</small></div>').join(''):'<p class="none">No saved chats yet.</p>')+
+      '<p class="foot">Learnt from '+(learnt.signals||0)+' of your approvals, posts and finished videos.</p>';
+  };
+  d._paint=paint; d._data={}; d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="none">Loading…</p>'; d.showModal();
+  try{ const r=await fetch('/api/core/memory',{cache:'no-store'}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Core\'s memory could not be read.'); d._data=j; paint(); }
+  catch(err){ d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="err">'+esc(err.message)+'</p>'; }
+}
 function showChats(){
   let d=$('chatsDlg');
   if(!d){
@@ -1234,6 +1299,7 @@ function showChats(){
 }
 $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
+  coreSig(b);
   if(b.dataset.sug){ send(b.dataset.sug); return; }
   if(b.dataset.exp){ const m=msgs[b.dataset.exp], x=m&&m.explainer; if(!x||window.vd0Guest||x.state==='making') return; x.state='making'; x.step='Starting'; delete x.error; save(); render(); expRun(+b.dataset.exp); return; }
   if(b.dataset.ad){ adStart(+b.dataset.ad); return; }
@@ -1279,6 +1345,12 @@ const saveOpts=()=>{ try{ localStorage.setItem('scriptsOpts',JSON.stringify({len
 $('input').addEventListener('input',showFits);
 showFits();
 dealIdeas();
+(()=>{ try{
+  if(!normalUi||!msgs.length||msgs[msgs.length-1].role==='user') return; // never while a reply is still coming
+  const last=Math.max(chatU(),...msgs.map(m=>+m.at||0));
+  if(!last||Date.now()-last<6*3600e3) return;
+  if(putAway()){ msgs=[]; save(); setIdeas(true,true); }
+}catch{} })();
 render();
 // a film that was being made when the page closed: keep following it (one with no id never started, so it is offered again)
 msgs.forEach(m=>{ const f=m.proposal&&m.proposal.film; if(f&&f.id) filmWatch(m); else if(f&&f.status==='planning'){ delete m.proposal.film; save(); render(); } });
@@ -1289,8 +1361,9 @@ msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if
 let chatPill=null;
 if(normalUi){
   chatPill=document.createElement('span'); chatPill.id='chatpill';
-  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>'+(GUEST||window.vd0Guest?'':'<button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><i id="calSep"></i>');
+  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>'+(GUEST||window.vd0Guest?'':'<button type="button" id="memBtn" aria-label="What Core knows" title="What Core knows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button><i></i><button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><i id="calSep"></i>');
   chatPill.querySelector('#histBtn').onclick=showChats;
+  { const mb=chatPill.querySelector('#memBtn'); if(mb) mb.onclick=showMemory; }
   { const cb=chatPill.querySelector('#calBtn'); if(cb) cb.onclick=()=>{ wkShow=!wkShow; wkSync(); if(wkShow){ loadPlan(); const pl=$('plan'); if(pl&&pl.scrollIntoView) setTimeout(()=>pl.scrollIntoView({block:'nearest',behavior:'smooth'}),80); } }; wkSync(); }
   $('clear').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L12.5 15 9 16l1-3.5z"/></svg>';
 }

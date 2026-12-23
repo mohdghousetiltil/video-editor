@@ -647,17 +647,20 @@ const bgRunner = require("./lib/bgrun").createBgRun({ films,
     const measured = intel.adjustments(), catalog = Object.fromEntries(Object.entries(await liveModels()).map(([id, m]) => [id, measured[id] ? { ...m, history: measured[id] } : m]));
     return require("./lib/director").alternative(catalog, body, { ...how, available: (m) => m.live !== false || providers.pickRoute(m.id, { orAvailable: false }).provider !== "openrouter" });
   }, file: path.join(DATA, "bgruns.json"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders,
-  notify: (run) => webPush.notify(run.who, { ...(run.note || {}), url: "/story" }) });
+  notify: (run) => videoNews(run.who, { ...(run.note || {}), url: "/story" }) });
 if (ROLE === "web") bgRunner.resume();
 // phone notification when any finished video is ready, whatever made it: the Story film (also 2.5D), a Short, an enhanced
 // video. Every final render goes through renderSlot.submit, so this one place covers them all (the push itself carries
 // no words; the service worker asks /api/push/note for them).
+// A finished or failed VIDEO (never a single shot of a bigger one): the phone is told, and for the owner Core also
+// says it in the chat, with what to do next. Shots inside a film, a UGC video, an ad or an effect don't call this.
+function videoNews(who, n) { return require("./lib/video-news").videoNews(who, n, { push: webPush, core: (() => { try { return coreAuto; } catch { return null; } })(), learn: (() => { try { return coreLearn; } catch { return null; } })() }); } // coreAuto is made further down
 const RENDER_NOTE = { stitch: (j) => ["story-" + j.sid, "film", "/story"], short: (j) => ["short-" + j.id, "Short", "/shorts"], enhance: (j) => ["enh-" + j.id, "enhanced video", "/history"] };
 const notifyOnce = new Set();
 const tellDone = (who, key, rec, what, url) => {
   if (notifyOnce.has(key)) return; notifyOnce.add(key); if (notifyOnce.size > 500) notifyOnce.delete(notifyOnce.values().next().value);
   const failed = rec && rec.status === "failed", title = String((rec && rec.title) || "").slice(0, 80);
-  webPush.notify(who, failed ? { title: "Your " + what + " could not be finished", body: String(rec.error || "Open VD0 to see why.").slice(0, 120), url } : { title: "Your " + what + " is ready", body: title || "Open VD0 to watch it.", url }).catch((e) => console.error("done notification:", e.message));
+  videoNews(who, failed ? { title: "Your " + what + " could not be finished", body: String(rec.error || "Open VD0 to see why.").slice(0, 120), url } : { title: "Your " + what + " is ready", body: title || "Open VD0 to watch it.", url }).catch((e) => console.error("done notification:", e.message));
 };
 {
   const submit = renderSlot.submit.bind(renderSlot);
@@ -694,7 +697,7 @@ const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush,
 const themeRoutes = require("./routes/themes")(ctx);
 const trendRoutes = require("./routes/trends")(ctx);
 const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
-const studioRoutes = require("./lib/ugc/wiring")({ learning, trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
+const studioRoutes = require("./lib/ugc/wiring")({ videoNews: (n) => videoNews(space.current(), n), learning, trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
@@ -729,6 +732,9 @@ function productMemoryLine(text) {
   } catch { return ""; }
 }
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
+const coreProjects = require("./lib/core-projects").createProjects(DATA); // stage 2: a running record per piece of work
+const coreLearn = require("./lib/core-learn").createLearn(DATA, { brain: coreBrain, chatsFile: path.join(DATA, "core-chats.json") }); // stages 4-5
+const coreMemoryRoutes = require("./lib/core-memory-routes").createMemoryRoutes({ brain: coreBrain, projects: coreProjects, learn: coreLearn, chatsFile: path.join(DATA, "core-chats.json"), sections: require("./lib/core-brain").SECTIONS, send, readBody, isGuest: () => space.isGuest() });
 // a finished film's file, measured with ffmpeg (no AI, no cost) before it may be called done or posted
 const checkFinished = async (id, expect) => {
     const rec = history.get(id);
@@ -742,7 +748,7 @@ const checkFinished = async (id, expect) => {
   };
 const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? money.aud(o.balance) * 100 : null; };
 // the Orchestrator makes a whole film by itself, inside one budget (Core's Make it card)
-const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => webPush.notify(who, n) });
+const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => videoNews(who, n) });
 // the Ad Maker turns a product link or photo into a finished UGC ad, inside one budget (Core's "Make the ad" card, lib/ad-maker.js).
 // Its text calls: a picture goes to the vision model, research goes out with web search; every call is logged as spending.
 // meaning vectors for the Intelligence agent (grouping failures, picking lessons); a fraction of a cent, each text once
@@ -766,7 +772,7 @@ const adAsk = async ({ messages, web = false }) => {
   logSpend("UGC", j.usage?.cost, web ? "ad research" : "ad product reading");
   return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
 };
-const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
+const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
 // Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
 // n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
 const clipFrames = async (id, n = 4) => {
@@ -779,7 +785,7 @@ const clipFrames = async (id, n = 4) => {
   }
   return out;
 };
-const effectMaker = require("./lib/effects").createEffectMaker({ file: path.join(DATA, "effect-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, frames: clipFrames, learning, models: liveModels, limits: () => spend.room(), notify: (who, n) => webPush.notify(who, n) });
+const effectMaker = require("./lib/effects").createEffectMaker({ file: path.join(DATA, "effect-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, frames: clipFrames, learning, models: liveModels, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
 const filmRoutes = require("./routes/film")({ director: shotDirector, producer, films, send, readBody, adMaker, effectMaker });
 const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "agent"), base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders, runner: bgRunner, push: webPush, brain: coreBrain,
   ideas: () => (agentPlan.current() || { ideas: [] }).ideas,
@@ -787,6 +793,7 @@ const coreAuto = require("./lib/core-auto").createAuto({ dir: path.join(DATA, "a
   balance: creditsLeft, limits: () => spend.room(),
   tz: () => settings.get().tz || "Australia/Sydney", inOwner: (f) => space.run("owner", f), send, readBody, isGuest: () => space.isGuest() });
 if (ROLE === "web") setInterval(() => space.run("owner", () => coreAuto.tick()).catch((e) => console.error("core schedule:", e.message)), 30000).unref();
+const convMemory = require("./lib/conversation-memory").create({ file: path.join(DATA, "core-chats.json") }); // Core finds earlier chats
 const coreChatRoutes = require("./lib/core-chats").createCoreChats({ file: path.join(DATA, "core-chats.json"), send, readBody, isGuest: () => space.isGuest() });
 const enhanceRoutes = require("./lib/enhance").createEnhance({ ...ctx, FFMPEG, VIDEO_CACHE });
 // old films are saved to the bucket first, then the clean-up starts
@@ -919,6 +926,7 @@ async function handleRequest(req, res) {
     if (await studioRoutes(req, res, url)) return;
     if (await swapRoutes(req, res, url)) return;
     if (await coreChatRoutes(req, res, url)) return;
+    if (await coreMemoryRoutes(req, res, url)) return;
     if (await coreSocial.handle(req, res, url)) return;
     if (await coreAuto.handle(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
@@ -1205,7 +1213,9 @@ async function handleRequest(req, res) {
       const muxAudio = /^[a-f0-9]{24}$/.test(b.driver_token || "") && fs.existsSync(path.join(SHARE_DIR, b.driver_token + ".m4a")) ? b.driver_token : undefined;
       if (silentModel && feature === "Single clips") { const mood = theme && MOODS.includes(theme.music) ? theme.music : "cinematic"; finishPlan = { narration: voiceLine, music: mood }; }
       jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model, feature, ...(finishPlan ? { finish: finishPlan } : {}), ...(muxAudio ? { muxAudio, muxSeconds: body.duration } : {}), ...(extJob || {}), expect: { ...(camPick ? { camera: camPick } : {}), seconds: body.duration, resolution: body.resolution, aspect: body.aspect_ratio, audio: ownVoice || sent.speech === true, still: !!sent.shot && (STILL_SHOTS.includes(sent.shot.shot) || !!(sent.shot.lines || []).length || (sent.format === "explainer" && sent.format_data?.motion === "still")) }, estimate: +(rate * (body.duration || modelsLib.defaultDur(live))).toFixed(4) });
-      if (feature !== "Story") watchClip(j.id, space.current(), String(b.title || b.prompt || "").slice(0, 80));
+      // only a clip a person started from a page; the server's own shots (UGC, effects, ads, films) report as whole videos
+      const fromPage = /mozilla/i.test(req.headers["user-agent"] || "") && !req.headers["x-vd0-part"];
+      if (feature !== "Story" && fromPage) watchClip(j.id, space.current(), String(b.title || b.prompt || "").slice(0, 80));
       history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
@@ -1588,11 +1598,13 @@ async function handleRequest(req, res) {
         // the owner's Core does its own work and can hand bigger jobs to a team of agents (lib/core-team.js); a guest keeps the one read-only writer
         const team = useAgent && !space.isGuest() && b.scheduled !== true; // a scheduled run is one agent, so every part of its task is answered
         const habits = space.isGuest() ? "" : [ownerHabits(), productMemoryLine(msgs[msgs.length - 1].content)].filter(Boolean).join("\n");
-        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") + (habits ? "\n" + habits : "") : "");
+        const chatNow = typeof b.chatId === "string" ? b.chatId.slice(0, 40) : null;
+        const earlier = space.isGuest() ? "" : [coreProjects.contextText(coreProjects.relevant(msgs[msgs.length - 1].content)), convMemory.contextText(convMemory.relevant(msgs[msgs.length - 1].content, { exclude: chatNow }))].filter(Boolean).join("\n");
+        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") + (habits ? "\n" + habits : "") + (earlier ? "\n" + earlier : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
