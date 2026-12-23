@@ -594,7 +594,13 @@
     moveShot: async (el) => post('shot/' + shotId(el), { move: +el.dataset.d }),
     addShot: async (el) => post('shot/' + shotId(el), { add: true }),
     removeShot: async (el) => post('shot/' + shotId(el), { remove: true }),
-    approve: async () => post('approve'),
+    approve: async () => {
+      try { await post('approve'); } catch (e) {
+        if (!e.weakStory) throw e;
+        if (!confirm(e.message + '\n\nApprove it anyway and pay for the clips?')) return;
+        await post('approve', { weak: true });
+      }
+    },
     holding: async () => {
       if (!await window.studio.confirmSpend({ title: 'Make the creator-with-product picture?', total: p.holdingEstimate, rows: [['Image model', 'Gemini image, via OpenRouter']] })) return;
       await post('holding', { cost: p.holdingEstimate }); window.dispatchEvent(new Event('spend-changed'));

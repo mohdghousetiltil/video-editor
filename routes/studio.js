@@ -84,7 +84,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "promote") return done(studio.promote(pid));
         if (what === "write") return done(await studio.writeScripts(pid, b));
         if (what === "plan") return done(await studio.makePlan(pid, b));
-        if (what === "approve") return done(await studio.approve(pid));
+        if (what === "approve") return done(await studio.approve(pid, { weak: b.weak === true }));
         if (what === "all") return done(await studio.setAll(pid, b));
         if (what === "holding") return done(await studio.holdingPicture(pid, b, req));
         if (what === "refresh") return done(await studio.refresh(pid, req));
@@ -101,7 +101,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
       }
       return done({ error: "Not found." }, 404);
     } catch (e) {
-      const extra = Object.fromEntries(["needsConfirm", "price", "cap", "limit", "openFindings"].filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
+      const extra = Object.fromEntries(["needsConfirm", "price", "cap", "limit", "openFindings", "weakStory", "score"].filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
       return done({ error: e.message, ...extra }, e.status || 500);
     }
   };
