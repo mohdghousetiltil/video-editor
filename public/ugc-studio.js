@@ -378,7 +378,7 @@
         ${pick('Motion', 'behaviour', BEH, st.behaviour || 'talk')}${pick('Intensity', 'intensity', { low: 'Low', medium: 'Medium', high: 'High' }, 'medium')}${pick('Camera', 'camera', { controlled: 'Controlled', fixed: 'Fixed', handheld: 'Handheld', tracking: 'Tracking' }, 'controlled')}</div>
       <div class="row"><button class="btn" type="button" data-act="qMotion">Plan the movement</button><span class="meta">Free. Adds a start, action and end pose.</span></div></details>
       <label class="wide" id="qMoveWrap" ${s?.movement ? '' : 'hidden'}>Movement plan (edit freely)<textarea name="movement" style="min-height:120px">${esc(s?.movement || '')}</textarea></label></div>
-      <div class="total"><span>Cost for this clip</span><b>${s && s.price ? '≈ ' + money(s.price) : 'Save to see the price'}</b></div>
+      <div class="total" data-vd="cost" data-label="Cost for this clip" data-value="${esc(s && s.price ? '≈ ' + money(s.price) : 'Save to see the price')}" data-state="${s?.blockers?.length ? 'blocked' : s && s.price ? 'estimate' : 'none'}"><span>Cost for this clip</span><b>${s && s.price ? '≈ ' + money(s.price) : 'Save to see the price'}</b></div>
       ${s?.blockers?.map((x) => `<div class="flag fail">${esc(x)}</div>`).join('') || ''}${(s?.warnings || []).map((x) => `<div class="flag">${esc(x)}</div>`).join('')}
       <div class="row"><button class="btn primary" type="button" data-act="qGenerate" ${missing || s?.job?.status === 'Generating' ? 'disabled' : ''}>${s?.job?.status === 'Generating' ? 'Making your clip…' : s?.clip ? 'Generate again' : 'Generate the clip'}</button></div></div>`;
     if (s?.job?.error) h += `<div class="flag fail">${esc(s.job.error)}</div>`;
@@ -407,6 +407,7 @@
     const tab = $('stages').querySelector('[aria-current]');
     if (tab) $('stages').scrollLeft += tab.getBoundingClientRect().left - $('stages').getBoundingClientRect().left;
     for (const id of open) $('main').querySelector(`[data-shot="${id}"] details`)?.setAttribute('open', '');
+    window.VDUI?.hydrate($('main')); // React cost strip (the plain line shows if the script is missing)
     poll();
   }
   // while something is being made, look again every few seconds; never over a field being typed in

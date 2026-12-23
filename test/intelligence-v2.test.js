@@ -515,9 +515,9 @@ test("dashboard: the page shows findings with sample sizes and evidence, and the
   answers.judge = { enabled: false, shots: [], paid: 0, cached: 0, missing: 0 }; answers.settings = { settings: {} };
   const html = fs.readFileSync(path.join(__dirname, "..", "public", "intelligence.html"), "utf8");
   const from = html.lastIndexOf("<script>") + 8, script = html.slice(from, html.indexOf("</script>", from));
-  const els = {}, el = (id) => (els[id] ||= { id, dataset: {}, value: "", innerHTML: "", textContent: "", disabled: false, addEventListener() {} });
-  const window = { studio: { money: (v) => "$" + v.toFixed(3), models: async () => ({ map: {} }) } };
-  new Function("document", "window", "fetch", "confirm", "toast", script)({ getElementById: el, querySelectorAll: () => [] }, window, async (u) => ({ ok: true, json: async () => answers[u.split("?")[0].split("/").pop()] }), () => false, () => {});
+  const els = {}, el = (id) => (els[id] ||= { id, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, value: "", innerHTML: "", textContent: "", disabled: false, addEventListener() {}, appendChild() {}, append() {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
+  const window = { addEventListener() {}, scrollTo() {}, studio: { money: (v) => "$" + v.toFixed(3), models: async () => ({ map: {} }) } };
+  new Function("document", "window", "fetch", "confirm", "toast", script)({ getElementById: el, querySelectorAll: () => [], querySelector: () => null, createElementNS: function node() { return { style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, appendChild() {}, append() {}, addEventListener() {}, querySelectorAll: () => [], textContent: "" }; } }, window, async (u) => ({ ok: true, json: async () => answers[u.split("?")[0].split("/").pop()] }), () => false, () => {});
   await until(() => els.pvList?.innerHTML && els.evWork?.innerHTML, 3000);
   assert.match(els.evCategory.innerHTML, /Full-body walking[\s\S]*100%[\s\S]*5 of 5[\s\S]*Preliminary/);
   assert.match(els.evMotion.innerHTML, /Body movement line[\s\S]*too few \(0\)/);

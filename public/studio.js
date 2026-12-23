@@ -201,14 +201,20 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
-  // money is shown in dollars; the credits dialog can switch the whole app to credits (1 credit = $1)
+  // money: costs arrive in US dollars as billed; they are shown as credits (1 credit = A$0.01) or as Australian dollars.
+  // The rate comes from the server (/api/fx, read twice a day) and is kept here so the page never waits for it.
+  const FX = () => { try { const r = +localStorage.getItem('fx-aud'); return r > 0.8 && r < 3 ? r : 1.54; } catch { return 1.54; } };
+  try { if (typeof fetch === 'function' && !window.__fxAsked) { window.__fxAsked = 1; fetch('/api/fx').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.rate) localStorage.setItem('fx-aud', String(j.rate)); }).catch(() => {}); } } catch {}
+  const audText = (usd) => { const a = usd * FX(); return a > 0 && a < 0.001 ? '<A$0.001' : 'A$' + a.toFixed(a < 0.1 ? 3 : 2); };
   const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default ($1 = 100 credits); dollars when switched in the credits dialog
-  const creditNum = (usd) => { const c = usd * 100; return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
+  const creditNum = (usd) => { const c = usd * 100 * FX(); return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
   // Credits mode, the rest of the page: any "$1.50", "~$0.02/s", "($)" in text, options, placeholders and titles (also the ones the page
-  // writes later) reads in credits. 1 credit = $1, so typed numbers (caps, budgets) stay exactly the same; only the unit changes.
-  if (asCredits() && typeof document.addEventListener === 'function') {
-    const reUsd = /\$(\d[\d,]*(?:\.\d+)?)/g;
-    const fixCr = (t) => (t.indexOf('$') < 0 ? t : t.replace(/\(\$\)/g, '(credits)').replace(/ in \$( |$)/g, ' in credits$1').replace(reUsd, (m, n) => creditNum(parseFloat(n.replace(/,/g, ''))) + ' cr'));
+  // writes later) reads in credits, or in A$ when dollars are chosen. "A$" is already Australian and is left alone.
+  if (typeof document.addEventListener === 'function') {
+    const reUsd = /(?<![A-Za-z])\$(\d[\d,]*(?:\.\d+)?)/g, cr = asCredits();
+    const fixCr = (t) => (t.indexOf('$') < 0 ? t : cr
+      ? t.replace(/\(\$\)/g, '(credits)').replace(/ in \$( |$)/g, ' in credits$1').replace(reUsd, (m, n) => creditNum(parseFloat(n.replace(/,/g, ''))) + ' cr')
+      : t.replace(/\(\$\)/g, '(A$)').replace(/ in \$( |$)/g, ' in A$$$1').replace(reUsd, (m, n) => audText(parseFloat(n.replace(/,/g, '')))));
     const skipEl = (el) => !el || el.closest('script,style,textarea,input,code,pre,[data-keep]');
     const fixNode = (n) => {
       if (n.nodeType === 3) { if (!skipEl(n.parentElement)) { const t = fixCr(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } return; }
@@ -223,15 +229,15 @@
     };
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   }
-  // Credits mode, typed amounts: a money field shows (and takes) credits while the page's own code keeps reading and writing dollars, so the saved caps and budgets stay in dollars
-  if (asCredits() && typeof document.addEventListener === 'function') {
-    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  // Typed amounts: a money field shows (and takes) credits, or A$, while the page's own code keeps reading and writing US dollars, so the saved caps and budgets stay as billed
+  if (typeof document.addEventListener === 'function') {
+    const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'), K = () => (asCredits() ? 100 : 1) * FX();
     const wrap = (el) => {
       if (el.__cr) return; el.__cr = true;
-      const shown = (usd) => { const v = parseFloat(usd); return isNaN(v) ? usd : String(+(v * 100).toFixed(2)); };
+      const shown = (usd) => { const v = parseFloat(usd); return isNaN(v) ? usd : String(asCredits() ? Math.round(v * K()) : +(v * K()).toFixed(2)); }; // whole credits, or A$ to the cent
       const raw = native.get.call(el); if (raw !== '') native.set.call(el, shown(raw));
-      Object.defineProperty(el, 'value', { configurable: true, get() { const v = parseFloat(native.get.call(this)); return isNaN(v) ? native.get.call(this) : String(+(v / 100).toFixed(4)); }, set(x) { native.set.call(this, shown(x)); } });
-      if (el.getAttribute('step')) el.setAttribute('step', 'any'); if (el.getAttribute('min')) el.setAttribute('min', String(+el.getAttribute('min') * 100)); if (el.getAttribute('max')) el.setAttribute('max', String(+el.getAttribute('max') * 100));
+      Object.defineProperty(el, 'value', { configurable: true, get() { const v = parseFloat(native.get.call(this)); return isNaN(v) ? native.get.call(this) : String(+(v / K()).toFixed(5)); }, set(x) { native.set.call(this, shown(x)); } });
+      if (el.getAttribute('step')) el.setAttribute('step', 'any'); if (el.getAttribute('min')) el.setAttribute('min', String(+(+el.getAttribute('min') * K()).toFixed(2))); if (el.getAttribute('max')) el.setAttribute('max', String(+(+el.getAttribute('max') * K()).toFixed(2)));
     };
     const money = () => document.querySelectorAll('#monthlyCap,#dailyVideoCap,#guestDailyCap,#weeklyVideoCap,[data-db],#autoBudget,#budgetAmt').forEach(wrap);
     if (document.body) money(); else document.addEventListener('DOMContentLoaded', money);
@@ -256,7 +262,8 @@
     try { history.pushState({ player: 1 }, ''); } catch {} // so the phone's back swipe closes the player instead of leaving the page
     v.play().catch(() => {});
   };
-  const money = (S.money = (n, d = 2) => (n == null || !isFinite(n) ? '—' : asCredits() ? creditNum(n) + ' cr' : n > 0 && n < 0.5 * 10 ** -d ? '<$' + (10 ** -d).toFixed(d) : '$' + Number(n).toFixed(d)));
+  const money = (S.money = (n, d = 2) => (n == null || !isFinite(n) ? '—' : asCredits() ? creditNum(n) + ' cr' : audText(n)));
+  S.fx = FX; S.credits = (usd) => Math.round(usd * 100 * FX()); // for pages that write a credit number themselves
   const ls = {
     get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },

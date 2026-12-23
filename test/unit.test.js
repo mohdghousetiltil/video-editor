@@ -239,20 +239,20 @@ test("settings: $30 default cap, old 'no cap' files get it, a chosen 0 stays", (
 
 test("studio (page helper): total cost line with Auto, and money formatting", () => {
   const vm = require("vm");
-  let units = "usd"; // dollars for the old assertions; credits (the default) are tested below
-  const ctx = { window: {}, localStorage: { getItem: (k) => (k === "units" ? units : null), setItem() {} }, fetch: async () => ({ json: async () => ({}) }), document: {} };
+  let units = "usd"; // Australian dollars when switched; credits (the default) are tested below. Rate pinned at 1.5 here
+  const ctx = { window: {}, localStorage: { getItem: (k) => (k === "units" ? units : k === "fx-aud" ? "1.5" : null), setItem() {} }, fetch: async () => ({ json: async () => ({}) }), document: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../public/studio.js"), "utf8"), ctx);
   const S = ctx.window.studio;
   const veo = { name: "Veo", audio: true, durs: [4, 6, 8], defaultDur: 4, res: ["720p"], price: { "720p": [0.1, 0.08] } };
   const auto = S.costLine(veo, { res: "720p", dur: "" });
   assert.equal(auto.total.toFixed(2), "0.40");
-  assert.match(auto.text, /\$0\.40 for 4 s · Auto: 4 s default, may pick 4 \/ 6 \/ 8 s/);
+  assert.match(auto.text, /A\$0\.60 for 4 s · Auto: 4 s default, may pick 4 \/ 6 \/ 8 s/);
   assert.equal(S.costLine(veo, { res: "720p", dur: 8, audio: false, n: 3 }).total.toFixed(2), "1.92");
-  assert.equal(S.money(0.15000000596046448), "$0.15");
-  assert.equal(S.money(0.003, 3), "$0.003");
-  assert.equal(S.money(0.0001, 3), "<$0.001");
-  units = "cr"; // credits when switched: $1 = 100 credits
-  assert.equal(S.money(0.4), "40 cr"); assert.equal(S.money(0.05), "5 cr"); assert.equal(S.money(0.0004), "0.04 cr"); assert.equal(S.money(0.00004), "<0.01 cr"); assert.equal(S.money(10), "1,000 cr"); assert.equal(S.money(1.5), "150 cr"); assert.equal(S.money(0.123), "12.3 cr");
+  assert.equal(S.money(0.15000000596046448), "A$0.23");
+  assert.equal(S.money(1), "A$1.50");
+  assert.equal(S.money(0.0001, 3), "<A$0.001");
+  units = "cr"; // credits: 1 credit = A$0.01, so US$1 = 150 credits at this rate
+  assert.equal(S.money(0.4), "60 cr"); assert.equal(S.money(0.05), "7.5 cr"); assert.equal(S.money(0.0004), "0.06 cr"); assert.equal(S.money(0.00004), "<0.01 cr"); assert.equal(S.money(10), "1,500 cr"); assert.equal(S.money(1), "150 cr"); assert.equal(S.money(0.1), "15 cr");
   assert.ok(S.validJobId("gen-vid-abc123def") && !S.validJobId("x") && !S.validJobId("a b c d e f g h"));
 });
 

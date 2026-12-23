@@ -54,7 +54,10 @@ try {
 
 // DATA_DIR: where influencers + generated files live. On Railway point it at a mounted volume (e.g. /data).
 const STORE = process.env.DATA_DIR || __dirname;
+// money is shown in Australian dollars, 1 credit = A$0.01 (lib/money.js); costs stay recorded in US dollars as billed
+const money = require("./lib/money");
 const DATA = path.join(STORE, "data");
+money.init(DATA);
 // owner and guest spaces (lib/space.js): influencers, History, Stories and the Look live per space
 const space = require("./lib/space");
 const imgDir = () => path.join(space.dirFor(DATA), "img");
@@ -281,6 +284,9 @@ const intelDb = ROLE === "web" ? [["primary", process.env.DATABASE_URL], ["mirro
   .map(([name, u]) => ({ name, db: connectDb(u, { name: "video-studio-intelligence", max: 2 }) })) : [];
 require("./lib/outcomes").init({ dir: DATA, database: intelDb[0]?.db || null }); // how every AI call went
 require("./lib/falbackup").init({ dir: DATA }); // films the fal.ai backup is making
+// the model router (lib/intelligence/model-router.js) and the picks it would have made, owner only, in shadow mode
+const modelRouter = require("./lib/intelligence/model-router");
+const routerLog = modelRouter.createLog(path.join(DATA, "model-router.json"));
 const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who), { db: intelDb.length ? intelDb : null, space: who, settings: () => settings.get() }));
 // what a render job learns (a stitched film's findings, a Clipper render) goes to the space that asked for it; from a
 // render worker it is replayed by the web service. Recording never makes a job fail.
@@ -616,7 +622,7 @@ const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "c
 const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast-refs"), FFMPEG });
 const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
-const intelRoutes = require("./routes/intelligence")({ learning, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
+const intelRoutes = require("./routes/intelligence")({ routerLog, learning, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
@@ -693,6 +699,35 @@ const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
 // Core's brain (data/agent/brain.md) and its clock: reminders, scheduled videos and posts, the low-credit alert
+// how the owner usually works, learnt from what they made (lib/user-profile.js): counted, never sent anywhere, kept 10 minutes
+const userProfile = require("./lib/user-profile");
+let habitsCache = { t: 0, text: "", profile: null };
+function ownerProfile() {
+  if (Date.now() - habitsCache.t < 600000 && habitsCache.profile) return habitsCache.profile;
+  try {
+    const recs = space.run("owner", () => history.list({ limit: 1000 }));
+    const names = (id) => (require("./lib/models").VIDEO[id] || {}).name || id;
+    const profile = userProfile.build(recs, { ads: typeof adMaker !== "undefined" ? [...adMaker.jobs.values()].filter((j) => j.who === "owner") : [], names });
+    habitsCache = { t: Date.now(), profile, text: userProfile.promptText(profile) };
+  } catch (e) { habitsCache = { t: Date.now(), profile: null, text: "" }; }
+  return habitsCache.profile;
+}
+const ownerHabits = () => (ownerProfile(), habitsCache.text);
+// a product link the owner made an ad for before: what Core already knows about it (UGC Studio's product, its research and earlier ads)
+function productMemoryLine(text) {
+  try {
+    const links = String(text || "").match(/https?:\/\/[^\s<>"')]+/g) || [];
+    if (!links.length || !studioRoutes.studio) return "";
+    const { sameLink } = require("./lib/ad-maker");
+    const pr = studioRoutes.studio.products().find((p) => (p.links || []).some((l) => links.some((u) => sameLink(l, u))));
+    if (!pr) return "";
+    const h = pr.adHistory || [], ok = h.filter((x) => x.outcome === "ready"), cut = (t, n) => String(t || "").slice(0, n);
+    return [`PRODUCT YOU ALREADY KNOW (from that link): ${cut(pr.name, 80)}${pr.category ? " (" + cut(pr.category, 40) + ")" : ""}. Facts kept: ${(pr.features || []).slice(0, 5).map((f) => cut(f, 60)).join("; ") || cut(pr.description, 160)}.`,
+      pr.research && pr.research.notes ? `Ad research kept from ${new Date(pr.research.at).toDateString()}: it is reused, nothing is paid to read those videos again.` : "",
+      h.length ? `Earlier ads for it: ${h.length} (${ok.length} finished)${ok.length ? "; they opened with: " + ok.slice(-2).map((x) => "\"" + cut(x.hook, 90) + "\"").join(", ") : ""}${h.length > ok.length ? "; went wrong before: " + [...new Set(h.filter((x) => x.outcome !== "ready").map((x) => cut(x.error || (x.issues || [])[0], 90)))].filter(Boolean).slice(0, 2).join("; ") : ""}.` : "",
+      "Tell the owner in one short line that you have worked with this product and will reuse what you know; propose a new angle rather than repeating an earlier hook."].filter(Boolean).join(" ");
+  } catch { return ""; }
+}
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
 // a finished film's file, measured with ffmpeg (no AI, no cost) before it may be called done or posted
 const checkFinished = async (id, expect) => {
@@ -705,7 +740,7 @@ const checkFinished = async (id, expect) => {
     try { return require("./lib/core-auto").verdict(await require("./lib/clipcheck").checkClip(file, { FFMPEG, expect })); }
     finally { fs.unlink(file, () => {}); }
   };
-const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? o.balance * 100 : null; };
+const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? money.aud(o.balance) * 100 : null; };
 // the Orchestrator makes a whole film by itself, inside one budget (Core's Make it card)
 const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => webPush.notify(who, n) });
 // the Ad Maker turns a product link or photo into a finished UGC ad, inside one budget (Core's "Make the ad" card, lib/ad-maker.js).
@@ -872,6 +907,7 @@ async function handleRequest(req, res) {
     }
     if (await filmVault.handle(req, res, url)) return; // a film no longer on this disk comes back from the bucket first
     if (req.method === "GET" && url.pathname === "/api/film-storage") return send(res, 200, filmVault.status());
+    if (req.method === "GET" && url.pathname === "/api/fx") return send(res, 200, { currency: "AUD", rate: money.rate(), perCredit: 0.01 }); // 1 USD in AUD, for the pages
     if (req.method === "GET" && url.pathname === "/api/agents/activity") return send(res, 200, { agents: agentActivity.snapshot() });
     if (await intelRoutes(req, res, url)) return;
     if (await cameraRoutes(req, res, url)) return;
@@ -1506,23 +1542,26 @@ async function handleRequest(req, res) {
         const reqBase = { page: "story", aspect: aspect || "9:16", scenes: Array.from({ length: n }, (_, i) => ({ title: "Scene " + (i + 1), prompt: "", seconds: per, key: i === 0 || i === n - 1 })) };
         const cands = director.candidates(catalog, reqBase, (m) => m.live !== false);
         if (!cands.length) return { error: "No video model is available for that shape." };
-        const cr = (usd) => Math.round(usd * 100);
-        const price = (res, budget, cut, pictureFirst) => {
-          const req2 = { ...reqBase, resolution: res, budget, scenes: reqBase.scenes.slice(0, Math.max(1, Math.round(n * cut))).map((s) => ({ ...s })) };
+        const cr = (usd) => money.credits(usd);
+        // priced the way the Story page plans a film: the standard 100-credit film, then bigger budgets (lib/director.js)
+        const price = ({ budget, film, cut = 1 }) => {
+          const req2 = { ...reqBase, resolution: film ? "480p" : "720p", ...(budget ? { budget } : {}), ...(film ? { film: { length: Math.round(secs * cut) } } : {}), scenes: reqBase.scenes.slice(0, Math.max(1, Math.round(n * cut))).map((s) => ({ ...s })) };
           const plan = director.rulesStory(req2, cands);
-          plan.pictureFirst = pictureFirst; if (!pictureFirst) plan.scenes.forEach((s) => { s.picture = false; });
+          const policy = budget ? director.filmDefault(plan, catalog, cands, req2) || director.seedanceFirst(plan, catalog, cands, req2) : null;
+          if (!policy && budget) director.fitStory(plan, catalog, cands, req2);
           const c = director.costStory(plan, catalog, req2);
           const names = [...new Set(plan.scenes.map((s) => (catalog[s.model] || {}).name).filter(Boolean))].slice(0, 3).join(", ");
-          return { credits: cr(c.total), models: names, scenes: plan.scenes.length };
+          return { credits: cr(c.total), models: names, scenes: plan.scenes.length, video_seconds: Math.round(plan.scenes.reduce((t, s) => t + (s.duration || 0), 0)), resolution: plan.resolution };
         };
-        const best = price("720p", null, 1, true);
         const opts = [
-          { name: "Best quality, 720p, picture-first (the default)", ...best },
-          { name: "Same story at 480p with free Enhance to 720p", ...price("480p", null, 1, true) },
-          { name: "Without storyboard pictures (more face drift)", ...price("720p", null, 1, false) },
-          { name: "Shorter cut, about 70% of the scenes", ...price("720p", null, 0.7, true) },
-          { name: "Budget cap of half the default price", ...price("720p", best.credits / 200, 1, true) },
-        ].map((o) => ({ ...o, saves_credits: Math.max(0, best.credits - o.credits) }));
+          { name: `The standard film (what Story makes by default, about ${money.credits(1)} credits)`, ...price({ budget: 1, film: true }) },
+          { name: "Shorter cut, about 70% of the scenes", ...price({ budget: 1, film: true, cut: 0.7 }) },
+          { name: `A bigger budget of about ${money.credits(2.5)} credits (Seedance where people speak)`, ...price({ budget: 2.5 }) },
+          { name: `A budget of about ${money.credits(5)} credits (better models on the key scenes)`, ...price({ budget: 5 }) },
+          { name: "The director's own pick with no budget (very good models where they show)", ...price({}) },
+        ];
+        const top = Math.max(...opts.map((o) => o.credits));
+        opts.forEach((o) => { o.saves_credits = Math.max(0, top - o.credits); });
         return { seconds: secs, scenes: n, aspect: reqBase.aspect, note: "Estimates from the live price table; the final plan is made on the Story page.", options: opts };
       };
       // six frames of a finished video go to the vision model for an honest edit review
@@ -1548,7 +1587,8 @@ async function handleRequest(req, res) {
         if (track) { scriptProgress.set(pid, track); setTimeout(() => scriptProgress.delete(pid), 10 * 60000).unref(); }
         // the owner's Core does its own work and can hand bigger jobs to a team of agents (lib/core-team.js); a guest keeps the one read-only writer
         const team = useAgent && !space.isGuest() && b.scheduled !== true; // a scheduled run is one agent, so every part of its task is answered
-        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") : "");
+        const habits = space.isGuest() ? "" : [ownerHabits(), productMemoryLine(msgs[msgs.length - 1].content)].filter(Boolean).join("\n");
+        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") + (habits ? "\n" + habits : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
@@ -2022,7 +2062,7 @@ async function handleRequest(req, res) {
       } catch (e) { return send(res, e.status === 404 ? 404 : 502, { error: e.status === 404 ? "No job with that ID." : "Couldn't check the job: " + e.message }); }
       const job = known || { startedAt: j.created_at ? Date.parse(j.created_at) || Date.now() : Date.now(), status: "pending" };
       // Face swap: the clip is ready, but it still gets the right voice first; until then the job reports "in progress"
-      if (j.status === "completed" && (job.voicePlan || job.crop) && !job.voiceDone) {
+      if (j.status === "completed" && (job.voicePlan || job.crop || job.faceCheck) && !job.voiceDone) { // voice, paste-back and the measured face check
         if (j.videoUrl) job.videoUrl = j.videoUrl; // the finishing step downloads the clip from here
         if (!job.voiceTask) job.voiceTask = swapRoutes.finish(id, job).catch((e) => { job.voiceError = e.message; console.error("face swap voice:", e.message); }).finally(() => { job.voiceDone = true; });
         j = { ...j, status: "in_progress" };
@@ -2109,6 +2149,17 @@ async function handleRequest(req, res) {
       };
       try {
         const out = await director.decide(reqD, { catalog, available, callBrain, cache: b.fresh ? null : directorCache });
+        // shadow mode: what the model router would pick for the same request, recorded beside the Director's plan. It
+        // changes nothing that is made (lib/intelligence/model-router.js)
+        if (reqD.page === "story" && (reqD.scenes || []).length) {
+          try {
+            const shadow = modelRouter.planScenes(catalog, reqD, { perf: intel.performance(), available });
+            routerLog.add({ page: reqD.page, scenes: reqD.scenes.length, seconds: Math.round(reqD.scenes.reduce((t, s) => t + (s.seconds || 4), 0)), director: out.cost && out.cost.total,
+              directorModels: [...new Set(out.plan.scenes.map((s) => s.model))], router: shadow.expected, max: shadow.max, premium: shadow.premium, needsDecision: shadow.needsDecision,
+              picks: shadow.scenes.map((s) => ({ model: s.model, cost: s.cost, difficulty: s.difficulty, category: s.category, source: s.source, reason: s.reason })) });
+            out.shadow = { expected: shadow.expected, max: shadow.max, premium: shadow.premium };
+          } catch (e) { console.warn("model router (shadow):", e.message); }
+        }
         return send(res, 200, { ...out, brain: brainModel });
       } catch (e) { return send(res, e.status || 502, { error: e.message }); }
     }

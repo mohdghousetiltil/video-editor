@@ -58,10 +58,10 @@ test("the card's price grows with the length and the cap leaves room for a remak
 
 // ---------- whole runs against stand-ins ----------
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(6000, 7)]);
-function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false, looks = null } = {}) {
+function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false, looks = null, noLowRes = false, known = null } = {}) {
   const calls = [], state = { gens: {}, checks: 0, render: null };
   const shots = [{ id: "s1", source: "video", speech: "native", price: prices[0] }, { id: "p1", source: "photo", speech: "none" }, { id: "s2", source: "video", speech: "native", price: prices[1] }];
-  const view = () => ({ id: "pj1", shots: shots.map((s) => ({ ...s, clip: state.gens[s.id] ? "/api/studio/file/clips/" + s.id + ".mp4" : null, job: state.gens[s.id] ? { status: state.gens[s.id] } : null,
+  const view = () => ({ id: "pj1", shots: shots.map((s) => ({ ...s, resolution: state.res || "720p", ...(noLowRes && state.res === "480p" && s.source === "video" ? { price: 0, blockers: ["Veo 3.1 Lite has no 480p."] } : {}), clip: state.gens[s.id] ? "/api/studio/file/clips/" + s.id + ".mp4" : null, job: state.gens[s.id] ? { status: state.gens[s.id] } : null,
     clipCheck: state.checked && state.checked[s.id], clipLook: state.looked && state.looked[s.id] })), render: state.render, qc: { open: 0 } });
   const json = (o, status = 200) => ({ ok: status < 400, status, headers: new Map([["content-type", "application/json"]]), json: async () => o });
   const fetchImpl = async (url, opt = {}) => {
@@ -70,7 +70,9 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (u.hostname === "cdn.shop.test") return images ? { ok: true, status: 200, headers: new Map([["content-type", "image/jpeg"]]), arrayBuffer: async () => JPEG } : { ok: false, status: 404, headers: new Map() };
     const p = u.pathname.replace("/api/studio/", "");
     calls.push(opt.method + " " + p);
-    if (p === "products") return json({ id: "pr1" });
+    if (p === "products" && opt.method === "GET") return json({ products: known ? [known] : [] });
+    if (p === "products") { state.product = body; return json({ id: "pr1" }); }
+    if (p === "products/pr1/memory") { state.memory = body; return json({ adHistory: [body] }); }
     if (p === "products/pr1/image") return json({ id: "pr1" });
     if (p === "creators") return json({ creators: creators || [{ id: "c1", name: "Ava", hasImage: true, state: "draft", references: [1, 2] }] });
     if (p === "creators/c1/approve") return json({});
@@ -78,7 +80,7 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (p === "projects/pj1" && opt.method === "POST") return json(view());
     if (p === "projects/pj1/write") return json({ writing: { scripts: [{ seconds: 40, claims: [] }, { seconds: 12, claims: [] }, { seconds: 11, claims: [{ severity: "fail" }] }] } });
     if (p === "projects/pj1/plan") { state.plan = body; return json(view()); }
-    if (p === "projects/pj1/all") return json(view());
+    if (p === "projects/pj1/all") { state.res = body.resolution; state.resTried = [...(state.resTried || []), body.resolution]; return json(view()); }
     if (p === "projects/pj1/approve") return json(view());
     if (p === "projects/pj1/holding") { assert.equal(body.cost, 0.07); return json(view()); }
     const g = p.match(/^projects\/pj1\/shot\/(\w+)\/(generate|check|look)$/);
@@ -289,4 +291,27 @@ test("a shot still wrong after its one remake is reported, not remade again", as
   assert.equal(job.status, "done", job.error);
   assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3);
   assert.match(job.note, /1 shot still not right/);
+});
+
+test("a model with no cheaper size never turns the plan into an unpriced one (the 'No video model could price these shots' bug)", async () => {
+  const w = world({ prices: [0.7, 0.7], noLowRes: true }); // 1.4 fits the 200 credits but leaves too little for a remake, so a cheaper size is tried
+  const { job } = await runAd(w, { credits: 200 });
+  assert.equal(job.status, "done", job.error);
+  assert.deepEqual(w.state.resTried, ["480p", "720p"], "480p was tried, found unpriced, and the priced 720p plan put back");
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 2);
+  assert.ok(job.stages.every((x) => ["completed", "warning", "skipped"].includes(x.status)), JSON.stringify(job.stages));
+});
+
+test("a product made before is recognised: its facts, photo and ad research are reused, and the ad is remembered on it", async () => {
+  const known = { id: "pr1", name: "Glow Serum", category: "skincare", description: "A light vitamin C serum.", features: ["Vitamin C"], links: ["https://www.shop.test/p/glow?utm=x"], images: [{ id: "i1" }], research: { notes: "kept", at: Date.now() } };
+  const w = world({ page: null, known });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  assert.equal(job.known, true);
+  assert.equal(w.state.product.id, "pr1", "the same product is updated, never a new one");
+  assert.ok(!w.calls.includes("POST products/pr1/image"), "the kept photo is used");
+  assert.ok(!w.asks.some((a) => /facts a UGC ad may use|Find the product/.test(String(a.messages[0].content))), "nothing paid to read the product again");
+  assert.equal(w.state.memory.outcome, "ready");
+  assert.ok(job.stages.some((x) => x.status === "warning" && /learnt about this product/.test(x.note)));
+  assert.ok(job.stages.some((x) => /Reused the research/.test(x.note || "")));
 });

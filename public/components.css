@@ -1,0 +1,81 @@
+/* VD0 shared components: buttons, fields, tick boxes, file pickers, panels, headings, chips, tabs, tags and toasts.
+   Every value comes from tokens.css. Loaded at the top of theme-normal.css, so it sits after app.css and before the
+   page-specific touches in theme-normal.css. Fonts are not set here: app.css gives each element the font for its job.
+   Selectors start with html[data-ui-theme] (always set) so these win over a page's own older styles. */
+
+/* ---------- headings ---------- */
+h2{display:flex;align-items:center;gap:9px;font-size:11px !important;font-weight:700 !important}
+html[data-ui-theme] h1,html[data-ui-theme] h2,html[data-ui-theme] h3{background:none !important;-webkit-text-fill-color:currentColor !important;color:var(--c-text) !important;letter-spacing:0 !important;text-transform:none !important;filter:none !important}
+html[data-ui-theme] h1{font-weight:700}
+html[data-ui-theme] .scr-head h2,html[data-ui-theme] h2{font-size:15px;font-weight:600}
+html[data-ui-theme] h1,html[data-ui-theme] h2{text-transform:uppercase !important;letter-spacing:.06em !important}
+html[data-ui-theme] h2::before,html[data-ui-theme] h2::after{display:none !important}
+
+/* ---------- panels ---------- */
+.panel{position:relative;backdrop-filter:blur(6px)}
+html[data-ui-theme] .panel{background:linear-gradient(180deg,rgba(30,38,55,.72),rgba(22,28,42,.82)) !important;border:1px solid var(--c-line) !important;border-radius:var(--r-md) !important;box-shadow:var(--e-2) !important;clip-path:none !important}
+html[data-ui-theme] .panel::before,html[data-ui-theme] .panel::after{display:none !important}
+
+/* ---------- fields ---------- */
+label{font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:12px !important}
+html[data-ui-theme] textarea,html[data-ui-theme] input,html[data-ui-theme] select{background:var(--c-bg-deep) !important;color:var(--c-text) !important;border:1px solid var(--c-line) !important;border-radius:var(--r-sm) !important;box-shadow:none !important;clip-path:none !important;transition:border-color var(--t-fast),background var(--t-fast)}
+html[data-ui-theme] textarea:focus,html[data-ui-theme] input:focus{border-color:var(--c-primary-55) !important;outline:none}
+select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:34px !important}
+select:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+html[data-ui-theme] textarea.over{border-color:var(--c-alert) !important;background:rgba(255,113,133,.08) !important} /* over the length limit */
+
+/* tick boxes, and the card-style label that holds one */
+html[data-ui-theme] input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid var(--c-line-input) !important;border-radius:7px !important;background:var(--c-bg-deep) !important;display:inline-grid;place-content:center;cursor:pointer;transition:background var(--t-fast),border-color var(--t-fast)}
+html[data-ui-theme] input[type=checkbox]::after{content:"";width:6px;height:11px;border:solid var(--c-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .12s}
+html[data-ui-theme] input[type=checkbox]:checked{background:var(--c-primary) !important;border-color:var(--c-primary) !important}
+html[data-ui-theme] input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+html[data-ui-theme] input[type=checkbox]:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px}
+html[data-ui-theme] label.check{display:flex !important;align-items:flex-start;gap:var(--s-3);padding:12px 14px;border:1px solid var(--c-line);border-radius:var(--r-md);background:rgba(255,255,255,.03);cursor:pointer;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;line-height:1.4;color:var(--c-text) !important;transition:border-color var(--t-fast),background var(--t-fast)}
+html[data-ui-theme] label.check span{text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;color:var(--c-text)}
+html[data-ui-theme] label.check:hover{border-color:var(--c-line-strong)}
+html[data-ui-theme] label.check:has(input:checked){border-color:rgba(66,214,208,.5);background:var(--c-primary-08)}
+
+/* file pickers: a dashed drop-style box with one clear button, no "No file chosen" text */
+html[data-ui-theme] input[type=file]{box-sizing:border-box;width:100%;min-height:56px;padding:8px !important;border:1.5px dashed var(--c-line-strong) !important;border-radius:var(--r-md) !important;background:var(--c-fill-02) !important;color:transparent !important;font-size:0 !important;cursor:pointer;transition:border-color var(--t-fast),background var(--t-fast)}
+html[data-ui-theme] input[type=file]:hover{border-color:var(--c-primary) !important;background:rgba(66,214,208,.06) !important}
+html[data-ui-theme] input[type=file]::file-selector-button{margin:0;width:100%;min-height:38px;padding:0 16px;border:0;border-radius:var(--r-sm);background:var(--c-primary-14);color:var(--c-primary);font:600 15px var(--f-ui);cursor:pointer;transition:background var(--t-fast)}
+html[data-ui-theme] input[type=file]:hover::file-selector-button{background:rgba(66,214,208,.24)}
+
+/* ---------- buttons: one colour, cyan; others are quiet ---------- */
+.btn,button.btn{position:relative;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+html[data-ui-theme] .btn,html[data-ui-theme] button.btn{background:var(--c-raised) !important;border:1px solid var(--c-line) !important;color:var(--c-text) !important;border-radius:var(--r-sm) !important;box-shadow:none !important;clip-path:none !important;letter-spacing:0 !important;text-transform:none !important;font-weight:600}
+html[data-ui-theme] .btn:hover:not(:disabled){border-color:var(--c-line-strong) !important;background:var(--c-raised) !important;color:var(--c-text) !important}
+html[data-ui-theme] .btn.primary,html[data-ui-theme] .primary{background:var(--c-primary) !important;border:0 !important;color:var(--c-ink) !important;box-shadow:0 6px 18px -8px rgba(66,214,208,.6) !important;clip-path:none;border-radius:var(--r-sm) !important;font-weight:700;font-size:15px;letter-spacing:.01em;text-transform:none}
+html[data-ui-theme] .primary:hover:not(:disabled){filter:brightness(1.07);color:var(--c-ink) !important}
+html[data-ui-theme] .btn.danger:hover{border-color:var(--c-alert) !important;color:var(--c-alert) !important}
+html[data-ui-theme] .btn:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px}
+html[data-ui-theme] button,html[data-ui-theme] a.btn,html[data-ui-theme] label.btn{clip-path:none !important}
+/* working: a calm tinted button with a small spinner; the status sits on the button itself */
+html[data-ui-theme] .btn[aria-busy=true],html[data-ui-theme] .btn.primary[aria-busy=true]{opacity:1 !important;cursor:progress;background:var(--c-primary-14) !important;color:var(--c-primary) !important;border:1px solid var(--c-primary-35) !important;box-shadow:none !important;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+html[data-ui-theme] .btn[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(66,214,208,.3);border-top-color:var(--c-primary);animation:vd0spin .8s linear infinite;flex:none}
+html[data-ui-theme] .btn[aria-busy=true] .wdots{width:1.1em}
+
+/* ---------- chips and segments ---------- */
+.chip{letter-spacing:.04em;padding-left:16px !important;padding-right:16px !important}
+button.chip{color:var(--c-text);font:inherit;background:var(--panel2);border:1px solid var(--c-line-strong);cursor:pointer}
+html[data-ui-theme] .chip,html[data-ui-theme] .seg button{border-radius:var(--r-sm) !important;clip-path:none !important;box-shadow:none !important}
+html[data-ui-theme] .chip.sel,html[data-ui-theme] .seg button.sel,html[data-ui-theme] .seg button.on{background:rgba(66,214,208,.16) !important;border:1px solid var(--c-primary-55) !important;color:var(--c-text) !important}
+
+/* ---------- tabs ---------- */
+html[data-ui-theme] .tab{border-radius:var(--r-sm);text-transform:none;letter-spacing:0;font-size:var(--fs-md)}
+html[data-ui-theme] .tab:hover{background:rgba(255,255,255,.05)}
+html[data-ui-theme] .tab.on{clip-path:none !important;color:var(--c-ink);background:var(--c-primary);box-shadow:none}
+
+/* ---------- small tags (model tiers) ---------- */
+.tier{display:inline-block;margin-left:6px;font-weight:700;vertical-align:middle}
+html[data-ui-theme] .tier{border-radius:var(--r-pill);padding:2px 9px;font-size:11px;letter-spacing:.03em;text-transform:none;border:1px solid var(--c-line);color:var(--c-mute)}
+.tier.draft{color:var(--c-ok);border-color:rgba(66,201,149,.45)}
+.tier.regular{color:var(--c-primary);border-color:rgba(66,214,208,.45)}
+html[data-ui-theme] .tier.hero{color:var(--c-highlight);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.1)}
+
+/* ---------- toasts ---------- */
+.toast{min-width:220px;max-width:360px;padding:12px 14px;color:var(--c-text);animation:tin .25s var(--ease);font-size:13.5px}
+html[data-ui-theme] .toast{border-radius:var(--r-md);border:1px solid var(--c-line);background:rgba(30,38,55,.97);box-shadow:0 12px 32px -12px rgba(0,0,0,.6);font-family:var(--f-text)}
+html[data-ui-theme] .toast.ok{border-color:rgba(66,201,149,.5)}
+html[data-ui-theme] .toast.err{border-color:rgba(255,113,133,.5)}

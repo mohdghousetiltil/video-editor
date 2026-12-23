@@ -2,8 +2,9 @@
 // except POST judge: the owner's confirmed, paid request to the AI judge. Nothing here starts a generation.
 const outcomes = require("../lib/outcomes");
 const registry = require("../lib/intelligence/model-capabilities");
+const router = require("../lib/intelligence/model-router");
 
-module.exports = function intelligenceRoutes({ learning = null, intel, judge, send, readBody, liveModels, isGuest }) {
+module.exports = function intelligenceRoutes({ routerLog = null, learning = null, intel, judge, send, readBody, liveModels, isGuest }) {
   return async (req, res, url) => {
     if (!url.pathname.startsWith("/api/intel/")) return false;
     const done = (code, body) => { send(res, code, body); return true; };
@@ -21,6 +22,14 @@ module.exports = function intelligenceRoutes({ learning = null, intel, judge, se
       if (req.method === "GET" && p === "experiences") return done(200, { items: intel.experiences({ outcome: q.get("outcome") || undefined, model: q.get("model") || undefined, task: q.get("task") || undefined, kind: q.get("kind") === "all" ? undefined : q.get("kind") || "shots", limit: Number(q.get("limit")) || 100 }) });
       if (req.method === "GET" && p === "successes") return done(200, { items: intel.successes({ q: q.get("q"), model: q.get("model") || undefined, task: q.get("task") || undefined }) });
       if (req.method === "GET" && p === "models") return done(200, { models: registry.registry(await liveModels()) });
+      // Model Intelligence: every model's price, starting tier and measured quality kept apart, and the router's shadow picks
+      if (req.method === "GET" && p === "router") {
+        if (isGuest()) return done(403, { error: "Only the owner can see this.", guest: true });
+        const perf = intel.performance ? intel.performance() : {}, models = router.registry(await liveModels(), perf), picks = routerLog ? routerLog.list() : [];
+        const sum = (k) => +picks.reduce((t, x) => t + (Number(x[k]) || 0), 0).toFixed(2);
+        return done(200, { models, active: models.filter((m) => m.status === "active").length, measured: models.filter((m) => m.quality != null).length,
+          films: picks.length, director: sum("director"), router: sum("router"), premium: sum("premium"), recent: picks.slice(-12).reverse() });
+      }
       if (req.method === "GET" && p === "analytics") return done(200, intel.insights());
       const by = q.get("by") === "template" ? "template" : "prompt";
       if (req.method === "GET" && p === "prompts") return done(200, { by, items: intel.versions({ by, model: q.get("model") || undefined, category: q.get("category") || undefined, limit: Number(q.get("limit")) || 100 }) });

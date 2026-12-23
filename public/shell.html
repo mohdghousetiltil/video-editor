@@ -14,7 +14,8 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;800&family=Rajdhani:wght@600;700&display=swap">
+<link id="jost-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
 <title>VD0</title>
 <style>
   /* The shell: one page that never reloads. It owns the music (so it keeps playing between pages) and shows every
@@ -106,7 +107,7 @@
   // published to the pages inside the frame (same origin): the safe-area numbers, and where they report their address
   window.__shell = { insets: { t: 0, r: 0, b: 0, l: 0 }, page: function () {} };
 </script>
-<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
+<script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
 <body data-shell>
 <div id="intro" aria-hidden="true"><div class="sweep"></div><div class="term" id="introTerm"></div><div class="fx" aria-hidden="true"><div class="au a"><i></i></div><div class="au b"><i></i></div><div class="mark"><div class="ring"></div><div class="ring r2"></div><svg viewBox="0 0 200 200"><rect class="tile" width="200" height="200" rx="44" fill="#42D6D0"/><polygon class="vee" pathLength="100" points="43,53 157,53 100,154.5"/><polygon class="pl" points="86.3,77.7 86.3,108.5 116.8,93"/></svg></div></div></div></div>

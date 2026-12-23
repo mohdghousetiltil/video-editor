@@ -1,11 +1,8 @@
 // Shared shell: sidebar (desktop), tab bar (mobile), page heading, server status, toasts.
-// UI theme (Neon or Normal), this browser's own choice from Settings; for now both look the same. CSS can target html[data-ui-theme="normal"].
-try { document.documentElement.dataset.uiTheme = localStorage.getItem('uiTheme') !== 'neon' ? 'normal' : 'neon'; } catch {}
-// Normal theme font (Jost), loaded only when that theme is on
+document.documentElement.dataset.uiTheme = 'normal'; // one look only: the neon theme is gone
+// The three fonts (Urbanist, Outfit, Jost): pages link them; this adds the link where a page has none
 const loadNormalFont = () => { if (document.documentElement.dataset.uiTheme !== 'normal' || document.getElementById('jost-font')) return; const l = document.createElement('link'); l.id = 'jost-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap'; document.head.append(l); };
 loadNormalFont();
-// Settings changes the theme in another page (all pages sit side by side in the shell): the browser tells the others through a storage event
-window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; document.documentElement.dataset.uiTheme = e.newValue !== 'neon' ? 'normal' : 'neon'; loadNormalFont(); window.dispatchEvent(new Event('ui-theme-changed')); });
 (function () {
   if (window.__shellRedirect) return; // this page is being replaced by the shell right now
   // The app's version, shown in every page footer. Raise it with each release and add a line to
@@ -272,9 +269,12 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
     wrap.prepend(h);
   }
   // ---------- Spend tracker: this month's AI spend (OpenRouter's own figure) + where it went (local log) ----------
-  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default ($1 = 100 credits); dollars when switched in the credits dialog
-  const creditNum = (usd) => { const c = usd * 100; return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
-  const money = (n, d) => n == null ? '—' : asCredits() ? creditNum(n) + ' cr' : n > 0 && n < 0.001 ? '<$0.001' : '$' + Number(n).toFixed(d ?? (Math.abs(n) < 1 ? 3 : 2));
+  const asCredits = () => { try { return localStorage.getItem('units') !== 'usd'; } catch { return true; } }; // credits by default (A$1 = 100 credits); Australian dollars when switched in the credits dialog
+  // costs arrive in US dollars as billed; shown as credits (1 credit = A$0.01) or A$, at the rate the server reads twice a day (/api/fx)
+  const FX = () => { try { const r = +localStorage.getItem('fx-aud'); return r > 0.8 && r < 3 ? r : 1.54; } catch { return 1.54; } };
+  try { if (!window.__fxAsked) { window.__fxAsked = 1; fetch('/api/fx').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.rate) localStorage.setItem('fx-aud', String(j.rate)); }).catch(() => {}); } } catch {}
+  const creditNum = (usd) => { const c = usd * 100 * FX(); return !isFinite(c) ? '—' : c > 0 && c < 0.01 ? '<0.01' : c >= 1000 ? Math.round(c).toLocaleString('en-US') : c >= 100 ? String(Math.round(c)) : c >= 10 ? String(+c.toFixed(1)) : String(+c.toFixed(2)); }; // $1 = 100 credits
+  const money = (n, d) => { if (n == null) return '—'; if (asCredits()) return creditNum(n) + ' cr'; const a = n * FX(); return a > 0 && a < 0.001 ? '<A$0.001' : 'A$' + a.toFixed(d ?? (Math.abs(a) < 1 ? 3 : 2)); };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sbSpend = document.createElement('button');
   sbSpend.type = 'button'; sbSpend.className = 'spend';
@@ -365,7 +365,7 @@ window.addEventListener('storage', (e) => { if (e.key !== 'uiTheme') return; doc
     const maxF = Math.max(...L.byFeature.map((f) => f.cost), 0.0001), maxD = Math.max(...L.byDay.map((d) => d.cost), 0.0001);
     const lim = or.keyLimit, used = lim ? lim - (or.keyRemaining ?? lim) : 0;
     dlg.innerHTML =
-      `<div class="sd-unit"><span data-keep>${asCredits() ? '$1 = 100 credits ($10 = 1,000 credits). A short clip is about 30 to 50 credits.' : 'Showing dollars.'}</span><button class="btn" type="button" data-unit>${asCredits() ? 'Show dollars' : 'Show credits'}</button></div>` +
+      `<div class="sd-unit"><span data-keep>${asCredits() ? 'A$1 = 100 credits (A$10 = 1,000 credits). A short clip is about 50 to 80 credits.' : 'Showing Australian dollars.'}</span><button class="btn" type="button" data-unit>${asCredits() ? 'Show A$' : 'Show credits'}</button></div>` +
       `<div class="sd-head"><h2>AI spend · ${esc(monthName)}</h2><button class="btn sd-x" data-x aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>` +
       (j.months.length > 1 ? `<label class="sd-month">Month<select>${j.months.map((m) => `<option ${m === j.month ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : '') +
       (j.current && j.openrouter ? `<div class="sd-tiles">

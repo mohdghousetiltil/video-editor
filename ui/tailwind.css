@@ -1,0 +1,6 @@
+/* Tailwind layers for VD0's React components (no base/reset layer on purpose: the pages keep their own). */
+@tailwind components;
+@tailwind utilities;
+@keyframes vdui-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* toasts clear the phone tab bar */
+@media (max-width:900px){:root{--vdui-bottom:calc(var(--bar, 64px) + 12px)}}

@@ -26,10 +26,14 @@ test("Core's words find the effect", () => {
   assert.equal(fx.pick("write me a script"), null);
 });
 
-test("the best model comes first, at 1080p where it offers it; the price is the model's own", () => {
+test("the cheapest model good enough comes first, finished at 720p; the price is the model's own", () => {
   const e = fx.estimate("zoom_space", VIDEO, { startPicture: true });
   assert.equal(e.model, "google/veo-3.1-fast");
-  assert.equal(e.estimate, Math.ceil(8 * VIDEO["google/veo-3.1-fast"].price["1080p"][0] * 100));
+  assert.equal(e.estimate, Math.ceil(8 * VIDEO["google/veo-3.1-fast"].price["720p"][0] * 100));
+  // with the full catalogue (tiers and strengths) the router picks, and says why
+  const full = require("../lib/models").merge(null, null), routed = fx.estimate("zoom_space", full, { startPicture: true });
+  assert.match(routed.why, /cheapest model that reaches 70/);
+  assert.ok(routed.estimate <= e.estimate, "never dearer than the old pick");
   assert.ok(e.cap >= e.estimate * 2, "room for one remake");
   const only = { "bytedance/seedance-2.0-mini": VIDEO["bytedance/seedance-2.0-mini"], "kwaivgi/kling-v3.0-pro": VIDEO["kwaivgi/kling-v3.0-pro"] };
   assert.equal(fx.chooseModel(fx.RECIPES.explode, only, { startPicture: true }), "kwaivgi/kling-v3.0-pro", "the best tier, not the cheapest");
@@ -158,10 +162,11 @@ test("start refuses odd budgets, unknown effects and private links; the same tap
   assert.equal(maker.get(a.id, "someone else"), null);
 });
 
-test("the resolution is one the model really prices, never below 720p", () => {
+test("the resolution is one the model really prices, never below 720p, and 1080p only when asked", () => {
   const p = fx.price(VIDEO["bytedance/seedance-2.5"], fx.RECIPES.explode);
   assert.equal(p.resolution, "720p");
-  assert.equal(fx.price(VIDEO["google/veo-3.1-fast"], fx.RECIPES.zoom_space).resolution, "1080p");
+  assert.equal(fx.price(VIDEO["google/veo-3.1-fast"], fx.RECIPES.zoom_space).resolution, "720p");
+  assert.equal(fx.price(VIDEO["google/veo-3.1-fast"], { ...fx.RECIPES.zoom_space, resolution: "1080p" }).resolution, "1080p");
   assert.equal(fx.price({ durs: [6], res: ["480p"], price: { "480p": [0.01, 0.01] } }, fx.RECIPES.spin), null);
 });
 

@@ -23,6 +23,8 @@ const ENGINES = {
     input: (v, f) => ({ video_url: v, image_url: f, resolution: "720p", video_quality: "high", enable_safety_checker: true, enable_output_safety_checker: true }) },
 };
 const eyeVerdict = require("../lib/eye-verdict");
+const faceLib = require("../lib/face");
+const swapCheck = require("../lib/face/swap-check");
 const FACE_PIC_COST = Number(process.env.SWAP_FACE_PIC_PRICE || 0.07); // the extra picture a face-only swap draws first
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
@@ -179,7 +181,16 @@ module.exports = function swapRoutes(ctx) {
 
   // a look at a few frames before a swap: which one to build the new face on (the model copies closed eyes from it),
   // whether sunglasses hide the eyes, and what is in the person's hand (the model invents it otherwise)
+  // the source video's face, followed frame by frame (lib/face/face_track.py), measured once and kept beside the video
+  const trackFile = (token) => path.join(DIR, token + ".track.json");
+  async function sourceTrack(token) {
+    try { return JSON.parse(fs.readFileSync(trackFile(token), "utf8")); } catch {}
+    const t = await faceLib.track(file(token), [], { fps: 6, max: 120 });
+    if (!t.error) fs.writeFile(trackFile(token), JSON.stringify(t), () => {});
+    return t;
+  }
   async function lookAt(token) {
+    const measuring = sourceTrack(token).catch(() => null); // runs beside the AI look, free
     const secs = await mediaDuration(file(token)), n = Math.min(8, Math.max(1, Math.floor(secs * 3))), frames = [];
     for (let i = 0; i < n; i++) {
       const no = Math.min(Math.max(1, Math.floor(secs * 24) - 1), 1 + Math.floor(((i + 0.5) * secs * 24) / n));
@@ -203,9 +214,16 @@ module.exports = function swapRoutes(ctx) {
     // with something in the hand, or hands in the shot, the new person is built on a frame that shows them
     // the frame with the surest open eyes; used when nothing is held, and also reported so a weak result can fall back to sunglasses
     const eye = eyeVerdict.bestFrame(got.eyes, frames.length);
-    const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || frames[eye.frame - 1] || frames[Math.floor(frames.length / 2)];
+    // measured: the frame with the eyes most open and the face toward the camera (eye contrast and the five landmarks), and
+    // sunglasses from the colour round the eyes. The AI's look is kept where measuring can't see (what is in the hand)
+    const tr = await measuring, kf = tr && !tr.error ? swapCheck.keyframes(tr) : { measured: false, frames: [] };
+    const sunglasses = got.sunglasses === true || kf.sunglasses === true;
+    const best = kf.frames[0];
+    const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || (best && { no: best.frame }) || frames[eye.frame - 1] || frames[Math.floor(frames.length / 2)];
     // eyesUnsure: no frame shows the eyes open with enough confidence, so the model could only invent them (and often draws them shut)
-    return { keyframe: f.no, sunglasses: got.sunglasses === true, eyesUnsure: got.sunglasses !== true && !eye.confident, eyes: { openness: eye.openness, confidence: eye.confidence }, holding, hands };
+    const eyesUnsure = !sunglasses && (kf.measured ? kf.eyesUnsure && !eye.confident : !eye.confident);
+    return { keyframe: f.no, sunglasses, eyesUnsure, eyes: { openness: eye.openness, confidence: eye.confidence }, holding, hands,
+      measured: kf.measured ? { frame: best ? best.frame : null, open: best ? best.open : null, covered: kf.covered, faces: tr.summary.found + " of " + tr.summary.sampled } : null };
   }
 
   // looks at the picture the model drew: are both eyes open, and how sure is that? null when the check itself failed
@@ -432,6 +450,10 @@ module.exports = function swapRoutes(ctx) {
         const keyframe = frameNo || (Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1);
         keyframeUsed = keyframe;
         out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe }));
+        // the face it was made with, kept for the measured check when the swap is ready (deleted with the work files)
+        const faceFile = path.join(DIR, b.token + ".face-" + out.id.replace(/[^\w-]/g, "").slice(-24) + ".jpg");
+        try { fs.writeFileSync(faceFile, Buffer.from(face.split(",")[1], "base64")); } catch {}
+        out.check = { face: faceFile, token: b.token, engine, video, faceUrl, keyframe, cropped: !!crop, estimate: estimate(engine, secs) };
       } catch (e) {
         const refused = "x" + crypto.randomBytes(9).toString("hex");
         learn(refused);
@@ -439,7 +461,7 @@ module.exports = function swapRoutes(ctx) {
         return send(res, e.status || 502, { error: `${E.name} refused the job: ${String(e.message).slice(0, 200)}` }), true;
       }
       finally { if (sendFile !== file(b.token)) fs.unlink(sendFile, () => {}); }
-      jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: E.app, feature: "Face swap", ...out.job, ...(voicePlan ? { voicePlan } : {}), ...(crop ? { crop } : {}), swapVideoCost: estimate(engine, secs), estimate: est });
+      jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: E.app, feature: "Face swap", ...out.job, ...(voicePlan ? { voicePlan } : {}), ...(crop ? { crop } : {}), faceCheck: out.check, swapVideoCost: estimate(engine, secs), estimate: est });
       history.put(out.id, { kind: "swap", title: String(b.title || "Face swap").slice(0, 140), model: E.app, duration: Math.round(secs), status: "pending", provider: "fal",
         url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
       learn(out.id);
@@ -461,7 +483,38 @@ module.exports = function swapRoutes(ctx) {
     }
     // 2. the voice
     const p = job.voicePlan;
-    if (!p || !fs.existsSync(p.source)) return;
+    if (p && fs.existsSync(p.source)) await voiceStep(id, job, p);
+    // 3. the new face measured in every frame, and one remake when it fails on many frames
+    if (job.faceCheck && !job.faceCheck.result) await checkStep(id, job).catch((e) => { job.faceCheck.result = { verdict: "unmeasured", notes: [String(e.message).slice(0, 160)] }; });
+  };
+  async function checkStep(id, job) {
+    const c = job.faceCheck, vid = await ensureVideo(id);
+    const [out, src] = await Promise.all([faceLib.track(vid, c.face ? [c.face] : [], { fps: 6, max: 120 }), c.token && fs.existsSync(file(c.token)) ? sourceTrack(c.token) : null]);
+    const r = swapCheck.judge(out, src && !src.error ? src : null);
+    c.result = r;
+    let remake = null;
+    if (r.verdict === "remake" && !c.remakeOf && c.video && c.faceUrl && ENGINES[c.engine]) {
+      // one remake only, built on another frame where that helps, and only inside the spending limits
+      const kf = src && !src.error ? swapCheck.keyframes(src) : null, next = kf && c.engine === "pixverse" ? swapCheck.nextKeyframe(kf, c.keyframe) : null;
+      const block = spend.videoBlock(c.estimate, 0);
+      if (block) r.notes.push("Not remade: " + block);
+      else {
+        try {
+          const E = ENGINES[c.engine], keyframe = next ? next.frame : c.keyframe;
+          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe }));
+          const { faceCheck, voiceTask, voiceDone, voiceError, cropDone, status, videoUrl, ...rest } = job;
+          jobs.set(o.id, { ...rest, ...o.job, startedAt: Date.now(), status: "pending", faceCheck: { ...c, result: null, keyframe, remakeOf: id } });
+          const h = history.get(id) || {};
+          history.put(o.id, { kind: "swap", title: String(h.title || "Face swap").slice(0, 120) + " (remade)", model: E.app, duration: h.duration, status: "pending", provider: "fal", url: `/api/video/${o.id}`, thumb: `/api/video/${o.id}/thumb.jpg`, consent: true, remakeOf: id });
+          remake = o.id;
+          r.notes.push(`Remade once${next ? ` from frame ${keyframe}` : ""}.`);
+        } catch (e) { r.notes.push("The remake could not start: " + String(e.message).slice(0, 120)); }
+      }
+    }
+    try { history.put(id, { faceCheck: { verdict: r.verdict, identity: r.identity, steady: r.steady, changes: r.changes, follows: r.follows, worst: r.worst, notes: r.notes, ...(remake ? { remake } : {}) } }); } catch {}
+    if (!remake && c.face) fs.unlink(c.face, () => {}); // a remake still needs the face picture; otherwise it is gone
+  }
+  async function voiceStep(id, job, p) {
     const vid = await ensureVideo(id), dir = path.dirname(vid), tmpA = path.join(dir, id + ".src.m4a"), tmpV = path.join(dir, id + ".voice.m4a"), out = vid + ".voice.mp4";
     const pcm = () => new Promise((resolve) => {
       const chunks = [], pr = spawn(FFMPEG, ["-v", "error", "-i", p.source, "-vn", "-t", String(Math.max(1, p.seconds)), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]);
@@ -492,7 +545,7 @@ module.exports = function swapRoutes(ctx) {
       await run(["-y", "-i", vid, "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", out], dir);
       fs.renameSync(out, vid);
     } finally { for (const f of [tmpA, tmpV, out]) fs.unlink(f, () => {}); }
-  };
+  }
   return handle;
 };
 module.exports.ENGINES = ENGINES;

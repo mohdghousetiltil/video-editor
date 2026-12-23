@@ -65,9 +65,12 @@ test("writer reply, shot plan structure, speaking rate and capability checks", (
   assert.ok(director.speakingSeconds("one two three four five", 2.5) === 2 && director.speakingSeconds("one two [pause 1s] three", 3) === 2);
   const plan = director.buildPlan({ script: written.scripts[0], brief: { format: "demo", duration: "10-15" }, product: product.cleanProduct(PRODUCT), hasPhoto: true, model: MODEL.id });
   for (const s of plan.shots) for (const k of ["id", "duration", "dialogue", "narration", "creatorRef", "productRef", "framing", "movement", "expression", "body", "gestures", "productInteraction", "environment", "lighting", "startPose", "endPose", "continuity", "model"]) assert.ok(k in s, k);
-  assert.equal(plan.shots[0].role, "opening"); assert.equal(plan.shots.at(-1).type, "cta");
+  assert.equal(plan.shots[0].role, "opening"); assert.equal(plan.shots.filter((s) => s.source === "video").at(-1).type, "cta");
+  // the product named on screen after the hook, and an end card with its name and where to get it
+  assert.equal(plan.shots[1].source, "photo"); assert.equal(plan.shots[1].title, plan.shots.at(-1).title);
+  assert.equal(plan.shots.at(-1).type, "endcard"); assert.ok(plan.shots.at(-1).sub);
   assert.ok(plan.shots.some((s) => s.source === "photo"));
-  assert.notEqual(plan.shots[0].expression, plan.shots.at(-1).expression);
+  assert.notEqual(plan.shots[0].expression, plan.shots.filter((s) => s.source === "video").at(-1).expression);
   const talk = plan.shots[0];
   assert.deepEqual(director.validateShot(talk, { [MODEL.id]: MODEL }), []);
   assert.match(director.validateShot({ ...talk, model: SILENT.id }, { [SILENT.id]: SILENT }).join(), /silent/);
@@ -155,7 +158,7 @@ test("production, costs, assembly, QC, export, variation and recovery", { skip, 
     assert.equal(calls.ask, 1, "an unchanged brief is not written twice");
     p = await studio.makePlan(p.id, { script: 0 });
     assert.equal(p.stages.director, "Waiting for approval");
-    const [talk, demo] = p.shots;
+    const [talk, demo] = p.shots.filter((s) => s.source === "video");
     await assert.rejects(studio.generate(p.id, talk.id, { cost: 99 }), /Approve the plan/);
     assert.equal(calls.generate.length, 0);
     p = await studio.approve(p.id);

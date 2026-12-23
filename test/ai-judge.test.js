@@ -174,7 +174,9 @@ async function openPage({ accept, enabled = true }) {
   const from = html.lastIndexOf("<script>") + 8;
   const script = html.slice(from, html.indexOf("</script>", from));
   const els = {}, posts = [], asked = [], toasts = [];
-  const el = (id) => (els[id] ||= { id, dataset: {}, value: "", innerHTML: "", textContent: "", disabled: false, addEventListener() {} });
+  // a stand-in element: the fields the test reads are real, any other call (drawing, classes, children) quietly works
+  const stub = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === "symbol" || /^((first|last)(Element)?Child|(next|previous)(Element)?Sibling|parent(Node|Element)|offsetParent|then)$/.test(k) ? undefined : k === "style" || k === "dataset" ? (t[k] = {}) : k === "classList" ? (t[k] = { add() {}, remove() {}, toggle() {}, contains: () => false }) : k === "children" ? (t[k] = new Proxy([], { get: (arr, i) => (/^\d+$/.test(String(i)) ? (arr[i] ||= stub({ dataset: {} })) : arr[i]) })) : (...a) => (/^(querySelectorAll|getElementsBy)/.test(k) ? [] : k === "closest" ? null : stub({}))) });
+  const el = (id) => (els[id] ||= stub({ id, dataset: {}, value: "", innerHTML: "", textContent: "", disabled: false, addEventListener() {} }));
   const waiting = { enabled, model: "google/gemini-3.5-flash-lite", method: "watches each clip with its sound", shots: [{ id: "a", cost: 0.003 }, { id: "b", cost: 0 }], paid: 1, cached: 1, missing: 1, estimate: 0.003, priced: true, capLeft: 8, capBlock: null };
   const summary = { totals: { shots: 0, success: 0, failed: 0, flagged: 0, unrated: 0 }, lessons: {}, minJudged: 5, storage: {}, spend: { paidCalls: 0, cost: 0 }, bestByTask: {}, models: [], categories: [], trends: [] };
   const answers = { summary, lessons: { lessons: [], history: [] }, experiences: { items: [] }, successes: { items: [] }, judge: waiting, settings: { settings: {} }, analytics: require("../lib/intelligence/analytics").insights([]), prompts: { items: [] } };
@@ -182,8 +184,8 @@ async function openPage({ accept, enabled = true }) {
     if (o.method === "POST") { posts.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ charged: JSON.parse(o.body).maxCost }) }; }
     return { ok: true, json: async () => answers[u.split("?")[0].split("/").pop()] };
   };
-  const window = { studio: { money: (n) => "$" + n.toFixed(3), models: async () => ({ map: {} }) } };
-  new Function("document", "window", "fetch", "confirm", "toast", script)({ getElementById: el, querySelectorAll: () => [] }, window, fakeFetch, (t) => { asked.push(t); return accept; }, (t) => toasts.push(t));
+  const window = { studio: { money: (n) => "$" + n.toFixed(3), models: async () => ({ map: {} }) }, addEventListener() {}, scrollTo() {} };
+  new Function("document", "window", "fetch", "confirm", "toast", "setInterval", "setTimeout", script)({ getElementById: el, querySelectorAll: () => [], querySelector: () => null, createElement: () => stub({}), createElementNS: () => stub({}) }, window, fakeFetch, (t) => { asked.push(t); return accept; }, (t) => toasts.push(t), () => 0, (fn, ms) => (ms >= 1000 ? 0 : setTimeout(fn, ms))); // the page's polling never starts here
   const settle = () => new Promise((r) => setTimeout(r, 20));
   await settle();
   return { els, posts, asked, toasts, press: async () => { await els.judge.onclick(); await settle(); } };

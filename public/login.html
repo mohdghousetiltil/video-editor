@@ -13,12 +13,11 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&family=Orbitron:wght@700;800&family=Rajdhani:wght@500;600;700&display=swap">
+<link id="jost-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/tokens.css">
 <title>VD0 · Sign in</title>
 <style>
   /* The password screen: same HUD look as the app and the entry screen (black, cyan/pink/violet neon, cut corners). */
-  :root{--bg:#161C2A;--panel:#1E2637;--line2:#3D4A6B;--text:#EEF2F8;--mute:#9AA6BC;--acc:#42D6D0;--pink:#9275FF;--violet:#9275FF;--err:#FF7185;--ok:#42C995;--warn:#FFB454;
-    --font-hud:Orbitron,Rajdhani,system-ui,sans-serif;--font-ui:Rajdhani,Inter,system-ui,sans-serif}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font-ui);-webkit-font-smoothing:antialiased}
   body{display:grid;place-items:center;min-height:100dvh;padding:24px 16px calc(24px + env(safe-area-inset-bottom));overflow:hidden}
@@ -134,7 +133,7 @@
   html[data-ui-theme="normal"] .orb:active{scale:.9;transition-duration:.12s}
   .orb canvas{display:block;width:100%;height:100%}
 </style>
-<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
+<script>document.documentElement.dataset.uiTheme='normal'</script>
 <style>body{grid-template-columns:minmax(0,1fr)}html[data-ui-theme="normal"] :is(h1,h2){font-family:Urbanist,Jost,sans-serif !important}html[data-ui-theme="normal"] :is(button,label,.btn){font-family:Outfit,Jost,sans-serif !important}</style>
 </head>
 <body>

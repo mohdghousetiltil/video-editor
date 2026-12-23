@@ -54,6 +54,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (verb === "GET") return done({ products: studio.products() });
         if (verb === "POST") return done(studio.saveProduct(await readBody(req, 100000)));
       }
+      if ((m = p.match(/^products\/([\w-]+)\/memory$/)) && verb === "POST") return done(studio.noteAd(m[1], await readBody(req, 8000)));
       if ((m = p.match(/^products\/([\w-]+)\/(image|video|files|angles)(?:\/([\w-]+))?$/))) {
         if (m[2] === "image" && verb === "POST") { const b = await readBody(req, 12e6); return done(studio.addProductImage(m[1], b.image, b.kind)); }
         if (m[2] === "angles" && verb === "POST") return done(await studio.productAngles(m[1], await readBody(req, 20000), req));

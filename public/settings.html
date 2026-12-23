@@ -14,47 +14,45 @@
 <meta name="apple-mobile-web-app-title" content="VD0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<link id="jost-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap">
 <script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}}]},"eagerness":"eager"}],"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}</script>
 <title>Settings</title>
 <style>
-  :root{--bg:#161C2A;--panel:#1E2637;--panel2:#252F45;--line:#2C3750;--text:#EEF2F8;--mute:#9AA6BC;--acc:#9275FF;--ok:#42C995;--err:#FF7185;--warn:#FFB454}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
+  body{margin:0;background:var(--c-bg);color:var(--c-text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
   .wrap{max-width:1000px;margin:0 auto;padding:22px 18px 60px}
   .panel{padding:18px;margin-bottom:18px}
-  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;font-weight:600}
-  select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px;font:inherit;width:100%}
-  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute)}
+  h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--c-mute);margin:0 0 12px;font-weight:600}
+  select,input{background:var(--c-bg-deep);color:var(--c-text);border:1px solid var(--c-line);padding:9px;font:inherit;width:100%}
+  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--c-mute)}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-  .meta{color:var(--mute);font-size:13px}
+  .meta{color:var(--c-mute);font-size:13px}
   .providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.prov{padding:14px 12px}.prov .tag{min-height:2.6em}
-  .prov{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line2,#3D4A6B);background:rgba(22,28,42,.6);position:relative;transition:border-color .15s,box-shadow .15s}
-  .prov:hover,.prov:focus-visible{border-color:var(--acc)}
-  .prov.on{border-color:var(--acc);box-shadow:var(--glow)}
-  .prov.on::after{content:"ACTIVE";position:absolute;bottom:12px;right:10px;font:700 10px/1 var(--font-hud,monospace);letter-spacing:.16em;color:#0D1420;background:var(--acc);padding:5px 7px}
+  .prov{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--c-line-strong);background:rgba(22,28,42,.6);position:relative;transition:border-color .15s,box-shadow .15s}
+  .prov:hover,.prov:focus-visible{border-color:var(--c-primary)}
+  .prov.on{border-color:var(--c-primary);box-shadow:var(--glow)}
+  .prov.on::after{content:"ACTIVE";position:absolute;bottom:12px;right:10px;font:700 10px/1 var(--font-hud,monospace);letter-spacing:.16em;color:var(--c-ink);background:var(--c-primary);padding:5px 7px}
   .prov b{font-family:var(--font-hud,inherit);font-size:15px;letter-spacing:.08em;text-transform:uppercase}
-  .prov ul{margin:0;padding-left:18px;color:var(--mute);font-size:13px}
+  .prov ul{margin:0;padding-left:18px;color:var(--c-mute);font-size:13px}
   .prov .tag{align-self:flex-start;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--pink,#9275FF)}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
   .status{font-size:13px}
-  .status.ok{color:var(--ok)}.status.bad{color:var(--err)}
-  .toggle{flex-direction:row !important;align-items:center;gap:10px;color:var(--text) !important;font-size:14px !important;text-transform:none !important;letter-spacing:0 !important;cursor:pointer}
+  .status.ok{color:var(--c-ok)}.status.bad{color:var(--c-alert)}
+  .toggle{flex-direction:row !important;align-items:center;gap:10px;color:var(--c-text) !important;font-size:14px !important;text-transform:none !important;letter-spacing:0 !important;cursor:pointer}
   .toggle input{width:auto}
   .saved{position:sticky;bottom:16px;display:flex;justify-content:flex-end;pointer-events:none}
-  .saved span{pointer-events:auto;padding:8px 14px;border:1px solid var(--line2,#3D4A6B);background:rgba(22,28,42,.95);font-size:13px;color:var(--ok);opacity:0;transition:opacity .2s}
+  .saved span{pointer-events:auto;padding:8px 14px;border:1px solid var(--c-line-strong);background:rgba(22,28,42,.95);font-size:13px;color:var(--c-ok);opacity:0;transition:opacity .2s}
   .saved span.show{opacity:1}
   .bal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .bal{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);min-width:0}
-  .bal-n{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+  .bal{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--c-line);min-width:0}
+  .bal-n{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-mute)}
   .bal-v{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
   .bal-s{line-height:1.4}
-  .bal-a{margin-top:4px;font-size:13px;color:var(--acc,#42D6D0);text-decoration:none}.bal-a:hover{text-decoration:underline}
-  .bal.low{border-color:rgba(255,113,133,.55)}.bal.low .bal-v{color:#FF7185}
+  .bal-a{margin-top:4px;font-size:13px;color:var(--c-primary);text-decoration:none}.bal-a:hover{text-decoration:underline}
+  .bal.low{border-color:rgba(255,113,133,.55)}.bal.low .bal-v{color:var(--c-alert)}
   /* every card except Profile folds: the title opens and closes it */
   .fold h2 button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:9px;flex:1;width:100%;min-height:44px;margin:-10px 0}
-  .fold h2 button:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:6px}
+  .fold h2 button:focus-visible{outline:2px solid var(--c-primary);outline-offset:4px;border-radius:6px}
   .fold h2::after{display:none}
   .fold .fold-i{margin-left:auto;transform:rotate(90deg);transition:transform .2s}
   .fold.shut .fold-i{transform:none}
@@ -62,7 +60,7 @@
   @media(prefers-reduced-motion:reduce){.fold .fold-i{transition:none}}
   /* profile: who is signed in, sign out, and the look of the app */
   .pf{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-  .pf-av{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(66,214,208,.14);border:1px solid rgba(66,214,208,.5);color:var(--acc);font-size:22px;font-weight:700}
+  .pf-av{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:rgba(66,214,208,.14);border:1px solid rgba(66,214,208,.5);color:var(--c-primary);font-size:22px;font-weight:700}
   .pf-av .ic{width:24px;height:24px}
   .pf-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .pf-id b{font-size:18px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -76,7 +74,7 @@
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
-<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
+<script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
 <body data-title="Settings" data-sub="Models, spending cap and storage.">
 <div class="wrap">
@@ -89,7 +87,6 @@
     </div>
     <div class="grid">
     <label id="pfEdit">Your name<input id="profileName" maxlength="40" autocomplete="name" placeholder="Add your name"></label>
-    <label>Look of the app<select id="uiTheme"><option value="neon">Neon</option><option value="normal">Normal</option></select></label>
     </div>
   </div>
 
@@ -333,14 +330,6 @@ try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}
 $('eggs').addEventListener('change', () => {
   try { localStorage.setItem('eggsOn', $('eggs').checked ? '1' : '0'); } catch { return toast('This browser would not save the choice', 'err'); }
   window.applyEggs?.();
-  $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
-});
-try { $('uiTheme').value = localStorage.getItem('uiTheme') !== 'neon' ? 'normal' : 'neon'; } catch {}
-$('uiTheme').addEventListener('change', () => {
-  const v = $('uiTheme').value;
-  try { localStorage.setItem('uiTheme', v); } catch { return toast('This browser would not save the choice', 'err'); }
-  document.documentElement.dataset.uiTheme = v;
-  try { if (window.parent !== window) window.parent.document.documentElement.dataset.uiTheme = v; } catch {}
   $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
 });
 $('screenCheck').addEventListener('click', () => {

@@ -1,21 +1,11 @@
+@import url("/components.css");
+@import url("/navigation.css");
 /* Normal theme: soft dark glass, rounded cards, plain fonts, no neon HUD (html[data-ui-theme="normal"]).
    Loaded after app.css; most pages link it (all but Single clip, Poses and the old UGC page). The look cards (.xp-looks pictures) are left as they are. */
-html[data-ui-theme="normal"]{
-  --bg:#161C2A;--panel:#1E2637;--panel2:#111622;--line:#2C3750;--line2:#3D4A6B;--text:#EEF2F8;--mute:#9AA6BC;
-  --acc:#42D6D0;--acc2:#7CE6E1;--radius:8px;--cut:0px;--glow:0 0 0 1px rgba(66,214,208,.35);
-  --font-hud:var(--face,Jost),Inter,system-ui,sans-serif;--font-ui:var(--face,Jost),Inter,system-ui,sans-serif}
+/* its colours, fonts and shapes now come from tokens.css */
 html[data-ui-theme="normal"] body{background:radial-gradient(max(340px,36vw) 130px at 18% 42px,rgba(90,169,255,.38),transparent 72%),radial-gradient(max(360px,38vw) 150px at 82% 101px,rgba(66,214,208,.30),transparent 72%),radial-gradient(max(420px,44vw) 120px at 50% 177px,rgba(60,110,230,.26),transparent 75%),#131926 !important;background-attachment:fixed !important} /* Ocean aurora: still, blue to cyan */
 html[data-ui-theme="normal"] body::after{display:none}
 html[data-ui-theme="normal"] *{text-shadow:none !important}
-html[data-ui-theme="normal"] .panel{background:linear-gradient(180deg,rgba(30,38,55,.72),rgba(22,28,42,.82)) !important;border:1px solid var(--line) !important;border-radius:8px !important;box-shadow:0 8px 24px -12px rgba(0,0,0,.6) !important;clip-path:none !important}
-html[data-ui-theme="normal"] .panel::before,html[data-ui-theme="normal"] .panel::after{display:none !important}
-html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2,html[data-ui-theme="normal"] h3{background:none !important;-webkit-text-fill-color:currentColor !important;color:var(--text) !important;font-family:var(--face,Jost),Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;filter:none !important}
-html[data-ui-theme="normal"] h1{font-weight:700}
-html[data-ui-theme="normal"] .scr-head h2,html[data-ui-theme="normal"] h2{font-size:15px;font-weight:600}
-html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] select{background:#111622 !important;color:var(--text) !important;border:1px solid var(--line) !important;border-radius:6px !important;box-shadow:none !important;clip-path:none !important}
-html[data-ui-theme="normal"] textarea:focus,html[data-ui-theme="normal"] input:focus{border-color:rgba(66,214,208,.55) !important;outline:none}
-html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{background:rgba(255,255,255,.04) !important;border:1px solid var(--line2) !important;color:var(--text) !important;border-radius:6px !important;box-shadow:none !important;clip-path:none !important;font-family:var(--face,Jost),Inter,system-ui,sans-serif !important;letter-spacing:0 !important;text-transform:none !important;font-weight:600}
-html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{background:var(--acc,#42D6D0) !important;border:0 !important;color:#0D1420 !important;box-shadow:0 6px 18px -8px rgba(66,214,208,.6) !important}
 html[data-ui-theme="normal"] .quick-fold>summary,html[data-ui-theme="normal"] #planOpts>summary,html[data-ui-theme="normal"] .opts>summary{border:1px solid var(--line) !important;border-radius:6px !important;background:rgba(255,255,255,.02);text-transform:none !important;letter-spacing:0 !important;color:var(--text) !important;clip-path:none !important}
 html[data-ui-theme="normal"] .quick-fold>summary small{color:var(--mute)}
 html[data-ui-theme="normal"] .story-look{background:rgba(255,255,255,.02) !important;border:1px solid var(--line) !important;border-radius:6px !important}
@@ -64,7 +54,6 @@ html[data-ui-theme="normal"] .drop,html[data-ui-theme="normal"] .mode button,htm
 html[data-ui-theme="normal"] .drop{background:rgba(255,255,255,.02) !important;border-color:var(--line2) !important;color:var(--mute)}
 html[data-ui-theme="normal"] .drop *{text-transform:none !important;letter-spacing:0 !important}
 html[data-ui-theme="normal"] .cont-bar{background:rgba(30,38,55,.85) !important;border:1px solid var(--line) !important;box-shadow:none !important}
-html[data-ui-theme="normal"] button,html[data-ui-theme="normal"] a.btn,html[data-ui-theme="normal"] label.btn{clip-path:none !important}
 html[data-ui-theme="normal"] .stages button i{box-shadow:none !important}
 html[data-ui-theme="normal"] .pd-item,html[data-ui-theme="normal"] .pd-pic,html[data-ui-theme="normal"] .inf,html[data-ui-theme="normal"] .tile{border-radius:8px !important;clip-path:none !important}
 html[data-ui-theme="normal"] .vtabs{border-radius:8px !important;background:rgba(255,255,255,.03) !important;border:1px solid var(--line) !important;padding:4px;clip-path:none !important;box-shadow:none !important}
@@ -75,8 +64,6 @@ html[data-ui-theme="normal"] .vtabs button.on *{background:none !important;color
 html[data-ui-theme="normal"] .resume button{border:1px solid var(--line2) !important;border-radius:8px !important;background:rgba(30,38,55,.92) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 24px -10px rgba(0,0,0,.7) !important}
 html[data-ui-theme="normal"] .resume small{letter-spacing:0;color:var(--mute)}
 html[data-ui-theme="normal"] .resume i{letter-spacing:0;text-transform:none;font-size:13px;color:var(--acc)}
-/* titles in capitals */
-html[data-ui-theme="normal"] h1,html[data-ui-theme="normal"] h2{text-transform:uppercase !important;letter-spacing:.06em !important}
 /* "too long for N s" notice: one calm card with a single button */
 html[data-ui-theme="normal"] #capWarn,html[data-ui-theme="normal"] #budgetWarn{border:1px solid var(--line2) !important;border-radius:8px !important;background:rgba(255,255,255,.03) !important;padding:12px 14px !important;align-items:center}
 html[data-ui-theme="normal"] #capWarn .ic,html[data-ui-theme="normal"] #budgetWarn .ic{color:#FFB454 !important}
@@ -109,10 +96,6 @@ html[data-ui-theme="normal"] .xp-looks button:hover b,html[data-ui-theme="normal
 html[data-ui-theme="normal"] .xp-looks button:hover small,html[data-ui-theme="normal"] .xp-looks button:focus-visible small,html[data-ui-theme="normal"] .xp-looks button[aria-checked=true] small{opacity:.85}
 html[data-ui-theme="normal"] .xp-tick{z-index:3}
 @media (prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .xp-looks b,html[data-ui-theme="normal"] .xp-looks small{transition:none}}
-/* section headings lose the neon diamond and the glowing rule; selected chips and segments are a soft teal, not violet */
-html[data-ui-theme="normal"] h2::before,html[data-ui-theme="normal"] h2::after{display:none !important}
-html[data-ui-theme="normal"] .chip,html[data-ui-theme="normal"] .seg button{border-radius:6px !important;clip-path:none !important;box-shadow:none !important}
-html[data-ui-theme="normal"] .chip.sel,html[data-ui-theme="normal"] .seg button.sel,html[data-ui-theme="normal"] .seg button.on{background:rgba(66,214,208,.16) !important;border:1px solid rgba(66,214,208,.55) !important;color:var(--text) !important}
 /* Settings: provider cards; Intelligence: tiles; Scripts: idea cards. Rounded, one calm accent, no multi-colour neon. */
 html[data-ui-theme="normal"] .prov{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;clip-path:none !important;box-shadow:none !important}
 html[data-ui-theme="normal"] .prov.on{border-color:var(--acc) !important;box-shadow:0 0 0 1px var(--acc) !important}
@@ -125,13 +108,6 @@ html[data-ui-theme="normal"] .idea{border-radius:8px !important;border:1px solid
 html[data-ui-theme="normal"] .idea b{color:var(--text) !important;text-shadow:none !important;letter-spacing:0 !important;text-transform:none !important}
 html[data-ui-theme="normal"] .idea .ic{color:var(--acc) !important;filter:none !important}
 html[data-ui-theme="normal"] .idea em{color:var(--acc) !important;letter-spacing:0;text-transform:none}
-
-/* ---- Normal: page layout for PC, tablet and phone (Story, and any page sharing these classes) ---- */
-html[data-ui-theme="normal"] .pagehead::before,html[data-ui-theme="normal"] .pagehead::after{display:none !important}
-html[data-ui-theme="normal"] .pagehead{border-bottom:0;padding-bottom:0;margin-bottom:18px}
-html[data-ui-theme="normal"] .pagehead h1{font-size:24px;letter-spacing:.08em}
-html[data-ui-theme="normal"] .pagehead h1::before,html[data-ui-theme="normal"] .pagehead h1::after{display:none !important}
-html[data-ui-theme="normal"] .pagehead p{margin-top:6px;font-size:15px;color:var(--mute)}
 html[data-ui-theme="normal"] .wrap{max-width:980px !important;margin:0 auto}
 html[data-ui-theme="normal"] .xp-lookwrap{margin-bottom:16px}
 
@@ -146,13 +122,10 @@ html[data-ui-theme="normal"] .xp-lookwrap{margin-bottom:16px}
 @media(min-width:600px) and (max-width:899.98px){
   html[data-ui-theme="normal"] .xp-looks{--peek:28px;grid-auto-columns:calc((100% - 2*10px - var(--peek))/3);gap:10px}
   html[data-ui-theme="normal"] .wrap{max-width:720px !important}
-  html[data-ui-theme="normal"] .pagehead h1{font-size:22px}
+ 
 }
 /* Phone: tight, big touch targets, buttons stack */
 @media(max-width:599.98px){
-  html[data-ui-theme="normal"] .pagehead{margin-bottom:14px}
-  html[data-ui-theme="normal"] .pagehead h1{font-size:20px}
-  html[data-ui-theme="normal"] .pagehead p{font-size:14px}
   html[data-ui-theme="normal"] .xp-looks button{min-height:112px}
   html[data-ui-theme="normal"] .panel{padding:14px}
   html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{min-height:46px}
@@ -168,45 +141,17 @@ html[data-ui-theme="normal"] .bar.indet .fill{animation:indet 1.4s ease-in-out i
 html[data-ui-theme="normal"] .prog .stages li{border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--mute);font-family:var(--face,Jost),Inter,sans-serif;font-weight:600;letter-spacing:.02em;text-transform:none;font-size:13px;padding:5px 13px}
 html[data-ui-theme="normal"] .prog .stages li.past{color:var(--ok);border-color:rgba(66,201,149,.35);background:rgba(66,201,149,.08)}
 html[data-ui-theme="normal"] .prog .stages li.now{color:#fff;border-color:#42D6D0;background:rgba(66,214,208,.16);box-shadow:none}
-html[data-ui-theme="normal"] .toast{border-radius:8px;border:1px solid var(--line);border-left-width:1px;background:rgba(30,38,55,.97);box-shadow:0 12px 32px -12px rgba(0,0,0,.6);font-family:var(--face,Jost),Inter,sans-serif}
-html[data-ui-theme="normal"] .toast.ok{border-color:rgba(66,201,149,.5)}html[data-ui-theme="normal"] .toast.err{border-color:rgba(255,113,133,.5)}
 html[data-ui-theme="normal"] .confirm-dlg .cf-total{color:#42D6D0;font-family:var(--face,Jost),Inter,sans-serif}
 html[data-ui-theme="normal"] .cf-warn{border-radius:6px;border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.07)}
-/* buttons: soft rounded, no cut corners, no capitals */
-html[data-ui-theme="normal"] .btn,html[data-ui-theme="normal"] button.btn{clip-path:none;border-radius:6px !important;background:#252F45 !important;border:1px solid var(--line) !important;font-family:var(--face,Jost),Inter,sans-serif;font-weight:600;letter-spacing:.01em;text-transform:none;box-shadow:none}
-html[data-ui-theme="normal"] .btn:hover:not(:disabled){border-color:#3D4A6B !important;background:#252F45 !important;color:var(--text) !important;box-shadow:none}
-html[data-ui-theme="normal"] .btn.primary,html[data-ui-theme="normal"] .primary{clip-path:none;border-radius:6px !important;background:var(--acc,#42D6D0) !important;border:0 !important;color:#0D1420 !important;font-family:var(--face,Jost),Inter,sans-serif;font-weight:700;font-size:15px;letter-spacing:.01em;text-transform:none;box-shadow:0 8px 22px -10px rgba(66,214,208,.55)}
-html[data-ui-theme="normal"] .primary:hover:not(:disabled){background-position:0 0 !important;filter:brightness(1.07);color:#0D1420 !important;box-shadow:0 10px 26px -10px rgba(66,214,208,.7)}
-html[data-ui-theme="normal"] .btn.danger:hover{border-color:#FF7185 !important;color:#FF7185 !important;box-shadow:none}
-html[data-ui-theme="normal"] input,html[data-ui-theme="normal"] textarea,html[data-ui-theme="normal"] select{border-radius:6px !important}
-html[data-ui-theme="normal"] .btn:focus-visible{outline:2px solid #42D6D0;outline-offset:2px}
 /* page-load and cyber effects off */
 html[data-ui-theme="normal"] body::before,html[data-ui-theme="normal"] body::after,html[data-ui-theme="normal"] html::before{animation:none !important}
-
-/* Single clip, Poses and Ink */
-html[data-ui-theme="normal"] .tier{border-radius:99px;padding:2px 9px;font-size:11px;letter-spacing:.03em;text-transform:none;border:1px solid var(--line);color:var(--mute);font-family:var(--face,Jost),Inter,sans-serif}
-html[data-ui-theme="normal"] .tier.hero{color:var(--hi);border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.1)}
 html[data-ui-theme="normal"] .model{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important;clip-path:none !important}
 html[data-ui-theme="normal"] .model.sel{border-color:#42D6D0 !important;background:rgba(66,214,208,.09) !important}
 html[data-ui-theme="normal"] .tabs{clip-path:none !important;border-radius:8px;border:1px solid var(--line);background:#1E2637;padding:4px;gap:4px}
-html[data-ui-theme="normal"] .tab{border-radius:6px;text-transform:none;letter-spacing:0;font-size:14.5px;font-family:var(--face,Jost),Inter,sans-serif}
-html[data-ui-theme="normal"] .tab:hover{background:rgba(255,255,255,.05)}
-html[data-ui-theme="normal"] .tab.on{clip-path:none !important;color:#0D1420;background:var(--acc,#42D6D0);box-shadow:none}
 html[data-ui-theme="normal"] .badge{border-radius:99px}
-
-/* file pickers: a dashed drop-style box with one clear button, no "No file chosen" text */
-html[data-ui-theme="normal"] input[type=file]{box-sizing:border-box;width:100%;min-height:56px;padding:8px !important;border:1.5px dashed #3D4A6B !important;border-radius:8px !important;background:rgba(255,255,255,.02) !important;color:transparent !important;font-size:0 !important;cursor:pointer;transition:border-color .15s,background .15s}
-html[data-ui-theme="normal"] input[type=file]:hover{border-color:#42D6D0 !important;background:rgba(66,214,208,.06) !important}
-html[data-ui-theme="normal"] input[type=file]::file-selector-button{margin:0;width:100%;min-height:38px;padding:0 16px;border:0;border-radius:6px;background:rgba(66,214,208,.14);color:#42D6D0;font:600 15px var(--face,Jost),Inter,sans-serif;cursor:pointer;transition:background .15s}
-html[data-ui-theme="normal"] input[type=file]:hover::file-selector-button{background:rgba(66,214,208,.24)}
 html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr 1fr;align-items:start;gap:12px}
 html[data-ui-theme="normal"] .grid:has(input[type=file]) select{min-height:56px}
 @media(max-width:420px){html[data-ui-theme="normal"] .grid:has(input[type=file]){grid-template-columns:1fr}}
-
-/* working button: calm tinted pill with a small spinner, readable text, no faded gradient */
-html[data-ui-theme="normal"] .btn[aria-busy=true],html[data-ui-theme="normal"] .btn.primary[aria-busy=true]{opacity:1 !important;cursor:progress;background:rgba(66,214,208,.14) !important;color:#42D6D0 !important;border:1px solid rgba(66,214,208,.35) !important;box-shadow:none !important;display:inline-flex;align-items:center;justify-content:center;gap:10px}
-html[data-ui-theme="normal"] .btn[aria-busy=true]::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid rgba(66,214,208,.3);border-top-color:#42D6D0;animation:vd0spin .8s linear infinite;flex:none}
-html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
 @keyframes vd0spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .btn[aria-busy=true]::before{animation-duration:2s}}
 
@@ -214,15 +159,6 @@ html[data-ui-theme="normal"] .btn[aria-busy=true] .wdots{width:1.1em}
 html[data-ui-theme="normal"] .grid{gap:14px}
 html[data-ui-theme="normal"] .grid>label input:not([type=checkbox]):not([type=file]),html[data-ui-theme="normal"] .grid>label select,html[data-ui-theme="normal"] .grid>label textarea{width:100%;box-sizing:border-box}
 html[data-ui-theme="normal"] .grid>label textarea{min-height:96px}
-html[data-ui-theme="normal"] label.check{display:flex !important;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.03);cursor:pointer;text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;line-height:1.4;color:var(--text) !important;transition:border-color .15s,background .15s}
-html[data-ui-theme="normal"] label.check span{text-transform:none !important;letter-spacing:0 !important;font-weight:500 !important;font-size:14px !important;color:var(--text)}
-html[data-ui-theme="normal"] label.check:hover{border-color:#3D4A6B}
-html[data-ui-theme="normal"] label.check:has(input:checked){border-color:rgba(66,214,208,.5);background:rgba(66,214,208,.08)}
-html[data-ui-theme="normal"] input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:1px 0 0;border:1.5px solid #5A6A94;border-radius:7px;background:#111622;display:inline-grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s}
-html[data-ui-theme="normal"] input[type=checkbox]::after{content:"";width:6px;height:11px;border:solid #0D1420;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);margin-top:-2px;transition:transform .12s}
-html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#42D6D0;border-color:#42D6D0}
-html[data-ui-theme="normal"] input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
-html[data-ui-theme="normal"] input[type=checkbox]:focus-visible{outline:2px solid #42D6D0;outline-offset:2px}
 
 /* "let the AI do it" panel */
 html[data-ui-theme="normal"] .ai-panel{border-color:rgba(146,117,255,.4);background:linear-gradient(180deg,rgba(146,117,255,.1),rgba(146,117,255,.03))}
@@ -262,9 +198,6 @@ html[data-ui-theme="normal"] #scenes .scene .chev{color:#42D6D0;font-size:13px;p
 
 /* the toast already says it; the page-head copy stays only for screen readers (errors still show) */
 html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* tick boxes: the all-inputs rule above forces a dark fill, which hid the ticked state */
-html[data-ui-theme="normal"] input[type=checkbox]{background:#111622 !important;border:1.5px solid #5A6A94 !important;border-radius:7px !important}
-html[data-ui-theme="normal"] input[type=checkbox]:checked{background:#42D6D0 !important;border-color:#42D6D0 !important}
 
 /* the segmented switches (Clipper Videos/Pictures, and others): a rounded track that matches the rounded buttons inside it */
 html[data-ui-theme="normal"] .seg:not(.sub){border-radius:8px !important;clip-path:none !important;background:#111622 !important;border:1px solid var(--line2) !important;gap:4px !important;padding:4px !important;overflow:hidden}

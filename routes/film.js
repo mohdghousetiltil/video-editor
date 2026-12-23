@@ -39,8 +39,8 @@ module.exports = function filmRoutes({ director, producer, films, send, readBody
     // the Ad Maker: a product link or photo -> a finished UGC ad, inside one budget (lib/ad-maker.js). The owner only: it spends their credits
     if (adMaker && p === "/api/ad/run" && req.method === "POST") {
       if (space.isGuest()) return send(res, 403, { error: "Sign in to have ads made for you.", guest: true }), true;
-      const b = await readBody(req, 100000);
-      try { return send(res, 202, await adMaker.start({ ...b, photo: adMaker.held(b.photoToken) }, { who, headers: req.headers })), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
+      const b = await readBody(req, 4000000);
+      try { return send(res, 202, await adMaker.start({ ...b, photo: adMaker.held(b.photoToken) || b.photo || null }, { who, headers: req.headers })), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
     }
     // Effects (lib/effects.js): one named effect, one clip, inside one budget. The owner only
     if (effectMaker && p === "/api/effect/run" && req.method === "POST") {

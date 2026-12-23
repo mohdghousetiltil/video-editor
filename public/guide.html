@@ -12,20 +12,19 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<link id="jost-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap">
 <meta name="apple-mobile-web-app-title" content="VD0">
 <title>How it works</title>
 <style>
-  :root{--bg:#161C2A;--panel:#1E2637;--line:#2C3750;--text:#EEF2F8;--mute:#9AA6BC;--acc:#9275FF}
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
+  body{margin:0;background:var(--c-bg);color:var(--c-text);font:15px/1.65 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
   .wrap{max-width:780px;margin:0 auto;padding:22px 18px 60px}
   .toc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
-  .toc a{font-size:13px;padding:6px 12px;border:1px solid var(--line);color:var(--text);text-decoration:none}
-  details.g{background:var(--panel);border:1px solid var(--line);margin-bottom:10px;scroll-margin-top:16px}
+  .toc a{font-size:13px;padding:6px 12px;border:1px solid var(--c-line);color:var(--c-text);text-decoration:none}
+  details.g{background:var(--c-panel);border:1px solid var(--c-line);margin-bottom:10px;scroll-margin-top:16px}
   details.g summary{cursor:pointer;padding:14px 16px;font-weight:700;display:flex;align-items:center;gap:8px;list-style:none}
   details.g summary::-webkit-details-marker{display:none}
-  details.g summary::after{content:"+";margin-left:auto;color:var(--mute);font-size:18px;transition:transform .2s}
+  details.g summary::after{content:"+";margin-left:auto;color:var(--c-mute);font-size:18px;transition:transform .2s}
   details.g[open] summary::after{transform:rotate(45deg)}
   details.g .body{padding:0 16px 14px;color:#c9cede}
   details.g ul{margin:6px 0;padding-left:20px}
@@ -35,7 +34,7 @@
 <link rel="stylesheet" href="/theme-normal.css">
 <script src="/studio.js"></script>
 <script src="/icons.js"></script>
-<script>try{document.documentElement.dataset.uiTheme=localStorage.getItem('uiTheme')!=='neon'?'normal':'neon'}catch(e){}</script>
+<script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
 <body data-title="How it works" data-sub="The details behind each tool, in one place.">
 <div class="wrap">
