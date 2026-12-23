@@ -471,6 +471,9 @@
     const fold = document.createElement('details'); fold.className = 'quick-fold'; fold.open = optsOpen;
     fold.innerHTML = '<summary><span>Options</span><small></small></summary>';
     quick.before(fold); fold.append(quick);
+    // Options and Write share one row: on a big screen Options fills it and Write sits at its end; on a phone they stack
+    const go = box.querySelector(':scope > .actions #xpWrite')?.parentElement;
+    if (go) { const row = document.createElement('div'); row.className = 'xp-go'; fold.before(row); row.append(fold, go); }
     const more = box.querySelector(':scope > #xpMapOpts'); if (more) fold.append(more);
     const sum = () => {
       const bits = [...fold.querySelectorAll('.quick label')].filter((l) => l.offsetParent !== null || !l.closest('[hidden]')).map((l) => {

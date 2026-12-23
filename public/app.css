@@ -847,3 +847,9 @@ html body .actions.make>.meta{flex:1 0 100%}
 html[data-ui-theme="normal"] :is(h1,h2,h3,h4,h5,.sb-brand,.prop-h,.brand,.logo):not(#x){--face:Urbanist;--font-hud:Urbanist,Jost,Inter,system-ui,sans-serif;--font-ui:Urbanist,Jost,Inter,system-ui,sans-serif;font-family:Urbanist,Jost,Inter,system-ui,sans-serif !important}
 html[data-ui-theme="normal"] :is(button,.btn,summary,label,legend,th,.tabbar,.sb-nav,.radial,.vtabs,.modebar,.pill,.chip,.badge,[role=tab],[role=radio]):not(#x){--face:Outfit;--font-hud:Outfit,Jost,Inter,system-ui,sans-serif;--font-ui:Outfit,Jost,Inter,system-ui,sans-serif;font-family:Outfit,Jost,Inter,system-ui,sans-serif !important}
 html[data-ui-theme="normal"] :is(input,textarea,select,option,p,.meta,.sub,small):not(#x){--face:Jost;--font-hud:Jost,Inter,system-ui,sans-serif;--font-ui:Jost,Inter,system-ui,sans-serif;font-family:Jost,Inter,system-ui,sans-serif !important}
+
+/* Options + Write on one row (explainer panels): stacked on phones, side by side on big screens */
+.xp-go{display:flex;flex-direction:column-reverse;gap:10px;margin:10px 0 6px}
+.xp-go>.quick-fold,html body .xp-go>.actions{margin:0}
+.xp-go>.actions{display:flex}.xp-go #xpWrite{min-height:48px}
+@media (min-width:700px){.xp-go{flex-direction:row;align-items:flex-start;gap:12px}.xp-go>.quick-fold{flex:1;min-width:0}.xp-go>.quick-fold>summary{min-height:48px}.xp-go>.quick-fold>summary small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.xp-go>.actions{flex:none}}

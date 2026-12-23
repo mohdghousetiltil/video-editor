@@ -159,6 +159,10 @@
   .scr-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
   .scr-head h2{flex:1;margin:0}
   .scr-head .btn{flex:none;margin:0;padding:7px 12px}
+  /* AI Director switch (the Analyse button): off is the plain button, on turns its icon and text purple; the change fades, once per tap */
+  #analyse.dirbtn{transition:color .25s ease,border-color .25s ease,background-color .25s ease}#analyse.dirbtn .ic{transition:color .25s ease}
+  html body #analyse.dirbtn.on{color:#9275FF !important;border-color:rgba(146,117,255,.5) !important;background-color:rgba(146,117,255,.10) !important}html body #analyse.dirbtn.on .ic{color:#9275FF !important}
+  @media (prefers-reduced-motion:reduce){#analyse.dirbtn,#analyse.dirbtn .ic{transition:none}}
   .quick label[hidden]{display:none}
   .advrows{display:flex;flex-direction:column;gap:10px;margin-top:12px}
   #presetNote:empty{display:none}
@@ -181,20 +185,20 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
 <script src="/studio.js"></script>
-<script src="/script-kit.js"></script>
+<script src="/script-kit.js"></script><script src="/film-intent.js"></script>
 <script src="/icons.js"></script>
 <script src="/theme.js"></script>
 <script src="/qc.js"></script>
 <script src="/feedback.js"></script>
 <script src="/mood.js"></script>
 <script src="/look-art-normal.js"></script>
-<script src="/dice.js"></script><script src="/explainer.js"></script>
+<script src="/dice.js"></script><script src="/story-script.js" defer></script><script src="/explainer.js"></script>
 <script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
 <body data-title="Story mode" data-sub="Paste a story, get one finished video.">
 <div class="wrap">
   <div class="panel" id="scriptPanel">
-    <div class="scr-head"><h2>1 · Script</h2><button class="btn" id="analyse" type="button" title="The Director reads the whole story and shows its plan; nothing changes until you apply it"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
+    <div class="scr-head"><h2>1 · Script</h2><button class="btn dirbtn" id="analyse" type="button" role="switch" aria-checked="false" title="AI Director: watches every shot and remakes weak ones by itself"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Analyse</button></div>
     <div class="xp st-box">
     <details class="quick-fold" id="quickFold" open><summary><span>Options</span><small id="quickSum"></small></summary>
     <div class="quick">
@@ -222,9 +226,7 @@
     <div class="warnbox" id="budgetWarn" hidden></div>
     <div class="dir-note" id="dirNote" hidden aria-live="polite"></div>
     <div class="meta" id="presetNote" style="margin:8px 0 12px"></div>
-    <label class="dirsw" id="dirSw"><span class="dirsw-i"><svg class=ic aria-hidden=true><use href=#i-brain></use></svg></span>
-      <span class="dirsw-t"><b>AI Director</b><small id="dirSub">Watches every shot and remakes weak ones by itself.</small></span>
-      <input type="checkbox" id="dirOn" role="switch" aria-describedby="dirSub"><span class="sw" aria-hidden="true"></span></label>
+    <input type="checkbox" id="dirOn" hidden aria-hidden="true"><span id="dirSub" hidden></span>
     <div class="actions make">
       <button class="btn primary" id="auto" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Make my video</button>
       <button class="btn" id="plan" type="button">Review scenes first</button>
@@ -1068,17 +1070,6 @@ function directorWait(box,text='Director is reading your story…'){
   const timer=setInterval(()=>{ t.textContent=Math.round((Date.now()-from)/1000)+' s'; },1000);
   return ()=>clearInterval(timer);
 }
-$('analyse').onclick=async()=>{
-  const b=$('analyse'), box=$('analysis'); if(!$('script').value.trim()) return $('err').textContent='Paste a script first.';
-  $('err').textContent=''; b.disabled=true; box.hidden=false; const stopWait=directorWait(box);
-  try{
-    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(planBody({total:'auto'}))});
-    const j=await r.json(); if(!r.ok) throw new Error(j.error||'Analysis failed');
-    showAnalysis({full:j,fits:new Map()},j);
-    window.dispatchEvent(new Event('spend-changed'));
-  }catch(e){ box.innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
-  stopWait(); b.disabled=false;
-};
 // the analysis card for one version of the story; st keeps the full version and the ones fitted to a budget
 function showAnalysis(st,j,chosen){
     const box=$('analysis');
@@ -1751,6 +1742,7 @@ let projBg=null, bgT=null;
 const dirBudget=()=>{ let t=0; try{ t=scenes.reduce((a,s)=>a+price(s),0); }catch{} return t>0?Math.max(.2,Math.min(2,Math.round(t*30)/100)):.5; };
 function dirPick(){ return {mode:$('dirOn').checked?'fix':'off',limit:dirBudget()}; }
 function dirPaint(){ const on=$('dirOn').checked, cr=window.studio&&window.studio.credits?window.studio.credits(dirBudget()):Math.round(dirBudget()*154);
+  { const b=$('analyse'); if(b){ b.classList.toggle('on',on); b.setAttribute('aria-checked',String(on)); b.title=on?(scenes.length?`AI Director is on: remakes weak shots by itself, using up to ${cr} credits. Tap to turn off.`:'AI Director is on: remakes weak shots by itself, within a small part of the film\'s price. Tap to turn off.'):'AI Director: watches every shot and remakes weak ones by itself. Tap to turn on.'; } }
   $('dirSub').textContent=on?(scenes.length?`On. Remakes weak shots by itself, using up to ${cr} credits.`:'On. Remakes weak shots by itself, within a small part of the film\'s price.'):'Watches every shot and remakes weak ones by itself.'; }
 let dirTotals=null;
 function dirSays(d){ dirTotals=d.director||null; dirList(); }
@@ -1773,6 +1765,7 @@ const dirChip=(v,pre='')=>{ const x=DIR_V[v]||DIR_V.unsure; return `<span class=
 const dirDot=t=>{ t=String(t||'').trim(); return t&&!/[.!?]$/.test(t)?t+'.':t; };
 const dirWhy=d=>escH(dirDot(d.summary))+(d.why?' '+escH(dirDot(d.why.charAt(0).toUpperCase()+d.why.slice(1))):'');
 { try{ const v=JSON.parse(localStorage.getItem('vd0.director')||'{}'); $('dirOn').checked=v.mode==='fix'||v.mode==='suggest'; }catch{}
+  $('analyse').onclick=()=>{ $('dirOn').checked=!$('dirOn').checked; $('dirOn').dispatchEvent(new Event('change')); };
   $('dirOn').onchange=()=>{ dirPaint(); try{ localStorage.setItem('vd0.director',JSON.stringify({mode:dirPick().mode})); }catch{} }; dirPaint(); }
 async function bgStart(idxs){
   if(idxs.some(i=>jobs[i]&&jobs[i].id)) return false; // already running from this page: carry on as before
@@ -2148,7 +2141,19 @@ if(!XP_PAGE){ (()=>{
   wr.onclick=async()=>{
     const text=idea.value.trim(); if(!text) return note('Enter a story idea or tap the dice first.',true);
     wr.disabled=true; const old=wr.innerHTML; wr.innerHTML=ic('pen')+' Writing<span class="wdots" aria-hidden="true"></span>'; note('');
-    try{ const len=+$('quickLen').value||60; const j=await scr('',{messages:[{role:'user',content:'Write a short film script for this idea. Make it a story with a hook, one clear turn and a payoff. '+text}],length:len,format:'narrated',genre:''}); typeIn(window.scriptKit.spoken(j.reply||'')||j.reply||''); }
+    // Film keeps what was asked for (public/film-intent.js): a shot sequence or a screenplay keeps its events and camera
+    // directions, each beat written as a line plus its (Camera: ...) note; only a loose idea gets a story of its own
+    try{ const len=+$('quickLen').value||60, FI=window.filmIntent, k=FI?FI.kind(text):'idea';
+      const j=await scr('',{messages:[{role:'user',content:FI?FI.writeAsk(text,len):'Write a short film script for this idea. Make it a story with a hook, one clear turn and a payoff. '+text}],length:len,format:'narrated',genre:''});
+      const reply=j.reply||'';
+      let out=window.scriptKit.spoken(reply)||reply;
+      if(k!=='idea'){ const x=window.scriptKit.parts(reply);
+        if(x) out=x.story.map(([b,l],i)=>{ l=String(l).replace(/^["“]|["”]$/g,'').trim(); if(/\(\s*camera\b/i.test(l)) return l; const v=((x.visuals.find(v=>v[0]&&v[0]===b)||x.visuals[i]||[])[1]||'').replace(/^camera\s*:\s*/i,'').trim(); return v?l+' (Camera: '+v+')':l; }).filter(Boolean).join('\n');
+        else out=reply.replace(/\*\*/g,'').trim(); }
+      typeIn(out);
+      // did the script keep what they asked for? (free, no request)
+      const c=FI&&FI.check(text,out); if(c&&!c.ok) note('Check this script: '+[c.missing.length?'it lost '+c.missing.slice(0,5).join(', '):'',c.camera?'your camera directions are missing':''].filter(Boolean).join('; ')+'. Edit it or press Write again.',true);
+    }
     catch(e){ note(e.message,true); }
     finally{ wr.disabled=false; wr.innerHTML=old; }
   };

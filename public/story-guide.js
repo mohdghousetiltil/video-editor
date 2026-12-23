@@ -80,7 +80,7 @@
   .g3-step{margin:0 0 20px}
   /* same heading, field and dice as the Script box of the other modes */
   .g3-lab{display:flex;align-items:baseline;gap:4px;margin:0 0 12px;font-weight:700;font-size:11px;line-height:1.5;text-transform:uppercase;letter-spacing:.06em}
-  .g3-lab i{font-style:normal}.g3-lab i::after{content:" ·"}
+  .g3-lab{font-family:Urbanist,Jost,Inter,system-ui,sans-serif;gap:0}.g3-lab i{font-style:normal}.g3-lab i::after{content:" · ";white-space:pre;color:var(--c-text,#EEF2F8)}
   .g3-lab .meta{margin-left:6px;font-weight:400;font-size:12px;text-transform:none;letter-spacing:0}
   #g3Panel .g3-ideabox{display:block;padding:0;border-color:var(--line,#2C3750);border-radius:6px}
   #g3Panel .g3-ideabox textarea,#g3Panel .g3-ideabox.has-text textarea{display:block;width:100%;min-height:168px !important;max-height:340px;padding:12px 16px 48px !important;font-weight:600;line-height:1.4}
