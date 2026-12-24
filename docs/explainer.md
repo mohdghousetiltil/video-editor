@@ -121,7 +121,7 @@ motion inside a clip is only as good as the model makes it.
 | `lib/formats/explainer-sound.js` | Sound plan, effect rules, music beds, mix levels, sound warnings |
 | `routes/explainer.js` | `/api/explainer/*` |
 | `public/explainer.js` | The 2.5D page's panel |
-| `public/shell.html` | The 2.5D page is kept alive apart from the Story page |
+| `public/shell.html` | The 2.5D page (`/story?format=2.5d`) is opened fresh when you pick it; no page is kept alive |
 
 Intelligence records these clips under their own task, `explainer`, so lessons and model ranking never mix with other
 formats. Learning adds no paid requests.

@@ -34,6 +34,7 @@
   textarea{min-height:110px;resize:vertical;line-height:1.5}
   textarea:focus,input:focus{border-color:var(--c-primary)}
   label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--c-mute);margin-bottom:12px}
+  .bio-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}.bio{color:var(--c-mute);font-size:12.5px;margin:2px 0 6px}
   .drop{border:1.5px dashed var(--c-line);background:var(--c-bg-deep);border-radius:8px;aspect-ratio:3/4;display:grid;place-items:center;text-align:center;color:var(--c-mute);cursor:pointer;overflow:hidden;position:relative;margin-bottom:12px}
   .drop:hover,.drop.over{border-color:var(--c-primary);background:#1a1830}
   .drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -311,6 +312,16 @@
         <label>Name<input type="text" id="name" placeholder="e.g. Maya"></label>
         <label>Description <small>reused word for word in every prompt</small>
           <textarea id="desc" placeholder="A friendly woman in her mid-20s with warm light-brown skin, shoulder-length wavy dark brown hair, small gold hoop earrings, cream knit sweater."></textarea></label>
+        <div class="bio-g" id="bioG">
+          <label>Gender<select id="bio_gender"><option value="">Not set</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
+          <label>Age<input type="text" id="bio_age" maxlength="20" placeholder="26 or mid 20s"></label>
+          <label>Ethnicity<input type="text" id="bio_ethnicity" maxlength="40" placeholder="e.g. Latina"></label>
+          <label>Skin<input type="text" id="bio_skin" maxlength="40" placeholder="e.g. warm light-brown"></label>
+          <label>Hair colour<input type="text" id="bio_hairColor" maxlength="40" placeholder="e.g. dark brown"></label>
+          <label>Hair style<input type="text" id="bio_hairStyle" maxlength="60" placeholder="e.g. wavy, shoulder-length"></label>
+          <label>Eyes<input type="text" id="bio_eyes" maxlength="40" placeholder="e.g. brown"></label>
+          <label>Build<input type="text" id="bio_build" maxlength="40" placeholder="e.g. athletic"></label>
+        </div>
         <label>Voice <small>speaks for them in Shorts</small><select id="voice"><option value="">Not set (uses the Short's narrator)</option></select></label>
         <div class="row"><button class="btn" id="descPic" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Fill description from the picture</button><span class="meta" id="descPicMsg"></span></div>
       </div>
@@ -563,8 +574,16 @@ $('enhPic').onclick=async()=>{ const src=$('drop').querySelector('img')?.src; if
 function shrinkSrc(src,max=768){
   return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.9));};im.onerror=()=>rej(new Error('image load failed'));im.src=src;});
 }
+// the bio (gender, age, ethnicity, skin, hair...): filled from the description as it is typed, until a field is typed in by hand
+const BIO=['gender','age','ethnicity','skin','hairColor','hairStyle','eyes','build'], bioHand=new Set();
+const bioIn=k=>$('bio_'+k);
+function setBio(b,hand){ BIO.forEach(k=>{ bioIn(k).value=(b&&b[k])||''; }); bioHand.clear(); if(hand) BIO.forEach(k=>{ if(b&&b[k]) bioHand.add(k); }); }
+const getBio=()=>Object.fromEntries(BIO.map(k=>[k,bioIn(k).value.trim()]));
+BIO.forEach(k=>bioIn(k).addEventListener('input',()=>bioHand.add(k)));
+let bioT; $('desc').addEventListener('input',()=>{ clearTimeout(bioT); bioT=setTimeout(async()=>{ try{ const r=await fetch('/api/influencers/bio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({desc:$('desc').value})}); const j=await r.json(); BIO.forEach(k=>{ if(!bioHand.has(k)&&j.bio&&j.bio[k]) bioIn(k).value=j.bio[k]; }); }catch{} },500); });
+const bioText=b=>b?[b.gender,b.age&&(/^\d+$/.test(b.age)?b.age+' years':b.age),b.ethnicity,b.skin&&b.skin+' skin',(b.hairColor||b.hairStyle)&&[b.hairStyle,b.hairColor].filter(Boolean).join(' ')+' hair',b.eyes&&b.eyes+' eyes',b.build].filter(Boolean).join(' · '):'';
 function resetForm(){
-  editing=null;image=null;removeImage=false;
+  editing=null;image=null;removeImage=false;setBio(null);
   $('formTitle').textContent='Add influencer'; $('tabAddTxt').textContent='Add influencer';
   $('name').value='';$('desc').value='';$('seed').value=newSeed();$('err').textContent='';
   showPreview(null); $('cands').innerHTML=''; $('gMsg').textContent=''; setVoice(''); render();
@@ -578,7 +597,7 @@ $('reset').onclick=resetForm;
 function edit(p){
   editing=p.id;image=null;removeImage=false;
   $('formTitle').textContent='Edit '+p.name; $('tabAddTxt').textContent='Edit '+p.name;
-  $('name').value=p.name;$('desc').value=p.desc||'';$('seed').value=p.seed;setVoice(p.voice||'');$('err').textContent='';
+  $('name').value=p.name;$('desc').value=p.desc||'';setBio(p.bio,false);$('seed').value=p.seed;setVoice(p.voice||'');$('err').textContent='';
   $('cands').innerHTML=''; $('gMsg').textContent='';
   showPreview(p.image); render(); setView('add');
 }
@@ -590,7 +609,7 @@ $('save').onclick=async()=>{
   const b=$('save'); b.disabled=true;
   try{
     const r=await fetch('/api/influencers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      id:editing,name:$('name').value,desc:$('desc').value,voice:$('voice').value,seed:Number.isInteger(seed)?seed:undefined,
+      id:editing,name:$('name').value,desc:$('desc').value,bio:getBio(),voice:$('voice').value,seed:Number.isInteger(seed)?seed:undefined,
       ...(image?{image}:{}),...(removeImage?{removeImage:true}:{})})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Save failed');
     const newPic=!!image; await load(); resetForm(); setView('lib'); // back to the library, where the new card is
@@ -740,6 +759,7 @@ function render(){
         ${p.image?`<button type="button" class="hang${p.look?' on':''}" data-lk="${p.id}" title="Looks" aria-label="Choose a look for ${esc(p.name)}">${HANGER}${p.looks?.length?`<i>${p.looks.length}</i>`:''}</button>`:''}</div>
       <div class="info">
         ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of '+VIEWS.length+' poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
+        ${bioText(p.bio)?`<div class="bio">${esc(bioText(p.bio))}</div>`:''}
         ${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}
         <div class="actions">
           ${!p.image?`<button class="btn primary" data-e="${p.id}">${ic('image')} Add a picture</button>`

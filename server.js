@@ -9,6 +9,7 @@ const { glitchFilter } = require("./glitch");
 const crypto = require("crypto");
 const { orFetch } = require("./lib/openrouter");
 const faceMatch = require("./lib/face");
+const influencerBio = require("./lib/influencer-bio");
 const { createAiJudge } = require("./lib/ai-judge");
 const { createLimiter } = require("./lib/queue");
 const { createRenderer } = require("./lib/render");
@@ -1660,7 +1661,7 @@ async function handleRequest(req, res) {
     }
 
     // ---- Influencer library (saved on disk in ./data so every page can use it) ----
-    const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
+    const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, bio: influencerBio.ofInfluencer(p), seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
       views: Object.fromEntries(INF_VIEWS.map((v) => [v, viewFile(p.id, v)]).filter(([, f]) => f).map(([v, f]) => [v, `/api/influencers/${p.id}/view/${v}?v=${Math.round(fs.statSync(f).mtimeMs)}`])),
       looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
       look: (p.looks || []).some((l) => l.id === p.look) ? p.look : null,
@@ -1685,6 +1686,8 @@ async function handleRequest(req, res) {
       if (changed) writeInf(all);
       return send(res, 200, { influencers: all.map(pub) });
     }
+    // the bio a description says (free, no AI): the form fills its blanks from this while the description is typed
+    if (url.pathname === "/api/influencers/bio" && req.method === "POST") { const b = await readBody(req, 20000); return send(res, 200, { bio: influencerBio.fromText(String(b.desc || "").slice(0, 1500)) }); }
     if (url.pathname === "/api/influencers" && req.method === "POST") {
       const b = await readBody(req);
       const name = String(b.name || "").trim().slice(0, 60), desc = String(b.desc || "").trim().slice(0, 1500);
@@ -1693,6 +1696,8 @@ async function handleRequest(req, res) {
       let p = b.id && all.find((x) => x.id === b.id);
       if (!p) { p = { id: crypto.randomBytes(5).toString("hex") }; all.push(p); }
       Object.assign(p, { name, desc, seed: Number.isInteger(b.seed) ? b.seed : p.seed ?? Math.floor(Math.random() * 2e9), updated: Date.now() });
+      // the bio (gender, age, ethnicity, skin, hair...): what was typed is kept; any blank is read from the description each time it is shown
+      if (b.bio && typeof b.bio === "object") p.bio = influencerBio.clean(b.bio);
       // the influencer's own voice (a narrator voice id from the Shorts list); "" clears it
       if (typeof b.voice === "string") { if (/^[\w-]{1,40}$/.test(b.voice)) p.voice = b.voice; else delete p.voice; }
       writeInf(all);

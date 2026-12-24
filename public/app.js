@@ -32,12 +32,8 @@ loadNormalFont();
   document.addEventListener('selectstart', (e) => { const n = e.target && (e.target.nodeType === 3 ? e.target.parentElement : e.target); if (n && n.closest && n.closest('.pagehead')) e.preventDefault(); }, true);
   document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('.sb,.tabbar,.radial,svg')) e.preventDefault(); });
 
-  // Off screen: the browser tab is hidden, or the shell keeps this page alive behind another tab. Background status checks
-  // (queue, spend, server) pause then, so pages kept alive don't each keep asking the server.
-  const offScreen = () => {
-    if (document.hidden) return true;
-    try { const sh = window.parent !== window && window.parent.__shell; return !!(sh && sh.active && sh.active() !== window); } catch { return false; }
-  };
+  // Off screen: the browser tab is hidden. Background status checks (queue, spend, server) pause then.
+  const offScreen = () => !!document.hidden;
 
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
   const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
@@ -241,8 +237,6 @@ loadNormalFont();
   });
   addEventListener('resize', () => isOpen() && setOpen(false));
   addEventListener('pageshow', () => setOpen(false)); // back button shouldn't restore an open menu
-  // the shell keeps pages alive between tabs: coming back to this one, the More menu it was left with is closed
-  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'shown') setOpen(false); });
 
   // Browsers without speculation rules (Safari, Firefox): start fetching a page as soon as a nav link is
   // touched or hovered, so the tap itself finds it ready.
@@ -426,7 +420,7 @@ loadNormalFont();
     const night = new Date().getHours() < 4;
     if (night) { window.__eggNight = true; document.body.classList.add('eg-night'); }
     // netrunner mode's screen break: the first tap on + plays it instead of opening the menu; every tap after that opens
-    // the menu as usual. "Played" is shared by all the pages kept alive in the app and forgotten when the app is closed.
+    // the menu as usual. "Played" is kept for the session and forgotten when the app is closed.
     // (Called after the hold gesture is wired up, so a hold stays a hold.)
     const armBreach = () => {
       if (!night) return;

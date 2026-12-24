@@ -248,159 +248,45 @@
     try { if (url && url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url); } catch (e) {}
     if (title) document.title = title;
   };
-  // ---- Pages stay alive between tabs: one frame per page. Changing tab hides the page you leave (it keeps running: what
-  // you typed, uploaded pictures, open panels, jobs that are still being checked) and shows the other one, loading it only
-  // the first time. A link that asks for different settings (/ugc?inf=…) or a page's own request reloads that page. ----
-  var frames = {}, stageEl = document.getElementById('stage');
+  // ---- One page at a time. Changing tab opens that page fresh in the one frame. No page is kept alive in the background:
+  // an old screen (a "Signed out" message, a finished job's last state) can never come back, and nothing is loaded that you did not open. ----
+  // plain Story opens on the mode you were last on (modes.js keeps it); a link that asks for something itself is left alone
+  function lastMode(t) {
+    var last = ''; try { last = localStorage.getItem('vd0StoryMode') || ''; } catch (e) {}
+    try {
+      if (last === 'film' || last === 'guide3d') sessionStorage.setItem('storyMode', last === 'film' ? 'story' : 'guide');
+      else if (last === 'clips' || last === 'map' || last === 'archive') { sessionStorage.setItem('storyMode', 'story'); localStorage.setItem('storyLookPick', last); t = '/story?format=2.5d'; }
+      else if (last === 'estudio') { sessionStorage.setItem('storyMode', 'story'); t = '/estudio'; }
+    } catch (e) {}
+    return t;
+  }
   // the app starts on Story mode: "/" (and /index) are Story; Single clip lives at /single
-  var keyOf = function (url) { var u = new URL(url, location.href), p = u.pathname.replace(/\.html$/, '').replace(/^\/index$/, '/'); p = !p || p === '/' ? '/story' : p; return p === '/story' && u.searchParams.get('format') ? p + '?' + u.searchParams.get('format') : p; };
-  // the app opens on the 2.5D look; "/" and /index are Story
   var startTo = (function () {
     var t = new URLSearchParams(location.search).get('to') || (/^\/shell/.test(location.pathname) ? '/story' : location.pathname + location.search + location.hash);
     if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/story' + t.replace(/^\/(index(\.html)?)?/, '');
-    // plain Story opens on the mode you were last on (modes.js keeps it); a link that asks for something itself is left alone
-    if (/^\/story(\.html)?$/.test(t)) {
-      var last = ''; try { last = localStorage.getItem('vd0StoryMode') || ''; } catch (e) {}
-      try {
-        if (last === 'film' || last === 'guide3d') sessionStorage.setItem('storyMode', last === 'film' ? 'story' : 'guide');
-        else if (last === 'clips' || last === 'map' || last === 'archive') { sessionStorage.setItem('storyMode', 'story'); localStorage.setItem('storyLookPick', last); t = '/story?format=2.5d'; }
-        else if (last === 'estudio') { sessionStorage.setItem('storyMode', 'story'); t = '/estudio'; }
-      } catch (e) {}
-    }
-    
+    if (/^\/story(\.html)?$/.test(t)) t = lastMode(t);
     return t;
   })();
-  frames[keyOf(startTo)] = frame;
-  // A tab change is a short cross-fade: the page you leave stays on screen until the next one is ready (a page opened for
-  // the first time never shows as a dark blank), then the next fades in over it. With reduced motion it swaps at once.
-  var FADE = 180, seen = frame, layer = 1, waiting = 0, tidying = 0;
-  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  function only(a, b) { Object.keys(frames).forEach(function (k) { var f = frames[k]; if (f !== a && f !== b) f.style.display = 'none'; }); }
-  // Some phones keep a page that was loaded in the background (or swapped in from hidden) blank until the screen is touched.
-  // A one-pixel scroll and back, and a compositor nudge, right after it is shown make the phone draw it without a touch.
-  function kick(f) {
-    var go = function () {
-      if (f !== frame) return;
-      try { var w = f.contentWindow, y = w.pageYOffset || 0; w.scrollTo(0, y + 1); w.scrollTo(0, y); } catch (e) {}
-    };
-    [0, 120, 420, 1000].forEach(function (ms) { setTimeout(go, ms); });
-  }
-  function reveal(f) {
-    if (f !== frame || f === seen) return;
-    clearTimeout(waiting); seen = f;
-    f.style.transition = calm.matches ? 'none' : 'opacity ' + FADE + 'ms ease-out';
-    void f.offsetWidth;
-    f.style.opacity = '1'; f.style.pointerEvents = ''; kick(f);
-    tidying = setTimeout(function () { f.style.transition = 'none'; only(frame); }, calm.matches ? 0 : FADE + 30); // ends solid even if no frames were drawn
-  }
-  function ready(win) {
-    Object.keys(frames).forEach(function (k) {
-      var f = frames[k];
-      if (f.contentWindow !== win) return;
-      f.__ready = true;
-      if (f === frame && f !== seen) setTimeout(function () { reveal(f); }, 30);
-    });
-  }
-  function show(f) {
-    if (f === frame && f.style.display !== 'none') return;
-    clearTimeout(waiting); clearTimeout(tidying);
-    only(seen, f);
-    f.style.transition = 'none'; f.style.display = 'block'; f.style.visibility = '';
-    if (f !== seen) { f.style.opacity = '0.01'; f.style.zIndex = ++layer; f.style.pointerEvents = 'none'; } // taps reach the page still on screen
-    frame = f; fit(); push();
-    if (f === seen) { f.style.opacity = '1'; f.style.pointerEvents = ''; only(f); kick(f); }
-    else waiting = setTimeout(function () { reveal(f); }, f.__ready ? 30 : 4000); // a page still loading is not shown blank: the one on screen stays until it is ready (a page that never reports is shown after 4 s anyway)
-    if (!f.__ready) return; // still loading: it reports its own address when it is there
-    try {
-      var w = f.contentWindow, d = w.document;
-      window.__shell.page(w.location.pathname + w.location.search + w.location.hash, d.title, w);
-      w.postMessage({ shell: 'shown' }, location.origin); // the page closes any menu it left open
-    } catch (e) {}
-  }
+  var pathOf = function (p) { p = String(p || '').replace(/\.html$/, '').replace(/^\/index$/, '/'); return !p || p === '/' ? '/story' : p; };
+  function ready(win) { if (win === frame.contentWindow) frame.__ready = true; }
   window.__shell.active = function () { return frame.contentWindow; }; // the page on screen
-  // one frame for a page: loaded now, shown when asked (a page opened by a tap and one loaded in the background are the same)
-  function make(k, u) {
-    var f = document.createElement('iframe');
-    f.title = 'VD0'; f.setAttribute('allow', frame.getAttribute('allow')); f.setAttribute('allowfullscreen', '');
-    f.style.cssText = frame.style.cssText; f.className = frame.className; f.id = '';
-    f.addEventListener('load', function () { f.__ready = true; if (f === frame) { remeasure(); push(); reveal(f); } });
-    frames[k] = f; stageEl.appendChild(f); f.src = u.pathname + u.search + u.hash;
-    return f;
-  }
-  // Story mode is a family of pages (AI film, 2.5D clips, Explainer Studio). The app opens on AI film; after that, tapping the
-  // Story tab returns to whichever of them you were last on, instead of always jumping back to AI film.
-  var STORY_KEYS = { '/story': '/story', '/story?2.5d': '/story?format=2.5d', '/estudio': '/estudio' };
-  var lastStory = STORY_KEYS[keyOf(startTo)] ? keyOf(startTo) : '/story';
+  // open a page of this site in the frame. The page already open is not reloaded unless asked (opts.reload); a different page, or the
+  // same page with other settings (/ugc?inf=...), is opened fresh. opts.nav: a tap on a tab.
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
     if (u.origin !== location.origin) return false;
-    var k = keyOf(u.href);
-    // a tap on the Story tab (the bare /story link in the bars) reopens the Story page you last left
-    if (opts && opts.nav && k === '/story' && !u.search && lastStory !== '/story') { u = new URL(STORY_KEYS[lastStory], location.href); k = lastStory; }
-    if (STORY_KEYS[k]) lastStory = k;
-    var f = frames[k];
-    if (!f) { f = make(k, u); hurry(f); }
-    else {
-      var cur = null; try { cur = f.contentWindow.location; } catch (e) {}
-      var wantsNew = (opts && opts.reload) || (u.search && cur && u.search !== cur.search);
-      if (wantsNew) { f.__ready = false; f.src = u.pathname + u.search + u.hash; }
-      else if (u.hash && cur && u.hash !== cur.hash) { try { cur.hash = u.hash; } catch (e) {} }
+    var cur = null; try { cur = frame.contentWindow.location; } catch (e) {}
+    // a tap on the Story tab reopens the Story mode you last left, unless a Story page is already open
+    if (opts && opts.nav && /^\/story(\.html)?$/.test(u.pathname) && !u.search && !(cur && /^\/(story|estudio)$/.test(pathOf(cur.pathname)))) u = new URL(lastMode('/story') + u.hash, location.href);
+    if (cur && pathOf(cur.pathname) === pathOf(u.pathname) && cur.search === u.search && !(opts && opts.reload)) {
+      if (u.hash && u.hash !== cur.hash) { try { cur.hash = u.hash; } catch (e) {} }
+      return true;
     }
-    if (!f.__ready) hurry(f); // a page you asked for and that is still loading gets the whole connection
-    show(f);
+    frame.__ready = false; frame.src = u.pathname + u.search + u.hash;
     return true;
   };
-  // The six Story modes live on three pages. The page you leave stays on screen while the next one is set to the picked
-  // mode, at the same scroll place, then fades in over it. Nothing reloads.
-  var HOME = { film: '/story', guide3d: '/story', clips: '/story?2.5d', map: '/story?2.5d', archive: '/story?2.5d', estudio: '/estudio' }, turn = 0;
-  var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  var ringOf = function (f) { try { var r = f.contentWindow.__ring; return r && r.ready() ? r : null; } catch (e) { return null; } };
-  window.__shell.owns = function (mode, win) { var f = frames[HOME[mode]]; return !!f && f.contentWindow === win; };
-  window.__shell.stay = function () { turn++; };
-  window.__shell.mode = async function (mode, glide) {
-    var me = ++turn, k = HOME[mode], from = frame, f = frames[k] || make(k, new URL(STORY_KEYS[k], location.href));
-    if (f !== from) { f.style.transition = 'none'; f.style.opacity = '0.01'; f.style.pointerEvents = 'none'; f.style.visibility = ''; f.style.display = 'block'; }
-    if (!f.__ready) hurry(f);
-    for (var i = 0; i < 160 && !ringOf(f); i++) { await pause(50); if (me !== turn) return; }
-    await glide; if (me !== turn || frame !== from) return;
-    var a = ringOf(from), b = ringOf(f);
-    if (b) b.set(mode, from.contentWindow.pageYOffset || 0);
-    lastStory = k; show(f);
-    if (a && b && a.keys()) setTimeout(function () { b.focus(true); }, 60);
-  };
-  // Every other page is loaded in the background, one at a time, once the first page is up: a tab change is then a swap of
-  // two pages that are already there, not a wait. Hidden (not display:none) so each page measures itself at the real size,
-  // and never on a data-saving connection. A page you open before its turn is simply opened as before.
-  // Story and Core (/scripts) come first
-  var EARLY = ['/story', '/scripts', '/shorts', '/motion', '/influencers', '/single', '/ugc', '/history', '/intelligence', '/settings', '/ugc-studio', '/estudio', '/story?format=2.5d'];
-  // par = how many load at once (the entry screen loads five at a time); step(finished, total) reports progress
-  // the page you tapped goes first: background loading pauses until it is there (or 20 s have passed)
-  var urgent = null;
-  function hurry(f) { urgent = f; var off = function () { if (urgent === f) urgent = null; }; f.addEventListener('load', off); setTimeout(off, 20000); }
-  function warm(par, step) {
-    var c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) { if (step) step(0, 0); return; }
-    var list = EARLY.filter(function (p) { return !frames[keyOf(p)]; }), i = 0, fin = 0, total = list.length;
-    if (!total) { if (step) step(0, 0); return; }
-    if (step) step(0, total);
-    function next() {
-      if (urgent) return void setTimeout(next, 300);
-      while (i < total && frames[keyOf(list[i])]) { i++; fin++; }
-      if (i >= total) { if (step && fin >= total) step(fin, total); return; }
-      var u = new URL(list[i++], location.href), f = make(keyOf(u.href), u), done = false;
-      f.style.visibility = 'hidden'; f.style.opacity = '0'; f.style.pointerEvents = 'none';
-      function go() { if (done) return; done = true; fin++; if (step) step(fin, total); setTimeout(next, par > 1 ? 0 : 250); }
-      f.addEventListener('load', go); setTimeout(go, 6000);
-    }
-    for (var k = 0; k < (par || 1); k++) next();
-  }
-  // /shell?to=/story opens that page (inside this site only); it starts loading before the others
-  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story';
-  if (window.__intro) { // right after the password: load every page now, while the entry screen is up
-    frame.addEventListener('load', function () { window.__intro.main(); }, { once: true });
-    warm(5, window.__intro.step);
-  } else {
-    frame.addEventListener('load', function once() { frame.removeEventListener('load', once); setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(function () { warm(1); }, { timeout: 4000 }); else warm(1); }, 1500); });
-  }
+  frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story'; // /shell?to=/story opens that page (inside this site only)
+  if (window.__intro) frame.addEventListener('load', function () { window.__intro.main(); window.__intro.step(0, 0); }, { once: true });
   // the frame is given the box's real height in pixels (the box is pinned to the screen edges, so this is the whole screen)
   var stage = document.getElementById('stage'), vp = document.getElementById('vp'), vhB = document.getElementById('vh'), lvhB = document.getElementById('lvh'), dvhB = document.getElementById('dvh');
   // How tall the app is. Normally that is the viewport the browser reports. On an iPhone home-screen app the viewport can

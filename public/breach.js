@@ -573,9 +573,7 @@
     // the shell hides this page's frame when another tab is shown (animation frames stop then), and a safety net
     // makes sure the layer can never stay behind
     timers.push(setInterval(() => {
-      let away = false;
-      try { const sh = window.parent !== window && window.parent.__shell; away = !!(sh && sh.active && sh.active() !== window); } catch {}
-      if (away || performance.now() - t0 > total + 400) finish(false);
+      if (document.hidden || performance.now() - t0 > total + 400) finish(false);
     }, 250));
 
     if (!calm) { shake(); buzz([90, 40, 160]); }

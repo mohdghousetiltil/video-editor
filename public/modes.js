@@ -65,21 +65,10 @@
     try { if (fade) fade.skipTransition(); } catch (e) { /* already over */ }
     const f = fade = document.startViewTransition(run); setTimeout(run, 120); /* the mode changes even if the browser is slow to draw the fade */ f.ready.catch(() => {}); f.finished.catch(() => {}).then(() => { if (fade === f) fade = null; });
   }
-  const keeper = () => { try { const h = window.parent !== window && window.parent.__shell; return h && h.mode ? h : null; } catch (e) { return null; } };
-  const away = () => { const h = keeper(); return !!h && h.active() !== window; }; // this page is not the one on screen
-  // for host.html, which keeps the pages behind the modes loaded
-  window.__ring = {
-    ready: () => cur >= 0,
-    set(k, y) { const i = MODES.findIndex((m) => m[0] === k); clearTimeout(timer); cancelAnimationFrame(raf); if (i !== chosen()) real(k)?.click(); rot = i; mark(i); busyUntil = 0; sync(); window.scrollTo({ top: y || 0, behavior: 'instant' }); },
-    keys: () => el.classList.contains('keys') && track.contains(document.activeElement),
-    focus(yes) { el.classList.toggle('keys', !!yes); if (yes) btns.find((b) => b.tabIndex === 0)?.focus({ preventScroll: true }); },
-  };
   function pick(i, wait = 0) {
     clearTimeout(timer); busyUntil = Infinity; // your pick stands until it has been handed to the page, however slow the moment
     turnTo(i);
-    const h = keeper(), k = MODES[i][0];
-    if (h && !h.owns(k, window)) { busyUntil = Date.now() + 9000 + wait; timer = setTimeout(() => h.mode(k, new Promise((r) => setTimeout(r, calm() ? 0 : 250))), wait); return; }
-    if (h) h.stay(); // a change to another page that was still on its way is called off
+    const k = MODES[i][0];
     timer = setTimeout(() => {
       busyUntil = Date.now() + 1200;
       if (i !== chosen()) { try { if (el.classList.contains('keys') && track.contains(document.activeElement)) sessionStorage.setItem('ringFocus', '1'); } catch (e) { /* no storage */ } press(k); }
@@ -119,14 +108,14 @@
   // out of sight, and not while a page is still switching itself from its first mode to the one that was asked for.
   let kept = '';
   function remember(k) {
-    if (k === kept || away()) return;
+    if (k === kept) return;
     try {
       if (k === 'film' && sessionStorage.getItem('storyMode') === 'guide') return;
       if (localStorage.getItem('storyLookPick')) return;
       localStorage.setItem('vd0StoryMode', k); kept = k;
     } catch (e) { /* no storage */ }
   }
-  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'shown') { kept = ''; soon(); } });
+
 
   function sync() {
     if (!innerWidth) return; // out of sight: nothing to measure
@@ -137,7 +126,7 @@
     if (i < 0) return;
     remember(MODES[i][0]);
     if (cur < 0) { rot = i; mark(i); paint(); cur = i; try { if (sessionStorage.getItem('ringFocus')) { sessionStorage.removeItem('ringFocus'); el.classList.add('keys'); btns[i].focus({ preventScroll: true }); } } catch (e) { /* no storage */ } }
-    else if (Date.now() > busyUntil || i === btns.findIndex((b) => b.tabIndex === 0)) { if (Date.now() > busyUntil && mod(Math.round(rot), N) !== i) { if (away()) { rot = i; mark(i); } else turnTo(i); } cur = i; }
+    else if (Date.now() > busyUntil || i === btns.findIndex((b) => b.tabIndex === 0)) { if (Date.now() > busyUntil && mod(Math.round(rot), N) !== i) { turnTo(i); } cur = i; }
     paint();
   }
   let queued = 0; const soon = () => { if (queued) return; queued = 1; const run = () => { if (queued) { queued = 0; sync(); } }; requestAnimationFrame(run); setTimeout(run, 60); }; // the timer covers a tab in the background, which draws no frames

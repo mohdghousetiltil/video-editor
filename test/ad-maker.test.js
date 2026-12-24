@@ -74,6 +74,7 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (p === "products") { state.product = body; return json({ id: "pr1" }); }
     if (p === "products/pr1/memory") { state.memory = body; return json({ adHistory: [body] }); }
     if (p === "products/pr1/image") return json({ id: "pr1" });
+    if (p === "products/pr1/angles") { state.angles = body; return json({ id: "pr1" }); }
     if (p === "creators") return json({ creators: creators || [{ id: "c1", name: "Ava", hasImage: true, state: "draft", references: [1, 2] }] });
     if (p === "creators/c1/approve") return json({});
     if (p === "projects" && opt.method === "POST") return json({ id: "pj1" });
@@ -314,4 +315,21 @@ test("a product made before is recognised: its facts, photo and ad research are 
   assert.equal(w.state.memory.outcome, "ready");
   assert.ok(job.stages.some((x) => x.status === "warning" && /learnt about this product/.test(x.note)));
   assert.ok(job.stages.some((x) => /Reused the research/.test(x.note || "")));
+});
+
+test("the ad makes three more pictures of the product from its real photo, inside the budget, and a failure never stops the ad", async () => {
+  const w = world(); const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error || job.note);
+  assert.ok(w.calls.includes("POST products/pr1/angles"), "angle, back and detail pictures are made");
+  assert.ok(Math.abs(w.state.angles.cost - 0.15) < 1e-9, "paid at three pictures");
+  assert.ok(job.stages.some((s) => s.name === "Product pictures"));
+  const down = world(); const f = down.fetchImpl; down.fetchImpl = async (u, o) => (String(u).includes("/angles") ? { ok: false, status: 502, headers: new Map(), json: async () => ({ error: "no pictures came back" }) } : f(u, o));
+  const r = await runAd(down); assert.equal(r.job.status, "done", "the ad is finished with the real photo");
+  assert.ok(r.job.stages.find((s) => s.name === "Product pictures").status === "warning");
+});
+test("the chosen style and influencer reach the project", async () => {
+  const w = world({ creators: [{ id: "c1", name: "Ava", hasImage: true, state: "draft", references: [1] }, { id: "c2", name: "Ben", hasImage: true, state: "approved", references: [1] }] });
+  const { job } = await runAd(w, { style: "demo", creator: "c2" });
+  assert.equal(job.status, "done", job.error || job.note);
+  assert.ok(!w.calls.includes("POST creators/c1/approve"));
 });
