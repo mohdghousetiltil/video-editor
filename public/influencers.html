@@ -312,16 +312,6 @@
         <label>Name<input type="text" id="name" placeholder="e.g. Maya"></label>
         <label>Description <small>reused word for word in every prompt</small>
           <textarea id="desc" placeholder="A friendly woman in her mid-20s with warm light-brown skin, shoulder-length wavy dark brown hair, small gold hoop earrings, cream knit sweater."></textarea></label>
-        <div class="bio-g" id="bioG">
-          <label>Gender<select id="bio_gender"><option value="">Not set</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></label>
-          <label>Age<input type="text" id="bio_age" maxlength="20" placeholder="26 or mid 20s"></label>
-          <label>Ethnicity<input type="text" id="bio_ethnicity" maxlength="40" placeholder="e.g. Latina"></label>
-          <label>Skin<input type="text" id="bio_skin" maxlength="40" placeholder="e.g. warm light-brown"></label>
-          <label>Hair colour<input type="text" id="bio_hairColor" maxlength="40" placeholder="e.g. dark brown"></label>
-          <label>Hair style<input type="text" id="bio_hairStyle" maxlength="60" placeholder="e.g. wavy, shoulder-length"></label>
-          <label>Eyes<input type="text" id="bio_eyes" maxlength="40" placeholder="e.g. brown"></label>
-          <label>Build<input type="text" id="bio_build" maxlength="40" placeholder="e.g. athletic"></label>
-        </div>
         <label>Voice <small>speaks for them in Shorts</small><select id="voice"><option value="">Not set (uses the Short's narrator)</option></select></label>
         <div class="row"><button class="btn" id="descPic" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Fill description from the picture</button><span class="meta" id="descPicMsg"></span></div>
       </div>
@@ -406,6 +396,19 @@
 <dialog class="spend-dlg" id="identDlg" aria-labelledby="identTitle">
   <style>#identDlg .id-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 12px}#identDlg .id-it{display:flex;flex-direction:column;gap:4px;font-size:12px}#identDlg .id-it img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}#identDlg .id-ok{display:flex;gap:4px}#identDlg .id-ok .btn{flex:1}#identDlg dl{font-size:13px;margin:10px 0 0}#identDlg dt{color:var(--c-mute);text-transform:capitalize}#identDlg dd{margin:0 0 6px}</style>
   <div class="sd-head"><h2 id="identTitle">Identity</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
+  <h3>About them</h3>
+  <p class="meta" id="bioNote"></p>
+  <div class="bio-g" id="idBio">
+    <label>Gender<select id="ib_gender"><option value="">Not set</option><option value="female">Female</option><option value="male">Male</option></select></label>
+    <label>Age<input type="text" id="ib_age" maxlength="20" placeholder="26 or mid 20s"></label>
+    <label>Ethnicity<input type="text" id="ib_ethnicity" maxlength="40"></label>
+    <label>Skin<input type="text" id="ib_skin" maxlength="40"></label>
+    <label>Hair colour<input type="text" id="ib_hairColor" maxlength="40"></label>
+    <label>Hair style<input type="text" id="ib_hairStyle" maxlength="60"></label>
+    <label>Eyes<input type="text" id="ib_eyes" maxlength="40"></label>
+    <label>Build<input type="text" id="ib_build" maxlength="40"></label>
+  </div>
+  <div class="cf-act"><button class="btn primary" id="bioSave" type="button" disabled>Save changes</button></div>
   <h3>Your photos</h3>
   <div class="id-g" id="identPhotos"></div>
   <label>Add a photo of the same person<select id="identRole"><option value="face_front">Face, front</option><option value="face_three_quarter">Face, three-quarter</option><option value="face_profile">Face, side</option><option value="full_body">Full body</option><option value="expression">Expression</option><option value="clothing">Clothing</option></select></label>
@@ -574,16 +577,10 @@ $('enhPic').onclick=async()=>{ const src=$('drop').querySelector('img')?.src; if
 function shrinkSrc(src,max=768){
   return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.9));};im.onerror=()=>rej(new Error('image load failed'));im.src=src;});
 }
-// the bio (gender, age, ethnicity, skin, hair...): filled from the description as it is typed, until a field is typed in by hand
-const BIO=['gender','age','ethnicity','skin','hairColor','hairStyle','eyes','build'], bioHand=new Set();
-const bioIn=k=>$('bio_'+k);
-function setBio(b,hand){ BIO.forEach(k=>{ bioIn(k).value=(b&&b[k])||''; }); bioHand.clear(); if(hand) BIO.forEach(k=>{ if(b&&b[k]) bioHand.add(k); }); }
-const getBio=()=>Object.fromEntries(BIO.map(k=>[k,bioIn(k).value.trim()]));
-BIO.forEach(k=>bioIn(k).addEventListener('input',()=>bioHand.add(k)));
-let bioT; $('desc').addEventListener('input',()=>{ clearTimeout(bioT); bioT=setTimeout(async()=>{ try{ const r=await fetch('/api/influencers/bio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({desc:$('desc').value})}); const j=await r.json(); BIO.forEach(k=>{ if(!bioHand.has(k)&&j.bio&&j.bio[k]) bioIn(k).value=j.bio[k]; }); }catch{} },500); });
+const BIO=['gender','age','ethnicity','skin','hairColor','hairStyle','eyes','build'];
 const bioText=b=>b?[b.gender,b.age&&(/^\d+$/.test(b.age)?b.age+' years':b.age),b.ethnicity,b.skin&&b.skin+' skin',(b.hairColor||b.hairStyle)&&[b.hairStyle,b.hairColor].filter(Boolean).join(' ')+' hair',b.eyes&&b.eyes+' eyes',b.build].filter(Boolean).join(' · '):'';
 function resetForm(){
-  editing=null;image=null;removeImage=false;setBio(null);
+  editing=null;image=null;removeImage=false;
   $('formTitle').textContent='Add influencer'; $('tabAddTxt').textContent='Add influencer';
   $('name').value='';$('desc').value='';$('seed').value=newSeed();$('err').textContent='';
   showPreview(null); $('cands').innerHTML=''; $('gMsg').textContent=''; setVoice(''); render();
@@ -597,7 +594,7 @@ $('reset').onclick=resetForm;
 function edit(p){
   editing=p.id;image=null;removeImage=false;
   $('formTitle').textContent='Edit '+p.name; $('tabAddTxt').textContent='Edit '+p.name;
-  $('name').value=p.name;$('desc').value=p.desc||'';setBio(p.bio,false);$('seed').value=p.seed;setVoice(p.voice||'');$('err').textContent='';
+  $('name').value=p.name;$('desc').value=p.desc||'';$('seed').value=p.seed;setVoice(p.voice||'');$('err').textContent='';
   $('cands').innerHTML=''; $('gMsg').textContent='';
   showPreview(p.image); render(); setView('add');
 }
@@ -609,7 +606,7 @@ $('save').onclick=async()=>{
   const b=$('save'); b.disabled=true;
   try{
     const r=await fetch('/api/influencers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      id:editing,name:$('name').value,desc:$('desc').value,bio:getBio(),voice:$('voice').value,seed:Number.isInteger(seed)?seed:undefined,
+      id:editing,name:$('name').value,desc:$('desc').value,voice:$('voice').value,seed:Number.isInteger(seed)?seed:undefined,
       ...(image?{image}:{}),...(removeImage?{removeImage:true}:{})})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Save failed');
     const newPic=!!image; await load(); resetForm(); setView('lib'); // back to the library, where the new card is
@@ -812,10 +809,24 @@ function render(){
 }
 // ---------- Identity: the original, your extra photos, what the pictures show, and which generated views may be used ----------
 let identFor=null;
-function openIdentity(id){ identFor=id; paintIdentity(); $('identDlg').showModal(); }
+let bioShown={}, bioBusy=false;
+const ibIn=k=>$('ib_'+k);
+function paintBio(p){ // the bio: what you typed, else what the pictures show, else the description. Not repainted while you are typing.
+  if(!$('bioSave').disabled) return;
+  bioShown=p.bio||{}; BIO.forEach(k=>{ ibIn(k).value=bioShown[k]||''; });
+  $('bioNote').textContent=bioBusy?'Reading the pictures…':p.analysis?'Read from the pictures. Change anything that is wrong and save: your words always win.':(p.image?'From the description for now. It is read from the pictures when they are analysed.':'');
+}
+function bioEdited(){ $('bioSave').disabled=!BIO.some(k=>ibIn(k).value.trim()!==(bioShown[k]||'')); }
+function openIdentity(id){ identFor=id; $('bioSave').disabled=true; paintIdentity(); $('identDlg').showModal(); const p=items.find(x=>x.id===id); if(p&&p.image&&!p.analysis) readPictures(p); }
+// reads the pictures once (under a cent, never twice for the same pictures); the bio fills itself in
+async function readPictures(p,quiet){
+  if(bioBusy) return; bioBusy=true; if(identFor===p.id) paintBio(p);
+  try{ const r=await fetch('/api/influencers/'+p.id+'/analyse',post({})), j=await r.json().catch(()=>({})); if(r.ok) Object.assign(p,j); else if(!quiet) toast(j.error||'Could not read the pictures.','err'); }catch{}
+  bioBusy=false; if(identFor===p.id&&$('identDlg').open) paintIdentity(); render();
+}
 function paintIdentity(){
   const p=items.find(x=>x.id===identFor); if(!p){ $('identDlg').close(); return; }
-  $('identTitle').textContent='Identity · '+p.name;
+  $('identTitle').textContent='Identity · '+p.name; paintBio(p);
   const roles=Object.fromEntries([...$('identRole').options].map(o=>[o.value,o.text]));
   const tile=(img,label,act='')=>`<div class="id-it"><img src="${img}" alt="${esc(label)}" loading="lazy"><span>${esc(label)}</span>${act}</div>`;
   $('identPhotos').innerHTML=tile(p.image,'Original')+(p.refs||[]).map(r=>tile(r.image,roles[r.role]||r.role,`<button type="button" class="btn" data-refdel="${r.id}">Remove</button>`)).join('');
@@ -851,6 +862,13 @@ $('faceGo').onclick=async()=>{
   try{ await identCall('facecheck',post({})); toast('Face match checked. Free.'); }
   catch(err){ toast(err.message,'err'); }
   b.disabled=false; b.textContent='Check face match'; paintIdentity();
+};
+BIO.forEach(k=>ibIn(k).addEventListener('input',bioEdited));
+$('bioSave').onclick=async()=>{
+  const p=items.find(x=>x.id===identFor); if(!p) return;
+  const bio={...(p.bioSaved||{})}; // only what you changed is kept as yours
+  BIO.forEach(k=>{ const v=ibIn(k).value.trim(); if(v!==(bioShown[k]||'')){ if(v) bio[k]=v; else delete bio[k]; } });
+  try{ const r=await fetch('/api/influencers/'+p.id+'/bio',post({bio})), j=await r.json(); if(!r.ok) throw new Error(j.error||'Could not save.'); Object.assign(p,j); $('bioSave').disabled=true; paintIdentity(); render(); toast('Saved.'); }catch(err){ toast(err.message,'err'); }
 };
 $('identGo').onclick=async()=>{
   const b=$('identGo'); b.disabled=true; b.textContent='Analysing…';
@@ -943,7 +961,12 @@ async function load(){
   try{items=(await (await fetch('/api/influencers')).json()).influencers||[];}catch{items=[];}
   render();
 }
-$('seed').value=newSeed(); load();
+$('seed').value=newSeed();
+load().then(async()=>{ // existing influencers: read each picture once so their bio is filled in (under a cent each, never twice)
+  let tried=[]; try{ tried=JSON.parse(sessionStorage.getItem('idRead')||'[]'); }catch{}
+  const todo=items.filter(p=>p.image&&!p.analysis&&!tried.includes(p.id));
+  for(const p of todo){ tried.push(p.id); try{ sessionStorage.setItem('idRead',JSON.stringify(tried)); }catch{} await readPictures(p,true); }
+});
 </script>
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 </body>

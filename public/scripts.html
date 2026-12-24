@@ -710,7 +710,12 @@ function chooseCard(a,i){
     <div class="prop-a"><button type="button" class="btn primary" data-pgo="${i}">Continue</button><button type="button" class="btn" data-noad="${i}">Not yet</button></div>
     <div class="prop-n">Nothing is charged until you tap Make the ad on the next card.</div></div>`;
 }
+function peopleCard(a){
+  return `<div class="prop"><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your influencers')}</b></div>
+    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<div class="pick">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></div>`).join('')}</div>`:'<div class="prop-n">No influencer matches that.</div>'}</div>`;
+}
 function adCard(a,i){
+  if(a.kind==='people') return peopleCard(a);
   if(a.kind==='choose') return chooseCard(a,i);
   const live=a.status==='reading'||a.status==='making', host=(()=>{ try{ return new URL(a.link).hostname.replace(/^www\./,''); }catch{ return a.photoToken?'your photo':''; } })();
   return `<div class="prop${a.status==='done'?' sent':''}"><div class="prop-h">${ic(FX(a)?'sparkles':'film')}<b>${AD_SAY(a)}</b></div>

@@ -589,6 +589,30 @@ const readBody = (req, max = 25e6) =>
     req.on("error", reject);
   });
 const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" });
+// Reads an influencer's real pictures once (under a cent; unchanged pictures are never read twice): what they show, and the bio.
+// Used by the Identity page's Analyse button, and on its own when a picture is saved.
+async function analyseInfluencer(id) {
+  if (!KEY) return { status: 500, body: { error: "OPENROUTER_API_KEY missing." } };
+  const p = readInf().find((x) => x.id === id); if (!p) return { status: 404, body: { error: "No such influencer." } };
+  if (!imgFile(id)) return { status: 400, body: { error: "Save a main picture for this influencer first." } };
+  // only real photos are analysed: never the generated views
+  const files = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
+  const bytes = files.map((f) => fs.readFileSync(f)), hash = identity.hashOf(bytes);
+  if (p.analysis?.hash === hash && p.bioAuto) return { status: 200, body: { ...pub(p), cost: 0, cached: true } };
+  const mimeOf = (f) => "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
+  const model = process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl";
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 1500, reasoning: { enabled: false },
+    messages: [{ role: "user", content: [{ type: "text", text: identity.ANALYSIS_PROMPT }, ...files.map((f, i) => ({ type: "image_url", image_url: { url: `data:${mimeOf(f)};base64,` + bytes[i].toString("base64") } }))] }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { status: r.status, body: { error: j.error?.message || "Analysis failed" } };
+  logSpend("Influencers", j.usage?.cost, "identity analysis");
+  const content = j.choices?.[0]?.message?.content, data = identity.parseAnalysis(content);
+  if (!data) return { status: 502, body: { error: "The analysis came back unreadable. Try again." } };
+  const latest = readInf(), me = latest.find((x) => x.id === id); if (!me) return { status: 404, body: { error: "No such influencer." } };
+  me.analysis = { hash, model, data, cost: Number(j.usage?.cost) || 0, t: Date.now() };
+  me.bioAuto = influencerBio.fromVision(content); // the bio read from the pictures; what the owner typed in Identity still wins
+  writeInf(latest); return { status: 200, body: { ...pub(me), cost: me.analysis.cost } };
+}
 // Shorts maker (long video -> analysed, cut, captioned 9:16 Short + thumbnail + title); see shorts.js
 const shorts = require("./shorts")({ STORE, FFMPEG, API, getKey: () => KEY, run, send, serveMp4, tts, logSpend, orFetch, renderSlot, getModel: () => settings.get().visionModel, serveThumb, history,
   readInf, imgFile, viewFile: okViewFile, getImageModel: () => settings.get().imageModel, remember: intelWork });
@@ -1661,7 +1685,7 @@ async function handleRequest(req, res) {
     }
 
     // ---- Influencer library (saved on disk in ./data so every page can use it) ----
-    const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, bio: influencerBio.ofInfluencer(p), seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
+    const pub = (p) => ({ id: p.id, name: p.name, desc: p.desc, bio: influencerBio.ofInfluencer(p), bioSaved: influencerBio.clean(p.bio || {}), seed: p.seed, seedance: p.seedance || null, image: imgFile(p.id) ? `/api/influencers/${p.id}/image?v=${p.updated || 0}` : null,
       views: Object.fromEntries(INF_VIEWS.map((v) => [v, viewFile(p.id, v)]).filter(([, f]) => f).map(([v, f]) => [v, `/api/influencers/${p.id}/view/${v}?v=${Math.round(fs.statSync(f).mtimeMs)}`])),
       looks: (p.looks || []).map((l) => ({ id: l.id, name: l.name, image: `/api/influencers/${p.id}/looks/${l.id}` })),
       look: (p.looks || []).some((l) => l.id === p.look) ? p.look : null,
@@ -1705,10 +1729,12 @@ async function handleRequest(req, res) {
       const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
       if (m) {
         const old = imgFile(p.id); if (old) fs.unlinkSync(old);
-        p.seedance = null; delete p.video; delete p.clips; delete p.look; delete p.analysis; delete p.approval; delete p.refs; writeInf(all);
+        p.seedance = null; delete p.video; delete p.clips; delete p.look; delete p.analysis; delete p.bioAuto; delete p.approval; delete p.refs; writeInf(all);
         fs.rmSync(refDir(p.id), { recursive: true, force: true }); // new picture: earlier Seedance test and Meet clip no longer apply
         fs.rmSync(viewDir(p.id), { recursive: true, force: true }); // and the old body profiles would show someone else now
         fs.writeFileSync(path.join(imgDir(), `${p.id}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));
+        // a new picture is read once, in the background (under a cent): the bio in Identity fills itself in
+        analyseInfluencer(p.id).catch(() => {});
       }
       return send(res, 200, pub(p));
     }
@@ -1834,7 +1860,7 @@ async function handleRequest(req, res) {
     let ident;
     // the movement plan for a clip made on a page with no saved influencer chosen (UGC with an uploaded photo)
     if (req.method === "POST" && url.pathname === "/api/motionplan") return planMotion(req, res, await readBody(req), null, "UGC");
-    if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|approve|refs|motionplan|facecheck)(?:\/([a-f0-9]{8}))?$/))) {
+    if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|bio|approve|refs|motionplan|facecheck)(?:\/([a-f0-9]{8}))?$/))) {
       const [, id, what, rid] = ident;
       let all = readInf(), p = all.find((x) => x.id === id);
       if (!p) return send(res, 404, { error: "No such influencer." });
@@ -1880,24 +1906,11 @@ async function handleRequest(req, res) {
         writeInf(all); return send(res, 200, pub(p));
       }
       if (what === "motionplan") return planMotion(req, res, b, p, "Influencers");
-      if (what === "analyse") {
-        if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
-        // only real photos are analysed: never the generated views
-        const files = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
-        if (!imgFile(id)) return send(res, 400, { error: "Save a main picture for this influencer first." });
-        const bytes = files.map((f) => fs.readFileSync(f)), hash = identity.hashOf(bytes);
-        if (p.analysis?.hash === hash) return send(res, 200, { ...pub(p), cost: 0, cached: true });
-        const model = process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl";
-        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 1500, reasoning: { enabled: false },
-          messages: [{ role: "user", content: [{ type: "text", text: identity.ANALYSIS_PROMPT }, ...files.map((f, i) => ({ type: "image_url", image_url: { url: `data:${mimeOf(f)};base64,` + bytes[i].toString("base64") } }))] }] }) });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) return send(res, r.status, { error: j.error?.message || "Analysis failed" });
-        logSpend("Influencers", j.usage?.cost, "identity analysis");
-        const data = identity.parseAnalysis(j.choices?.[0]?.message?.content);
-        if (!data) return send(res, 502, { error: "The analysis came back unreadable. Try again." });
-        const latest = readInf(), me = latest.find((x) => x.id === id);
-        me.analysis = { hash, model, data, cost: Number(j.usage?.cost) || 0, t: Date.now() };
-        writeInf(latest); return send(res, 200, { ...pub(me), cost: me.analysis.cost });
+      if (what === "analyse") { const out = await analyseInfluencer(id); return send(res, out.status, out.body); }
+      // the owner's own edits to the bio, kept in Identity. A field left empty goes back to what the pictures show.
+      if (what === "bio" && req.method === "POST") {
+        p.bio = influencerBio.clean(b.bio || {}); p.updated = Date.now();
+        writeInf(all); return send(res, 200, pub(p));
       }
       return send(res, 405, { error: "Not allowed" });
     }

@@ -61,5 +61,47 @@ test("Core asks for the influencer and the style, then the card becomes the Make
   const tool = read("lib/agent-tools.js"), page = read("public/scripts.html");
   assert.match(tool, /kind: "choose"/); assert.match(tool, /bio\.rank\(creators, page\.audience\)/); assert.match(tool, /style: \{ type: "string", enum: \["hybrid"/);
   assert.match(page, /function chooseCard/); assert.match(page, /data-pgo/); assert.match(page, /style:a\.style/);
-  assert.match(read("public/influencers.html"), /id="bio_gender"/); assert.match(read("server.js"), /bio: influencerBio\.ofInfluencer\(p\)/);
+  assert.match(read("public/influencers.html"), /id="ib_gender"/, "the bio lives in Identity"); assert.match(read("server.js"), /bio: influencerBio\.ofInfluencer\(p\)/);
+});
+
+test("Identity: the bio read from the pictures fills the blanks, your edit wins, then the description", () => {
+  const idp = require("../lib/identity-package");
+  assert.match(idp.ANALYSIS_PROMPT, /"bio" is an object/, "the picture reader is asked for the bio in the same call");
+  const seen = bio.fromVision('Sure: {"people":"1","bio":{"gender":"Male","age":"34","skin":"tan","hairColor":"black","eyes":"brown","build":"stocky"}}');
+  assert.deepEqual([seen.gender, seen.age, seen.skin, seen.hairColor], ["male", "34", "tan", "black"]);
+  assert.deepEqual(bio.fromVision("not json at all"), {}); assert.deepEqual(bio.fromVision('{"people":"1"}'), {});
+  const inf = { desc: "A woman with red hair", bioAuto: seen, bio: { age: "40" } };
+  const o = bio.ofInfluencer(inf);
+  assert.equal(o.age, "40", "what you typed wins"); assert.equal(o.gender, "male", "the pictures beat the description");
+  assert.equal(o.hairColor, "black"); assert.equal(bio.ofInfluencer({ desc: "A woman with red hair" }).hairColor, "red", "no pictures read yet: the description");
+  const ranked = bio.rank([{ id: "a", name: "Ana", bio: bio.ofInfluencer({ desc: "A woman" }) }, { id: "b", name: "Ben", bio: o }], { gender: "male" });
+  assert.deepEqual(ranked.list.map((x) => x.id), ["b"], "a product for men lists the man from the Identity bio");
+});
+test("the server reads the pictures once, saves your edits, and the Identity page shows and edits the bio", () => {
+  const server = read("server.js"), page = read("public/influencers.html"), tools = read("lib/agent-tools.js");
+  assert.match(server, /async function analyseInfluencer\(id\)/); assert.match(server, /me\.bioAuto = influencerBio\.fromVision\(content\)/);
+  assert.match(server, /analyseInfluencer\(p\.id\)\.catch/, "a new picture is read in the background");
+  assert.match(server, /\(identity\|analyse\|bio\|approve/, "the route pattern lets bio through");
+  assert.match(server, /if \(what === "bio" && req\.method === "POST"\)/); assert.match(server, /delete p\.bioAuto/, "a new picture forgets the old read");
+  for (const k of ["gender", "age", "ethnicity", "skin", "hairColor", "hairStyle", "eyes", "build"]) assert.match(page, new RegExp(`id="ib_${k}"`), k);
+  assert.match(page, /id="bioSave"/); assert.doesNotMatch(page, /id="bio_gender"/, "the bio is not in the main form any more");
+  assert.match(page, /p\.image&&!p\.analysis&&!tried\.includes\(p\.id\)/, "existing influencers are read once");
+  assert.match(tools, /name: "my_influencers"/);
+});
+test("Core lists influencers by the bio kept in Identity", async () => {
+  const tools = require("../lib/agent-tools");
+  const creators = [
+    { id: "1", name: "Ana", hasImage: true, image: "/i/1", bio: bio.ofInfluencer({ desc: "A woman in her 20s with brown hair" }) },
+    { id: "2", name: "Ben", hasImage: true, image: "/i/2", bio: bio.ofInfluencer({ bioAuto: { gender: "male", age: "34", hairColor: "black" } }) },
+    { id: "3", name: "Kim", hasImage: true, image: "/i/3", bio: bio.ofInfluencer({}) }];
+  const realFetch = global.fetch; global.fetch = async () => ({ ok: true, json: async () => ({ creators }) });
+  try {
+    const deps = { extras: {}, base: "http://x", headers: () => ({}) };
+    const out = await tools.run("my_influencers", { gender: "male" }, deps);
+    assert.equal(out.shown, 1); assert.deepEqual(out.influencers.map((x) => x.name), ["Ben"]);
+    assert.equal(out.no_gender_saved, 1); assert.match(out.note, /no gender saved/);
+    assert.equal(deps.extras.ad.kind, "people"); assert.equal(deps.extras.ad.list[0].image, "/i/2"); assert.match(deps.extras.ad.title, /male influencers/);
+    const all = await tools.run("my_influencers", {}, { extras: {}, base: "http://x" }); assert.equal(all.shown, 3);
+    const q = await tools.run("my_influencers", { query: "brown hair" }, { extras: {}, base: "http://x" }); assert.deepEqual(q.influencers.map((x) => x.name), ["Ana"]);
+  } finally { global.fetch = realFetch; }
 });
