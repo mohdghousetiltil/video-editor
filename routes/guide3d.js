@@ -57,7 +57,7 @@ module.exports = function guide3dRoutes(ctx) {
   async function writeWorld(b) {
     const idea = g3.cleanIdea(b.idea, 600);
     if (!idea) throw Object.assign(new Error("Write the idea first."), { status: 400 });
-    let last = "The 3D scene could not be written.";
+    let last = "The 3D scene could not be written.", kept1 = null;
     const kept = b.edit && b.code ? assetLib.byName(g3.modelNamesIn(b.code).filter((x) => x.startsWith("lib-"))) : [];
     const lib = [...kept, ...assetLib.pick(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : ""), 40).filter((m) => !kept.some((k) => k.name === m.name))];
     for (let n = 0; n < 2; n++) {
@@ -68,11 +68,21 @@ module.exports = function guide3dRoutes(ctx) {
       const msg = j.choices?.[0]?.message || {}, c = msg.content;
       const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
       const w = g3.cleanWorld(text);
-      if (!w.error) { const used = new Set(g3.modelNamesIn(w.code)); return { ...w, library: lib.filter((m) => used.has(m.name)) }; }
+      if (!w.error) {
+        const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, library: lib.filter((m) => used.has(m.name)) };
+        // the idea names a thing that has a realistic library model here, but the code built it from shapes: one more try naming the model (the first scene stays as the fallback)
+        const miss = n ? [] : g3.missingThings(idea, w.code, lib);
+        if (!miss.length) return done;
+        kept1 = done; last = "It built " + miss.map((x) => "the " + x.word + " from shapes although " + x.name + " is listed").join(" and ") + ". Load " + miss.map((x) => "K.model('" + x.name + "')").join(" and ") + " for " + (miss.length > 1 ? "them" : "it") + " instead and keep the rest.";
+        console.log("3D guide world: retry for library models", miss.map((x) => x.name).join(", "));
+        continue;
+      }
+      if (kept1) return kept1;
       // say what came back (the finish reason and the start of the reply) so a failure can be understood instead of guessed at
       last = `${w.error} (${j.choices?.[0]?.finish_reason || "no finish reason"}, ${text.length} characters: ${text.replace(/\s+/g, " ").slice(0, 90) || "empty"})`;
       console.error("3D guide world: unusable reply", last, "| reasoning chars:", String(msg.reasoning || "").length);
     }
+    if (kept1) return kept1;
     throw Object.assign(new Error(last), { status: 422 });
   }
 

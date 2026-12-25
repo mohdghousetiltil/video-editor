@@ -22,12 +22,15 @@ function makeKit(T, lib) {
     pending, made,
     model(name, mul) {
       const meta = catalog.get(String(name)) || { size: 2 }, g = new T.Group(); g.userData.model = String(name);
+      /* the file arrives later: a traverse the scene code runs now (to recolour it, say) is kept and run again once the meshes are in */
+      const later = [], walk = g.traverse.bind(g); g.traverse = (fn) => { if (!g.userData.loaded && typeof fn === 'function') later.push(fn); return walk(fn); };
       const p = getGltf(String(name)).then((gltf) => {
         const inst = lib.SkeletonUtils.clone(gltf.scene), box = new T.Box3().setFromObject(inst), sz = new T.Vector3(); box.getSize(sz);
         const base = meta.by === 'height' ? sz.y : Math.max(sz.x, sz.y, sz.z), m1 = Number(mul) > 0 ? Number(mul) : 1, k = meta.natural ? m1 : ((meta.size || 2) * m1) / (base || 1); // library models are already in metres
         const ctr = new T.Vector3(); box.getCenter(ctr); const wrap = new T.Group(); wrap.add(inst); inst.position.set(-ctr.x, -box.min.y, -ctr.z); wrap.scale.setScalar(k);
         const face = new T.Group(); face.add(wrap); face.rotation.y = Math.PI / 2; // the files face +z; the kit faces them toward +x
-        inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(face);
+        inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(face); g.userData.loaded = true;
+        later.forEach((fn) => { try { face.traverse(fn); } catch (e) {} });
         if (gltf.animations && gltf.animations.length) { g.userData.noGround = true; const mix = new T.AnimationMixer(inst); g.userData.mixer = mix; g.userData.clips = gltf.animations; }
       }).catch(() => { const b = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color: 0x888888 })); b.position.y = 0.5; g.add(b); });
       pending.push(p);
@@ -218,6 +221,23 @@ function makeKit(T, lib) {
       return g;
     },
     /* palm: a leaning, ringed trunk that curves up, a crown of drooping fronds with leaflets on both sides, coconuts under them; sways with K.palm(...).sway(t) is not needed: the crown moves by itself in the frame loop */
+    /* a flying kite, big and bright enough to read on screen: a diamond sail in two colours on cross spars, a long ribbon tail that waves, and a string down to
+       the flyer's hands when a holder group is given (K.kite(color, girl)). It flies where the scene puts it; with a holder it is kept at least 5 m up and within 12 m of them */
+    kite(color, holder, size) {
+      const k = Number(size) > 0 ? Number(size) : 2.2, g = new T.Group(), body = new T.Group(); g.add(body); g.userData.flying = true;
+      const c1 = new T.Color(color != null ? color : 0xe8302a), c2 = new T.Color(0xfff4e0), w = k * 0.4, top = k * 0.62, bot = -k * 0.38;
+      const P = [[0, top, 0], [-w, 0, 0], [0, 0, 0.0], [w, 0, 0], [0, bot, 0]], tri = [[0, 1, 2, c1], [0, 2, 3, c2], [1, 4, 2, c2], [2, 4, 3, c1]], pos = [], col = [];
+      tri.forEach(([a, b, c, cc]) => [a, b, c].forEach((i) => { pos.push(...P[i]); col.push(cc.r, cc.g, cc.b); }));
+      const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); sg.setAttribute('color', new T.Float32BufferAttribute(col, 3)); sg.computeVertexNormals();
+      const sail = new T.Mesh(sg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide })); sail.material.userData.noRim = true; sail.castShadow = true; body.add(sail);
+      const spar = new T.MeshStandardMaterial({ color: 0x3b2a1a, roughness: 0.8 }), rod = (len) => new T.Mesh(new T.CylinderGeometry(k * 0.008, k * 0.008, len, 6), spar);
+      const v = rod(top - bot); v.position.set(0, (top + bot) / 2, -0.01); body.add(v); const h = rod(w * 2); h.rotation.z = Math.PI / 2; h.position.z = -0.01; body.add(h);
+      const tailM = new T.MeshStandardMaterial({ color: c1, roughness: 0.6, side: T.DoubleSide }), bows = [];
+      for (let i = 0; i < 9; i++) { const b = new T.Mesh(new T.PlaneGeometry(k * 0.16, k * 0.07), i % 2 ? new T.MeshStandardMaterial({ color: c2, roughness: 0.6, side: T.DoubleSide }) : tailM); body.add(b); bows.push(b); }
+      const line = new T.Line(new T.BufferGeometry().setFromPoints(Array.from({ length: 24 }, () => new T.Vector3())), new T.LineBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.8 }));
+      line.frustumCulled = false; line.userData.noSettle = true; scene.add(line);
+      g.userData.kite = { body, bows, line, holder: holder && holder.isObject3D ? holder : null, k, bot }; (self.kites = self.kites || []).push(g); return g;
+    },
     palm(hgt) {
       const g = new T.Group(), hh = hgt || 8, sd = (self.palmN = (self.palmN || 0) + 1) * 3.17, lean = 0.12 + hash(sd, 1) * 0.18, dir = hash(sd, 2) * 6.28;
       const curve = (u) => new T.Vector3(Math.cos(dir) * lean * hh * u * u, hh * u, Math.sin(dir) * lean * hh * u * u);
@@ -335,7 +355,7 @@ function settleScene(kit) {
   const T = THREE, v = new T.Vector3(), models = []; scene.updateMatrixWorld(true);
   scene.traverse((o) => { if (o.userData.model && innerOf(o)) models.push(o); });
   // shapes the scene built itself (crates from boxes, rocks, barrels): wrapped once so they can be corrected the same way, while the scene keeps moving them as before
-  const plain = []; for (const o of [...scene.children]) { if (o.userData.model || o.userData.top != null || o.userData.isWater || o.isLight || o.isCamera || !(o.isMesh || o.isGroup)) continue; if (o.isMesh && (o.material && o.material.isShaderMaterial || o.material && o.material.userData.noRim || o.isInstancedMesh)) continue;
+  const plain = []; for (const o of [...scene.children]) { if (o.userData.model || o.userData.flying || o.userData.top != null || o.userData.isWater || o.isLight || o.isCamera || !(o.isMesh || o.isGroup)) continue; if (o.isMesh && (o.material && o.material.isShaderMaterial || o.material && o.material.userData.noRim || o.isInstancedMesh)) continue;
     let hasModel = false; o.traverse((c) => { if (c !== o && c.userData.model) hasModel = true; }); if (hasModel) continue; const b = new T.Box3().setFromObject(o); if (b.isEmpty()) continue; const z = b.getSize(v); if (Math.max(z.x, z.z) > 15 || z.y > 30) continue;
     const w = new T.Group(); w.userData.model = 'shape'; w.userData.plain = true; const inner = new T.Group(); scene.add(w); w.add(inner); inner.add(o); plain.push(w); }
   models.push(...plain); scene.updateMatrixWorld(true);
@@ -471,6 +491,22 @@ function holdProps(rest) {
     const target = lp.add(new T.Vector3(0, H.h + 0.38, 0)), M = new T.Matrix4().compose(target.clone().sub(H.c.clone().multiply(H.ws).applyQuaternion(H.rot)), H.rot, H.ws);
     const pm = H.u.parent ? new T.Matrix4().copy(H.u.parent.matrixWorld).invert() : new T.Matrix4(); M.premultiply(pm).decompose(H.u.position, H.u.quaternion, H.u.scale); H.u.updateMatrixWorld(true); H.u.visible = true; }
 }
+/* kites: kept up in the air near their flyer, the sail turned to face them, bobbing in the wind, the tail waving and the string sagging down to the hands */
+function flyKites(t) {
+  const T = THREE; (settleKit && settleKit.kites || []).forEach((g, n) => {
+    const K = g.userData.kite, gp = g.getWorldPosition(new T.Vector3());
+    let hand = null; if (K.holder) { hand = K.holder.getWorldPosition(new T.Vector3()); const f = innerOf(K.holder); if (f) hand.y = f.getWorldPosition(new T.Vector3()).y; hand.y += 1.45; }
+    if (hand) { /* keep it flying near the flyer: at least 6 m up, at most 18 m away, as the scene may have put it anywhere */
+      const d = gp.clone().sub(hand); let far = d.length(); if (far < 1e-3) { d.set(-6, 9, 0); far = d.length(); }
+      if (d.y < 5) d.y = 5; if (d.length() > 12) d.setLength(12); const want = hand.clone().add(d); g.position.add(g.parent ? g.parent.worldToLocal(want.clone()).sub(g.parent.worldToLocal(gp.clone())) : want.sub(gp)); g.updateMatrixWorld(true); gp.copy(g.getWorldPosition(new T.Vector3())); }
+    const look = hand || camera.position; g.lookAt(look.x, gp.y, look.z); /* sail faces the flyer, upright */
+    K.body.rotation.set(-0.35 + Math.sin(t * 1.7 + n) * 0.08, 0, Math.sin(t * 1.3 + n * 2) * 0.22); K.body.position.set(Math.sin(t * 0.9 + n) * 0.5, Math.sin(t * 1.4 + n) * 0.35, 0);
+    K.bows.forEach((b, i) => { b.position.set(Math.sin(t * 4 - i * 0.7) * 0.12 * (i + 1) * K.k * 0.15, K.bot - (i + 1) * K.k * 0.17, -0.02); b.rotation.set(0, 0, Math.sin(t * 5 - i * 0.8) * 0.5); });
+    const tie = K.body.localToWorld(new T.Vector3(0, 0, -0.02)), a = K.line.geometry.attributes.position, N = a.count;
+    if (!hand) { K.line.visible = false; return; } K.line.visible = true;
+    for (let i = 0; i < N; i++) { const u = i / (N - 1), p = hand.clone().lerp(tie, u); p.y -= Math.sin(Math.PI * u) * hand.distanceTo(tie) * 0.06; a.setXYZ(i, p.x, p.y, p.z); } a.needsUpdate = true;
+  });
+}
 function settleLiving() {
   if (!settleKit) return; const T = THREE, p = new T.Vector3(); scene.updateMatrixWorld();
   const at = living.map((g) => g.getWorldPosition(new T.Vector3()));
@@ -574,7 +610,7 @@ function draw(t) {
         if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(t / 2.5))], t, { x: c.x, y: c.y, z: c.z }, last, r);
           if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
       } }
-    settleLiving(); turnToTravel(); holdProps(); precipStep(t); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
+    settleLiving(); turnToTravel(); holdProps(); precipStep(t); flyKites(t); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
     clearView();
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }

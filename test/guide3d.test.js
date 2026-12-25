@@ -259,7 +259,7 @@ test("a 3D world for any idea: the code is checked, only compiled never run, the
     const orFetch = async (url, o) => { calls++; if (mode === "check") return json({ choices: [{ message: { content: '{"ok":false,"problems":"the train is melted"}' } }] }); return json({ choices: [{ message: { content: mode === "good" ? reply({ labels: ["a", "b", "c", "d"], code: good }) : reply({ labels: [], code: "fetch('x'); return { frame(t){} };" + " ".repeat(90) }) } }], usage: { cost: 0.011 } }); };
     const h = require("../routes/guide3d")({ STORE: fs.mkdtempSync(path.join(os.tmpdir(), "g3w-")), API: "http://fake.invalid", getKey: () => "k", orFetch, orHeaders: () => ({}), send: (res, code, body) => { res.out = { code, body }; }, readBody: async () => (mode === "check" ? { image: "data:image/jpeg;base64,AAAA", scene: "world", idea: "a train" } : { idea: "a train travelling through snowy mountains" }), spend: { capBlock: async () => null, log: (...a) => logs.push(a) }, history: null, serveMp4() {}, serveThumb() {} });
     const res = {}; await h({ method: "POST", headers: {} }, res, new URL("http://l/api/guide3d/" + (mode === "check" ? "check" : "world")));
-    if (mode === "good") { assert.equal(res.out.code, 200); assert.equal(res.out.body.labels[0], "a"); assert.equal(logs[0][0], "3D guide world"); assert.equal(calls, 1); }
+    if (mode === "good") { assert.equal(res.out.code, 200); assert.equal(res.out.body.labels[0], "a"); assert.equal(logs[0][0], "3D guide world"); assert.equal(calls, 2, "the idea names a train the library has but the scene never loads it: one retry, then the first scene is kept"); }
     if (mode === "unsafe") { assert.equal(res.out.code, 422); assert.equal(calls, 2); assert.equal(logs.length, 2); }
     if (mode === "check") { assert.equal(res.out.body.ok, false); assert.match(res.out.body.problems, /melted/); }
   }
@@ -398,4 +398,12 @@ test("every film belongs to a story: a unique story value, a part number and the
   const last = recs.filter(([id]) => id === "guide3d-" + b2.body.id).pop()[1];
   assert.equal(last.story, a.body.story); assert.equal(last.part, 2); assert.match(last.title, /Part 2/); assert.equal(last.idea, "the fox reaches the river");
   assert.notEqual((await call({ guide: "aaaaaaaaaaaa", model: "guided", seconds: 4, idea: "x", story: "bad" })).body.story, "bad");
+});
+
+test("missingThings: a thing the idea names with a library model, built from shapes instead", () => {
+  const g = require("../lib/guide3d");
+  const lib = [{ name: "lib-1990s-taxi" }, { name: "lib-umbrella" }, { name: "lib-street_lamp_01" }];
+  assert.deepEqual(g.missingThings("a taxi waits by a lamp, a man with umbrellas", "K.model('lib-street_lamp_01')", lib).map((x) => x.name), ["lib-1990s-taxi", "lib-umbrella"]);
+  assert.deepEqual(g.missingThings("a taxi", "K.model('lib-1990s-taxi')", lib), []);
+  assert.equal(g.headNoun("lib-street_lamp_01"), "lamp");
 });

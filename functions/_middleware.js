@@ -7,7 +7,7 @@
 // believes it together with PROXY_KEY, and a visitor's own x-vd0-role header is always replaced here.
 const GUESTS = true; // guest mode: look around only, as in lib/auth.js (the backend refuses anything a guest tries to make or spend)
 const TTL = 12 * 3600; // seconds: a sign-in lasts 12 hours at most, and the cookie ends when the browser or app closes
-const OPEN = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png|orb-voice\.mp3)$/;
+const OPEN = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png|orb-voice\.mp3|sw\.js)$/; // sw.js: the push-notification worker holds nothing private, and the browser fetches it on its own
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function sha(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
