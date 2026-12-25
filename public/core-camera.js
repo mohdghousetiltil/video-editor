@@ -153,9 +153,10 @@
     setTimeout(step, 1000);
   }
   const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
-  const label = () => 'Send to Core';
+  // the swap starts the moment the video is sent, so the button says what it will cost
+  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Core · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0))).toFixed(2) : 'Send to Core'; };
   const partsOf = (a) => a.parts || [a];
-  const price = (a, part) => partsOf(a).reduce((t, x) => t + 0.05 * x.secs + (a.voice === 'real' ? 0.005 * x.secs : 0) + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0), 0);
+  const price = (a, part) => partsOf(a).reduce((t, x) => t + (x.secs >= 3 ? 0.126 * x.secs : 0.05 * x.secs + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0)) + (a.voice === 'real' ? 0.005 * x.secs : 0), 0);
 
   // The camera is paused, not stopped, when it closes: a phone asks for permission again on every fresh start (iPhone), so
   // reopening within 3 minutes switches the same camera back on without asking. Paused tracks are disabled, so nothing is
@@ -238,7 +239,7 @@
       : `<span>Trimmed ${cut.toFixed(1)} s of quiet start and end: ${(trim[1] - trim[0]).toFixed(1)} s is sent.</span><button type="button" data-trim-off aria-label="Keep the whole take" title="Keep the whole take"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Keep all</span></button>`;
     try { take.currentTime = span()[0]; } catch {}
   }
-  q('[data-trim]').onclick = (e) => { if (e.target.closest('[data-trim-off]')) keepAll = true; else if (e.target.closest('[data-trim-on]')) keepAll = false; else return; showTrim(); };
+  q('[data-trim]').onclick = (e) => { if (e.target.closest('[data-trim-off]')) keepAll = true; else if (e.target.closest('[data-trim-on]')) keepAll = false; else return; showTrim(); q('[data-go]').textContent = label(); };
   take.addEventListener('timeupdate', () => { const [a, b] = span(); if (take.currentTime > b + 0.05 || take.currentTime < a - 0.3) { try { take.currentTime = a; } catch {} } });
   // straight to the bucket with a presigned link when the server has one; the server then cuts it from there
   async function sendDirect() {
@@ -288,14 +289,16 @@
         } catch {}
         parts.push(one);
       }
-      const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value, auto: true };
+      const said = String(($('input') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value, auto: true, said };
       if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) });
       d.close(); blob = null;
-      msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name });
+      msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name + (said ? '. ' + said : '') });
+      if (said && $('input')) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
       const am = { role: 'assistant', content: 'Got your video. I will put ' + p.name + ' in it.' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : ''), swap: { ask } };
       msgs.push(am);
       save(); render(); toBottom();
-      start(am, 'person'); // no question: the whole person is swapped, the price is confirmed next
+      start(am, 'person'); // no question and no button: the whole person is swapped with the chosen influencer as soon as the video is sent
     } catch (x) {
       if (!d.open) d.showModal();
       err.textContent = x.message;
@@ -305,33 +308,29 @@
   async function start(m, part, said) {
     if (starting || !m.swap || !m.swap.ask) return; starting = true;
     const a = m.swap.ask; $('err').textContent = '';
-    document.querySelectorAll('.swapv .pick button').forEach((b) => { b.disabled = true; });
     try {
-      const S = window.studio, title = 'Put ' + a.name + ' in your video?';
-      if (S && S.confirmSpend && !(await S.confirmSpend({ title, total: price(a, part), rows: [['Length', a.secs + ' s']] }))) return;
-      const ids = [];
+      const ids = []; a.est = 0;
       for (const x of partsOf(a)) {
         let j = {}, ok = false;
         try {
-          const r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, engine: 'pixverse', consent: true, voice: a.voice, part, keyframe: x.keyframe, holding: x.holding, hands: x.hands, sunglasses: !!(x.sunglasses || x.eyesUnsure), influencer_id: a.inf, title: 'Camera: ' + a.name }) });
+          const r = await fetch('/api/swap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: x.token, engine: 'kling', note: a.said || '', consent: true, voice: a.voice, part, keyframe: x.keyframe, holding: x.holding, hands: x.hands, sunglasses: !!(x.sunglasses || x.eyesUnsure), influencer_id: a.inf, title: 'Camera: ' + a.name }) });
           j = await r.json().catch(() => ({})); ok = r.ok;
         } catch (e) { j = { error: e.message }; }
         if (!ok) throw new Error((j.error || 'The swap could not start.') + (ids.length ? ' ' + ids.length + ' of ' + partsOf(a).length + ' parts had already started; you will find them in History.' : ''));
-        ids.push(j.id);
+        ids.push(j.id); a.est = (a.est || 0) + (Number(j.estimate) || 0);
       }
       m.swap = { token: a.token };
-      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + a.name + ' into your video. It takes a few minutes, and it will appear right here.', swap: ids.length > 1 ? { ids, title: 'Camera: ' + a.name } : { id: ids[0] } });
+      const cost = a.est || price(a, part);
+      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + a.name + ' into your video' + (cost ? ' (about $' + cost.toFixed(2) + ')' : '') + '. It takes a few minutes, and it will appear right here.', swap: ids.length > 1 ? { ids, title: 'Camera: ' + a.name } : { id: ids[0] } });
       if (said) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
       save(); render(); toBottom(); follow();
-    } catch (x) { $('err').textContent = x.message; }
-    finally { starting = false; document.querySelectorAll('.swapv .pick button').forEach((b) => { b.disabled = false; }); }
+    } catch (x) { m.swap = { error: x.message }; save(); render(); } // said in the chat where the video was; record again to retry
+    finally { starting = false; }
   }
-  const waiting = () => { const m = msgs[msgs.length - 1]; return m && m.swap && m.swap.ask ? m : null; };
-  $('chat').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-swap-part]'), m = waiting(); if (b && m) start(m, b.dataset.swapPart); });
 
   // what a message with a swap shows under its text
   window.swapCard = (s) => s.ask
-    ? `<div class="swapv"><video src="/api/swap/source/${esc(s.ask.token)}.mp4" controls playsinline preload="metadata"></video><div class="pick"><button type="button" data-swap-part="person"><b>Swap</b></button></div></div>`
+    ? `<div class="swapv"><video src="/api/swap/source/${esc(s.ask.token)}.mp4" controls playsinline preload="metadata"></video><div class="st" role="status"><i></i>Starting the swap…</div></div>`
     : s.token ? `<div class="swapv"><video src="/api/swap/source/${esc(s.token)}.mp4" controls playsinline preload="metadata"></video></div>`
     : s.url
     ? `<div class="swapv"><video src="${esc(s.url)}" controls playsinline preload="metadata"></video><a class="btn" href="${esc(s.url)}?download=1">Download</a></div>`

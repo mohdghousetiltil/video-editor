@@ -80,6 +80,10 @@
   @keyframes grow{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
   .wl{stroke:var(--c-line);stroke-width:1.2}.wl.fx{stroke:rgba(255,180,84,.55);stroke-dasharray:2 3}.wl.rel{fill:none;stroke:rgba(200,210,228,.4);stroke-width:1.4}
   #web .wn:focus,#web .wn:focus-visible{outline:none} /* no square selection box round the brain or a dot */
+  .wave circle{fill:none;stroke-width:1.6;opacity:0;transform-box:fill-box;transform-origin:center;pointer-events:none}
+  .wave.on circle{animation:agWave 2.7s ease-out infinite}
+  @keyframes agWave{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.8)}}
+  @media (prefers-reduced-motion:reduce){.wave.on circle{animation:none;opacity:.5;transform:scale(1.5)}}
   .wn{cursor:pointer}.wn.hub{fill:transparent;stroke:none}.wn.ag{fill:#9275FF;stroke:transparent;stroke-width:24px;filter:drop-shadow(0 0 6px rgba(146,117,255,.55))}
   .wn.pr{fill:var(--c-ok);filter:drop-shadow(0 0 5px rgba(66,201,149,.7))}.wn.nw{fill:var(--c-primary)}.wn.fx{fill:var(--c-highlight)}.wn.dr{fill:var(--c-panel);stroke:#7C89A6;stroke-width:1.5;stroke-dasharray:2 2;opacity:.7}
   .wt{fill:#C8D2E4;font:600 12.5px Outfit,system-ui,sans-serif;pointer-events:none}.wt.sub{fill:var(--c-mute);font:500 11px Jost,system-ui,sans-serif}.wt.cnt{fill:var(--c-text);font:700 11px Urbanist,system-ui,sans-serif}.wt.lbl{fill:var(--c-mute);font:500 10.5px Jost,system-ui,sans-serif}
@@ -532,6 +536,10 @@ document.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = async () =
   if (await post('/api/intel/clear', { mode: b.dataset.clear })) load();
 }));
 // the agents strip: who is idle, thinking, talking or running right now
+// one colour per agent, the same on its card and on its node in the map (the Director's work is the map's Video node)
+const AG_COLOR = { core: '#42D6D0', writer: '#9275FF', director: '#42C995', video: '#42C995', orchestrator: '#FFB454', reviewer: '#FF7185', researcher: '#6EA8FF', effects: '#F29CC4', 'ugc-shots': '#F4E06B' };
+const AG_NODE = { core: ['core'], writer: ['writer'], director: ['video', 'director'] }; // which map node shows each working agent
+const agColor = (k, i) => AG_COLOR[String(k).toLowerCase()] || ['#42D6D0', '#9275FF', '#42C995', '#FF7185', '#6EA8FF', '#FFB454'][i % 6];
 const AG_WORD = { idle: 'Idle', thinking: 'Thinking', brainstorming: 'Ideating', talking: 'Talking', working: 'Running', writing: 'Writing', researching: 'Searching' };
 const AG_ALL = ['Core', 'Orchestrator', 'Director', 'Writer', 'Researcher', 'Reviewer'].map((n) => ({ id: n, name: n, state: 'idle' }));
 function paintAgents(list) {
@@ -541,6 +549,7 @@ function paintAgents(list) {
   // only touch what changed, so a running animation is not restarted by every poll
   list.forEach((a, k) => {
     const el = box.children[k], word = AG_WORD[a.state] || a.state;
+    if (!el.style.getPropertyValue('--a')) { const c = agColor(a.name, k); el.style.setProperty('--a', c); el.style.setProperty('--c', c); }
     if (el.dataset.s !== a.state) { el.dataset.s = a.state; el.querySelector('span').textContent = word; }
     // what it is doing, inside its own card (without repeating its name)
     let doing = a.state === 'idle' ? '' : String(a.text || '');
@@ -551,8 +560,14 @@ function paintAgents(list) {
   });
 }
 paintAgents(AG_ALL);
+// a working agent's node in the map sends out slow rings in its own colour; they stop when it goes idle
+function waves(list) {
+  const svg = $('web'); if (!svg || !svg._nodes) return;
+  const on = new Set(); (list || []).forEach((a) => { if (a.state !== 'idle') (AG_NODE[String(a.name).toLowerCase()] || []).forEach((k) => on.add(k)); });
+  Object.entries(svg._nodes).forEach(([k, w]) => { w.classList.toggle('on', on.has(k)); });
+}
 if ($('ags').children) (async function pollAgents() {
-  if (!document.hidden) { try { paintAgents((await get('/api/agents/activity')).agents); } catch {} }
+  if (!document.hidden) { try { const list = (await get('/api/agents/activity')).agents; paintAgents(list); waves(list); } catch {} }
   setTimeout(pollAgents, 1500);
 })();
 let t;
@@ -711,9 +726,9 @@ async function learnNow() {
 // the knowledge map: Intelligence in the middle, each agent a branch, its lessons around it, a fix that worked on each lesson,
 // and violet curves between lessons about the same thing in different agents
 function renderWeb(st, lessons) {
-  const svg = $('web'); svg.innerHTML = ''; svg.classList.toggle('again', !!svg._drawn); svg._drawn = true;
+  const svg = $('web'); svg.innerHTML = ''; svg._nodes = {}; svg.classList.toggle('again', !!svg._drawn); svg._drawn = true;
   const COL = ['#42D6D0', '#9275FF', '#42C995', '#FF7185', '#6EA8FF', '#FFB454']; // one colour per agent; its lessons and fixes share it
-  { const defs = svgEl('defs', {}, svg); COL.forEach((c, k) => { const g = svgEl('radialGradient', { id: 'heat-' + k }, defs); svgEl('stop', { offset: '0', 'stop-color': c, 'stop-opacity': '.55' }, g); svgEl('stop', { offset: '.45', 'stop-color': c, 'stop-opacity': '.18' }, g); svgEl('stop', { offset: '1', 'stop-color': c, 'stop-opacity': '0' }, g); }); }
+  { const defs = svgEl('defs', {}, svg); [...new Set([...COL, ...Object.values(AG_COLOR)])].forEach((c) => { const g = svgEl('radialGradient', { id: 'heat-' + c.slice(1) }, defs); svgEl('stop', { offset: '0', 'stop-color': c, 'stop-opacity': '.55' }, g); svgEl('stop', { offset: '.45', 'stop-color': c, 'stop-opacity': '.18' }, g); svgEl('stop', { offset: '1', 'stop-color': c, 'stop-opacity': '0' }, g); }); }
   const names = st.agents.map((a) => a.agent), n = Math.max(1, names.length);
   // the map takes the width it has: a wider picture (agents spread sideways, room for labels) on a big screen, the compact one on a phone
   const wide = (svg.parentNode.clientWidth || 0) >= 600, sx = wide ? 1.4 : 1;
@@ -732,7 +747,7 @@ function renderWeb(st, lessons) {
     const age = Math.max(0, Math.round((Date.now() - l.created) / 864e5));
     return `<div class="wli" style="animation-delay:${0.2 + i * 0.06}s"><i class="${kind}"></i><div><em>${esc(agName(l.agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</em><b>${esc((l.when ? l.when + ': ' : '') + l.do)}</b><small>${esc(how)} · from ${(l.evidence || []).length} mistakes · ${age ? age + (age === 1 ? ' day' : ' days') + ' ago' : 'today'}</small>${l.fixes && l.fixes[0] ? `<small class="fx">Fix that worked: ${esc(l.fixes[0])}</small>` : ''}</div></div>`;
   }).join('');
-  $('webKey').innerHTML = names.map((a, k) => `<span><i class="nd" style="background:${COL[k % COL.length]}"></i>${esc(agName(a))}</span>`).join('') + '<span><i class="nd dr"></i>Dropped</span><span><i class="sw rel"></i>Same topic</span>';
+  $('webKey').innerHTML = names.map((a, k) => `<span><i class="nd" style="background:${agColor(a, k)}"></i>${esc(agName(a))}</span>`).join('') + '<span><i class="nd dr"></i>Dropped</span><span><i class="sw rel"></i>Same topic</span>';
   const starG = svgEl('g', {}, svg), orbs = [];
   const lines = svgEl('g', {}, svg), nodes = svgEl('g', {}, svg), tip = $('wtip'), box = svg.parentNode;
   const hover = (el, x, y, html) => { const show = () => { const [bx, by] = toBox(svg, x, y); tipAt(box, tip, bx, by, html); };
@@ -750,7 +765,7 @@ function renderWeb(st, lessons) {
   hub.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); learnNow(); } });
   names.forEach((agent, i) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n, ax = Math.cos(a) * R * sx, ay = Math.sin(a) * R, t0 = T(i);
-    const col = COL[i % COL.length], hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
+    const col = agColor(agent, i), hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
     hl._set = (ex, ey) => { const [bx, by] = edgeOf(ex, ey); hl.setAttribute('x1', bx.toFixed(2)); hl.setAttribute('y1', by.toFixed(2)); hl.setAttribute('x2', ex); hl.setAttribute('y2', ey); }; // the start slides round the outline as the agent turns
     hl.style.strokeWidth = '1.6'; hl.style.strokeOpacity = '.7'; hl.style.filter = `drop-shadow(0 0 3px ${col}aa)`;
     const pulse = svgEl('circle', { r: 2, cx: -999, cy: -999, fill: col, opacity: 0, style: `filter:drop-shadow(0 0 4px ${col})`, 'pointer-events': 'none' }, lines);
@@ -773,7 +788,8 @@ function renderWeb(st, lessons) {
     // a filled dot that grows with the number of lessons the agent holds (the number itself is in its name and on hover)
     const live = mine.filter((l) => l.status === 'active').length, dr = Math.min(24, 7 + 4 * Math.sqrt(live));
     const s = st.agents.find((x) => x.agent === agent);
-    svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${i % COL.length})`, style: at(t0 + 0.3) }, ng);
+    svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${col.slice(1)})`, style: at(t0 + 0.3) }, ng);
+    { const wv = svgEl('g', { class: 'wave' }, ng); [0, 1, 2].forEach((k) => svgEl('circle', { cx: ax, cy: ay, r: dr, style: `stroke:${col};animation-delay:${k * 0.9}s` }, wv)); (svg._nodes = svg._nodes || {})[agent] = wv; }
     const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: dr, style: at(t0 + 0.3) + `;fill:${col};filter:drop-shadow(0 0 6px ${col}99)` }, ng);
     const o3 = { dx: 0, dy: 0, s: 1 }; orbs.push({ o3, ng, ax, ay, hl, pulse, ph: i * 0.37, z0: 70 * Math.sin(i * 2.4 + 1) });
     stretchy(g, [ng, lg], hl, ax, ay, o3);

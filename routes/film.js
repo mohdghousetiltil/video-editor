@@ -50,6 +50,9 @@ module.exports = function filmRoutes({ director, producer, films, send, readBody
     }
     const fx = effectMaker && req.method === "GET" && p.match(/^\/api\/effect\/run\/(e[a-f0-9]{12})$/);
     if (fx) { const j = effectMaker.get(fx[1], who); return send(res, j ? 200 : 404, j || { error: "No such effect." }), true; }
+    // the owner's answer to a shot or the pictures an ad waits on (an ad started with review: true)
+    const ans = adMaker && req.method === "POST" && p.match(/^\/api\/ad\/run\/(a[a-f0-9]{12})\/answer$/);
+    if (ans) { try { const j = adMaker.answer(ans[1], who, await readBody(req, 4000)); return send(res, j ? 200 : 404, j || { error: "No such ad." }), true; } catch (e) { return send(res, e.status || 500, { error: e.message }), true; } }
     const ad = adMaker && p.match(/^\/api\/ad\/run\/(a[a-f0-9]{12})(\/stop)?$/);
     if (ad && req.method === (ad[2] ? "POST" : "GET")) {
       const j = ad[2] ? adMaker.stop(ad[1], who) : adMaker.get(ad[1], who);

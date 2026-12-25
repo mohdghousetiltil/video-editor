@@ -19,6 +19,11 @@ const ENGINES = {
   pixverse: { app: "fal-ai/pixverse/swap", name: "PixVerse Swap", perSec: () => Number(process.env.SWAP_PIXVERSE_PRICE || 0.05), keepsSound: true,   // measured: billed per second of video, not per video
     // keyframe_id: the frame the new face is lined up on; the page picks one with the person's eyes open (frame 1 is often a blink)
     input: (v, f, o = {}) => ({ video_url: v, image_url: f, mode: "person", resolution: "720p", original_sound_switch: true, keyframe_id: o.keyframe || 1, enable_safety_checker: true }) },
+  // Kling O3 Edit: rebuilds the clip with the new person (real hair and skin, the clip's own light), keeps the sound, and can
+  // also take things out of the shot when the user asks in their message. Tested 2026-12-25: far more real than PixVerse.
+  // It takes 3 to 15 second clips of at least 720 px; anything else goes to PixVerse instead.
+  kling: { app: "fal-ai/kling-video/o3/standard/video-to-video/edit", name: "Kling O3 Edit", perSec: () => Number(process.env.SWAP_KLING_PRICE || 0.126), keepsSound: true, minSecs: 3, minPx: 720,
+    input: (v, f, o = {}) => ({ video_url: v, image_urls: [f], keep_audio: true, prompt: klingPrompt(o) }) },
   wan: { app: "fal-ai/wan/v2.2-14b/animate/replace", name: "Wan Animate Replace", perSec: () => Number(process.env.SWAP_WAN_PRICE || 0.08), keepsSound: false,
     input: (v, f) => ({ video_url: v, image_url: f, resolution: "720p", video_quality: "high", enable_safety_checker: true, enable_output_safety_checker: true }) },
 };
@@ -26,6 +31,15 @@ const eyeVerdict = require("../lib/eye-verdict");
 const faceLib = require("../lib/face");
 const swapCheck = require("../lib/face/swap-check");
 const FACE_PIC_COST = Number(process.env.SWAP_FACE_PIC_PRICE || 0.07); // the extra picture a face-only swap draws first
+// what Kling is told: the person from the picture in place of the one in the clip, everything else as it was, plus what the user asked for
+function klingPrompt(o = {}) {
+  const keep = ["every movement, head turn, expression and lip movement", "the camera motion, the room and the light"];
+  if (o.holding && !o.note) keep.push("the " + o.holding + " in the hand");
+  if (o.sunglasses) keep.push("the sunglasses");
+  const note = String(o.note || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  return "Replace the person in @Video1 with the person from @Image1: the same face, hair and skin, photorealistic, natural skin texture, wearing the same clothes as the person in @Video1. " +
+    "Keep " + keep.join(", ") + " exactly as in @Video1." + (note ? " The user also asked: \"" + note + "\". Do that, and if something is taken away, show what would naturally be behind it." : "");
+}
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
 // Voice: the swapped person should sound like the new character, not like the person in the original video. It is the SAME voice (same
@@ -372,7 +386,7 @@ module.exports = function swapRoutes(ctx) {
       const b = await readBody(req);
       if (!providers.configured().fal) return send(res, 400, { error: "Face swap runs on fal.ai: add FAL_KEY on the server first." }), true;
       if (b.consent !== true) return send(res, 400, { error: "Confirm first that the face is yours (or you have that person's permission) and that you may use this video." }), true;
-      const engine = ENGINES[b.engine] ? b.engine : "pixverse", E = ENGINES[engine];
+      let engine = ENGINES[b.engine] ? b.engine : "pixverse", E = ENGINES[engine];
       if (!/^[a-f0-9]{24}$/.test(b.token || "") || !fs.existsSync(file(b.token))) return send(res, 400, { error: "Upload the video first." }), true;
       // the face picture: a saved influencer, or an uploaded picture
       let face = null;
@@ -383,6 +397,11 @@ module.exports = function swapRoutes(ctx) {
       else if (typeof b.face === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.face) && b.face.length < 12e6) face = b.face;
       if (!face) return send(res, 400, { error: "Choose a saved influencer with a picture, or upload a clear face picture." }), true;
       const secs = await mediaDuration(file(b.token));
+      if (E.minSecs) { // a clip Kling cannot take (too short, too small) is swapped on PixVerse instead
+        const dims = await videoDims(file(b.token));
+        if (secs < E.minSecs || secs > 15 || (dims && Math.min(dims.W, dims.H) < E.minPx)) { engine = "pixverse"; E = ENGINES.pixverse; }
+      }
+      const note = engine === "kling" ? String(b.note || "").replace(/\s+/g, " ").trim().slice(0, 200) : "";
       // voice: "auto" (match the character, the same voice every time for the same influencer), "female", "male", or "keep" (the original voice)
       // the original video's sound is the default: the finished swap gets the exact original track back, whatever the engine
       const voiceMode = ["real", "auto", "female", "male", "keep"].includes(b.voice) ? b.voice : "keep";
@@ -404,7 +423,7 @@ module.exports = function swapRoutes(ctx) {
       const holding = String(b.holding || "").replace(/\s+/g, " ").trim().slice(0, 100);
       // sunglasses on the new person hide eyes the model cannot be trusted to open: asked for, or found by the frame check
       const shades = b.sunglasses === true;
-      const drawFirst = faceOnly || !!holding || b.hands === true || shades;
+      const drawFirst = engine !== "kling" && (faceOnly || !!holding || b.hands === true || shades); // Kling works from the influencer's own picture
       const est = estimate(engine, secs) + voiceCost + (drawFirst ? FACE_PIC_COST * (shades ? 1 : 2) : 0); // a picture with doubtful eyes is drawn once more, with sunglasses
       const lim = spend.videoBlock(est, 0);
       if (lim) return send(res, 429, { error: lim, limit: true }), true;
@@ -449,11 +468,11 @@ module.exports = function swapRoutes(ctx) {
         ]);
         const keyframe = frameNo || (Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1);
         keyframeUsed = keyframe;
-        out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe }));
+        out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe, holding, sunglasses: shades, note }));
         // the face it was made with, kept for the measured check when the swap is ready (deleted with the work files)
         const faceFile = path.join(DIR, b.token + ".face-" + out.id.replace(/[^\w-]/g, "").slice(-24) + ".jpg");
         try { fs.writeFileSync(faceFile, Buffer.from(face.split(",")[1], "base64")); } catch {}
-        out.check = { face: faceFile, token: b.token, engine, video, faceUrl, keyframe, cropped: !!crop, estimate: estimate(engine, secs) };
+        out.check = { face: faceFile, token: b.token, engine, video, faceUrl, keyframe, holding, sunglasses: shades, note, cropped: !!crop, estimate: estimate(engine, secs) };
       } catch (e) {
         const refused = "x" + crypto.randomBytes(9).toString("hex");
         learn(refused);
@@ -501,7 +520,7 @@ module.exports = function swapRoutes(ctx) {
       else {
         try {
           const E = ENGINES[c.engine], keyframe = next ? next.frame : c.keyframe;
-          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe }));
+          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe, holding: c.holding, sunglasses: c.sunglasses, note: c.note }));
           const { faceCheck, voiceTask, voiceDone, voiceError, cropDone, status, videoUrl, ...rest } = job;
           jobs.set(o.id, { ...rest, ...o.job, startedAt: Date.now(), status: "pending", faceCheck: { ...c, result: null, keyframe, remakeOf: id } });
           const h = history.get(id) || {};

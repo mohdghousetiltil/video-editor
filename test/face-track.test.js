@@ -36,6 +36,9 @@ test("verdict: a steady match is good, a wobble is weak, a face that fails on ma
   const frozen = check.judge({ frames: src.frames.map((f) => ({ ...f, mouth: 0.8 + 0.05 * Math.cos(f.t * 9) })), summary: {} }, src);
   assert.ok(frozen.follows.mouth < 0.3 && frozen.verdict === "weak", "a mouth that moves on its own does not copy the original");
   assert.equal(check.judge({ error: "Face tracking is not set up on this server." }).verdict, "unmeasured");
+  // dark sunglasses: a low match with the picture is expected, so it is never remade for that (a real case: typical 0.37, worst 0.14, looked right)
+  const shades = check.judge({ frames: src.frames.map((f, i) => ({ ...f, covered: true, identity: i < 6 ? 0.15 : 0.4 })), summary: {} }, src);
+  assert.equal(shades.verdict, "weak"); assert.equal(shades.covered, true); assert.match(shades.notes.join(" "), /Sunglasses/);
 });
 
 test("tracker on a real clip: a face followed through it, sunglasses seen through reflections", { skip: !face.available() && "Python with OpenCV is not set up here", timeout: 120000 }, async () => {
@@ -76,4 +79,16 @@ test("swap check: expressions copied from the original pass, and lost ones are n
   assert.equal(bad.verdict, "weak");
   assert.ok(bad.expressions.lost.includes("the blinks"));
   assert.match(bad.notes.join(" "), /does not copy the original's expressions/);
+});
+
+test("Kling swap: the influencer's picture, the clip's sound and the user's own words go to the model", () => {
+  const { ENGINES } = require("../routes/faceswap.js");
+  const k = ENGINES.kling.input("v.mp4", "f.jpg", { holding: "red cap", sunglasses: true });
+  assert.deepStrictEqual([k.video_url, k.image_urls, k.keep_audio], ["v.mp4", ["f.jpg"], true]);
+  assert.match(k.prompt, /@Video1/); assert.match(k.prompt, /@Image1/);
+  assert.match(k.prompt, /red cap in the hand/); assert.match(k.prompt, /sunglasses/);
+  const r = ENGINES.kling.input("v", "f", { holding: "red cap", note: "remove the cap   please" }).prompt;
+  assert.match(r, /The user also asked: "remove the cap please"/);
+  assert.doesNotMatch(r, /red cap in the hand/, "a cap the user wants gone is not kept");
+  assert.strictEqual(ENGINES.kling.minSecs, 3);
 });

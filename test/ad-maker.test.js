@@ -78,7 +78,7 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (p === "creators") return json({ creators: creators || [{ id: "c1", name: "Ava", hasImage: true, state: "draft", references: [1, 2] }] });
     if (p === "creators/c1/approve") return json({});
     if (p === "projects" && opt.method === "POST") return json({ id: "pj1" });
-    if (p === "projects/pj1" && opt.method === "POST") return json(view());
+    if (p === "projects/pj1" && opt.method === "POST") { if (body && body.brief) state.brief = body.brief; return json(view()); }
     if (p === "projects/pj1/write") return json({ writing: { scripts: [{ seconds: 40, claims: [] }, { seconds: 12, claims: [] }, { seconds: 11, claims: [{ severity: "fail" }] }] } });
     if (p === "projects/pj1/plan") { state.plan = body; return json(view()); }
     if (p === "projects/pj1/all") { state.res = body.resolution; state.resTried = [...(state.resTried || []), body.resolution]; return json(view()); }
@@ -94,7 +94,7 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     if (g && g[2] === "generate") {
       const s = shots.find((x) => x.id === g[1]);
       assert.ok(body.cost >= s.price, "every shot is paid at its quoted price");
-      state.made = (state.made || 0) + 1;
+      state.made = (state.made || 0) + 1; state.fixes = [...(state.fixes || []), body.fix || null];
       state.gens[s.id] = failFirst && state.made === 1 ? "Failed" : "Done";
       if (state.gens[s.id] === "Failed") { state.gens[s.id] = undefined; state.failedOnce = s.id; }
       return json(view());
@@ -317,11 +317,11 @@ test("a product made before is recognised: its facts, photo and ad research are 
   assert.ok(job.stages.some((x) => /Reused the research/.test(x.note || "")));
 });
 
-test("the ad makes three more pictures of the product from its real photo, inside the budget, and a failure never stops the ad", async () => {
+test("the ad makes four more pictures of the product from its real photo, inside the budget, and a failure never stops the ad", async () => {
   const w = world(); const { job } = await runAd(w);
   assert.equal(job.status, "done", job.error || job.note);
-  assert.ok(w.calls.includes("POST products/pr1/angles"), "angle, back and detail pictures are made");
-  assert.ok(Math.abs(w.state.angles.cost - 0.15) < 1e-9, "paid at three pictures");
+  assert.ok(w.calls.includes("POST products/pr1/angles"), "angle, back, detail and studio hero pictures are made");
+  assert.ok(Math.abs(w.state.angles.cost - 0.2) < 1e-9, "paid at four pictures");
   assert.ok(job.stages.some((s) => s.name === "Product pictures"));
   const down = world(); const f = down.fetchImpl; down.fetchImpl = async (u, o) => (String(u).includes("/angles") ? { ok: false, status: 502, headers: new Map(), json: async () => ({ error: "no pictures came back" }) } : f(u, o));
   const r = await runAd(down); assert.equal(r.job.status, "done", "the ad is finished with the real photo");
@@ -332,4 +332,53 @@ test("the chosen style and influencer reach the project", async () => {
   const { job } = await runAd(w, { style: "demo", creator: "c2" });
   assert.equal(job.status, "done", job.error || job.note);
   assert.ok(!w.calls.includes("POST creators/c1/approve"));
+});
+
+test("review: the run waits for the owner on the pictures and on every shot, remakes a shot with the owner's note, and only then joins", async () => {
+  const w = world({ looks: () => ({ ok: true, score: 8, problems: [], fix: { kind: "none" } }) });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ad-"));
+  const maker = ad.createAdMaker({ file: path.join(dir, "jobs.json"), base: () => "http://studio.local", ask: w.ask, fetchImpl: w.fetchImpl, wait: async () => new Promise((r) => setImmediate(r)), pollMs: 1, notify: async () => {} });
+  const { id } = await maker.start({ link: "https://shop.test/p/glow", credits: 300, seconds: 15, review: true }, { who: "owner" });
+  const until = async (ok) => { for (let k = 0; k < 4000; k++) { const j = maker.get(id, "owner"); if (ok(j)) return j; await new Promise((r) => setImmediate(r)); } return maker.get(id, "owner"); };
+  let j = await until((x) => x.waiting || !["reading", "making"].includes(x.status));
+  assert.equal(j.waiting && j.waiting.what, "pictures", j.error || "waits on the pictures first");
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 0, "nothing is filmed before the pictures are approved");
+  assert.equal(j.waiting.items.length, 3, "every shot of the plan is shown");
+  assert.throws(() => maker.answer("a000000000000", "owner", {}) || (() => { throw new Error("none"); })());
+  maker.answer(id, "owner", { ok: true });
+  j = await until((x) => x.waiting && x.waiting.what === "shot");
+  assert.equal(j.waiting.items[0].n, 1); assert.match(j.waiting.items[0].clip, /s1\.mp4$/); assert.equal(j.waiting.items[0].check, "passed");
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 1, "one shot at a time, so each is approved before the next is paid");
+  maker.answer(id, "owner", { ok: false, note: "She plugs the cable in." });
+  j = await until((x) => x.waiting && x.waiting.what === "shot" && w.calls.filter((c) => /generate$/.test(c)).length === 2);
+  assert.equal(j.waiting.items[0].n, 1, "the remade shot is shown again");
+  assert.equal(w.state.fixes[1], "She plugs the cable in.", "the owner's note goes with the remake");
+  maker.answer(id, "owner", { ok: true });
+  j = await until((x) => x.waiting && x.waiting.what === "shot" && x.waiting.items[0].n === 3);
+  assert.ok(!w.calls.includes("POST projects/pj1/assemble"), "not joined before every shot is approved");
+  maker.answer(id, "owner", { ok: true });
+  j = await until((x) => !["reading", "making"].includes(x.status));
+  assert.equal(j.status, "done", j.error); assert.equal(j.waiting, null);
+  assert.throws(() => maker.answer(id, "owner", { ok: true }), /not waiting/);
+});
+
+test("the reader looks at the page's real photo, and the product's kind and how to show it reach the writer first", async () => {
+  const w = world(); const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  const factsAsk = w.asks.find((x) => /facts a UGC ad may use/.test(String(x.messages[0].content)));
+  assert.ok(Array.isArray(factsAsk.messages[1].content) && factsAsk.messages[1].content.some((c) => c.type === "image_url"), "the photo goes with the words");
+  assert.match(String(factsAsk.messages[0].content), /LOOK AT THE PHOTO FIRST/);
+  assert.equal(job.intel.kind, "beauty", "a serum is a beauty product");
+  assert.ok(w.state.brief.notes.indexOf("HOW TO SHOW IT") < w.state.brief.notes.indexOf("BUYER"), "the showcase comes before the rest, so the 1500-character cut never drops it");
+  assert.match(w.state.brief.notes, /on the face, lips, skin or hair/);
+});
+test("each kind of product has its own way of being shown", () => {
+  assert.equal(ad.kindOf({ name: "RC monster truck toy" }), "toy");
+  assert.equal(ad.kindOf({ category: "electric SUV" }), "vehicle");
+  assert.equal(ad.kindOf({ name: "Ceramic vase" }), "home_decor");
+  assert.equal(ad.kindOf({ name: "A thriller novel" }), "book");
+  assert.equal(ad.kindOf({ kind: "book", name: "lamp" }), "book", "the reader's own answer from the photo wins over the words");
+  assert.match(ad.SHOWCASE.vehicle, /inside|get in/i); assert.match(ad.SHOWCASE.book, /story/);
+  const f = ad.cleanFacts({ name: "Car", showcase: ["walk round it", "sit in it"], looks: "a red hatchback", kind: "nonsense" });
+  assert.equal(f.kind, "vehicle"); assert.match(ad.angleNotes(f), /^HOW TO SHOW IT[^]*walk round it; sit in it/);
 });

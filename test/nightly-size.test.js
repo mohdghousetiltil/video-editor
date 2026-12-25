@@ -98,7 +98,7 @@ test("UGC: something too big to hold is never unboxed or held, and the creator s
   assert.ok(PLACES.vehicle.frame && PLACES.vehicle.video);
   assert.match(ugc.conceptsFor("vehicle"), /too big to hold or unbox/);
   assert.doesNotMatch(ugc.conceptsFor("one_hand"), /too big to hold/);
-  const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public/ugc.html"), "utf8");
+  const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public/ugc-classic.html"), "utf8"); // the old UGC page lives here; ugc.html only sends people to UGC Studio
   assert.match(page, /await findPlace\(\)/);
   assert.match(page, /SPEECH LOCK: the person on screen says the quoted words/);
 });

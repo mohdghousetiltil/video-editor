@@ -87,14 +87,14 @@ test("a lesson that makes things worse is rolled back; one that changes nothing 
 });
 
 test("bugs: a server error seen twice is a report for the developer, never a lesson", async () => {
-  const { L, asked, at } = setup(() => LESSON);
+  const { L, asked, at, now } = setup(() => LESSON);
   at(DAY);
   L.record({ agent: "server", task: "/api/ad/run", ok: false, what: "Cannot read properties of undefined (reading 'shots')" });
   L.record({ agent: "server", task: "/api/ad/run", ok: false, what: "Cannot read properties of undefined (reading 'shots')" });
   await L.nightly();
   assert.equal(asked.length, 0, "server errors are not sent to the AI");
   assert.equal(L.bugs()[0].count, 2);
-  assert.equal(L.morning(Date.now() + HOUR).bugs.length, 1);
+  assert.equal(L.morning(now() + HOUR) /* the test's own clock, not today's date */.bugs.length, 1);
 });
 
 test("with embeddings, failures in different words are one kind, and the closest lessons are briefed first", async () => {

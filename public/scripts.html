@@ -936,7 +936,7 @@ function typeOut(el, m, pace){
     el.onclick=()=>{ stop=true; };
     const step=()=>{
       i=stop?text.length:Math.min(text.length,pace?Math.floor((performance.now()-t0)/pace):i+per);
-      body.textContent=text.slice(0,i); follow(); // the chat keeps up with the typing unless you scroll up to read
+      body.textContent=text.slice(0,i);
       if(i<text.length) return requestAnimationFrame(step);
       el.classList.remove('typing'); el.onclick=null; tools.hidden=false; finish(); done();
     };
@@ -1019,7 +1019,7 @@ async function pullCore(){
     const r=await fetch('/api/core/automations',{cache:'no-store'}); if(!r.ok) return;
     const list=(await r.json()).messages||[]; if(!list.length||$('send').disabled) return;
     const have=new Set(msgs.map(m=>m.nid)), fresh=list.filter(x=>!have.has(x.id));
-    if(fresh.length){ fresh.forEach(x=>msgs.push({role:'assistant',content:x.text,nid:x.id,...(x.social?{social:x.social}:{}),...(x.video?{video:x.video}:{}),...(x.proposal&&x.proposal.cap?{proposal:x.proposal}:{})})); setIdeas(false); save(); render(); toBottom(); }
+    if(fresh.length){ fresh.forEach(x=>msgs.push({role:'assistant',content:x.text,nid:x.id,...(x.social?{social:x.social}:{}),...(x.video?{video:x.video}:{}),...(x.proposal&&x.proposal.cap?{proposal:x.proposal}:{})})); setIdeas(false); save(); render(); { const el=$('chat').querySelectorAll('.msg')[$('chat').querySelectorAll('.msg').length-fresh.length]; if(el) toMsg(el); else toBottom(); } }
     await fetch('/api/core/automations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seen:list.map(x=>x.id)})});
   }catch{} finally{ pulling=false; }
 }
@@ -1079,7 +1079,11 @@ function replyMsg(j,genre,t0){ j.reply=plain(j.reply); return {role:'assistant',
 // a reply still being made when you leave the page is collected when you come back
 function pendSet(pid,genre){ try{ localStorage.setItem('vd0CorePend',JSON.stringify({pid,genre,t0:Date.now()})); }catch{} }
 function pendClear(){ try{ localStorage.removeItem('vd0CorePend'); }catch{} }
+// Core reloads when you come back to it: the words you were typing and a failed message's Try again are kept for that
+function draftSave(v){ try{ v?localStorage.setItem(CK('coreDraft'),v):localStorage.removeItem(CK('coreDraft')); }catch{} }
+function failClear(){ try{ localStorage.removeItem(CK('coreFail')); }catch{} }
 function failShow(msg,text,genre){
+  try{ localStorage.setItem(CK('coreFail'),JSON.stringify({msg,text,genre})); }catch{}
   render(); $('err').innerHTML=esc(friendlyErr(msg))+' <button type="button" class="btn" id="retry">Try again</button>';
   $('retry').onclick=()=>{ const l=msgs[msgs.length-1]; if(l&&l.role==='user'&&l.content===text){ msgs.pop(); save(); render(); } $('err').textContent=''; send(text,genre); };
 }
@@ -1095,7 +1099,7 @@ async function resumePending(){
   const tick=setInterval(()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-p.t0)/1000)+'s'; },1000);
   try{
     const j=await teamAnswer(p.pid); clearInterval(tick); pendClear(); RESUMING=false;
-    const m=replyMsg(j,p.genre||'mix',p.t0); loadPlan(); msgs.push(m); save(); render(true); toBottom();
+    const m=replyMsg(j,p.genre||'mix',p.t0); loadPlan(); msgs.push(m); save(); render(); { const all=$('chat').querySelectorAll('.msg.assistant'), nl=all[all.length-1]; if(nl) toMsg(nl); else toBottom(); }
   }catch(e){ clearInterval(tick); pendClear(); RESUMING=false; failShow(e.message,l.content,p.genre||'mix'); }
   $('send').disabled=false;
 }
@@ -1115,7 +1119,7 @@ async function send(text,genre){
   toBottom();
   pendSet(pid,genre); const t0=Date.now(); const poll=setInterval(async()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-t0)/1000)+'s'; try{ const r=await fetch('/api/scripts/progress?id='+pid); const j=await r.json(); paintLive(j.events||[]); }catch{} },900);
   if($('input').value.trim()===text) fly($('input').value);
-  $('send').disabled=true; $('input').value=''; fit();
+  $('send').disabled=true; if(fromBox){ $('input').value=''; fit(); draftSave(''); } failClear(); // Try again and suggestions leave what you are typing alone
   try{
     const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     let j=await r.json().catch(()=>({}));
@@ -1125,8 +1129,8 @@ async function send(text,genre){
     const m=replyMsg(j,genre,t0);; loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
-    toBottom(); // the newest message is where the chat sits, every time
-    if(last){ await typeOut(last,m); follow(); }
+    // a new reply opens at its first line, so you read it from the top; nothing pulls the screen down while it types
+    if(last){ toMsg(last); await typeOut(last,m); }
   }catch(e){ clearInterval(poll); pendClear();
     if(fromBox&&(att||sendMedia.length)){ msgs.pop(); save(); render(); $('input').value=text; attached=att; media=sendMedia; paintChips(); $('err').textContent=friendlyErr(e.message); }
     else failShow(e.message,text,genre); } // your message stays in the chat, with a button to send it again
@@ -1191,6 +1195,10 @@ let hi=0;
 var hintNow=()=>!msgs.length&&!$('input').value.trim()&&!$('send').disabled?HINTS[hi%HINTS.length]:null;
 const paintHint=()=>{ const t=$('input'); t.placeholder=msgs.length?'Ask for a story':HINTS[hi%HINTS.length][0]; fit(); };
 paintHint(); setInterval(()=>{ if(!msgs.length&&!$('input').value&&!document.hidden) hi=(hi+1)%HINTS.length; paintHint(); },6000);
+$('input').addEventListener('input',()=>draftSave($('input').value));
+{ let dr=''; try{ dr=localStorage.getItem(CK('coreDraft'))||''; }catch{} if(dr&&!$('input').value){ $('input').value=dr; paintHint(); } }
+{ let fl=null; try{ fl=JSON.parse(localStorage.getItem(CK('coreFail'))||'null'); }catch{} const l=msgs[msgs.length-1];
+  if(fl&&l&&l.role==='user'&&l.content===fl.text) failShow(fl.msg,fl.text,fl.genre); else failClear(); } // only while that message is still the last one, unanswered
 // on send the words rise out of the box, toward the thread where the message lands
 function fly(text){
   const box=$('input').closest('.cbox'); if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches||text.length>600) return;
@@ -1231,6 +1239,24 @@ $('file').onchange=async e=>{ const list=[...e.target.files]; e.target.value='';
   }
   paintChips(); };
 $('chips').onclick=e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; if(b.dataset.rm==='text') attached=null; else media.splice(+b.dataset.rm,1); paintChips(); $('err').textContent=''; };
+// phones: the keyboard opening does not move this page (it lives inside the app frame), so the message box stayed behind the
+// keyboard until you typed. As soon as the box is tapped it is lifted to sit just above the keyboard, and put back when it closes.
+(()=>{
+  let T=null; try{ T=window.top&&window.top.visualViewport?window.top:null; }catch{}
+  if(!T) return;
+  const vv=T.visualViewport, box=document.querySelector('.compose'), inp=$('input'); let lift=0;
+  const place=()=>{
+    let fr=0; try{ fr=window.frameElement?window.frameElement.getBoundingClientRect().top:0; }catch{}
+    const seenEnd=vv.offsetTop+vv.height-fr;                       // the last visible line, in this page's own coordinates
+    const boxEnd=box.getBoundingClientRect().bottom+lift;          // where the box sits without the lift
+    const want=document.activeElement===inp&&innerHeight-seenEnd>80?Math.max(0,Math.round(boxEnd-seenEnd+6)):0;
+    if(want===lift) return;
+    lift=want; box.style.transform=lift?'translateY('+(-lift)+'px)':''; box.style.zIndex=lift?'30':'';
+  };
+  vv.addEventListener('resize',place); vv.addEventListener('scroll',place);
+  inp.addEventListener('focus',()=>{ place(); [120,300,600,1000].forEach(t=>setTimeout(place,t)); });
+  inp.addEventListener('blur',()=>setTimeout(place,60));
+})();
 // an empty box on a new chat sends the suggestion it is showing
 const sendBox=()=>{ const h=hintNow(); if(h) return send(h[1],'mix').finally(paintHint); return Promise.resolve(send($('input').value)).finally(paintHint); };
 $('send').onclick=sendBox;

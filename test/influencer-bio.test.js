@@ -43,10 +43,10 @@ test("the ad's influencer: the one named stays, else a man for men and a woman f
   assert.equal(ad.pickCreator(crew, "", { gender: "female" }).name, "Mia");
   assert.equal(ad.pickCreator(crew, "", null).name, "Mia");
 });
-test("the card price covers the three product pictures; the style is one of four", () => {
+test("the card price covers the product pictures; the style is one of five", () => {
   assert.ok(ad.estimate(15).estimate >= 15, "pictures are in the planned price");
   assert.equal(ad.styleOf("demo"), "demo"); assert.equal(ad.styleOf("nope"), "hybrid");
-  assert.equal(Object.keys(ad.STYLES).length, 4);
+  assert.equal(Object.keys(ad.STYLES).length, 5); // talking with the product is the fifth
 });
 test("the detail shot is a slow close look, and every product shot starts from its own picture", () => {
   const script = { title: "T", music: "ambient", lines: [{ role: "opening", text: "Dull hair ruins a day.", visual: "mirror", shot: "creator" }, { role: "demo", text: "Hyaluronic acid is inside.", visual: "fast whip spin of the label", label: "Hyaluronic Acid", shot: "detail" }, { role: "closing", text: "Try it tonight.", visual: "shelf", shot: "creator" }] };

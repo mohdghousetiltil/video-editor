@@ -31,5 +31,5 @@ test("preview first: the final needs an explicit click and a cost check, makes e
   assert.match(page, /id="prevFinal"[\s\S]*?Approve the preview and make the final/);
   const fin = page.slice(page.indexOf("const fin=$('prevFinal')"), page.indexOf("const bk=$('prevBack')"));
   assert.match(fin, /confirmScenes\(idx\)/); assert.match(fin, /keepTake\(i\)/); assert.match(fin, /execute\(idx,true\)/);
-  assert.match(page, /made again from scratch, not enlarged/);
+  assert.match(page, /made again from scratch/); // the tip was shortened on the page
 });
