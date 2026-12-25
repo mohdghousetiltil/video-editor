@@ -735,6 +735,7 @@ function renderWeb(st, lessons) {
   // with no lessons yet there is no outer ring of them, so the agents sit further out and the picture is cropped to fill the panel
   const bare = !lessons.some((l) => names.includes(l.agent)), R = bare ? 106 : 78;
   svg.setAttribute('viewBox', bare ? (wide ? '-250 -160 500 320' : '-160 -160 320 320') : wide ? '-300 -196 600 392' : '-212 -196 424 392');
+  const k = bare ? 1 : wide ? 600 / 500 : 424 / 320; // the map zooms out once there are lessons: dots and the brain grow by the same amount, so they look the same size on screen
   const shown = lessons.filter((l) => names.includes(l.agent)).sort((a, b) => b.created - a.created).slice(0, 60);
   $('webEmpty').hidden = shown.length > 0;
   const act = shown.filter((l) => l.status === 'active'), mistakes = shown.reduce((n, l) => n + (l.evidence ? l.evidence.length : 0), 0);
@@ -759,7 +760,7 @@ function renderWeb(st, lessons) {
   // where a thread leaves the brain: on its outer outline (the icon is a little wider than tall), in the direction of the agent
   const edgeOf = (x, y) => { const L = Math.hypot(x, y) || 1, ux = x / L, uy = y / L; const BRAIN_EDGE = brainEdge(); let r; if (BRAIN_EDGE) { const deg = ((Math.atan2(uy, ux) * 180 / Math.PI) + 360) % 360, k = Math.floor(deg), f = deg - k; r = BRAIN_EDGE[k % 360] * (1 - f) + BRAIN_EDGE[(k + 1) % 360] * f + 0.3; } else r = 1 / Math.sqrt((ux / 15.5) ** 2 + (uy / 14) ** 2); return [ux * r, uy * r]; };
   const place = {}, words = (t) => new Set(String(t).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 4));
-  const hub = svgEl('circle', { class: 'wn hub pop', r: 22 }, nodes); svg._brain = svgEl('use', { href: '#i-brain', class: 'hubic pop', x: -18, y: -18, width: 36, height: 36 }, nodes); // the app's own brain icon
+  const hub = svgEl('circle', { class: 'wn hub pop', r: 22 * k }, nodes); svg._brain = svgEl('use', { href: '#i-brain', class: 'hubic pop', x: -18 * k, y: -18 * k, width: 36 * k, height: 36 * k }, nodes); // the app's own brain icon
   hub.setAttribute('tabindex', 0); hub.setAttribute('role', 'button'); hub.setAttribute('aria-label', 'Study past mistakes now');
   hub.addEventListener('click', (e) => { e.stopPropagation(); learnNow(); });
   hub.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); learnNow(); } });
@@ -768,7 +769,7 @@ function renderWeb(st, lessons) {
     const col = agColor(agent, i), hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
     hl._set = (ex, ey) => { const [bx, by] = edgeOf(ex, ey); hl.setAttribute('x1', bx.toFixed(2)); hl.setAttribute('y1', by.toFixed(2)); hl.setAttribute('x2', ex); hl.setAttribute('y2', ey); }; // the start slides round the outline as the agent turns
     hl.style.strokeWidth = '1.6'; hl.style.strokeOpacity = '.7'; hl.style.filter = `drop-shadow(0 0 3px ${col}aa)`;
-    const pulse = svgEl('circle', { r: 2, cx: -999, cy: -999, fill: col, opacity: 0, style: `filter:drop-shadow(0 0 4px ${col})`, 'pointer-events': 'none' }, lines);
+    const pulse = svgEl('circle', { r: 2 * k, cx: -999, cy: -999, fill: col, opacity: 0, style: `filter:drop-shadow(0 0 4px ${col})`, 'pointer-events': 'none' }, lines);
         const mine = shown.filter((l) => l.agent === agent), spread = Math.min(Math.PI * 2 / n * 0.8, 0.32 * Math.max(1, mine.length - 1));
     mine.forEach((l, k) => {
       const b = a + (mine.length > 1 ? -spread / 2 + (spread * k) / (mine.length - 1) : 0), r = 132 + (k % 2) * 16, x = Math.cos(b) * r * sx, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
@@ -777,16 +778,16 @@ function renderWeb(st, lessons) {
       if (l.fixes && l.fixes.length && kind !== 'dr') { // the fix that cured the mistake, joined to its lesson
         const fx = Math.cos(b) * (r + 22) * sx, fy = Math.sin(b) * (r + 22);
         line(x, y, fx, fy, 'fx fade', tk + 0.45, lg, col);
-        const fn = svgEl('circle', { class: 'wn fx pop', cx: fx, cy: fy, r: 3.5, style: at(tk + 0.5) + `;fill:${col};opacity:.85` }, ng);
+        const fn = svgEl('circle', { class: 'wn fx pop', cx: fx, cy: fy, r: 3.5 * k, style: at(tk + 0.5) + `;fill:${col};opacity:.85` }, ng);
         hover(fn, fx, fy, `<b>Fix that worked</b><span>${esc(l.fixes[0])}</span>`);
       }
-      const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: kind === 'pr' ? 7 : 6, style: at(tk + 0.3) + (kind === 'dr' ? `;fill:transparent;stroke:${col}` : `;fill:${col};filter:drop-shadow(0 0 ${kind === 'pr' ? 6 : 3}px ${col}aa)`) }, ng);
+      const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: (kind === 'pr' ? 7 : 6) * k, style: at(tk + 0.3) + (kind === 'dr' ? `;fill:transparent;stroke:${col}` : `;fill:${col};filter:drop-shadow(0 0 ${kind === 'pr' ? 6 : 3}px ${col}aa)`) }, ng);
       const status = kind === 'pr' ? `Proven: mistakes ${pct(l.before && l.before.rate)} → ${pct(l.after && l.after.rate)}` : kind === 'dr' ? 'Dropped: ' + (l.endWhy || 'no longer used') : 'New: being measured';
       hover(c, x, y, `<b>${esc(agName(agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</b>${esc((l.when ? l.when + ': ' : '') + l.do)}<br><span>${esc(status)} · from ${l.evidence.length} mistakes</span>`);
       place[l.id] = { x, y, agent, w: words(l.when + ' ' + l.do) };
     });
     // a filled dot that grows with the number of lessons the agent holds (the number itself is in its name and on hover)
-    const live = mine.filter((l) => l.status === 'active').length, dr = Math.min(24, 7 + 4 * Math.sqrt(live));
+    const live = mine.filter((l) => l.status === 'active').length, dr = Math.min(24, 7 + 4 * Math.sqrt(live)) * k;
     const s = st.agents.find((x) => x.agent === agent);
     svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${col.slice(1)})`, style: at(t0 + 0.3) }, ng);
     { const wv = svgEl('g', { class: 'wave' }, ng); [0, 1, 2].forEach((k) => svgEl('circle', { cx: ax, cy: ay, r: dr, style: `stroke:${col};animation-delay:${k * 0.9}s` }, wv)); (svg._nodes = svg._nodes || {})[agent] = wv; }
