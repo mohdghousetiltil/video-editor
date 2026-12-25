@@ -217,6 +217,32 @@ function makeKit(T, lib) {
       if (merged) { const m = new T.Mesh(merged, lm); m.castShadow = true; m.receiveShadow = true; g.add(m); } else parts.forEach((pg) => { const m = new T.Mesh(pg, lm); m.castShadow = true; g.add(m); });
       return g;
     },
+    /* palm: a leaning, ringed trunk that curves up, a crown of drooping fronds with leaflets on both sides, coconuts under them; sways with K.palm(...).sway(t) is not needed: the crown moves by itself in the frame loop */
+    palm(hgt) {
+      const g = new T.Group(), hh = hgt || 8, sd = (self.palmN = (self.palmN || 0) + 1) * 3.17, lean = 0.12 + hash(sd, 1) * 0.18, dir = hash(sd, 2) * 6.28;
+      const curve = (u) => new T.Vector3(Math.cos(dir) * lean * hh * u * u, hh * u, Math.sin(dir) * lean * hh * u * u);
+      const path = new T.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(curve)), trunkG = new T.TubeGeometry(path, 40, 1, 10, false), tp = trunkG.attributes.position, tc = [];
+      const bc = new T.Color(0x8a7458), c = new T.Color();
+      for (let i = 0; i < tp.count; i++) { const v = Math.floor(i / 11) / 40, ring = 0.5 + 0.5 * Math.cos(v * 40 * 6.28 / 1.6), cen = path.getPoint(Math.min(1, v)), rad = hh * (0.032 - v * 0.012) * (1 + ring * 0.08);
+        const dx = tp.getX(i) - cen.x, dy = tp.getY(i) - cen.y, dz = tp.getZ(i) - cen.z, l = Math.hypot(dx, dy, dz) || 1; tp.setXYZ(i, cen.x + dx / l * rad, cen.y + dy / l * rad, cen.z + dz / l * rad);
+        c.copy(bc).multiplyScalar(0.75 + ring * 0.3 + (hash(i, sd) - 0.5) * 0.1); tc.push(c.r, c.g, c.b); }
+      trunkG.setAttribute('color', new T.Float32BufferAttribute(tc, 3)); trunkG.computeVertexNormals();
+      const trunk = new T.Mesh(trunkG, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); trunk.castShadow = true; trunk.receiveShadow = true; g.add(trunk);
+      const top = curve(1), crown = new T.Group(); crown.position.copy(top); g.add(crown); g.userData.crown = crown;
+      const pos = [], col = [], leaf = new T.Color(0x3f6a2a), n = 11, fl = hh * 0.42;
+      for (let k = 0; k < n; k++) {
+        const az = k / n * 6.28 + hash(k, sd) * 0.4, up = 0.55 - hash(k, sd + 1) * 0.5, L = fl * (0.8 + hash(k, sd + 2) * 0.35), seg = 14, ca = Math.cos(az), sa = Math.sin(az);
+        const spine = []; for (let j = 0; j <= seg; j++) { const u = j / seg, out = L * u, yy = L * (up * u - 0.9 * u * u); spine.push(new T.Vector3(ca * out, yy, sa * out)); }
+        for (let j = 0; j < seg; j++) { const p0 = spine[j], p1 = spine[j + 1], u = j / seg, w = L * 0.2 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.05)), side = new T.Vector3(-sa, 0, ca), droop = new T.Vector3(0, -w * 0.55, 0);
+          for (const sgn of [1, -1]) { /* a leaflet strip on each side, hanging down a little */
+            const a0 = p0, a1 = p1, b0 = p0.clone().addScaledVector(side, sgn * w).add(droop), b1 = p1.clone().addScaledVector(side, sgn * w * 0.9).add(droop);
+            pos.push(a0.x, a0.y, a0.z, b0.x, b0.y, b0.z, a1.x, a1.y, a1.z, a1.x, a1.y, a1.z, b0.x, b0.y, b0.z, b1.x, b1.y, b1.z);
+            c.copy(leaf).offsetHSL((hash(k, j) - 0.5) * 0.03, 0, (u - 0.4) * 0.12 + (hash(j, k + sd) - 0.5) * 0.06); for (let q = 0; q < 6; q++) col.push(c.r, c.g, c.b); } } }
+      const fg = new T.BufferGeometry(); fg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); fg.setAttribute('color', new T.Float32BufferAttribute(col, 3)); fg.computeVertexNormals();
+      const fronds = new T.Mesh(fg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide })); fronds.castShadow = true; crown.add(fronds);
+      const nutM = new T.MeshStandardMaterial({ color: 0x5a4024, roughness: 0.7 }); for (let k = 0; k < 4; k++) { const nut = new T.Mesh(new T.SphereGeometry(hh * 0.018, 10, 8), nutM); nut.position.set(Math.cos(k * 1.7) * hh * 0.03, -hh * 0.03, Math.sin(k * 1.7) * hh * 0.03); nut.castShadow = true; crown.add(nut); }
+      (self.palms = self.palms || []).push(g); return g;
+    },
     /* weathered boulder: a smooth round shape pushed in and out by layered noise, flat underneath, darker in the dips, with snow or moss on top */
     rock(size, color) {
       const sz = size || 1, sd = (self.rockN = (self.rockN || 0) + 1) * 2.11; let g = new T.IcosahedronGeometry(sz, 4); if (lib.BGU) { g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = lib.BGU.mergeVertices(g); } /* shared corners give smooth shading */ const p = g.attributes.position, v = new T.Vector3();
@@ -509,7 +535,7 @@ function draw(t) {
         if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(t / 2.5))], t, { x: c.x, y: c.y, z: c.z }, last, r);
           if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
       } }
-    settleLiving(); turnToTravel();
+    settleLiving(); turnToTravel(); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
     clearView();
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }
