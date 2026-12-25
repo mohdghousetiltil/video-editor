@@ -380,10 +380,10 @@
   const fxShow = (m) => {
     const st = $('#g3Stage'); if (!st) return; let el = $('#g3Fx');
     if (!el) { el = document.createElement('div'); el.id = 'g3Fx'; el.setAttribute('role', 'status'); el.innerHTML = '<span></span><b><i></i></b>'; st.appendChild(el); }
-    clearTimeout(fxHide); el.hidden = false; const n = m.n || 12, i = Math.min(n, m.i || 0), off = Array.isArray(m.off) ? m.off : [];
+    clearTimeout(fxHide); el.hidden = false; const n = m.n || 12, i = Math.min(n, m.i || 0), off = Array.isArray(m.off) ? m.off : [], slow = Array.isArray(m.slow) ? m.slow : [];
     el.querySelector('i').style.width = (i / n * 100) + '%';
-    el.querySelector('span').innerHTML = 'Film look ' + (n - off.length < i ? i - off.length : i) + '/' + n + (m.done ? (off.length ? ' · ' + esc(off.join(', ')) + ' off on this device' : '') : (m.name ? '<em> · ' + esc(m.name) + (m.ok === false ? ' (off on this device)' : '') + '</em>' : ''));
-    if (m.done) fxHide = setTimeout(() => { el.hidden = true; }, off.length ? 5000 : 1800);
+    el.querySelector('span').innerHTML = 'Film look ' + (m.done ? i - off.length - slow.length : i) + '/' + n + (m.done ? (off.length ? ' · ' + esc(off.join(', ')) + ' off on this device' : '') + (slow.length ? ' · ' + esc(slow.join(', ')) + ' off for speed' : '') : (m.name ? '<em> · ' + esc(m.name) + (m.ok === false ? ' (off on this device)' : '') + '</em>' : ''));
+    if (m.done) fxHide = setTimeout(() => { el.hidden = true; }, off.length || slow.length ? 5000 : 1800);
   };
   const waitFor = (type, ms = 20000) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('The 3D scene took too long to start.')), ms); (waiters[type] = waiters[type] || []).push((m) => { clearTimeout(t); if (m.type === 'error') rej(new Error('The 3D scene could not run: ' + m.message)); else res(m); }); });
   function boxFrame() {

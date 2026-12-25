@@ -305,10 +305,12 @@ const fail = (e) => { if (broken) return; broken = true; playing = false; cancel
 // ---- Film look, on for every scene (no setting): material touches (roughness variation, fresnel rim light, light through thin cloth, caustics under water, mirror water)
 // and a post pipeline (ambient occlusion, volumetric height fog with sun scattering, light shafts, emissive bloom, ACES filmic tone mapping, vignette, grain).
 const waterY = { y: -1e6 };
-let FXU = null, fx = null, sunW = null;
+let FXU = null, fx = null, sunW = null; const fxQuery = {}; /* fxQuery.slow: a test can pretend frames take this many ms */
 /* the 12 film passes, switched on one by one after the first picture; each bit of fxMask is one pass, and a pass that breaks the picture on this device stays off */
 const FXNAMES = ['Procedural noise', 'Normal mapping', 'Roughness map', 'Ambient occlusion', 'Soft shadows', 'Subsurface scattering', 'Planar reflection', 'Water caustics', 'Fresnel rim light', 'Volumetric fog', 'Emissive bloom', 'ACES filmic tone mapping'];
-const FXALL = 4095; let fxMask = FXALL, fxBad = 0, fxRun = null, lastT = 0;
+const FXALL = 4095; let fxMask = FXALL, fxBad = 0, fxSlow = 0, fxRun = null, lastT = 0;
+/* too slow to play smoothly (over ~40 ms a frame, under 25 fps): the heaviest passes go first, ambient occlusion, then bloom, fog, reflection, shadows, scattering, caustics */
+const FXHEAVY = [3, 10, 9, 6, 4, 5, 7], FXBUDGET = 40;
 const fxHas = (k) => (fxMask >> k) & 1;
 const FXBIT = 'uniform float uFx; bool fxB(float k){ return mod(floor(uFx / exp2(k)), 2.) > .5; }\n';
 const FXGLSL = `
@@ -622,15 +624,21 @@ const fxLuma = () => { fxPx.drawImage(canvas, 0, 0, 32, 18); const d = fxPx.getI
    is checked, and a pass that makes it black or raises a GL error on this device is switched off again, alone, instead of the whole film look dropping out */
 function fxStepUp() {
   const gl = renderer.getContext(), canDo = (k) => fx || ![3, 9, 10].includes(k); /* AO, fog and bloom need the post buffers */
-  fxMask = 0; fxBad = 0; setFx(); draw(lastT); let prev = fxLuma(), k = 0; gl.getError();
+  fxMask = 0; fxBad = 0; fxSlow = 0; setFx(); draw(lastT); let prev = fxLuma(), k = 0; gl.getError();
   post({ type: 'fx', i: 0, n: FXNAMES.length, name: '' });
+  const ms = () => { let best = 1e9; for (let n = 0; n < 2; n++) { const a = performance.now(); draw(lastT); fxLuma(); best = Math.min(best, performance.now() - a); } return best; }; /* one frame, waited for on the GPU (the pixel read) */
+  const slim = () => { /* live playback only: pictures and exports keep every pass that works */
+    fxSlow = 0; let t = ms(); if (fxQuery.slow) t = Math.max(t, Number(fxQuery.slow) || 0);
+    for (const j of FXHEAVY) { if (t <= FXBUDGET) break; if (!fxHas(j)) continue; fxMask &= ~(1 << j); fxSlow |= 1 << j; setFx(); t = ms(); if (fxQuery.slow) t = Math.max(0, t + (Number(fxQuery.slow) - FXBUDGET) * (1 - FXHEAVY.indexOf(j) / 2)); }
+    draw(lastT);
+  };
   const step = () => { /* one pass on, checked; false once all are done */
     if (k >= FXNAMES.length) return false;
     const j = k++; let ok = canDo(j);
     if (ok) { try { fxMask |= 1 << j; setFx(); draw(lastT); const err = gl.getError(), l = fxLuma(); ok = !err && !broken && Number.isFinite(l) && (l > prev * 0.35 || prev < 8); if (ok) prev = l; } catch (e) { ok = false; } }
     if (!ok) { fxMask &= ~(1 << j); fxBad |= 1 << j; setFx(); draw(lastT); }
     post({ type: 'fx', i: k, n: FXNAMES.length, name: FXNAMES[j], ok });
-    if (k >= FXNAMES.length) { fxRun = null; post({ type: 'fx', i: k, n: FXNAMES.length, done: true, off: FXNAMES.filter((x, q) => (fxBad >> q) & 1) }); }
+    if (k >= FXNAMES.length) { slim(); fxRun = null; post({ type: 'fx', i: k, n: FXNAMES.length, done: true, off: FXNAMES.filter((x, q) => (fxBad >> q) & 1), slow: FXNAMES.filter((x, q) => (fxSlow >> q) & 1) }); }
     return k < FXNAMES.length;
   };
   /* on screen: a pass about every 9 frames (0.15 s), so the picture visibly gets better; timers are not used, the browser slows them in frames like this one */
@@ -698,6 +706,7 @@ addEventListener('message', async (e) => {
       }
       post({ type: 'inited' });
     } else if (m.cmd === 'load') {
+      if (m.slowTest) fxQuery.slow = Number(m.slowTest) || 0;
       if (!THREE) throw new Error('Three.js is not loaded.');
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1); renderer.setSize(W, H, false); { const gl = renderer.getContext(), t = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType }); renderer.setRenderTarget(t); self.rtType = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? THREE.HalfFloatType : THREE.UnsignedByteType; renderer.setRenderTarget(null); t.dispose(); } /* water reflections use a buffer the device can draw into */
@@ -727,7 +736,7 @@ addEventListener('message', async (e) => {
     else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
-      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = FXALL & ~fxBad; setFx(); /* pictures for the film and the thumbnails always carry every pass this device can draw */
+      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = FXALL & ~fxBad; setFx(); /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
       const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', 0.92)); } });
       fxMask = keep; setFx(); post({ type: 'captured', urls });
     }
