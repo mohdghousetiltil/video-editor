@@ -81,6 +81,17 @@ def eye_state(img, gray, l, eye, skin, cheek_warm):
     return (float(np.mean(vals)) if vals else None), False
 
 
+def mouth_gap(gray, l, skin):
+    """how open the mouth is: the mouth area lined up on the two mouth corners (and the nose above), then the share of it that is much
+    darker than the cheek (the open mouth and the shadow behind the teeth). Read against the same face through the clip, not as an absolute."""
+    src = np.float32([l[3], l[4], l[2]])
+    dst = np.float32([[14, 18], [50, 18], [32, -16]])
+    m = cv2.getAffineTransform(src, dst)
+    patch = cv2.warpAffine(gray, m, (64, 40)).astype(np.float32)
+    core = patch[8:32, 20:44]
+    return float(np.mean(core < 0.5 * skin)) if core.size else None
+
+
 def eyeband(img, l, eye):
     """the band across both eyes, lined up so the eyes sit in the same place every frame: 96x32 grey"""
     src = np.float32([l[0], l[1], l[2]])
@@ -146,6 +157,9 @@ def main():
                       int(max(0, l[2][0] - eye * 0.6)):int(max(1, l[2][0] - eye * 0.25))]
         openness, covered = eye_state(img, gray, l, eye, skin, warm_share(cheek_c) if cheek_c.size else 0.0)
         feat = rec.feature(rec.alignCrop(img, f))
+        gap = mouth_gap(gray, l, skin)
+        up = (mid_mouth - mid_eye) / (np.linalg.norm(mid_mouth - mid_eye) or 1.0)    # the face's own downward direction
+        lift = float(np.dot(l[2] - (l[3] + l[4]) / 2, up) / eye) * -1.0             # mouth corners rising towards the nose: a smile
         frames.append({
             "frame": n - 1, "t": round(t, 3), "found": True, "faces": count, "score": round(float(f[14]), 3),
             "box": [round(float(v) / img.shape[1 if i % 2 == 0 else 0], 4) for i, v in enumerate(f[:4])],
@@ -153,6 +167,7 @@ def main():
             "mouth": round(float(np.linalg.norm(l[3] - l[4]) / eye), 3),               # mouth width: smiles and speech
             "face": round(float(np.linalg.norm(mid_eye - mid_mouth) / eye), 3),        # eyes-to-mouth length: face shape
             "nose": round(float(np.linalg.norm(mid_eye - l[2]) / eye), 3),
+            "gap": None if gap is None else round(gap, 3), "lift": round(lift, 3),       # expressions: mouth open, smile
             "open": None if openness is None else round(openness, 3), "covered": covered,
             "identity": round(max(float(rec.match(r, feat, cv2.FaceRecognizerSF_FR_COSINE)) for r in R), 4) if R else None,
             "lm": [[round(float(x) / img.shape[1], 4), round(float(y) / img.shape[0], 4)] for x, y in l],

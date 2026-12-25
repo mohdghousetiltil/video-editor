@@ -58,3 +58,22 @@ test("tracker on a real clip: a face followed through it, sunglasses seen throug
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("swap check: expressions copied from the original pass, and lost ones are named", () => {
+  const check = require("../lib/face/swap-check");
+  const frame = (t, gap, lift, open) => ({ t, found: true, gap, lift, open, mouth: 0.9 + gap / 4, turn: 0, roll: 0, identity: 0.6, self: 0.95 });
+  const T = Array.from({ length: 24 }, (_, i) => i / 8);
+  const wave = (i) => Math.max(0, Math.sin(i * 1.3));
+  const blink = (i) => (i % 8 === 4 ? 0.05 : 0.6);
+  const src = { frames: T.map((t, i) => frame(t, wave(i) * 0.4, 1.4 + wave(i + 3) * 0.2, blink(i))) };
+  const copied = { frames: T.map((t, i) => frame(t, wave(i) * 0.35, 1.45 + wave(i + 3) * 0.18, blink(i))), summary: {} };
+  const blank = { frames: T.map((t) => frame(t, 0.02, 1.4, 0.6)).map((f, i) => ({ ...f, gap: 0.02 + (i % 2) * 0.01 })), summary: {} };
+  const good = check.judge(copied, src);
+  assert.ok(good.expressions.score > 0.8);
+  assert.deepStrictEqual(good.expressions.lost, []);
+  assert.equal(check.blinks(src.frames), 3);
+  const bad = check.judge(blank, src);
+  assert.equal(bad.verdict, "weak");
+  assert.ok(bad.expressions.lost.includes("the blinks"));
+  assert.match(bad.notes.join(" "), /does not copy the original's expressions/);
+});
