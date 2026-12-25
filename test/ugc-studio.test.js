@@ -524,3 +524,35 @@ test("research before writing: what sells reaches the writer once, and is reused
     assert.match(prompts.at(-1), /Spill test/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("story ad: the person's shots are filmed from three references on Wan 3.0, with one room picture for all of them", { skip, timeout: 120000 }, async () => {
+  const root = tmp();
+  try {
+    const WAN = { ...MODEL, id: "alibaba/wan-3.0", name: "Wan 3.0", durs: [2, 3, 4, 5, 6, 7, 8], frames: ["first_frame", "last_frame"], price: { "720p": [0.1, 0.1] } };
+    const { studio, deps, calls, picture } = studioIn(root);
+    deps.models = async () => ({ [MODEL.id]: MODEL, [WAN.id]: WAN });
+    let p = await studio.create({ name: "Bottle story" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "af_sarah" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "hybrid", duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    const refShots = p.plan.shots.filter((s) => s.refs);
+    assert.ok(refShots.length >= 1, "a person shot uses references");
+    assert.ok(refShots.every((s) => s.model === WAN.id && s.speech !== "native"));
+    p = await studio.approve(p.id, { weak: true });
+    p = await studio.holdingPicture(p.id, { cost: 0.07 });
+    const before = calls.frame;
+    p = await studio.scenePictures(p.id, { cost: 99 });
+    const sceneShots = p.plan.shots.filter((s) => s.scene && s.source === "video");
+    assert.ok(calls.frame - before <= sceneShots.filter((s) => !s.refs).length + 2, "one room picture, not one per reference shot");
+    await studio.generate(p.id, refShots[0].id, { cost: 99 });
+    const sent = calls.generate.at(-1);
+    assert.equal(sent.model, WAN.id);
+    assert.equal(sent.input_references.length, 3);
+    assert.ok(!sent.frame_image && !sent.last_frame_image);
+    assert.match(sent.prompt, /^REFERENCES: image 1 is the person/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
