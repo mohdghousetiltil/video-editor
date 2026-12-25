@@ -3,8 +3,12 @@
 /* Normal theme: soft dark glass, rounded cards, plain fonts, no neon HUD (html[data-ui-theme="normal"]).
    Loaded after app.css; most pages link it (all but Single clip, Poses and the old UGC page). The look cards (.xp-looks pictures) are left as they are. */
 /* its colours, fonts and shapes now come from tokens.css */
-html[data-ui-theme="normal"] body{background:radial-gradient(max(340px,36vw) 130px at 18% 42px,rgba(90,169,255,.38),transparent 72%),radial-gradient(max(360px,38vw) 150px at 82% 101px,rgba(66,214,208,.30),transparent 72%),radial-gradient(max(420px,44vw) 120px at 50% 177px,rgba(60,110,230,.26),transparent 75%),#131926 !important;background-attachment:fixed !important} /* Ocean aurora: still, blue to cyan */
-html[data-ui-theme="normal"] body::after{display:none}
+html[data-ui-theme="normal"] body{background:#131926 !important;background-attachment:fixed !important;isolation:isolate} /* isolate: the aurora layer below is drawn over this colour, under the page */
+/* Ocean aurora, blue to cyan: its glows sit on their own layer fixed behind the page, which drifts slowly and smoothly
+   (moved and scaled only, so the phone draws it cheaply). Still when the device asks for less motion. */
+html[data-ui-theme="normal"] body::after{content:"";display:block !important;position:fixed;z-index:-1;inset:-12% -18%;pointer-events:none;view-transition-name:none;background:radial-gradient(max(340px,36vw) 130px at 26% calc(10% + 42px),rgba(90,169,255,.38),transparent 72%),radial-gradient(max(360px,38vw) 150px at 74% calc(10% + 101px),rgba(66,214,208,.30),transparent 72%),radial-gradient(max(420px,44vw) 120px at 50% calc(10% + 177px),rgba(60,110,230,.26),transparent 75%);transform-origin:50% 20%;will-change:transform;animation:auroraDrift 42s ease-in-out infinite alternate !important}
+@keyframes auroraDrift{0%{transform:translate3d(-4%,0,0) scale(1)}35%{transform:translate3d(3%,1.5%,0) scale(1.06)}70%{transform:translate3d(-1%,3%,0) scale(.98)}100%{transform:translate3d(4%,.5%,0) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){html[data-ui-theme="normal"] body::after{animation:none !important;transform:none}}
 html[data-ui-theme="normal"] *{text-shadow:none !important}
 html[data-ui-theme="normal"] .quick-fold>summary,html[data-ui-theme="normal"] #planOpts>summary,html[data-ui-theme="normal"] .opts>summary{border:1px solid var(--line) !important;border-radius:6px !important;background:rgba(255,255,255,.02);text-transform:none !important;letter-spacing:0 !important;color:var(--text) !important;clip-path:none !important}
 html[data-ui-theme="normal"] .quick-fold>summary small{color:var(--mute)}
@@ -144,7 +148,7 @@ html[data-ui-theme="normal"] .prog .stages li.now{color:#fff;border-color:#42D6D
 html[data-ui-theme="normal"] .confirm-dlg .cf-total{color:#42D6D0;font-family:var(--face,Jost),Inter,sans-serif}
 html[data-ui-theme="normal"] .cf-warn{border-radius:6px;border-color:rgba(255,180,84,.35);background:rgba(255,180,84,.07)}
 /* page-load and cyber effects off */
-html[data-ui-theme="normal"] body::before,html[data-ui-theme="normal"] body::after,html[data-ui-theme="normal"] html::before{animation:none !important}
+html[data-ui-theme="normal"] body::before,html[data-ui-theme="normal"] html::before{animation:none !important}
 html[data-ui-theme="normal"] .model{border-radius:8px !important;border:1px solid var(--line) !important;background:rgba(255,255,255,.03) !important;box-shadow:none !important;clip-path:none !important}
 html[data-ui-theme="normal"] .model.sel{border-color:#42D6D0 !important;background:rgba(66,214,208,.09) !important}
 html[data-ui-theme="normal"] .tabs{clip-path:none !important;border-radius:8px;border:1px solid var(--line);background:#1E2637;padding:4px;gap:4px}
