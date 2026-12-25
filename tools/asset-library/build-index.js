@@ -6,7 +6,7 @@ const rel = (...a) => a.join('/');
 const words = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter((w) => w.length > 2);
 // Poly Haven models
 for (const m of JSON.parse(fs.readFileSync(path.join(CAT, 'ph-models.json')))) {
-  const p = rel('polyhaven/models', m.id, m.id + '.gltf'); if (!ex(p)) continue;
+  const glb = rel('polyhaven/models', m.id + '.glb'), p = ex(glb) ? glb : rel('polyhaven/models', m.id, m.id + '.gltf'); if (!ex(p)) continue;
   out.push({ id: 'ph:' + m.id, src: 'polyhaven', kind: 'model', name: m.name, cats: m.cats, tags: m.tags, file: p, mb: +(m.size / 1e6).toFixed(1), style: 'realistic scan' });
 }
 const ht = JSON.parse(fs.readFileSync(path.join(CAT, 'ph-hdri-tex.json')));
@@ -30,6 +30,9 @@ if (fs.existsSync(acgDir)) {
       else out.push({ id: 'acg:' + id, src: 'ambientcg', kind: 'surface', name: id.replace(/\d+[A-Z]?$/, ''), cats: [type], tags: r.tags, maps: { diff: f(/_Color\./i), nor: f(/_NormalGL\./i), rough: f(/_Roughness\./i), metal: f(/_Metalness\./i), alpha: f(/_Opacity\./i) } });
     }
 }
+// real size in metres [x, y, z] and animation clips, from measure.js (the animated file's clips when there is one)
+const MEAS = path.join(__dirname, 'measure.json');
+if (fs.existsSync(MEAS)) { const m = JSON.parse(fs.readFileSync(MEAS, 'utf8')); for (const e of out) { if (e.kind !== 'model') continue; const a = m[e.file], r = e.rigged && m[e.rigged]; if (a) e.dims = a.dims; if (r && r.clips.length) e.clips = r.clips; else if (a && a.clips.length) e.clips = a.clips; } }
 fs.writeFileSync(path.join(LIB, 'index.json'), JSON.stringify(out));
 const c = {}; for (const e of out) c[e.src + ' ' + e.kind] = (c[e.src + ' ' + e.kind] || 0) + 1;
 console.log(out.length, 'entries', c, 'index', (fs.statSync(path.join(LIB, 'index.json')).size / 1e6).toFixed(1), 'MB');

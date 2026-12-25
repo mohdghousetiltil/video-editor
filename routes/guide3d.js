@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const g3 = require("../lib/guide3d");
+const assetLib = require("../lib/asset-library"); // ready 3D models from the CC0 library, picked per idea
 const space = require("../lib/space");
 
 module.exports = function guide3dRoutes(ctx) {
@@ -57,15 +58,17 @@ module.exports = function guide3dRoutes(ctx) {
     const idea = g3.cleanIdea(b.idea, 600);
     if (!idea) throw Object.assign(new Error("Write the idea first."), { status: 400 });
     let last = "The 3D scene could not be written.";
+    const kept = b.edit && b.code ? assetLib.byName(g3.modelNamesIn(b.code).filter((x) => x.startsWith("lib-"))) : [];
+    const lib = [...kept, ...assetLib.pick(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : ""), 40).filter((m) => !kept.some((k) => k.name === m.name))];
     for (let n = 0; n < 2; n++) {
-      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style) : g3.worldPrompt(idea, b.style)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style, lib) : g3.worldPrompt(idea, b.style, lib)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(j.error?.message || `The 3D scene could not be written (${res.status}).`), { status: res.status });
       spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
       const msg = j.choices?.[0]?.message || {}, c = msg.content;
       const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
       const w = g3.cleanWorld(text);
-      if (!w.error) return w;
+      if (!w.error) { const used = new Set(g3.modelNamesIn(w.code)); return { ...w, library: lib.filter((m) => used.has(m.name)) }; }
       // say what came back (the finish reason and the start of the reply) so a failure can be understood instead of guessed at
       last = `${w.error} (${j.choices?.[0]?.finish_reason || "no finish reason"}, ${text.length} characters: ${text.replace(/\s+/g, " ").slice(0, 90) || "empty"})`;
       console.error("3D guide world: unusable reply", last, "| reasoning chars:", String(msg.reasoning || "").length);

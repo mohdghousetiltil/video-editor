@@ -465,8 +465,8 @@
     await new Promise((res, rej) => { if (f.__loaded) return res(); f.addEventListener('load', () => { f.__loaded = true; res(); }, { once: true }); f.__page.catch(rej); });
     if (!f.__inited) { const [three, core] = await Promise.all(['/vendor/three/three.module.js', '/vendor/three/three.core.js'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error('Could not load Three.js.'); return r.text(); }))); if (!rigText) rigText = await fetch('/guide3d/rig.js').then((r) => r.text()); const [gltf, skel, bgu] = await Promise.all(['loaders/GLTFLoader.js', 'utils/SkeletonUtils.js', 'utils/BufferGeometryUtils.js'].map((u) => fetch('/vendor/three/addons/' + u).then((r) => { if (!r.ok) throw new Error('Could not load the model reader.'); return r.text(); }))); const ini = waitFor('inited'); f.contentWindow.postMessage({ cmd: 'init', three, core, rig: rigText, addons: { gltf, skel, bgu } }, '*'); await ini; f.__inited = true; }
     // the ready-made models the scene asks for (K.model('name')) are fetched here and handed to the frame
-    const cat = cfg.models3d || [], names = [...new Set([...String(w.code).matchAll(/K\.model\(\s*["']([\w-]+)["']/g)].map((x) => x[1]))].filter((n) => cat.some((c) => c.name === n)).slice(0, 12), models = {};
-    await Promise.all(names.map(async (n) => { const c = cat.find((x) => x.name === n); try { const r = await fetch('/models/' + c.dir + '/' + n + '.glb'); if (r.ok) models[n] = await r.arrayBuffer(); } catch (e) { /* the frame shows a grey box for a missing model */ } }));
+    const cat = [...(cfg.models3d || []), ...(w.library || [])], names = [...new Set([...String(w.code).matchAll(/K\.model\(\s*["']([\w-]+)["']/g)].map((x) => x[1]))].filter((n) => cat.some((c) => c.name === n)).slice(0, 16), models = {};
+    await Promise.all(names.map(async (n) => { const c = cat.find((x) => x.name === n); try { const r = await fetch(c.url || '/models/' + c.dir + '/' + n + '.glb'); /* library models (lib-...) come from the CC0 asset site */ if (r.ok) models[n] = await r.arrayBuffer(); } catch (e) { /* the frame shows a grey box for a missing model */ } }));
     const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models }, '*'); await ready;
     f.contentWindow.postMessage({ cmd: 'style', look: lookOf(), t: 0 }, '*');
     f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, t: 0 }, '*');
@@ -501,7 +501,7 @@
     if (!ok) return false;
     fillStart(45000);
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…';
-    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels }; await useWorld(world); return true; }
+    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [] }; await useWorld(world); return true; }
     catch (e) { err(e.message); return false; }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); }
   }
@@ -519,7 +519,7 @@
     let good = false;
     try {
       const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code } : { idea: base + '. ' + ask, style: curStyle() };
-      const w = await api('/world', body); world = { for: idea(), code: w.code, labels: w.labels }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); play(); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
+      const w = await api('/world', body); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [] }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); play(); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
     busy.scene = false; btn.disabled = false; btn.textContent = label; refresh();
   }
