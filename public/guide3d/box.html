@@ -55,11 +55,13 @@ function makeKit(T, lib) {
     // the height of whatever is below (x, z): terrain, a pier deck, a rock, a floor. Use it to stand people, animals and props on things; call it inside frame(t) for anything that moves
     groundAt(x, z) { scene.updateMatrixWorld(); const r = self.surfaceAt(x, z, 400, true); return r ? r.y : 0; },
 
+    /* a surface named without a colour gets its natural one (asphalt is dark, not white) */
     terrain(o) {
+      const SURF_COL = { asphalt: 0x2e2e30, sand: 0xc2a27a, grass: 0x4d6b34, rock: 0x6e6a64, stone: 0x7a766e, snow: 0xe8eef2, dirt: 0x6b5640, mud: 0x4a3a2b, cracked: 0x9c7a52, wood: 0x6e5236 };
       const w = o.w || 300, d = o.d || 300, seg = Math.min(o.seg || 160, 300), g = new T.PlaneGeometry(w, d, seg, seg); g.rotateX(-Math.PI / 2);
       const p = g.attributes.position, cs = new Float32Array(p.count * 3);
       let ar = 0, ag = 0, ab = 0;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = o.height ? o.height(x, z) : 0; p.setY(i, y); const c = col(o.color ? o.color(x, y, z) : 0x778866); cs[i * 3] = c[0]; cs[i * 3 + 1] = c[1]; cs[i * 3 + 2] = c[2]; ar += c[0]; ag += c[1]; ab += c[2]; }
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = o.height ? o.height(x, z) : 0; p.setY(i, y); const c = col(o.color ? o.color(x, y, z) : SURF_COL[o.surface] || 0x778866); cs[i * 3] = c[0]; cs[i * 3 + 1] = c[1]; cs[i * 3 + 2] = c[2]; ar += c[0]; ag += c[1]; ab += c[2]; }
       ar /= p.count; ag /= p.count; ab /= p.count;
       const sf = o.surface || (Math.min(ar, ag, ab) > 0.75 ? 'snow' : ag > ar * 1.05 && ag > ab ? 'grass' : ar > ab * 1.35 && ar > 0.35 ? 'sand' : Math.abs(ar - ab) < 0.06 ? 'rock' : 'dirt'), S = self.surface(sf);
       const tile = (t0) => { const t = t0.clone(); t.needsUpdate = true; t.repeat.set(w / S.tile, d / S.tile); return t; };
@@ -317,26 +319,30 @@ function clearView() {
   const h = blocked(cp), dir = cp.clone().sub(sc).normalize(); cp.copy(sc).addScaledVector(dir, Math.max(1.5, h.distance - 0.4)); camera.lookAt(aim);
 }
 // a rider without a riding clip: hips lowered onto the mount's back, thighs forward and apart, shins down, so the person sits astride instead of standing on it
-function seatRider(g, mount) {
+function seatRider(g, mount, k = 0.64, spread = 0.4) {
   const T = THREE, f = innerOf(g); if (!f) return; f.position.set(0, 0, 0); g.updateMatrixWorld(true);
   const bones = g.userData.seat || (g.userData.seat = (() => { const b = {}; g.traverse((o) => { if (!o.isBone) return; const n = o.name.toLowerCase().replace(/^mixamorig:?/, '');
     if (/^(hips|pelvis)$/.test(n)) b.hips = o; else if (/^(left|l_?)(up.?leg|thigh)$/.test(n)) b.lt = o; else if (/^(right|r_?)(up.?leg|thigh)$/.test(n)) b.rt = o; else if (/^(left|l_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.ls = o; else if (/^(right|r_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.rs = o; }); return b; })());
-  const mb = new T.Box3().setFromObject(mount), back = mb.min.y + 0.64 * (mb.max.y - mb.min.y), gp = g.getWorldPosition(new T.Vector3());
+  const mb = new T.Box3().setFromObject(mount), back = mb.min.y + k * (mb.max.y - mb.min.y), gp = g.getWorldPosition(new T.Vector3());
   const hipY = bones.hips ? bones.hips.getWorldPosition(new T.Vector3()).y - f.getWorldPosition(new T.Vector3()).y : 0.5 * new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
   f.position.copy(g.worldToLocal(gp.clone().setY(back + 0.04 - hipY))); g.updateMatrixWorld(true);
   const fwd = new T.Vector3(1, 0, 0).transformDirection(g.matrixWorld), side = new T.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
   const turn = (bone, ...rots) => { if (!bone) return; const u = bone.userData; if (u.written && bone.quaternion.equals(u.written)) bone.quaternion.copy(u.pre); /* the clip did not move it this frame: start from the pose before the last seat */
     u.pre = bone.quaternion.clone(); bone.parent.updateMatrixWorld(true); const pq = bone.parent.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion(); for (const [axis, ang] of rots) w.premultiply(new T.Quaternion().setFromAxisAngle(axis, ang));
     bone.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq)); bone.updateMatrixWorld(true); u.written = bone.quaternion.clone(); };
-  turn(bones.lt, [side, 1.35], [fwd, 0.4]); turn(bones.rt, [side, 1.35], [fwd, -0.4]); turn(bones.ls, [side, -1.45]); turn(bones.rs, [side, -1.45]);
+  turn(bones.lt, [side, 1.35], [fwd, spread]); turn(bones.rt, [side, 1.35], [fwd, -spread]); turn(bones.ls, [side, -1.45]); turn(bones.rs, [side, -1.45]);
 }
+const RIDE = /bike|bicycle|cycle|motorbike|motorcycle|scooter|horse|pony|camel|donkey|mule|elephant/i;
 function settleLiving() {
   if (!settleKit) return; const T = THREE, p = new T.Vector3(); scene.updateMatrixWorld();
   const at = living.map((g) => g.getWorldPosition(new T.Vector3()));
   for (const [i, g] of living.entries()) { const f = innerOf(g); if (!f) continue; g.getWorldPosition(p);
     /* a rider: an animated model sitting above another one (a woman on a horse, a child on a camel) stays where the scene put it */
     const mount = living.find((q, j) => j !== i && p.y > at[j].y + 0.5 && Math.hypot(p.x - at[j].x, p.z - at[j].z) < 1.2);
-    if (mount) { seatRider(g, mount); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
+    if (mount) { seatRider(g, mount); continue; }
+    /* a person standing where a bicycle, motorbike or still animal is: sits on it (saddle high on a bike, a back lower on an animal) */
+    const ride = propList.find((pr) => RIDE.test(pr.userData.model || '') && pr.visible && (() => { const b = new T.Box3().setFromObject(pr).expandByScalar(0.25); return p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z; })());
+    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
     if (!hit || Math.abs(dy) > 3) { f.position.set(0, 0, 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); }
 }
 function makeFx(T, renderer) {
