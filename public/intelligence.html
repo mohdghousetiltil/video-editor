@@ -732,14 +732,15 @@ function renderWeb(st, lessons) {
   const names = st.agents.map((a) => a.agent), n = Math.max(1, names.length);
   // the map takes the width it has: a wider picture (agents spread sideways, room for labels) on a big screen, the compact one on a phone
   const wide = (svg.parentNode.clientWidth || 0) >= 600, sx = wide ? 1.4 : 1;
-  // with no lessons yet there is no outer ring of them, so the agents sit further out and the picture is cropped to fill the panel
-  const bare = !lessons.some((l) => names.includes(l.agent)), R = bare ? 106 : 78;
-  svg.setAttribute('viewBox', bare ? (wide ? '-250 -160 500 320' : '-160 -160 320 320') : wide ? '-300 -196 600 392' : '-212 -196 424 392');
+  // the agents always sit at the same distance; the picture is then cropped to what is really drawn (below), so a few lessons never shrink the whole map
+  const R = 106; let far = 0; // how far from the middle anything can reach while the agents turn
+  const reach = (ax, ay, x, y, size) => { far = Math.max(far, Math.hypot(ax, ay) + Math.hypot(x - ax, y - ay) + size); };
   const shown = lessons.filter((l) => names.includes(l.agent)).sort((a, b) => b.created - a.created).slice(0, 60);
   $('webEmpty').hidden = shown.length > 0;
   const act = shown.filter((l) => l.status === 'active'), mistakes = shown.reduce((n, l) => n + (l.evidence ? l.evidence.length : 0), 0);
   const fixes = shown.filter((l) => l.fixes && l.fixes.length).length;
-  $('webTop').innerHTML = shown.length ? `<b>${act.length}</b> lessons from <b>${mistakes}</b> mistakes · <b>${act.filter((l) => l.proven).length}</b> proven · <b>${fixes}</b> with a fix that worked${shown.length - act.length ? ` · ${shown.length - act.length} dropped` : ''}. Tap a dot to see what it is.` : '';
+  { const proven = act.filter((l) => l.proven).length, dropped = shown.length - act.length; // one short line: only the counts that are not zero
+    $('webTop').innerHTML = shown.length ? [`<b>${act.length}</b> lesson${act.length === 1 ? '' : 's'} from <b>${mistakes}</b> mistakes`, proven ? `<b>${proven}</b> proven` : '', fixes ? `<b>${fixes}</b> fixed` : '', dropped ? `<b>${dropped}</b> dropped` : ''].filter(Boolean).join(' · ') : ''; }
   $('webSum').textContent = shown.length ? 'Latest lessons' : '';
   $('webList').innerHTML = shown.slice(0, 5).map((l, i) => {
     const kind = l.status !== 'active' ? 'dr' : l.proven ? 'pr' : 'nw';
@@ -747,7 +748,7 @@ function renderWeb(st, lessons) {
     const age = Math.max(0, Math.round((Date.now() - l.created) / 864e5));
     return `<div class="wli" style="animation-delay:${0.2 + i * 0.06}s"><i class="${kind}"></i><div><em>${esc(agName(l.agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</em><b>${esc((l.when ? l.when + ': ' : '') + l.do)}</b><small>${esc(how)} · from ${(l.evidence || []).length} mistakes · ${age ? age + (age === 1 ? ' day' : ' days') + ' ago' : 'today'}</small>${l.fixes && l.fixes[0] ? `<small class="fx">Fix that worked: ${esc(l.fixes[0])}</small>` : ''}</div></div>`;
   }).join('');
-  $('webKey').innerHTML = names.map((a, k) => `<span><i class="nd" style="background:${agColor(a, k)}"></i>${esc(agName(a))}</span>`).join('') + '<span><i class="nd dr"></i>Dropped</span><span><i class="sw rel"></i>Same topic</span>';
+  $('webKey').innerHTML = names.map((a, k) => `<span><i class="nd" style="background:${agColor(a, k)}"></i>${esc(agName(a))}</span>`).join('') + (shown.some((l) => l.status !== 'active') ? '<span><i class="nd dr"></i>Dropped</span>' : '');
   const starG = svgEl('g', {}, svg), orbs = [];
   const lines = svgEl('g', {}, svg), nodes = svgEl('g', {}, svg), tip = $('wtip'), box = svg.parentNode;
   const hover = (el, x, y, html) => { const show = () => { const [bx, by] = toBox(svg, x, y); tipAt(box, tip, bx, by, html); };
@@ -773,9 +774,10 @@ function renderWeb(st, lessons) {
     mine.forEach((l, k) => {
       const b = a + (mine.length > 1 ? -spread / 2 + (spread * k) / (mine.length - 1) : 0), r = 132 + (k % 2) * 16, x = Math.cos(b) * r * sx, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
       const kind = l.status !== 'active' ? 'dr' : l.proven ? 'pr' : 'nw';
+      reach(ax, ay, x, y, 8);
       line(ax, ay, x, y, 'draw', tk, lg, col);
       if (l.fixes && l.fixes.length && kind !== 'dr') { // the fix that cured the mistake, joined to its lesson
-        const fx = Math.cos(b) * (r + 22) * sx, fy = Math.sin(b) * (r + 22);
+        const fx = Math.cos(b) * (r + 22) * sx, fy = Math.sin(b) * (r + 22); reach(ax, ay, fx, fy, 5);
         line(x, y, fx, fy, 'fx fade', tk + 0.45, lg, col);
         const fn = svgEl('circle', { class: 'wn fx pop', cx: fx, cy: fy, r: 3.5, style: at(tk + 0.5) + `;fill:${col};opacity:.85` }, ng);
         hover(fn, fx, fy, `<b>Fix that worked</b><span>${esc(l.fixes[0])}</span>`);
@@ -787,7 +789,7 @@ function renderWeb(st, lessons) {
     });
     // a filled dot that grows with the number of lessons the agent holds (the number itself is in its name and on hover)
     const live = mine.filter((l) => l.status === 'active').length, dr = Math.min(24, 7 + 4 * Math.sqrt(live));
-    const s = st.agents.find((x) => x.agent === agent);
+    const s = st.agents.find((x) => x.agent === agent); reach(ax, ay, ax, ay, dr + 6);
     svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${col.slice(1)})`, style: at(t0 + 0.3) }, ng);
     { const wv = svgEl('g', { class: 'wave' }, ng); [0, 1, 2].forEach((k) => svgEl('circle', { cx: ax, cy: ay, r: dr, style: `stroke:${col};animation-delay:${k * 0.9}s` }, wv)); (svg._nodes = svg._nodes || {})[agent] = wv; }
     const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: dr, style: at(t0 + 0.3) + `;fill:${col};filter:drop-shadow(0 0 6px ${col}99)` }, ng);
@@ -795,13 +797,16 @@ function renderWeb(st, lessons) {
     stretchy(g, [ng, lg], hl, ax, ay, o3);
     hover(g, ax, ay - dr, `<b>${esc(agName(agent))}</b><span>${live} lesson${live === 1 ? '' : 's'} in use · ${s && s.week.attempts ? s.week.success + '% right this week (' + s.week.attempts + (s.week.attempts === 1 ? ' try' : ' tries') + ')' : 'no work yet'}</span>`);
   });
+  // the picture fits what is drawn: a margin round the farthest dot, never tighter than the brain and a short branch; the phone gets a square, a wide panel a banner
+  { const half = Math.max(130, far + 14); svg.setAttribute('viewBox', wide ? `${(-half * 1.56).toFixed(1)} ${(-half).toFixed(1)} ${(half * 3.12).toFixed(1)} ${(2 * half).toFixed(1)}` : `${(-half).toFixed(1)} ${(-half).toFixed(1)} ${(2 * half).toFixed(1)} ${(2 * half).toFixed(1)}`); }
   // lessons about the same thing in different agents (three or more shared words), drawn last
-  const ids = Object.keys(place), end = T(n - 1) + 1.3;
+  const ids = Object.keys(place), end = T(n - 1) + 1.3; let rel = 0;
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     const p = place[ids[i]], q = place[ids[j]]; if (p.agent === q.agent) continue;
     let same = 0; for (const w of p.w) if (q.w.has(w)) same++;
-    if (same >= 3) svgEl('path', { class: 'wl rel draw', d: `M${p.x},${p.y} Q${(p.x + q.x) * 0.3},${(p.y + q.y) * 0.3} ${q.x},${q.y}`, pathLength: 1, style: at(end) }, lines);
+    if (same >= 3 && ++rel) svgEl('path', { class: 'wl rel draw', d: `M${p.x},${p.y} Q${(p.x + q.x) * 0.3},${(p.y + q.y) * 0.3} ${q.x},${q.y}`, pathLength: 1, style: at(end) }, lines);
   }
+  if (rel) $('webKey').insertAdjacentHTML('beforeend', '<span><i class="sw rel"></i>Same topic</span>');
   // the universe: the agents orbit the middle in 3D (slow turn around the centre with a perspective, so near ones grow and brighten and far ones shrink and dim),
   // and a field of stars turns with them. Reduced motion draws it once and leaves it still.
   const gen = svg._gen = (svg._gen || 0) + 1, D = 520, still = matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
