@@ -281,7 +281,8 @@ function settleScene(kit) {
     if ((gap > 0.04 && gap < 2.5) || (gap < -0.04 && gap > -sz.y * 0.6 && !(hit.y < waterY.y))) move(g, new T.Vector3(0, -gap, 0));
   }
   for (let it = 0; it < 4; it++) for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) {
-    const gi = props[i], gj = props[j]; if (restsOn.get(gi) === gj || restsOn.get(gj) === gi) continue; /* a crate on a boat deck stays on it */
+    const gi = props[i], gj = props[j]; if (restsOn.get(gi) === gj || restsOn.get(gj) === gi) continue;
+    if (gi.userData.model === gj.userData.model && gi.userData.model !== 'shape') continue; /* copies of one piece (road tiles, fence sections) are lined up on purpose */ /* a crate on a boat deck stays on it */
     const A = boxOf(gi), B = boxOf(gj); if (!A.intersectsBox(B)) continue;
     if (Math.min(A.max.y, B.max.y) - Math.max(A.min.y, B.min.y) < 0.12) continue; /* stacked, one on top of the other */
     const sa = A.getSize(new T.Vector3()), sb = B.getSize(new T.Vector3()), iSmall = big(B) || (!big(A) && sa.x * sa.y * sa.z <= sb.x * sb.y * sb.z);
@@ -315,9 +316,27 @@ function clearView() {
   for (const dy of [1.5, 3, 5, 8, 12]) { const k = dy * Math.max(1, sd / 15); if (k > clearView.lift && !blocked(lifted(k))) { clearView.lift = k; cp.copy(lifted(k)); camera.lookAt(aim); return; } }
   const h = blocked(cp), dir = cp.clone().sub(sc).normalize(); cp.copy(sc).addScaledVector(dir, Math.max(1.5, h.distance - 0.4)); camera.lookAt(aim);
 }
+// a rider without a riding clip: hips lowered onto the mount's back, thighs forward and apart, shins down, so the person sits astride instead of standing on it
+function seatRider(g, mount) {
+  const T = THREE, f = innerOf(g); if (!f) return; f.position.set(0, 0, 0); g.updateMatrixWorld(true);
+  const bones = g.userData.seat || (g.userData.seat = (() => { const b = {}; g.traverse((o) => { if (!o.isBone) return; const n = o.name.toLowerCase().replace(/^mixamorig:?/, '');
+    if (/^(hips|pelvis)$/.test(n)) b.hips = o; else if (/^(left|l_?)(up.?leg|thigh)$/.test(n)) b.lt = o; else if (/^(right|r_?)(up.?leg|thigh)$/.test(n)) b.rt = o; else if (/^(left|l_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.ls = o; else if (/^(right|r_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.rs = o; }); return b; })());
+  const mb = new T.Box3().setFromObject(mount), back = mb.min.y + 0.64 * (mb.max.y - mb.min.y), gp = g.getWorldPosition(new T.Vector3());
+  const hipY = bones.hips ? bones.hips.getWorldPosition(new T.Vector3()).y - f.getWorldPosition(new T.Vector3()).y : 0.5 * new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
+  f.position.copy(g.worldToLocal(gp.clone().setY(back + 0.04 - hipY))); g.updateMatrixWorld(true);
+  const fwd = new T.Vector3(1, 0, 0).transformDirection(g.matrixWorld), side = new T.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
+  const turn = (bone, ...rots) => { if (!bone) return; const u = bone.userData; if (u.written && bone.quaternion.equals(u.written)) bone.quaternion.copy(u.pre); /* the clip did not move it this frame: start from the pose before the last seat */
+    u.pre = bone.quaternion.clone(); bone.parent.updateMatrixWorld(true); const pq = bone.parent.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion(); for (const [axis, ang] of rots) w.premultiply(new T.Quaternion().setFromAxisAngle(axis, ang));
+    bone.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq)); bone.updateMatrixWorld(true); u.written = bone.quaternion.clone(); };
+  turn(bones.lt, [side, 1.35], [fwd, 0.4]); turn(bones.rt, [side, 1.35], [fwd, -0.4]); turn(bones.ls, [side, -1.45]); turn(bones.rs, [side, -1.45]);
+}
 function settleLiving() {
   if (!settleKit) return; const T = THREE, p = new T.Vector3(); scene.updateMatrixWorld();
-  for (const g of living) { const f = innerOf(g); if (!f) continue; g.getWorldPosition(p); const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
+  const at = living.map((g) => g.getWorldPosition(new T.Vector3()));
+  for (const [i, g] of living.entries()) { const f = innerOf(g); if (!f) continue; g.getWorldPosition(p);
+    /* a rider: an animated model sitting above another one (a woman on a horse, a child on a camel) stays where the scene put it */
+    const mount = living.find((q, j) => j !== i && p.y > at[j].y + 0.5 && Math.hypot(p.x - at[j].x, p.z - at[j].z) < 1.2);
+    if (mount) { seatRider(g, mount); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
     if (!hit || Math.abs(dy) > 3) { f.position.set(0, 0, 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); }
 }
 function makeFx(T, renderer) {

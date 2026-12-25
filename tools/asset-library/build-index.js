@@ -32,7 +32,7 @@ if (fs.existsSync(acgDir)) {
 }
 // real size in metres [x, y, z] and animation clips, from measure.js (the animated file's clips when there is one)
 const MEAS = path.join(__dirname, 'measure.json');
-if (fs.existsSync(MEAS)) { const m = JSON.parse(fs.readFileSync(MEAS, 'utf8')); for (const e of out) { if (e.kind !== 'model') continue; const a = m[e.file], r = e.rigged && m[e.rigged]; if (a) e.dims = a.dims; if (r && r.clips.length) e.clips = r.clips; else if (a && a.clips.length) e.clips = a.clips; } }
+if (fs.existsSync(MEAS)) { const m = JSON.parse(fs.readFileSync(MEAS, 'utf8')); for (const e of out) { if (e.kind !== 'model') continue; const a = m[e.file], r = e.rigged && m[e.rigged]; if (a) { e.dims = a.dims; if (a.run) e.run = a.run; } if (r && r.clips.length) e.clips = r.clips; else if (a && a.clips.length) e.clips = a.clips; } }
 fs.writeFileSync(path.join(LIB, 'index.json'), JSON.stringify(out));
 const c = {}; for (const e of out) c[e.src + ' ' + e.kind] = (c[e.src + ' ' + e.kind] || 0) + 1;
 console.log(out.length, 'entries', c, 'index', (fs.statSync(path.join(LIB, 'index.json')).size / 1e6).toFixed(1), 'MB');
