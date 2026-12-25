@@ -66,8 +66,8 @@ const dbFile = () => path.join(space.dirFor(DATA), "influencers.json");
 const readInf = () => { try { return JSON.parse(fs.readFileSync(dbFile(), "utf8")); } catch { return []; } };
 const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); fs.writeFileSync(dbFile(), JSON.stringify(a, null, 2)); };
 const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(imgDir(), `${id}.${e}`)).find((f) => fs.existsSync(f));
-// Body profiles of an influencer (face front, face turned left and right, back, half body, full body front and side), generated from the main picture: data/img/<id>.views/<view>.<ext>
-const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side"];
+// Body profiles of an influencer (face front, face turned left and right, face side profile, back, back of the head, half body, full body front and side), generated from the main picture: data/img/<id>.views/<view>.<ext>
+const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side", "profile", "backhead"];
 const profileTasks = new Map(); // influencer id -> body-profile task running in the background (see POST …/profiles)
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
 const viewDir = (id) => path.join(imgDir(), `${id}.views`);
@@ -294,6 +294,8 @@ const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who)
 // lessons are learnt every night at 12 (server clock); a night the server was off is caught up when it next runs. Free: no AI calls.
 // every agent's mistakes and fixes, learnt from once a night (lib/intelligence/agent-learning.js): a few cents of AI a night
 const learning = require("./lib/intelligence/agent-learning").createAgentLearning({ dir: path.join(DATA, "intelligence"), ask: (q) => adAsk(q), embed: (texts) => embedTexts(texts) });
+// the lessons the owner taught from real tests: added once, then they live like every other lesson (lib/intelligence/owner-lessons.js)
+for (const x of require("./lib/intelligence/owner-lessons")) { try { learning.teach(x); } catch (e) { console.error("owner lesson:", e.message); } }
 const learnSafe = (e) => { try { return learning.record(e); } catch (err) { console.error("agent learning:", err.message); return null; } };
 const learnNightly = () => space.run("owner", () => {
   try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); }
@@ -797,7 +799,7 @@ const adAsk = async ({ messages, web = false }) => {
   logSpend("UGC", j.usage?.cost, web ? "ad research" : "ad product reading");
   return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
 };
-const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
+const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
 // Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
 // n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
 const clipFrames = async (id, n = 4) => {
@@ -1376,6 +1378,10 @@ async function handleRequest(req, res) {
       const model = FRAME_MODELS.includes(b.model) ? b.model : FRAME_MODELS[0];
       const mime = "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
       const person = `data:${mime};base64,` + fs.readFileSync(f).toString("base64");
+      // the same person from other angles (her side profile and a turned face, when made and not rejected): the picture keeps her nose, jaw and hair right from any angle
+      const turned = ["profile", "right", "left", "side"].map((v) => okViewFile(b.influencer_id, v)).filter(Boolean).slice(0, 2)
+        .map((x) => ({ type: "image_url", image_url: { url: `data:image/${path.extname(x).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(x).toString("base64") } }));
+      const TURNED = turned.length ? "\n\nTHE SAME PERSON FROM OTHER ANGLES: the " + (turned.length > 1 ? turned.length + " pictures of a person" : "picture of a person") + " after the product pictures show the person in image 1 from the side or turned. Use them only to keep the face, nose, jaw, hair and body identical from whatever angle this picture shows; take the pose, place and clothes from this request." : "";
       // how big is it really? the user's choice, or a vision model's look at the product photo
       let size = productSize.PLACES[b.place] ? { place: b.place } : null, sizeCost = 0;
       if (!size) {
@@ -1400,7 +1406,8 @@ async function handleRequest(req, res) {
           "A real lived-in place that fits the moment, natural light of that place and time, candid and mid-action (not posing), natural skin texture, no beauty filter, no glam makeup, no text, captions or watermarks, no extra people unless the moment needs them. " +
           "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
         const room = typeof b.room === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.room) && b.room.length < 8e6 ? b.room : null; // the ad's first scene: every later picture is in that same room
-        const refs = [{ type: "image_url", image_url: { url: person } }, ...(bare ? [] : [{ type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))]), ...(room ? [{ type: "image_url", image_url: { url: room } }] : [])];
+        const refs = [{ type: "image_url", image_url: { url: person } }, ...(bare ? [] : [{ type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))]), ...turned, ...(room ? [{ type: "image_url", image_url: { url: room } }] : [])];
+        if (turned.length) sp = sp + TURNED.replace("after the product pictures", bare ? "after image 1" : "after the product pictures");
         if (room) sp = sp + "\n\nTHE ROOM: the LAST image shows the room this ad is filmed in. Use exactly that room: the same walls, window, furniture, surface, objects and light, seen from a fitting angle. Never a different room.";
         b.__scene = { prompt: sp, refs };
       }
@@ -1411,7 +1418,7 @@ async function handleRequest(req, res) {
         "FRAMING: the product is upright, its front facing the lens straight on, in sharp focus and evenly lit, clearly visible and not covered by hands.\n" +
         (size.place === "vehicle" ? "Natural outdoor daylight," : "Natural window light, casual home setting,") + " natural skin," + " natural skin texture, no beauty filter, relaxed friendly expression, mouth closed or just about to speak, eyes on the camera, no glam makeup, no other props or objects in the frame besides the product. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
-      const asked = b.__scene ? { model, prompt: b.__scene.prompt, n: 1, aspect_ratio: "9:16", input_references: b.__scene.refs } : { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
+      const asked = b.__scene ? { model, prompt: b.__scene.prompt, n: 1, aspect_ratio: "9:16", input_references: b.__scene.refs } : { model, prompt: prompt + TURNED, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } })), ...turned] }, t0 = Date.now();
       try {
         const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
