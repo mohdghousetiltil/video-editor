@@ -567,7 +567,8 @@ function waves(list) {
   Object.entries(svg._nodes).forEach(([k, w]) => { w.classList.toggle('on', on.has(k)); });
 }
 if ($('ags').children) (async function pollAgents() {
-  if (!document.hidden) { try { const list = (await get('/api/agents/activity')).agents; paintAgents(list); waves(list); } catch {} }
+  let back = false; try { const sh = window.parent !== window && window.parent.__shell; back = !!(sh && sh.active && sh.active() !== window); } catch {} // kept loaded out of sight: quiet
+  if (!document.hidden && !back) { try { const list = (await get('/api/agents/activity')).agents; paintAgents(list); waves(list); } catch {} }
   setTimeout(pollAgents, 1500);
 })();
 let t;

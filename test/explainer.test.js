@@ -544,7 +544,7 @@ test("server and page: the format has its own page under the Story tab, paid rou
   assert.match(page, /explainer\.js/);
   assert.match(panel, /goTo\('\/story\?format=2\.5d'\)/, 'a look card opens the 2.5D page from the Story page'); assert.match(panel, /goTo\('\/story'\); return; \}/, 'the AI film card goes back to the Story page'); assert.match(page, /S\.persistForm\(FORM,/);
   assert.match(panel, /get\('format'\) === '2\.5d'/);
-  assert.match(read("public/shell.html"), /cur\.search === u\.search/, "the 2.5D page (another address on the same path) is opened fresh, not shown from a kept page");
+  assert.match(read("public/shell.html"), /p === '\/story' && u\.searchParams\.get\('format'\) \? p \+ '\?' \+ u\.searchParams\.get\('format'\)/, "the 2.5D page (another address on the same path) has its own frame, not the AI film one");
   assert.match(panel, /id="xpDir"/); assert.match(panel, /page\.restitch\(\)/); assert.ok(!paid.test("/api/explainer/suggest"), "suggesting graphics is free");
   assert.match(page, /jobs:\(\)=>jobs,restitch:/);
   assert.doesNotMatch(editor + read("lib/formats/explainer-graphics.js") + read("lib/formats/explainer-sound.js"), /api\/generate|orFetch|\/videos|chat\/completions/, "the edit, the sound plan and the review never ask a provider for anything");

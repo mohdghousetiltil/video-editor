@@ -276,6 +276,8 @@
         .then(function (x) {
           if (x.r.ok) {
             go.classList.remove('busy'); go.classList.add('done'); goT.textContent = 'Access granted'; say('');
+            // signed in: the app's pages start downloading now, during the orb, so the start screen finds them ready
+            ['/shell', '/story', '/scripts', '/ugc-studio', '/influencers', '/estudio', '/app.js', '/app.css', '/studio.js'].forEach(function (u) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l); });
             var to = function () { location.replace(x.j.next || '/'); }, orb = document.querySelector('.orb');
             if (document.documentElement.dataset.uiTheme !== 'normal' || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTimeout(to, 350); return; }
             pw.blur();

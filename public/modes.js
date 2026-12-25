@@ -109,6 +109,7 @@
   let kept = '';
   function remember(k) {
     if (k === kept) return;
+    try { const sh = window.parent !== window && window.parent.__shell; if (sh && sh.active && sh.active() !== window) return; } catch (e) { /* no shell */ } // loaded out of sight at the start
     try {
       if (k === 'film' && sessionStorage.getItem('storyMode') === 'guide') return;
       if (localStorage.getItem('storyLookPick')) return;

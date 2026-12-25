@@ -38,6 +38,7 @@
           catch (e) { console.warn('camera AI: ' + delegate + ' did not start:', e); if (delegate === 'CPU') throw e; }
         }
       };
+      // one after the other: both share the 14 MB engine file, which then downloads once (side by side it downloaded twice)
       const face = await make(mp.FaceLandmarker, FACE_MODEL, { numFaces: 1, minFaceDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
       const hand = await make(mp.GestureRecognizer, HAND_MODEL, { numHands: 2, minHandDetectionConfidence: 0.5 });
       return (models = { mp, face, hand, cpu: face.delegate === 'CPU' && hand.delegate === 'CPU' });

@@ -485,17 +485,20 @@ small,.meta,.hint,.count,.sd-note{font-size:13px}
 .guest-bar b{font-family:var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
 .guest-bar .btn{min-height:36px;padding:0 14px !important;font-size:12.5px !important}
 .guest-bar .gb-ic,.guest-bar .gb-txt{display:none}
-html[data-ui-theme="normal"] .guest-bar{position:fixed;z-index:35;left:50%;transform:translateX(-50%);bottom:calc(var(--gb-bottom, 72px) + 10px);box-sizing:border-box;width:min(340px,calc(100vw - 28px));gap:10px;margin:0 !important;padding:6px 6px 6px 16px !important;
-  border:1px solid rgba(255,255,255,.1) !important;border-radius:999px !important;clip-path:none !important;background:#1E2637 !important;color:#EEF2F8;box-shadow:0 14px 34px -14px rgba(0,0,0,.85);transition:border-color .25s}
+html[data-ui-theme="normal"] .guest-bar{position:fixed;z-index:35;left:var(--gb-x, 50%);transform:translateX(-50%);bottom:calc(var(--gb-bottom, 72px) + 10px);box-sizing:border-box;width:var(--gb-w, calc(100vw - 28px));gap:10px;margin:0 !important;padding:6px 6px 6px 12px !important;
+  /* the same box as an error message (.err), in cyan: a light tint, a thin outline with a thicker left edge, square corners.
+     The tint sits on the page colour, so nothing under the floating bar shows through it. */
+  border:1px solid rgba(66,214,208,.5) !important;border-left:3px solid #42D6D0 !important;border-radius:0 !important;clip-path:none !important;
+  background:linear-gradient(rgba(66,214,208,.1),rgba(66,214,208,.1)),#161C2A !important;color:#B3F2EF;box-shadow:none;transition:border-color .25s}
 html[data-ui-theme="normal"] .guest-bar .gb-ic{display:grid;place-items:center;flex:none;color:#42D6D0}
 html[data-ui-theme="normal"] .guest-bar .gb-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-html[data-ui-theme="normal"] .guest-bar .gb-txt{display:block;flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap}
+html[data-ui-theme="normal"] .guest-bar .gb-txt{display:block;flex:1;min-width:0;font-size:15px;font-weight:400;white-space:nowrap}
 html[data-ui-theme="normal"] .guest-bar .gb-old{display:none}
-html[data-ui-theme="normal"] .guest-bar.nudge{border-color:rgba(66,214,208,.6) !important;animation:gb-nudge .42s}
+html[data-ui-theme="normal"] .guest-bar.nudge{border-color:#42D6D0 !important;animation:gb-nudge .42s}
 @keyframes gb-nudge{25%{transform:translateX(calc(-50% - 6px))}55%{transform:translateX(calc(-50% + 5px))}80%{transform:translateX(calc(-50% - 2px))}}
 html[data-ui-theme="normal"] body.radial-open .guest-bar{display:none}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] .guest-bar.nudge{animation:none}}
-html[data-ui-theme="normal"] .guest-bar .btn{flex:none;min-height:38px;padding:0 17px !important;border:0 !important;border-radius:999px !important;clip-path:none !important;background:var(--acc,#42D6D0) !important;color:#0D1420 !important;font-size:14px !important;font-weight:600 !important;box-shadow:none !important}
+html[data-ui-theme="normal"] .guest-bar .btn{flex:none;min-height:38px;padding:0 17px !important;border:0 !important;border-radius:6px !important;clip-path:none !important;background:var(--acc,#42D6D0) !important;color:#0D1420 !important;font-size:14px !important;font-weight:600 !important;box-shadow:none !important}
 /* Camera choice under the Look carousel: two option cards (Fixed shot / Moving shot) */
 .look-cam{margin:8px 0 12px}
 .lcam-k{font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}

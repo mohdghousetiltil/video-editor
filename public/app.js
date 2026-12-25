@@ -33,7 +33,9 @@ loadNormalFont();
   document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('.sb,.tabbar,.radial,svg')) e.preventDefault(); });
 
   // Off screen: the browser tab is hidden. Background status checks (queue, spend, server) pause then.
-  const offScreen = () => !!document.hidden;
+  // out of sight: the app is in the background, or this page is one the shell keeps loaded behind the page on screen
+  // (it pulls fresh data when it is shown again: the "shown" message below)
+  const offScreen = () => { if (document.hidden) return true; try { const sh = window.parent !== window && window.parent.__shell; return !!(sh && sh.active && sh.active() !== window); } catch { return false; } };
 
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
   const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
@@ -311,6 +313,12 @@ loadNormalFont();
           if (r.height && r.bottom > innerHeight - 140 && r.top > innerHeight * .4) top = Math.min(top, r.top);
         });
         bar.style.setProperty('--gb-bottom', Math.round(innerHeight - top) + 'px');
+        // as wide as what it sits on: Core's message box, or else the page's content; centred on it
+        const box = document.querySelector('.compose .cbox'), w = box && box.getBoundingClientRect().width ? box : document.querySelector('.wrap');
+        if (w) {
+          const r = w.getBoundingClientRect(), c = w === box ? null : getComputedStyle(w), l = r.left + (c ? parseFloat(c.paddingLeft) || 0 : 0), rt = r.right - (c ? parseFloat(c.paddingRight) || 0 : 0);
+          if (rt - l > 200) { bar.style.setProperty('--gb-w', Math.round(Math.min(rt - l, 760)) + 'px'); bar.style.setProperty('--gb-x', Math.round((l + rt) / 2) + 'px'); }
+        }
       };
       place(); addEventListener('resize', place); setInterval(place, 500);
     } else if (host) host.after(bar); else document.body.prepend(bar);

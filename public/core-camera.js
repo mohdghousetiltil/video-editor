@@ -107,9 +107,18 @@
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
   frameBtn.setAttribute('aria-pressed', String(pref('frame'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
   const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  // the camera AI is loaded when the app starts, a few seconds after the page settles, so it is ready before the camera opens.
-  // Skipped when the phone asks to save data; the camera then loads it on opening, as before.
-  if (!(navigator.connection && navigator.connection.saveData)) setTimeout(() => { const go = () => loadAI().then(() => window.CameraAI.supported() && window.CameraAI.warm()).catch(() => {}); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else go(); }, 3000);
+  // the camera AI is loaded when the app starts, so it is ready before the camera opens. Inside the app the shell asks for it
+  // once every page has loaded ("warm-ai"); on its own the page starts it a few seconds after it settles. The shell is told
+  // when it is ready. Skipped when the phone asks to save data; the camera then loads it on opening, as before.
+  if (!(navigator.connection && navigator.connection.saveData)) {
+    let warming = null;
+    const warmAI = () => warming || (warming = loadAI().then(() => window.CameraAI.supported() && window.CameraAI.warm()).then((ok) => {
+      if (ok && window.parent !== window) { try { window.parent.postMessage({ shell: 'ai-ready' }, location.origin); } catch {} }
+    }).catch(() => {}));
+    const inShell = (() => { try { return window.parent !== window && !!window.parent.__shell; } catch { return false; } })();
+    if (inShell) { addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'warm-ai') warmAI(); }); setTimeout(warmAI, 20000); } // the shell asks; never later than 20 s
+    else setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(warmAI, { timeout: 6000 }); else warmAI(); }, 3000);
+  }
   // "AI off" always says why, with a Retry; the camera itself keeps working without it
   const aiOff = (why, detail) => {
     aiNote = why; frameBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop();
