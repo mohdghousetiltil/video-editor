@@ -57,6 +57,7 @@ function makeKit(T, lib) {
 
     /* a surface named without a colour gets its natural one (asphalt is dark, not white) */
     terrain(o) {
+      if (/snow|ice|frost/i.test(String(o.surface || ""))) self.snowy = true; /* trees and rocks made after this carry snow */
       const SURF_COL = { asphalt: 0x2e2e30, sand: 0xc2a27a, grass: 0x4d6b34, rock: 0x6e6a64, stone: 0x7a766e, snow: 0xe8eef2, dirt: 0x6b5640, mud: 0x4a3a2b, cracked: 0x9c7a52, wood: 0x6e5236 };
       const w = o.w || 300, d = o.d || 300, seg = Math.min(o.seg || 160, 300), g = new T.PlaneGeometry(w, d, seg, seg); g.rotateX(-Math.PI / 2);
       const p = g.attributes.position, cs = new Float32Array(p.count * 3);
@@ -159,7 +160,7 @@ function makeKit(T, lib) {
     water(o) {
       o = o || {}; const size = Number(o.size) || 800, y = Number(o.y) || 0, g = new T.PlaneGeometry(size, size, 1, 1); g.rotateX(-Math.PI / 2);
       const mat = new T.MeshStandardMaterial({ color: o.color || 0x082029, roughness: 0.12, metalness: 0, envMapIntensity: 0.3 });
-      const rt = new T.WebGLRenderTarget(640, 360, { type: T.HalfFloatType }), texM = new T.Matrix4(); mat.userData.fxWater = { rt, mat: texM }; mat.userData.noRim = true;
+      const rt = new T.WebGLRenderTarget(640, 360, { type: self.rtType || T.HalfFloatType }), texM = new T.Matrix4(); mat.userData.fxWater = { rt, mat: texM }; mat.userData.noRim = true;
       const m = new T.Mesh(g, mat); m.position.y = y; m.receiveShadow = true; m.userData.isWater = true; waterY.y = y;
       const vc = new T.PerspectiveCamera(), rp = new T.Vector3(), cp = new T.Vector3(), nrm = new T.Vector3(0, 1, 0), view = new T.Vector3(), look = new T.Vector3(), tgt = new T.Vector3(), rot = new T.Matrix4(), plane = new T.Plane(), clip = new T.Vector4(), q = new T.Vector4();
       m.onBeforeRender = (renderer, scene, cam) => {
@@ -192,16 +193,44 @@ function makeKit(T, lib) {
       for (let i = 0; i < n; i++) { const q = fn(i); if (!q) continue; o.position.set(q.x, q.y, q.z); o.rotation.set(0, q.ry || 0, 0); const s = q.s || 1; o.scale.set(s, q.sy ? s * q.sy : s, s); o.updateMatrix(); im.setMatrixAt(c++, o.matrix); }
       im.count = c; im.castShadow = true; im.receiveShadow = true; return im;
     },
+    /* realistic-looking conifer: ten drooping, ragged branch tiers merged into one mesh, colour varied per tree and darker inside;
+       in a snowy scene the upward faces carry snow */
     pine(hgt, leaf) {
-      const g = new T.Group(), hh = hgt || 6, lm = new T.MeshStandardMaterial({ color: leaf || 0x2f5a3c, roughness: 0.9, flatShading: true });
-      const trunk = new T.Mesh(new T.CylinderGeometry(hh * 0.03, hh * 0.05, hh * 0.25, 6), new T.MeshStandardMaterial({ color: 0x4a3524, roughness: 1 })); trunk.position.y = hh * 0.12; trunk.castShadow = true; g.add(trunk);
-      for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.ConeGeometry(hh * (0.32 - i * 0.06), hh * 0.42, 7), lm); c.position.y = hh * (0.3 + i * 0.2); c.castShadow = true; g.add(c); }
+      const g = new T.Group(), hh = hgt || 8, sd = (self.treeN = (self.treeN || 0) + 1) * 1.37, base = new T.Color(leaf || 0x2c4a2e).offsetHSL((hash(sd, 1) - 0.5) * 0.04, 0, (hash(sd, 2) - 0.5) * 0.06);
+      const bark = new T.CylinderGeometry(hh * 0.022, hh * 0.042, hh * 0.92, 10, 6), bp = bark.attributes.position;
+      for (let i = 0; i < bp.count; i++) { const k = 1 + (hash(bp.getY(i) * 9 + sd, Math.atan2(bp.getZ(i), bp.getX(i)) * 3) - 0.5) * 0.25; bp.setX(i, bp.getX(i) * k); bp.setZ(i, bp.getZ(i) * k); }
+      bark.computeVertexNormals(); const trunk = new T.Mesh(bark, new T.MeshStandardMaterial({ color: 0x3f2c1e, roughness: 1 })); trunk.position.y = hh * 0.46; trunk.castShadow = true; g.add(trunk);
+      const n = 10, parts = [], c = new T.Color(), snow = new T.Color(0xf2f5f8);
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), rad = hh * (0.29 * Math.pow(1 - t, 0.85) + 0.035), th = hh * (0.2 - t * 0.06), geo = new T.ConeGeometry(rad, th, 40, 4), p = geo.attributes.position, col = [];
+        for (let j = 0; j < p.count; j++) {
+          const x = p.getX(j), y = p.getY(j), z = p.getZ(j), ang = Math.atan2(z, x), out = Math.hypot(x, z) / rad, low = 0.5 - y / th;
+          const rag = 0.8 + Math.sin(ang * 7 + i * 1.7 + sd) * 0.08 + Math.sin(ang * 13 + i * 2.3) * 0.06 + Math.sin(ang * 23 + sd * 3) * 0.04 + (hash(j, i + sd) - 0.5) * 0.05; /* branch ends of uneven length */
+          p.setXYZ(j, x * (out > 0.05 ? rag : 1), y - out * out * th * 0.35 * (0.6 + hash(ang * 5, i)), z * (out > 0.05 ? rag : 1)); /* tips droop */
+          c.copy(base).multiplyScalar(0.55 + 0.55 * out * (1 - low * 0.4) + (hash(j, i + sd) - 0.5) * 0.18); /* darker deep inside, lighter tips */
+          if (self.snowy && low < 0.45 && out > 0.25 && hash(j * 3, i + sd) > 0.35) c.lerp(snow, 0.35 + 0.3 * hash(j * 5, i));
+          col.push(c.r, c.g, c.b);
+        }
+        geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.rotateY(hash(i, sd) * 6.28); geo.translate(0, hh * (0.2 + t * 0.72), 0); geo.computeVertexNormals(); parts.push(geo);
+      }
+      const lm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), merged = lib.BGU && lib.BGU.mergeGeometries(parts);
+      if (merged) { const m = new T.Mesh(merged, lm); m.castShadow = true; m.receiveShadow = true; g.add(m); } else parts.forEach((pg) => { const m = new T.Mesh(pg, lm); m.castShadow = true; g.add(m); });
       return g;
     },
+    /* weathered boulder: a smooth round shape pushed in and out by layered noise, flat underneath, darker in the dips, with snow or moss on top */
     rock(size, color) {
-      const g = new T.IcosahedronGeometry(size || 1, 1), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const k = 0.8 + hash(p.getX(i) * 7.1, p.getZ(i) * 5.3 + p.getY(i)) * 0.45; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.75, p.getZ(i) * k); }
-      g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: color || 0x80766c, roughness: 1, flatShading: true })); m.castShadow = true; m.receiveShadow = true; return m;
+      const sz = size || 1, sd = (self.rockN = (self.rockN || 0) + 1) * 2.11; let g = new T.IcosahedronGeometry(sz, 4); if (lib.BGU) { g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = lib.BGU.mergeVertices(g); } /* shared corners give smooth shading */ const p = g.attributes.position, v = new T.Vector3();
+      const n3 = (x, y, z) => { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi, h = (a, b, cc) => hash(a + cc * 57.3 + sd, b - cc * 13.1), l = (a, b, t) => a + (b - a) * t * t * (3 - 2 * t);
+        return l(l(l(h(xi, yi, zi), h(xi + 1, yi, zi), xf), l(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), xf), yf), l(l(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), xf), l(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), xf), yf), zf); };
+      const dv = [];
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).normalize(); const d = n3(v.x * 1.3, v.y * 1.3, v.z * 1.3) * 0.55 + n3(v.x * 3.5, v.y * 3.5, v.z * 3.5) * 0.28 + n3(v.x * 9, v.y * 9, v.z * 9) * 0.12, cut = Math.max(0, n3(v.x * 2.2 + 9, v.y * 2.2, v.z * 2.2) - 0.55) * 1.6, k = 0.55 + d * 0.95 - cut * 0.35; /* lumps plus a few flat broken faces */ dv.push(d);
+        p.setXYZ(i, v.x * sz * k * (1 + (hash(sd, 3) - 0.5) * 0.4), Math.max(v.y * sz * k * 0.72, -sz * 0.28), v.z * sz * k);
+      }
+      g.computeVertexNormals(); const nm = g.attributes.normal, base = new T.Color(color || 0x7a736b), c = new T.Color(), top = new T.Color(self.snowy ? 0xf0f3f6 : 0x4f5e34), col = [];
+      for (let i = 0; i < p.count; i++) { c.copy(base).multiplyScalar(0.62 + dv[i] * 0.55 + (hash(i, sd) - 0.5) * 0.1); if (nm.getY(i) > 0.62) c.lerp(top, self.snowy ? 0.85 : 0.35 * (nm.getY(i) - 0.62) / 0.38); col.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); m.castShadow = true; m.receiveShadow = true; return m;
     },
     cloud(size) {
       const g = new T.Group(), mt = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x666a70 }), s = size || 10;
@@ -320,7 +349,9 @@ function clearView() {
   const sd = cp.distanceTo(sc), fw = new T.Vector3(); camera.getWorldDirection(fw); const aim = cp.clone().addScaledVector(fw, sd);
   // small props the camera is inside or that stand in front of the subject are hidden for the frame, like a crew moving them off the set
   const ray = new T.Ray(cp, sc.clone().sub(cp).normalize());
-  propList.forEach((g, i) => { const b = propBoxes[i], z = b.getSize(hitP), small = Math.max(z.x, z.y, z.z) < 6; g.visible = !(small && (b.containsPoint(cp) || (sd > 0.5 && ray.intersectBox(b, hitP) && cp.distanceTo(hitP) < sd - 0.8))); });
+  propList.forEach((g, i) => { const b = propBoxes[i], z = b.getSize(hitP), small = Math.max(z.x, z.y, z.z) < 6, slim = Math.max(z.x, z.z) < 9 && !g.userData.walk; /* a tree, lamp post or pillar: tall but narrow */
+    const near = slim && b.distanceToPoint(cp) < 1.2; /* the camera brushes into it */
+    g.visible = !(near || ((small || slim) && (b.containsPoint(cp) || (sd > 0.5 && ray.intersectBox(b, hitP) && cp.distanceTo(hitP) < sd - 0.8)))); });
   // anything big and solid between the subject and the camera (a ship's hull, a wall, a hill): first the camera rises, and only if that is not enough it slides in along the line
   const subj = api.subject, rc = new T.Raycaster();
   const blocked = (pos) => { const d = pos.distanceTo(sc); if (d < 1) return null; rc.set(sc, pos.clone().sub(sc).normalize()); rc.near = 0.3; rc.far = d; return rc.intersectObjects(scene.children, true).find((h) => { const o = h.object; if (!o.visible || o.isSkinnedMesh || o.isPoints || o.isLine || o.isSprite || o.userData.isWater || (o.material && (o.material.isShaderMaterial || o.material.transparent))) return false; for (let p = o; p; p = p.parent) { if (p === subj || !p.visible) return false; } return true; }) || null; };
@@ -361,9 +392,22 @@ function settleLiving() {
     if (!hit || Math.abs(dy) > 3) { f.position.set(0, 0, 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); }
 }
 function makeFx(T, renderer) {
-  const dt = new T.DepthTexture(W, H); dt.type = T.UnsignedIntType;
-  const main = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: 4, depthTexture: dt });
-  const mk = (d) => new T.WebGLRenderTarget(W / d, H / d, { type: T.HalfFloatType, depthBuffer: false });
+  /* phones: many mobile chips cannot draw into half-float or multisampled buffers, and then the passes silently drop out.
+     Each buffer kind is tried once here and the best one the device can really draw into is used, so every pass runs everywhere */
+  const gl = renderer.getContext(), okRT = (rt) => { renderer.setRenderTarget(rt); renderer.clear(); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); renderer.setRenderTarget(null); return ok; };
+  const tryRT = (list) => { for (const mk of list) { let rt = null; try { rt = mk(); if (okRT(rt)) return rt; } catch (e) {} if (rt) rt.dispose(); } return null; };
+  const kinds = [T.HalfFloatType, T.FloatType, T.UnsignedByteType], depth = (k) => { const d = new T.DepthTexture(W, H); d.type = k; return d; };
+  const main = tryRT([
+    () => new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: 4, depthTexture: depth(T.UnsignedIntType) }),
+    () => new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, depthTexture: depth(T.UnsignedIntType) }),
+    () => new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, depthTexture: depth(T.UnsignedShortType) }),
+    () => new T.WebGLRenderTarget(W, H, { type: T.UnsignedByteType, samples: 4, depthTexture: depth(T.UnsignedIntType) }),
+    () => new T.WebGLRenderTarget(W, H, { type: T.UnsignedByteType, depthTexture: depth(T.UnsignedShortType) })]);
+  if (!main) return null; /* nothing drawable at all: plain render */
+  const dt = main.depthTexture;
+  const smallType = kinds.find((k) => { const rt = new T.WebGLRenderTarget(64, 36, { type: k, depthBuffer: false }); const ok = okRT(rt); rt.dispose(); return ok; }) || T.UnsignedByteType;
+  self.fxInfo = { main: main.texture.type === T.HalfFloatType ? 'half' : 'byte', samples: main.samples, small: smallType === T.HalfFloatType ? 'half' : smallType === T.FloatType ? 'float' : 'byte' };
+  const mk = (d) => new T.WebGLRenderTarget(W / d, H / d, { type: smallType, depthBuffer: false });
   const ao = mk(2), ao2 = mk(2), b1 = mk(2), b1b = mk(2), b2 = mk(4), b2b = mk(4), b3 = mk(8), b3b = mk(8), ray = mk(2);
   const qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), qg = new T.BufferGeometry();
   qg.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); qg.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -467,20 +511,20 @@ addEventListener('message', async (e) => {
         const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' })), fix = (t) => t.split("from 'three'").join("from '" + mod + "'");
         const bgu = blob(fix(String(m.addons.bgu))), sk = blob(fix(String(m.addons.skel)));
         const gl = blob(fix(String(m.addons.gltf)).split("'../utils/BufferGeometryUtils.js'").join("'" + bgu + "'").split("'../utils/SkeletonUtils.js'").join("'" + sk + "'"));
-        addons = { GLTFLoader: (await import(gl)).GLTFLoader, SkeletonUtils: await import(sk) };
+        addons = { GLTFLoader: (await import(gl)).GLTFLoader, SkeletonUtils: await import(sk), BGU: await import(bgu) };
       }
       post({ type: 'inited' });
     } else if (m.cmd === 'load') {
       if (!THREE) throw new Error('Three.js is not loaded.');
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+      renderer.setPixelRatio(1); renderer.setSize(W, H, false); { const gl = renderer.getContext(), t = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType }); renderer.setRenderTarget(t); self.rtType = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? THREE.HalfFloatType : THREE.UnsignedByteType; renderer.setRenderTarget(null); t.dispose(); } /* water reflections use a buffer the device can draw into */
       renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // AI scenes may cast soft shadows from their key light
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 3000);
       // soft image-based light from a plain gradient room: gives metal and paint believable reflections
       { const room = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 v; void main(){ float h = v.y*.5+.5; vec3 c = mix(vec3(.55,.5,.45), vec3(.75,.85,1.), pow(h,.8)); c += vec3(1.,.9,.7)*pow(max(dot(normalize(v),normalize(vec3(-.4,.6,.5))),0.),30.)*2.; gl_FragColor = vec4(c,1.); }' })); room.add(dome); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
       waterY.y = -1e6; FXU = { time: { value: 0 }, sunV: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, waterY: { value: -1e6 }, caus: { value: 0 } };
       const build = new Function('THREE', 'scene', 'camera', 'W', 'H', 'K', String(m.code || ''));
-      const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, SkeletonUtils: addons && addons.SkeletonUtils });
+      const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, BGU: addons && addons.BGU, SkeletonUtils: addons && addons.SkeletonUtils });
       api = build(THREE, scene, camera, W, H, kit);
       await Promise.all(kit.pending); // every model named in the scene is read before the first picture
       for (const o of kit.made) if (!o.parent) scene.add(o); /* ground, water or a boardwalk the scene made but forgot to add */
