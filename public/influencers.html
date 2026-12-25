@@ -164,7 +164,7 @@
     #list .vmsg{font-size:11px;line-height:1.3}
     #list .actions{gap:6px}
     #list .actions .primary{min-height:44px;font-size:11.5px !important;letter-spacing:.04em !important;padding:0 6px !important;white-space:nowrap;overflow:hidden}
-    #list .actions .more{width:44px;min-height:44px;flex:none}
+    #list .actions .more{width:44px;min-height:44px;flex:none;padding:0 !important;display:grid;place-items:center}#list .actions .more .ic{display:block;margin:0}
     /* the ⋯ menu pops up over the card; a half-width card is too narrow for it, so it spans both columns:
        from a left-column card it grows to the right, from a right-column card to the left */
     #list .menu{min-width:0;width:calc(200% + 10px + 16px)}
@@ -394,25 +394,25 @@
   <div class="cf-act"><button class="btn primary" id="animGo" type="button">Animate</button></div>
 </dialog>
 <dialog class="spend-dlg" id="identDlg" aria-labelledby="identTitle">
-  <style>#identDlg .id-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 12px}#identDlg .id-it{display:flex;flex-direction:column;gap:4px;font-size:12px}#identDlg .id-it img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}#identDlg .id-ok{display:flex;gap:4px}#identDlg .id-ok .btn{flex:1}#identDlg dl{font-size:13px;margin:10px 0 0}#identDlg dt{color:var(--c-mute);text-transform:capitalize}#identDlg dd{margin:0 0 6px}</style>
+  <style>#identDlg .id-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 12px}#identDlg .id-it{display:flex;flex-direction:column;gap:4px;font-size:12px}#identDlg .id-it img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}#identDlg .id-ok{display:flex;gap:4px}#identDlg .id-ok .btn{flex:1}#identDlg .bio-g{gap:10px 10px;margin:4px 0 2px}#identDlg .bio-g label{display:flex;flex-direction:column;gap:5px;margin:0;font-size:11px;letter-spacing:.08em;color:var(--c-mute)}#identDlg .bio-g input,#identDlg .bio-g select{height:40px;min-height:0;padding:0 12px;margin:0;font:inherit;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--c-text);border-radius:8px;width:100%;box-sizing:border-box;text-overflow:ellipsis}#identDlg .bio-g input::placeholder{color:rgba(238,242,248,.32);font-weight:400}#identDlg .bio-g input:focus,#identDlg .bio-g select:focus{outline:none;border-color:var(--c-primary);box-shadow:0 0 0 3px rgba(66,214,208,.18)}#identDlg #bioSave{min-height:40px;padding:0 18px}#identDlg dl{font-size:13px;margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}#identDlg dt{color:var(--c-mute);text-transform:capitalize}#identDlg dd{margin:0}#identDlg .idmore{grid-column:1/-1;margin-top:4px}#identDlg .idmore summary{cursor:pointer;color:var(--c-mute);font-size:12px;padding:6px 0}#identDlg .idmore dl{margin:4px 0 0}</style>
   <div class="sd-head"><h2 id="identTitle">Identity</h2><button class="btn sd-x" data-x type="button" aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>
+  <h3>Your photos</h3>
+  <div class="id-g" id="identPhotos"></div>
+  <label>Add a photo of the same person<select id="identRole"><option value="face_front">Face, front</option><option value="face_three_quarter">Face, three-quarter</option><option value="face_profile">Face, side</option><option value="full_body">Full body</option><option value="expression">Expression</option><option value="clothing">Clothing</option></select></label>
+  <input type="file" id="identFile" accept="image/*" aria-label="Choose a photo">
   <h3>About them</h3>
   <p class="meta" id="bioNote"></p>
   <div class="bio-g" id="idBio">
     <label>Gender<select id="ib_gender"><option value="">Not set</option><option value="female">Female</option><option value="male">Male</option></select></label>
     <label>Age<input type="text" id="ib_age" maxlength="20" placeholder="26 or mid 20s"></label>
-    <label>Ethnicity<input type="text" id="ib_ethnicity" maxlength="40"></label>
-    <label>Skin<input type="text" id="ib_skin" maxlength="40"></label>
-    <label>Hair colour<input type="text" id="ib_hairColor" maxlength="40"></label>
-    <label>Hair style<input type="text" id="ib_hairStyle" maxlength="60"></label>
-    <label>Eyes<input type="text" id="ib_eyes" maxlength="40"></label>
-    <label>Build<input type="text" id="ib_build" maxlength="40"></label>
+    <label>Ethnicity<input type="text" id="ib_ethnicity" maxlength="40" placeholder="Not set"></label>
+    <label>Skin<input type="text" id="ib_skin" maxlength="40" placeholder="Not set"></label>
+    <label>Hair colour<input type="text" id="ib_hairColor" maxlength="40" placeholder="Not set"></label>
+    <label>Hair style<input type="text" id="ib_hairStyle" maxlength="60" placeholder="Not set"></label>
+    <label>Eyes<input type="text" id="ib_eyes" maxlength="40" placeholder="Not set"></label>
+    <label>Build<input type="text" id="ib_build" maxlength="40" placeholder="Not set"></label>
   </div>
   <div class="cf-act"><button class="btn primary" id="bioSave" type="button" disabled>Save changes</button></div>
-  <h3>Your photos</h3>
-  <div class="id-g" id="identPhotos"></div>
-  <label>Add a photo of the same person<select id="identRole"><option value="face_front">Face, front</option><option value="face_three_quarter">Face, three-quarter</option><option value="face_profile">Face, side</option><option value="full_body">Full body</option><option value="expression">Expression</option><option value="clothing">Clothing</option></select></label>
-  <input type="file" id="identFile" accept="image/*" aria-label="Choose a photo">
   <h3>Generated views</h3>
   <p class="meta">A rejected view is never used to make anything.</p>
   <div class="id-g" id="identViews"></div>
@@ -625,7 +625,7 @@ async function del(p){
 }
 
 // ---------- body profiles: front, left, right, back, half body, full body of the same person ----------
-const VIEWS=[['full','Full body'],['side','Side'],['back','Back'],['front','Face'],['left','Face, left'],['right','Face, right'],['half','Half']], VIEW_PRICE=0.04, busy={};
+const VIEWS=[['full','Full body'],['side','Side'],['back','Back'],['front','Face'],['left','Face, left'],['right','Face, right'],['profile','Face, side'],['backhead','Hair, back'],['half','Half']], VIEW_PRICE=0.04, busy={};
 async function makeProfiles(p,fresh,only){
   const have=Object.keys(p.views||{}), missing=VIEWS.map(v=>v[0]).filter(v=>!have.includes(v));
   // fresh influencer or some missing: make only those; all there already: redo all
@@ -655,7 +655,7 @@ async function makeProfiles(p,fresh,only){
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 // ---------- card picture: swipe through the profiles in a loop, starting on the front face ----------
 // order: face left, face front, face right, half body, full body, side, back, then face left again (both directions)
-const LOOP=['left','front','right','half','full','side','back'], TALL={back:1,half:1,full:1,side:1}, LABEL=Object.fromEntries(VIEWS);
+const LOOP=['left','front','right','profile','half','full','side','back','backhead'], TALL={back:1,half:1,full:1,side:1}, LABEL=Object.fromEntries(VIEWS);
 function slideList(p){
   // the front is always the influencer's own main picture (a generated front pose must never replace their face on the card);
   // the other sides are the generated profiles, and ones not made yet are skipped
@@ -833,7 +833,10 @@ function paintIdentity(){
   const views=VIEWS.filter(([v])=>p.views?.[v]);
   $('identViews').innerHTML=views.length?views.map(([v,l])=>{ const s=p.approval?.[v], fm=p.face?.[v], fl=fm?' · face '+fm.percent+'%'+(fm.verdict==='strong'?' ✓':fm.verdict==='same'?'':' (weak)'):'';
     return tile(p.views[v],l+(s?' · '+s:'')+fl,`<div class="id-ok"><button type="button" class="btn${s==='approved'?' primary':''}" data-view="${v}" data-s="approved" aria-pressed="${s==='approved'}" aria-label="Approve ${l}">✓</button><button type="button" class="btn${s==='rejected'?' danger':''}" data-view="${v}" data-s="rejected" aria-pressed="${s==='rejected'}" aria-label="Reject ${l}">✕</button></div>`); }).join(''):'<p class="meta">No generated views yet. Make body profiles from the menu.</p>';
-  $('identFacts').innerHTML=p.analysis?Object.entries(p.analysis).map(([k,v])=>`<dt>${esc(k.replace(/_/g,' '))}</dt><dd>${esc(v)}</dd>`).join(''):'';
+  { const MAIN=['face_shape','skin','hair','features','clothing','accessories'], row=([k,v])=>`<dt>${esc(k.replace(/_/g,' '))}</dt><dd>${esc(v)}</dd>`;
+    const all=Object.entries(p.analysis||{}).filter(([k,v])=>v!=null&&String(v).trim()&&!/^(none|n\/a|no)$/i.test(String(v).trim()));
+    const main=MAIN.map(k=>all.find(e=>e[0]===k)).filter(Boolean), more=all.filter(e=>!MAIN.includes(e[0]));
+    $('identFacts').innerHTML=main.map(row).join('')+(more.length?`<details class="idmore"><summary>More details</summary><dl>${more.map(row).join('')}</dl></details>`:''); }
   $('identGo').textContent=p.analysis?'Analyse again':'Analyse pictures';
   $('faceGo').hidden=!p.canMatch; $('faceNote').hidden=!p.canMatch||!Object.keys(p.face||{}).length;
   $('faceNote').textContent='Face % compares the face with your real pictures (front, half and full views). Above 55% is a strong match, about 36% or more is the same person, under that is weak.';
