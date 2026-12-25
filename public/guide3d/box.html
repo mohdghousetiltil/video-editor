@@ -281,7 +281,14 @@ function fxPatch(m, big) {
   };
   m.customProgramCacheKey = () => 'fx' + (water ? 'w' : '') + (sss ? 's' : '') + rim; m.needsUpdate = true;
 }
+/* a flat surface the scene bent into a road, path or river can end up facing down and vanish: flat scene-made meshes draw from both sides */
+function twoSidedFlats(T) {
+  scene.traverse((o) => { if (!o.isMesh || o.userData.isWater || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return; let a = o; while (a && !a.userData.model) a = a.parent; if (a && a.userData.model && a.userData.model !== 'shape') return; /* model files keep their own sides */
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const z = o.geometry.boundingBox.getSize(new T.Vector3()); const flat = Math.min(z.x, z.y, z.z) < 0.08 * Math.max(z.x, z.y, z.z) || o.geometry.type === 'PlaneGeometry';
+    if (flat) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m && m.side === T.FrontSide) m.side = T.DoubleSide; }); });
+}
 function fxPrepare(T) {
+  twoSidedFlats(T);
   const sun = scene.userData.sun; let dir = sun && sun.dir, col = sun && sun.col;
   if (!dir) { let L = null; scene.traverse((o) => { if (!L && o.isDirectionalLight) L = o; }); if (L) { dir = L.position.clone().sub(L.target.position).normalize(); col = L.color.clone().multiplyScalar(L.intensity); } }
   sunW = dir ? dir.clone().normalize() : new T.Vector3(-0.4, 0.6, 0.5).normalize();
@@ -381,7 +388,7 @@ function seatRider(g, mount, k = 0.64, spread = 0.4, rear = 0) {
 const RIDE = /bike|bicycle|cycle|motorbike|motorcycle|scooter|horse|pony|camel|donkey|mule|elephant/i;
 /* a person the scene put inside a boat or vehicle (in the wheelhouse, under a cabin roof, inside the hull) is moved once to the nearest
    open deck spot: one where the topmost surface seen from above is low deck, not a roof, with deck all round it */
-const CRAFT = /boat|ship|yacht|canoe|kayak|raft|ferry|dinghy|trawler|barge|pinnace|tug|car|truck|van|bus|jeep|wagon|cart|tram|train/i;
+const CRAFT = /boat|ship|yacht|canoe|kayak|raft|ferry|dinghy|trawler|barge|pinnace|tug|steamer|galleon|sloop|longship/i; /* boats only: a driver in a car keeps their seat */
 function deckSpot(g, p) {
   if (g.userData.deck !== undefined) return g.userData.deck; g.userData.deck = null; const T = THREE;
   let veh = null; for (let a = g.parent; a && a !== scene && !veh; a = a.parent) a.children.forEach((c) => { if (!veh && c !== g && c.userData.model && CRAFT.test(c.userData.model) && !living.includes(c)) veh = c; });
@@ -494,7 +501,14 @@ function draw(t) {
       let dx = c.x - c0.x, dz = c.z - c0.z; const l = Math.hypot(dx, dz); if (l > 0.002) { last = { x: dx / l, z: dz / l }; }
       const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, t, { x: c.x, y: c.y, z: c.z }, last, r);
       if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); }
-    } else { faceTravel(t); api.frame(t); }
+    } else { faceTravel(t); api.frame(t);
+      /* a scene whose own camera math breaks (NaN from a missing value) would draw black: the chase rig films the subject instead */
+      const cp = camera.position, q = camera.quaternion, bad = (v) => !Number.isFinite(v);
+      if (api.subject && (bad(cp.x) || bad(cp.y) || bad(cp.z) || bad(q.x) || bad(q.w) || bad(camera.fov) || camera.fov <= 0)) {
+        const box = new THREE.Box3().setFromObject(api.subject), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+        if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(t / 2.5))], t, { x: c.x, y: c.y, z: c.z }, last, r);
+          if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
+      } }
     settleLiving(); turnToTravel();
     clearView();
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
