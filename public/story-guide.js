@@ -263,6 +263,7 @@
   async function lastFilm() {
     try {
       const r = await fetch('/api/guide3d/last').then((x) => (x.ok ? x.json() : {}));
+      if (r.making && !busy.auto && !busy.film) { resumeFilm(r.making); return; }
       if (!r.id || $('#g3Final') || busy.auto || busy.film) return;
       showFilm(r.id, true); const out = $('#g3Out');
       if (out && !out.innerHTML.trim()) out.innerHTML = '<div class="g3-filmnote"><b>Your last film</b><span class="meta"><a href="/api/guide3d/' + r.id + '/final.mp4?download=1">Download</a> · <a href="#" id="g3Prev2">3D preview</a></span></div>';
@@ -270,6 +271,20 @@
     } catch (e) { /* no last film to show */ }
   }
 
+  // a film that was still being made when the page closed (or the phone crashed): wait for it here, and block another render meanwhile, so nothing is paid twice or lost
+  async function resumeFilm(id) {
+    const log = $('#g3AutoLog'), out = $('#g3Out'), say = (t) => { if (log) log.innerHTML = '<p class="meta" role="status">' + esc(t) + '</p>'; };
+    busy.film = true; refresh(); say('Your film is still being made…');
+    try {
+      for (;;) {
+        const j = await api('/' + id);
+        if (j.status === 'failed') throw new Error(j.error || 'The film failed.');
+        if (j.status === 'done') { if (log) log.innerHTML = ''; film = id; showFilm(id); if (out) out.innerHTML = '<div class="g3-filmnote"><b>Your film is ready, playing above</b><span class="meta"><a href="/api/guide3d/' + id + '/final.mp4?download" download>Download</a></span></div>'; break; }
+        say((j.step || 'Working') + '…'); await new Promise((x) => setTimeout(x, 4000));
+      }
+    } catch (e) { if (log) log.innerHTML = ''; err(e.message); }
+    busy.film = false; refresh();
+  }
   const PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>';
   function draw() {
     const sc = cfg.scenes.find((x) => !x.generic && x.id === 'dunes') || cfg.scenes[0];
@@ -428,16 +443,34 @@
   // the whole 10 second guide animation as an MP4 (24 fps), made from the frames the page already draws; free, nothing leaves the machine except to our own server
   // draws the guide animation (the first secs seconds) frame by frame, has the server join it into an MP4, and returns its id
   // whole: the full 10 second guide is fitted into the film's length, so all four camera shots are in it however short the film is
+  // phones draw 6 frames at a time with a breath between batches (24 at once can run a phone out of memory and crash the page); a batch that fails is tried
+  // again, and an export cut off by a crash or reload carries on from the frames the server already has instead of starting over
   async function makeGuideFile(secs, say, whole) {
-    const sid = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join(''), total = Math.min(240, Math.round(secs * 24)), batch = 24, at = (i) => (whole && total > 1 ? Math.round(i * 239 / (total - 1)) : i);
-    for (let i = 0; i < total; i += batch) {
+    const phone = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 800, batch = phone ? 6 : 24;
+    const total = Math.min(240, Math.round(secs * 24)), at = (i) => (whole && total > 1 ? Math.round(i * 239 / (total - 1)) : i);
+    const key = [kind, world && world.code ? world.code.length + ':' + world.code.slice(-200) : (sceneId ? sceneId() : ''), secs, !!whole, camStyle, curStyle()].join('|');
+    let saved = null; try { saved = JSON.parse(localStorage.getItem('g3Export') || 'null'); } catch (e) {}
+    let sid = saved && saved.key === key && /^[a-f0-9]{12}$/.test(saved.sid) ? saved.sid : null, start = 0;
+    if (sid) { try { const st = await api('/export', { sid, status: true }); start = Math.min(total, Math.floor((st.have || 0) / batch) * batch); } catch (e) { sid = null; } }
+    if (!sid) sid = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('g3Export', JSON.stringify({ key, sid })); } catch (e) {}
+    const pauseFor = (ms) => new Promise((x) => setTimeout(x, ms));
+    for (let i = start; i < total; i += batch) {
       say('Drawing ' + Math.round((i / total) * 100) + '%');
-      const n = Math.min(batch, total - i); let frames = [];
-      if (kind === 'world') { const f = $('#g3Box'), got = waitFor('captured', 60000); f.contentWindow.postMessage({ cmd: 'capture', ts: Array.from({ length: n }, (_, j) => at(i + j) / 24) }, '*'); frames = (await got).urls; }
-      else { const cv = $('#g3Canvas'); for (let j = 0; j < n; j++) { scene3d.renderFrame(at(i + j)); frames.push(cv.toDataURL('image/jpeg', 0.9)); } }
-      await api('/export', { sid, index: i, frames });
+      const n = Math.min(batch, total - i);
+      for (let tries = 0; ; tries++) {
+        try {
+          let frames = [];
+          if (kind === 'world') { const f = $('#g3Box'), got = waitFor('captured', 60000); f.contentWindow.postMessage({ cmd: 'capture', video: true, ts: Array.from({ length: n }, (_, j) => at(i + j) / 24) }, '*'); const c = await got; if (c.type === 'error') throw new Error(c.message || 'The 3D view stopped.'); frames = c.urls; }
+          else { const cv = $('#g3Canvas'); for (let j = 0; j < n; j++) { scene3d.renderFrame(at(i + j)); frames.push(cv.toDataURL('image/jpeg', 0.88)); } }
+          await api('/export', { sid, index: i, frames }); frames = null; break;
+        } catch (e) { if (tries >= 3) throw e; say('The phone needed a moment, carrying on…'); await pauseFor(1500 * (tries + 1)); }
+      }
+      if (phone) await pauseFor(120); /* a breath for the phone's graphics and memory */
     }
-    say('Joining…'); const r = await api('/export', { sid, done: true }); return { sid, url: r.url };
+    say('Joining…'); const r = await api('/export', { sid, done: true });
+    try { localStorage.removeItem('g3Export'); } catch (e) {}
+    return { sid, url: r.url };
   }
   let filmMode = 'pictures';
   // film straight from the guide video: no pictures to make, the whole 3D animation goes to the video model as a reference video

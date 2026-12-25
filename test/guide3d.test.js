@@ -341,6 +341,8 @@ test("guide video export: frames are stored, ffmpeg joins them into an MP4, bad 
   assert.equal((await call({ sid: "../etc", frames: [jpg] })).code, 400);
   assert.equal((await call({ sid: "abcdefabcdef", frames: ["data:text/html;base64,AAAA"] })).code, 400);
   assert.equal((await call({ sid: "abcdefabcdef", index: 0, frames: [jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg, jpg] })).code, 200);
+  assert.deepEqual((await call({ sid: "abcdefabcdef", status: true })).body, { have: 12, joined: false }, "a cut-off export says how far it got, so the page carries on from there");
+  assert.equal((await call({ sid: "bbbbbbbbbbbb", status: true })).body.have, 0);
   const r = await call({ sid: "abcdefabcdef", done: true });
   assert.equal(r.code, 200); assert.equal(r.body.url, "/api/guide3d/export-abcdefabcdef.mp4");
   assert.ok(fs.statSync(path.join(store, "work", "guide3d", "export-abcdefabcdef", "guide.mp4")).size > 500);

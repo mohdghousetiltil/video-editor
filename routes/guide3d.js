@@ -97,6 +97,8 @@ module.exports = function guide3dRoutes(ctx) {
       b.frames.forEach((u, i) => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(u)); if (!m) throw Object.assign(new Error("Frame " + (start + i) + " is not a JPEG picture."), { status: 400 }); fs.writeFileSync(path.join(dir, "f" + String(start + i).padStart(5, "0") + ".jpg"), Buffer.from(m[1], "base64")); });
       return { ok: true };
     }
+    // how many frames are already here, in order from the first: an export cut off (a phone that crashed or reloaded) carries on from there
+    if (b.status) { let have = 0; while (have < 300 && fs.existsSync(path.join(dir, "f" + String(have).padStart(5, "0") + ".jpg"))) have++; return { have, joined: fs.existsSync(path.join(dir, "guide.mp4")) }; }
     if (!b.done) throw Object.assign(new Error("Nothing to do."), { status: 400 });
     const out = path.join(dir, "guide.mp4"), fps = 24;
     await new Promise((res, rej) => {
@@ -160,7 +162,10 @@ module.exports = function guide3dRoutes(ctx) {
       }
       if (req.method === "GET" && p === "last") { // the newest finished film of this person (their History keeps every one)
         const rec = history ? history.list({ kind: "story", status: "completed", limit: 200 }).find((x) => /^guide3d-[a-f0-9]{12}$/.test(x.id || "") && fs.existsSync(path.join(dirOf(x.id.slice(8)), "final.mp4"))) : null;
-        return done(200, rec ? { id: rec.id.slice(8), title: rec.title || "" } : {});
+        // a film still being made (the page was closed, or the phone crashed, while it waited): the page picks it up again instead of starting another
+        const newest = history ? history.list({ kind: "story", limit: 20 }).find((x) => /^guide3d-[a-f0-9]{12}$/.test(x.id || "")) : null, live = newest && jobs.get(newest.id.slice(8));
+        const making = newest && ["pending", "in_progress", "running"].includes(newest.status) && (live ? !["done", "failed"].includes(live.status) : false) ? newest.id.slice(8) : null;
+        return done(200, { ...(rec ? { id: rec.id.slice(8), title: rec.title || "" } : {}), ...(making ? { making } : {}) });
       }
       if (req.method === "GET" && (m = p.match(/^export-([a-f0-9]{12})\.mp4$/))) {
         const f = path.join(ROOT, "export-" + m[1], "guide.mp4");

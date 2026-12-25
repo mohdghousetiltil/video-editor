@@ -736,11 +736,16 @@ addEventListener('message', async (e) => {
     else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
-      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = FXALL & ~fxBad; setFx(); /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
-      const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', 0.92)); } });
+      if (lost) { post({ type: 'error', message: 'The phone paused the 3D view to save memory. It will carry on in a moment.' }); return; } /* said directly, not through fail(): the view is not broken and the page tries again */
+      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = m.video ? keep : FXALL & ~fxBad; setFx(); /* video frames: the playback set, so a phone that dropped heavy passes for speed is never pushed past what it can do */ /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
+      const urls = [], o = shot || (shot = document.createElement('canvas')); o.width = W; o.height = H; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', m.video ? 0.88 : 0.92)); } }); /* one picture canvas, reused: no new 1280x720 canvas per frame */
       fxMask = keep; setFx(); post({ type: 'captured', urls });
     }
   } catch (err) { fail(err); }
 });
+/* a phone short of memory can take the 3D view's graphics away for a moment: keep the scene, say so, and carry on when it gives them back instead of breaking */
+let lost = false, shot = null;
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; playing = false; cancelAnimationFrame(raf); post({ type: 'lost' }); });
+canvas.addEventListener('webglcontextrestored', () => { lost = false; broken = false; if (FXU) setFx(); draw(lastT); post({ type: 'restored' }); });
 post({ type: 'hello' });
 </script></body></html>
