@@ -243,6 +243,9 @@ function makeKit(T, lib) {
       const nutM = new T.MeshStandardMaterial({ color: 0x5a4024, roughness: 0.7 }); for (let k = 0; k < 4; k++) { const nut = new T.Mesh(new T.SphereGeometry(hh * 0.018, 10, 8), nutM); nut.position.set(Math.cos(k * 1.7) * hh * 0.03, -hh * 0.03, Math.sin(k * 1.7) * hh * 0.03); nut.castShadow = true; crown.add(nut); }
       (self.palms = self.palms || []).push(g); return g;
     },
+    /* falling rain or snow around the camera, timed by the clock so every capture of a moment looks the same; rain also makes big flat ground wet and shiny */
+    rain(o = {}) { return self.precip = makePrecip(T, 'rain', o.amount || 7000), self.wet = true, self.precip.mesh; },
+    snowfall(o = {}) { return self.precip = makePrecip(T, 'snow', o.amount || 5000), self.precip.mesh; },
     /* weathered boulder: a smooth round shape pushed in and out by layered noise, flat underneath, darker in the dips, with snow or moss on top */
     rock(size, color) {
       const sz = size || 1, sd = (self.rockN = (self.rockN || 0) + 1) * 2.11; let g = new T.IcosahedronGeometry(sz, 4); if (lib.BGU) { g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = lib.BGU.mergeVertices(g); } /* shared corners give smooth shading */ const p = g.attributes.position, v = new T.Vector3();
@@ -315,6 +318,8 @@ function twoSidedFlats(T) {
 }
 function fxPrepare(T) {
   twoSidedFlats(T);
+  if (settleKit && settleKit.wet) scene.traverse((o) => { if (!o.isMesh || o.userData.isWater || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const z = o.geometry.boundingBox.getSize(new T.Vector3()).multiply(o.getWorldScale(new T.Vector3())); const flat = Math.min(z.x, z.y, z.z) < 0.1 * Math.max(z.x, z.y, z.z) && Math.max(z.x, z.z) > 4;
+    if (flat) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m && m.isMeshStandardMaterial && !/wet/.test(m.name)) { m.name = (m.name || '') + ' wet'; m.roughnessMap = null; m.roughness = 0.16; m.metalness = Math.max(m.metalness || 0, 0.2); if (m.normalScale) m.normalScale.multiplyScalar(0.35); if (m.color) m.color.multiplyScalar(0.7); m.needsUpdate = true; } }); }); /* rain: wet, shiny ground that mirrors the lamps */
   const sun = scene.userData.sun; let dir = sun && sun.dir, col = sun && sun.col;
   if (!dir) { let L = null; scene.traverse((o) => { if (!L && o.isDirectionalLight) L = o; }); if (L) { dir = L.position.clone().sub(L.target.position).normalize(); col = L.color.clone().multiplyScalar(L.intensity); } }
   sunW = dir ? dir.clone().normalize() : new T.Vector3(-0.4, 0.6, 0.5).normalize();
@@ -432,6 +437,40 @@ function deckSpot(g, p) {
   const fw = new T.Vector3(1, 0, 0).transformDirection(veh.matrixWorld), lf = fw.clone().transformDirection(new T.Matrix4().copy(g.matrixWorld).invert()); g.userData.bow = Math.atan2(-lf.z, lf.x);
   return g.userData.deck;
 }
+function makePrecip(T, kind, n) {
+  const rain = kind === 'rain', g = new T.BufferGeometry(), seed = new Float32Array(n * 3), pos = new Float32Array(n * (rain ? 6 : 3));
+  for (let i = 0; i < n; i++) { seed[i * 3] = Math.random() * 60 - 30; seed[i * 3 + 1] = Math.random() * 30; seed[i * 3 + 2] = Math.random() * 60 - 30; }
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const mesh = rain ? new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xb8c6d8, transparent: true, opacity: 0.32, depthWrite: false }))
+                    : new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false }));
+  mesh.frustumCulled = false; mesh.userData.noSettle = true; scene.add(mesh); return { mesh, seed, n, rain };
+}
+function precipStep(t) {
+  const P = settleKit && settleKit.precip; if (!P) return; const a = P.mesh.geometry.attributes.position, cp = camera.position, sp = P.rain ? 16 : 1.1, len = 0.55;
+  for (let i = 0; i < P.n; i++) { const sx = P.seed[i * 3], sy = P.seed[i * 3 + 1], sz = P.seed[i * 3 + 2];
+    let y = (((sy - t * sp) % 30) + 30) % 30, x = (((sx - cp.x) % 60) + 90) % 60 - 30, z = (((sz - cp.z) % 60) + 90) % 60 - 30;
+    if (!P.rain) { x += Math.sin(t * 0.7 + i) * 0.6; z += Math.cos(t * 0.5 + i * 1.3) * 0.6; }
+    x += cp.x; z += cp.z; y += cp.y - 12;
+    if (P.rain) { a.array.set([x, y, z, x - 0.05, y + len, z], i * 6); } else a.array.set([x, y, z], i * 3); }
+  a.needsUpdate = true;
+}
+/* an umbrella near a person is held over their head: stood upright with the canopy (its wider end) on top, at head height */
+function holdProps(rest) {
+  const T = THREE;
+  if (rest) { holdProps.list = []; const all = []; scene.traverse((o) => { if (o.userData.model && o.userData.model !== 'shape') all.push(o); }); all.forEach((u) => { if (!/umbrella/i.test(u.userData.model || '') || /stand|patio|beach|leaf/i.test(u.userData.model)) return;
+      const up = u.getWorldPosition(new T.Vector3()); let best = null, bd = 2.5; living.forEach((L) => { const d = L.getWorldPosition(new T.Vector3()).setY(up.y).distanceTo(up); if (d < bd) { bd = d; best = L; } }); if (!best) return;
+      const inv = new T.Matrix4().copy(u.matrixWorld).invert(), v = new T.Vector3(), pts = []; u.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += Math.max(1, Math.floor(p.count / 400))) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv).clone()); });
+      if (pts.length < 10) return; const c = new T.Vector3(); pts.forEach((p) => c.add(p)); c.divideScalar(pts.length);
+      /* the canopy is a dome: its thinnest direction (least spread of points) is the shaft; the handle reaches further on its side than the dome does on the other, so up is the short side */
+      const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; pts.forEach((p) => { const d = [p.x - c.x, p.y - c.y, p.z - c.z]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += d[i] * d[j]; });
+      const tr = C[0][0] + C[1][1] + C[2][2]; let dir = new T.Vector3(0.3, 1, 0.2).normalize();
+      for (let it = 0; it < 60; it++) { const x = dir.x, y = dir.y, z = dir.z; dir.set(tr * x - (C[0][0] * x + C[0][1] * y + C[0][2] * z), tr * y - (C[1][0] * x + C[1][1] * y + C[1][2] * z), tr * z - (C[2][0] * x + C[2][1] * y + C[2][2] * z)).normalize(); }
+      let hi = -1e9, lo = 1e9; pts.forEach((p) => { const k = p.clone().sub(c).dot(dir); hi = Math.max(hi, k); lo = Math.min(lo, k); }); if (hi > -lo) dir.negate();
+      const lb = new T.Box3().setFromObject(best), h = Math.max(1.2, lb.max.y - lb.min.y); holdProps.list.push({ u, L: best, c, rot: new T.Quaternion().setFromUnitVectors(dir, new T.Vector3(0, 1, 0)), h, ws: u.getWorldScale(new T.Vector3()) }); }); return; }
+  for (const H of holdProps.list || []) { const lp = H.L.getWorldPosition(new T.Vector3()), f = innerOf(H.L); if (f) lp.y = f.getWorldPosition(new T.Vector3()).y;
+    const target = lp.add(new T.Vector3(0, H.h + 0.38, 0)), M = new T.Matrix4().compose(target.clone().sub(H.c.clone().multiply(H.ws).applyQuaternion(H.rot)), H.rot, H.ws);
+    const pm = H.u.parent ? new T.Matrix4().copy(H.u.parent.matrixWorld).invert() : new T.Matrix4(); M.premultiply(pm).decompose(H.u.position, H.u.quaternion, H.u.scale); H.u.updateMatrixWorld(true); H.u.visible = true; }
+}
 function settleLiving() {
   if (!settleKit) return; const T = THREE, p = new T.Vector3(); scene.updateMatrixWorld();
   const at = living.map((g) => g.getWorldPosition(new T.Vector3()));
@@ -535,7 +574,7 @@ function draw(t) {
         if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(t / 2.5))], t, { x: c.x, y: c.y, z: c.z }, last, r);
           if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
       } }
-    settleLiving(); turnToTravel(); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
+    settleLiving(); turnToTravel(); holdProps(); precipStep(t); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
     clearView();
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }
@@ -589,7 +628,7 @@ addEventListener('message', async (e) => {
       api = build(THREE, scene, camera, W, H, kit);
       await Promise.all(kit.pending); // every model named in the scene is read before the first picture
       for (const o of kit.made) if (!o.parent) scene.add(o); /* ground, water or a boardwalk the scene made but forgot to add */
-      if (api && typeof api.frame === 'function') { api.frame(0); living = settleScene(kit); } kit.ready = true; settleKit = kit;
+      if (api && typeof api.frame === 'function') { api.frame(0); living = settleScene(kit); scene.updateMatrixWorld(true); holdProps(true); } kit.ready = true; settleKit = kit;
       if (!api || typeof api.frame !== 'function') throw new Error('The scene has no frame function.');
       fxPrepare(THREE); fx = makeFx(THREE, renderer); /* the film look runs on every scene */
       // a soft fill light, and the exposure raised when the scene comes out dark (AI-written lights are often too weak)
