@@ -135,3 +135,15 @@ test("stats compare each agent's week with the week before, for the Intelligence
   assert.ok(!s.agents.some((a) => a.agent === "server"));
   assert.ok(s.agents.some((a) => a.agent === "core" && a.week.success === null), "an idle agent still has a point on the radar");
 });
+
+test("studying on demand: the plan says what waits before anything is spent, and the owner's cost ceiling stops the study", async () => {
+  const { L, asked, at } = setup(() => LESSON);
+  assert.deepEqual(await L.plan(), { groups: 0, agents: 0, est: 0, ai: true }, "nothing waiting: nothing to pay");
+  for (const agent of ["ugc-shots", "video", "core"]) for (let i = 0; i < 2; i++) L.record({ agent, task: "clip", model: "kling", ok: false, what: `${agent} went wrong ${i}` });
+  const p = await L.plan();
+  assert.equal(p.groups, 3); assert.equal(p.agents, 3); assert.ok(p.est > 0 && p.est <= 0.05, "a few cents");
+  assert.equal(asked.length, 0, "reading the plan asks no AI");
+  const r = await L.learn({ force: true, maxCost: 0.003 }); // each call costs 0.003 in this test: the second agent is never asked
+  assert.equal(asked.length, 1, "stopped at the ceiling");
+  assert.ok(r.cost <= 0.0031);
+});

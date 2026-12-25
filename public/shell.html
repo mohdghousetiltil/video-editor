@@ -272,6 +272,17 @@
   window.__shell.active = function () { return frame.contentWindow; }; // the page on screen
   // open a page of this site in the frame. The page already open is not reloaded unless asked (opts.reload); a different page, or the
   // same page with other settings (/ugc?inf=...), is opened fresh. opts.nav: a tap on a tab.
+  var calmMotion = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  function showFrame() { clearTimeout(frame.__fb); frame.style.transition = 'opacity .2s ease'; frame.style.opacity = '1'; }
+  // the new page dissolves in once it has drawn itself (a Story page: once its mode ring is there), never while it is still empty; 700 ms at most
+  frame.addEventListener('load', function () {
+    var t0 = Date.now();
+    (function wait() {
+      var d = null, story = false; try { d = frame.contentDocument; story = /^\/(story|estudio)/.test(frame.contentWindow.location.pathname); } catch (e) { /* not ours: show it */ }
+      if (!d || Date.now() - t0 > 700 || (d.body && (!story || d.querySelector('.mring')))) return setTimeout(showFrame, 40);
+      setTimeout(wait, 30);
+    })();
+  });
   window.__shell.go = function (url, opts) {
     var u; try { u = new URL(url, location.href); } catch (e) { return false; }
     if (u.origin !== location.origin) return false;
@@ -282,7 +293,13 @@
       if (u.hash && u.hash !== cur.hash) { try { cur.hash = u.hash; } catch (e) {} }
       return true;
     }
-    frame.__ready = false; frame.src = u.pathname + u.search + u.hash;
+    // a different page or mode: the old one dissolves, the new one dissolves in once it has loaded, so a switch reads as one soft change
+    // and not as the screen going empty for a moment. Still ONE page at a time: the old page is gone, nothing is kept behind it.
+    var to = u.pathname + u.search + u.hash; frame.__ready = false; clearTimeout(frame.__nav);
+    if (calmMotion()) { frame.src = to; return true; }
+    // the old page finishes dissolving BEFORE the new one is asked for, so the empty moment of a load is never on screen
+    frame.style.transition = 'opacity .09s ease'; frame.style.opacity = '0'; clearTimeout(frame.__fb); frame.__fb = setTimeout(showFrame, 4000);
+    frame.__nav = setTimeout(function () { frame.src = to; }, 140);
     return true;
   };
   frame.src = /^\/(?![\/\\])/.test(startTo) ? startTo : '/story'; // /shell?to=/story opens that page (inside this site only)

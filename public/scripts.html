@@ -936,7 +936,7 @@ function typeOut(el, m, pace){
     el.onclick=()=>{ stop=true; };
     const step=()=>{
       i=stop?text.length:Math.min(text.length,pace?Math.floor((performance.now()-t0)/pace):i+per);
-      body.textContent=text.slice(0,i);
+      body.textContent=text.slice(0,i); follow(); // the chat keeps up with the typing unless you scroll up to read
       if(i<text.length) return requestAnimationFrame(step);
       el.classList.remove('typing'); el.onclick=null; tools.hidden=false; finish(); done();
     };
@@ -1125,8 +1125,8 @@ async function send(text,genre){
     const m=replyMsg(j,genre,t0);; loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
-    if(last) toMsg(last);
-    if(last) await typeOut(last,m);
+    toBottom(); // the newest message is where the chat sits, every time
+    if(last){ await typeOut(last,m); follow(); }
   }catch(e){ clearInterval(poll); pendClear();
     if(fromBox&&(att||sendMedia.length)){ msgs.pop(); save(); render(); $('input').value=text; attached=att; media=sendMedia; paintChips(); $('err').textContent=friendlyErr(e.message); }
     else failShow(e.message,text,genre); } // your message stays in the chat, with a button to send it again
@@ -1178,32 +1178,19 @@ function morningCard(m){
 }
 $('chat').addEventListener('click',e=>{ if(!e.target.closest('[data-morning]')||!MORNING) return; localStorage.setItem(CK('morning'),MORNING.day); MORNING=null; render(); });
 (async()=>{ if(GUEST) return; try{ const r=await fetch('/api/intel/morning'); if(!r.ok) return; const j=await r.json(); if(j.empty||localStorage.getItem(CK('morning'))===j.day) return; MORNING=j; render(); }catch{} })();
-$('abil').innerHTML=ABIL.map((x,i)=>`<button type="button" data-a="${i}">${ic(x[0])} ${esc(x[1])}</button>`).join('');
-$('abil').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const x=ABIL[b.dataset.a]; if(x[2]) send(x[2],'mix'); else { setIdeas(true,true); if(x[3]){ $('input').value=x[3]; try{fit();}catch{} } $('input').focus(); } };
-if(document.documentElement.dataset.uiTheme==='normal'){
-  const bar=$('abil'), all=[...bar.children], box=document.querySelector('.compose .cbox');
-  box.parentNode.insertBefore(bar,box); bar.classList.add('rot');
-  // three at a time; the last group is filled up from the start of the list
-  let from=0, held=0;
-  const set=()=>[0,1,2].map(k=>all[(from+k)%all.length]);
-  const paint=()=>{ const on=set(); all.forEach(b=>{ b.hidden=!on.includes(b); }); on.forEach(b=>bar.appendChild(b)); };
-  paint();
-  bar.addEventListener('pointerdown',()=>{ held=Date.now(); });
-  setInterval(()=>{
-    if(document.hidden||Date.now()-held<3000) return;
-    set().forEach(b=>b.classList.add('gone'));
-    setTimeout(()=>{ from=(from+3)%all.length; paint(); const on=set(); on.forEach(b=>b.classList.add('gone')); void bar.offsetWidth; on.forEach(b=>b.classList.remove('gone')); all.forEach(b=>{ if(!on.includes(b)) b.classList.remove('gone'); }); },600);
-  },15000);
-}
+// no ability buttons: on a new chat the box itself suggests them, one at a time, 6 seconds each; send with the box empty sends the one shown
+$('abil').hidden=true;
 // suggestions the Agent made for Intelligence that wait for a yes or no
 fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in Intelligence →'; } }).catch(()=>{});
 setIdeas(!msgs.length);
 // the box starts as one line and grows with the words, up to about five lines
-const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()); };
+const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()||!!(hintNow&&hintNow())); };
 $('input').addEventListener('input',fit); fit();
-// the placeholder changes every 15 seconds while the box is empty, like the suggestion pills
-const HINTS=['Ask for a story','What is going viral right now?','How are my competitors doing?','What should I make next?'];
-let hi=0; setInterval(()=>{ const t=$('input'); if(!t.value&&document.activeElement!==t){ hi=(hi+1)%HINTS.length; t.placeholder=HINTS[hi]; } },15000);
+const HINTS=[['What is going viral right now?',ABIL[0][2]],['How are my competitors doing?',ABIL[1][2]],['How is my channel doing?',ABIL[2][2]],['Plan my week',ABIL[3][2]]];
+let hi=0;
+var hintNow=()=>!msgs.length&&!$('input').value.trim()&&!$('send').disabled?HINTS[hi%HINTS.length]:null;
+const paintHint=()=>{ const t=$('input'); t.placeholder=msgs.length?'Ask for a story':HINTS[hi%HINTS.length][0]; fit(); };
+paintHint(); setInterval(()=>{ if(!msgs.length&&!$('input').value&&!document.hidden) hi=(hi+1)%HINTS.length; paintHint(); },6000);
 // on send the words rise out of the box, toward the thread where the message lands
 function fly(text){
   const box=$('input').closest('.cbox'); if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches||text.length>600) return;
@@ -1244,8 +1231,10 @@ $('file').onchange=async e=>{ const list=[...e.target.files]; e.target.value='';
   }
   paintChips(); };
 $('chips').onclick=e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; if(b.dataset.rm==='text') attached=null; else media.splice(+b.dataset.rm,1); paintChips(); $('err').textContent=''; };
-$('send').onclick=()=>send($('input').value);
-$('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) send($('input').value); });
+// an empty box on a new chat sends the suggestion it is showing
+const sendBox=()=>{ const h=hintNow(); if(h) return send(h[1],'mix').finally(paintHint); return Promise.resolve(send($('input').value)).finally(paintHint); };
+$('send').onclick=sendBox;
+$('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) sendBox(); });
 $('starters').onclick=e=>{ const b=e.target.closest('[data-k]'); if(b&&!$('send').disabled){ const x=cards[b.dataset.k]; setIdeas(false); send(ideaPrompt(x),x.genre); } };
 // past chats (normal theme): New chat puts the open one away for a month instead of deleting it
 const normalUi=document.documentElement.dataset.uiTheme==='normal';
@@ -1445,7 +1434,7 @@ msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if
 let chatPill=null;
 if(normalUi){
   chatPill=document.createElement('span'); chatPill.id='chatpill';
-  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>'+(GUEST||window.vd0Guest?'':'<button type="button" id="memBtn" aria-label="What Core knows" title="What Core knows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button><i></i><button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><i id="calSep"></i>');
+  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>'+(GUEST||window.vd0Guest?'':'<button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><i id="calSep"></i>');
   chatPill.querySelector('#histBtn').onclick=showChats;
   { const mb=chatPill.querySelector('#memBtn'); if(mb) mb.onclick=showMemory; }
   { const cb=chatPill.querySelector('#calBtn'); if(cb) cb.onclick=()=>{ wkShow=!wkShow; wkSync(); if(wkShow){ loadPlan(); const pl=$('plan'); if(pl&&pl.scrollIntoView) setTimeout(()=>pl.scrollIntoView({block:'nearest',behavior:'smooth'}),80); } }; wkSync(); }

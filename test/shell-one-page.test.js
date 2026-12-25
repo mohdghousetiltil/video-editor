@@ -11,13 +11,19 @@ test("no page is kept alive or loaded in the background", () => {
   assert.ok(!/__ring|keeper\(|away\(/.test(read("public/modes.js")), "the Story mode strip no longer talks to kept pages");
 });
 test("changing page opens it fresh in the one frame; the page already open is not reloaded unless asked", () => {
-  assert.match(shell, /frame\.src = u\.pathname \+ u\.search \+ u\.hash;\s*\n\s*return true;/);
+  assert.match(shell, /frame\.src = to; return true;/); assert.match(shell, /var to = u\.pathname \+ u\.search \+ u\.hash/);
   assert.match(shell, /cur\.search === u\.search && !\(opts && opts\.reload\)/);
   assert.match(shell, /window\.__shell\.go = function/); assert.match(shell, /window\.__shell\.active = function/);
 });
 test("the app still opens on the Story mode you were last on, and the entry screen no longer waits for background pages", () => {
   assert.match(shell, /function lastMode\(t\)/); assert.match(shell, /localStorage\.getItem\('vd0StoryMode'\)/);
   assert.match(shell, /window\.__intro\.step\(0, 0\)/);
+});
+test("a page change dissolves the old page, loads the next one only after that, and shows it once drawn (still one page at a time)", () => {
+  assert.match(shell, /frame\.style\.opacity = '0'/); assert.match(shell, /frame\.__nav = setTimeout\(function \(\) \{ frame\.src = to; \}/);
+  assert.match(shell, /d\.querySelector\('\.mring'\)/, "a Story page is shown only when its mode ring is there");
+  assert.match(shell, /prefers-reduced-motion: reduce/, "no fade when motion is reduced");
+  assert.equal((shell.match(/<iframe/g) || []).length, 1, "still a single frame");
 });
 test("go() behaves: the open page stays, another page or other settings open fresh, other sites are refused", () => {
   // run the shell's go() on its own with a stub frame: pull the function's source out of the page
@@ -26,7 +32,7 @@ test("go() behaves: the open page stays, another page or other settings open fre
   const loads = [], loc = { pathname: "/scripts", search: "", hash: "" };
   const frame = { contentWindow: { location: loc }, set src(v) { loads.push(v); } };
   const sh = {}, store = {};
-  new Function("window", "frame", "location", "localStorage", "sessionStorage", "URL", lastMode + pathOf + src)(
+  new Function("window", "frame", "location", "localStorage", "sessionStorage", "URL", "var calmMotion = function () { return true; }, showFrame = function () {};\n" + lastMode + pathOf + src)(
     { __shell: sh }, frame, { href: "http://x.test/shell", origin: "http://x.test" }, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { setItem() {} }, URL);
   assert.equal(sh.go("/scripts"), true); assert.equal(loads.length, 0, "the page already open is not reloaded");
   assert.equal(sh.go("/story"), true); assert.equal(loads.at(-1), "/story", "another page opens fresh");

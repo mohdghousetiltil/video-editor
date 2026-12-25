@@ -121,8 +121,8 @@
     if (!innerWidth) return; // out of sight: nothing to measure
     const id = FIELDS.find((f) => $(f) && $(f).offsetParent), host = id && ($(id).closest('.xp-idea,.g3-ideabox') || $(id));
     const i = chosen();
-    if (host && i >= 0) { if (host.nextElementSibling !== el) host.after(el); if (!document.body.classList.contains('ring-on')) document.body.classList.add('ring-on'); }
-    else if (i >= 0 && !id) { if (document.body.classList.contains('ring-on')) document.body.classList.remove('ring-on'); }
+    if (host && i >= 0) { if (host.nextElementSibling !== el) host.after(el); if (!document.body.classList.contains('ring-on')) document.body.classList.add('ring-on'); document.documentElement.classList.remove('no-ring'); }
+    else if (i >= 0 && !id) { if (document.body.classList.contains('ring-on')) document.body.classList.remove('ring-on'); if (!FIELDS.some((f) => $(f))) document.documentElement.classList.add('no-ring'); } // only a page with no text field at all brings the strip back; a field that is merely hidden for a moment (mode changing) does not // no text field: the old strip is the only switch, so it comes back (it is hidden from the first paint otherwise, so it never flashes before the ring)
     if (i < 0) return;
     remember(MODES[i][0]);
     if (cur < 0) { rot = i; mark(i); paint(); cur = i; try { if (sessionStorage.getItem('ringFocus')) { sessionStorage.removeItem('ringFocus'); el.classList.add('keys'); btns[i].focus({ preventScroll: true }); } } catch (e) { /* no storage */ } }

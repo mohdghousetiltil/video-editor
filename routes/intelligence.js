@@ -12,6 +12,8 @@ module.exports = function intelligenceRoutes({ routerLog = null, learning = null
     try {
       if (req.method === "GET" && p === "summary") return done(200, intel.summary());
       // the Intelligence agent's lessons for every agent (lib/intelligence/agent-learning.js); the owner's only
+      // what pressing the brain would do: the repeated mistakes waiting to be studied and the rough price (reading it spends nothing)
+      if (learning && req.method === "GET" && p === "learn") return isGuest() ? done(403, { error: "Only the owner can do this.", guest: true }) : done(200, await learning.plan());
       if (learning && req.method === "GET" && ["agents", "morning", "learning"].includes(p)) {
         if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
         if (p === "morning") return done(200, learning.morning());
@@ -50,6 +52,14 @@ module.exports = function intelligenceRoutes({ routerLog = null, learning = null
       if (isGuest()) return done(403, { error: "Only the owner can change what the app has learnt.", guest: true });
       if (p === "lessons") { intel.decide(String(b.id || ""), String(b.action || "")); return done(200, { version: intel.rules().version }); }
       if (p === "rollback") { intel.rollback(b.version); return done(200, { version: intel.rules().version }); }
+      // study now: prove the lessons already held, and learn from the repeated mistakes since the last study, within the cost the owner accepted
+      if (learning && p === "learn") {
+        const pl = await learning.plan();
+        if (pl.groups > 0 && (b.confirm !== true || !(Number(b.maxCost) >= 0))) return done(400, { error: "Confirm the estimated cost first." });
+        try { intel.nightly(); } catch (e) { /* the free rules pass never blocks the study */ }
+        const r = await learning.nightly({ force: true, maxCost: pl.groups > 0 ? Number(b.maxCost) : 0 });
+        return done(200, { ...r, plan: pl, lessons: learning.stats().lessons });
+      }
       if (learning && p === "agents/decide") return done(200, { version: learning.decide(String(b.id || ""), String(b.action || "")) });
       if (learning && p === "agents/rollback") return done(200, { version: learning.rollback(b.version) });
       // one shot per request, and only with the cost the user accepted
