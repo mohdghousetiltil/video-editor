@@ -30,3 +30,40 @@ test("a failure is said in plain words in the chat", () => {
   assert.match(f("Failed to fetch"), /lost the connection/);
   assert.equal(f("Pick a budget between 50 and 3,000 credits."), "Pick a budget between 50 and 3,000 credits.", "a clear message is kept as it is");
 });
+
+test("Core's page keeps a reply that is still being made, keeps a failed message with a retry, and allows zoom", () => {
+  const fs = require("fs"), path = require("path");
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  const shell = fs.readFileSync(path.join(__dirname, "..", "public", "shell.html"), "utf8");
+  assert.match(page, /vd0CorePend/, "the reply being made is remembered while you are away");
+  assert.match(page, /resumePending\(\);/, "and collected when you come back");
+  assert.match(page, /id="retry"/, "a failed send offers Try again");
+  assert.match(page, /data-person=/, "an influencer card can be tapped");
+  for (const [n, s] of [["scripts", page], ["shell", shell]]) assert.doesNotMatch(s.match(/<meta name="viewport"[^>]*>/)[0], /user-scalable=no|maximum-scale/, n + " must allow pinch-zoom");
+  const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(server, /known: !!p/, "the progress route says whether it knows the reply");
+  assert.match(server, /The writer's service had a problem/, "a provider's own error words are not shown");
+});
+
+test("a finished video is told once and plays in the chat; the chat keeps its scroll place", () => {
+  const { videoNews } = require("../lib/video-news");
+  const said = [], core = { tell: (t, b, say, c) => { said.push({ say, video: c.video }); return Promise.resolve(); } };
+  let t = 1e6; const o = { core, now: () => t };
+  return (async () => {
+    await videoNews("owner", { title: "Your UGC video is ready", body: "Ad: Smart Projector", url: "/ugc-studio" }, o); // the ad's inner video: silent
+    await videoNews("owner", { title: "Your ad is ready", body: "Smart Projector", url: "/scripts", file: "/api/studio/file/a.mp4" }, o);
+    assert.equal(said.length, 1);
+    assert.match(said[0].say, /^Your ad is made/);
+    assert.equal(said[0].video.file, "/api/studio/file/a.mp4");
+    await videoNews("owner", { title: "Your ad was not finished", body: "x", url: "/scripts" }, o);
+    await videoNews("owner", { title: "Your UGC video could not be finished", body: "x", url: "/ugc-studio" }, o);
+    assert.equal(said.length, 2, "an ad and its UGC video failing together are one message");
+    await videoNews("owner", { title: "Your ad is ready", body: "B", url: "/scripts", file: "https://evil.example/x.mp4" }, o);
+    assert.equal(said[2].video.file, undefined, "only files this app serves are kept");
+    const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "scripts.html"), "utf8");
+    assert.doesNotMatch(page, /Open it/);
+    assert.match(page, /function vidTag/);
+    assert.match(page, /function follow\(\)\{ if\(pinned\) toBottom\(\); \}/);
+    assert.match(page, /renderRaw\(typeLast\)/);
+  })();
+});

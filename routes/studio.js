@@ -87,6 +87,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "approve") return done(await studio.approve(pid, { weak: b.weak === true }));
         if (what === "all") return done(await studio.setAll(pid, b));
         if (what === "holding") return done(await studio.holdingPicture(pid, b, req));
+        if (what === "scenes") return done(await studio.scenePictures(pid, b, req));
         if (what === "refresh") return done(await studio.refresh(pid, req));
         if (what === "assemble") return done(await studio.assemble(pid));
         if (what === "decide") return done(await studio.decide(pid, String(b.key || ""), String(b.decision || "")));

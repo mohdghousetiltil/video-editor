@@ -45,7 +45,7 @@ test("a plain reply with no tools is returned as is, and the only tool that post
   assert.equal(r.text, "just text"); assert.equal(summary(r.steps), "");
   const clock = require("../lib/core-auto").TOOLS.map((t) => t.function.name);
   const names = TOOLS.map((t) => t.function.name).filter((n) => !clock.includes(n)).sort();
-  assert.deepEqual(names, ["already_made", "ask_director", "ask_intelligence", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "db_change", "db_query", "db_tables", "explainer_video", "film_record", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "make_effect", "make_product_ad", "measure_script", "my_best", "my_credits", "my_spend", "my_tracked", "my_videos", "post_video", "prepare_life_video", "project_note", "project_open", "propose_film", "read_transcript", "recall_chats", "remember", "review_video", "save_week_plan", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check", "track_video", "youtube_analytics"]);
+  assert.deepEqual(names, ["already_made", "ask_director", "ask_intelligence", "ask_orchestrator", "cheaper_options", "check_draft", "check_video", "compare_competitors", "competitor_scan", "credit_forecast", "db_change", "db_query", "db_tables", "explainer_video", "film_record", "forget", "hashtag_picks", "intel_lessons", "intel_overview", "list_competitors", "make_effect", "make_product_ad", "measure_script", "my_best", "my_credits", "my_influencers", "my_spend", "my_tracked", "my_videos", "post_video", "prepare_life_video", "project_note", "project_open", "propose_film", "read_transcript", "recall_chats", "remember", "review_video", "save_week_plan", "script_pacing", "search_live", "search_trends", "suggest_lesson", "suggest_voice_music", "title_check", "track_video", "youtube_analytics"]);
   // set_reminder and set_credit_alert only change what Core tells the owner; scheduled work waits for Turn on (test/core-auto.test.js)
   // nothing that publishes, deletes or approves. post_video is the one exception: it only puts a card with a Post button in the chat (test/core-powers.test.js)
   assert.equal(names.some((n) => !["post_video", "set_reminder", "set_credit_alert"].includes(n) && /post|publish|delete|approve|set_/.test(n)), false);
@@ -173,4 +173,12 @@ test("runAgent reports what it is doing, step by step, while it works", async ()
   assert.equal(out.text, "done");
   assert.deepEqual(seen.slice(0, 3), ["think:Reading your request", "tool:Checking your credits", "done:Checking your credits"]);
   assert.equal(seen[seen.length - 1], "write:Writing the answer");
+});
+
+test("every Core tool has a progress label, and the one-line summary never reads 'Looked at .'", () => {
+  const sa = require("../lib/script-agent");
+  const names = [...sa.TOOLS.map((t) => t.function.name), sa.WEB_TOOL.function.name];
+  assert.deepEqual(names.filter((n) => !sa.LABEL[n]), [], "a tool without a label shows its raw name while it runs");
+  for (const n of names) assert.doesNotMatch(sa.summary([{ tool: n, found: null }]), /Looked at \./, n);
+  assert.match(sa.summary([{ tool: "my_influencers" }]), /your influencers/);
 });

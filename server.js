@@ -1332,7 +1332,7 @@ async function handleRequest(req, res) {
       if (!prompt) return send(res, 400, { error: "Say what the product is." });
       const refs = (Array.isArray(b.refs) ? b.refs : []).filter((a) => typeof a === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a) && a.length < 8e6).slice(0, 3);
       const model = "google/gemini-3.1-flash-image";
-      const asked = { model, prompt, n: 1, aspect_ratio: "3:4", ...(refs.length ? { input_references: refs.map((u) => ({ type: "image_url", image_url: { url: u } })) } : {}) }, t0 = Date.now();
+      const asked = { model, prompt, n: 1, aspect_ratio: b.aspect === "9:16" ? "9:16" : "3:4", ...(refs.length ? { input_references: refs.map((u) => ({ type: "image_url", image_url: { url: u } })) } : {}) }, t0 = Date.now();
       try {
         const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
@@ -1384,6 +1384,26 @@ async function handleRequest(req, res) {
       }
       const big = productSize.LARGE.includes(size.place);
       const angles = (Array.isArray(b.angles) ? b.angles : []).filter((a) => typeof a === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(a)).slice(0, 2);
+      // a scene picture (one shot of a product ad): the same person in that shot's place and moment, using the product, or without it (bare) for a hook before the reveal
+      const scene = typeof b.scene === "string" ? b.scene.replace(/\s+/g, " ").trim().slice(0, 400) : "";
+      if (scene) {
+        const bare = b.bare === true, faceless = b.faceless === true;
+        let sp = (bare ? "Image 1 shows a person. Create one realistic vertical 9:16 smartphone photo of exactly the same person as image 1 (identical face, hair, skin tone and outfit) in this moment: " + scene + ". The product is NOT in this picture.\n"
+          : (angles.length ? "Images 2 onwards are all the SAME single product seen from different angles: use them to get it right and show only one of it. " : "") +
+            "Image 1 shows a person. Image 2 is the real product being advertised. Create one realistic vertical 9:16 smartphone photo, like a frame from a real creator's video, of exactly the same person as image 1 (identical face, hair, skin tone and outfit) in this moment: " + scene + ".\n" +
+            productSize.sizeLines(size) + "\n" +
+            "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2: exact silhouette, proportions, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. Never redesign, restyle, simplify, translate or invent a label, and never swap it for a similar product. The label side is turned towards the camera wherever the moment allows, sharp and readable.\n") +
+          "No other brand anywhere in the picture: no logos, no rival products, no computer, phone or app screen interface (no Windows dialogs or error boxes); any other device or screen is plain, unbranded and turned so its screen is not readable. " +
+          (faceless ? "HANDS ONLY: only the hands and the body below the shoulders of the person in image 1 are in the picture (the same skin tone, nails, rings and bangles, and the sleeves of the same outfit); the face is never in the frame. A close, calm, shallow-focus shot, like a premium product video. "
+            : "FACE: the person's face is turned towards the camera, straight on or three-quarter at most, fully visible and sharp, so they are clearly the person in image 1. Never in side profile, never from behind, never hidden by hands, hair or the product; if the moment has them looking at something, they glance at it with the face still towards the camera. ") +
+          "ONE single natural photograph: never a collage, split screen, double exposure, frame inside the frame, or the product photo pasted onto the scene. " +
+          "A real lived-in place that fits the moment, natural light of that place and time, candid and mid-action (not posing), natural skin texture, no beauty filter, no glam makeup, no text, captions or watermarks, no extra people unless the moment needs them. " +
+          "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
+        const room = typeof b.room === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.room) && b.room.length < 8e6 ? b.room : null; // the ad's first scene: every later picture is in that same room
+        const refs = [{ type: "image_url", image_url: { url: person } }, ...(bare ? [] : [{ type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))]), ...(room ? [{ type: "image_url", image_url: { url: room } }] : [])];
+        if (room) sp = sp + "\n\nTHE ROOM: the LAST image shows the room this ad is filmed in. Use exactly that room: the same walls, window, furniture, surface, objects and light, seen from a fitting angle. Never a different room.";
+        b.__scene = { prompt: sp, refs };
+      }
       const prompt = (angles.length ? "Images 2 onwards are all the SAME single product seen from different angles: use them to get it right and show only one of it. " : "") + "Image 1 shows a person. Image 2 is the real product being advertised. Create one realistic vertical 9:16 " + (big ? "smartphone photo, taken by a friend a few steps back," : "smartphone selfie photo") + " of exactly the same person as image 1 (identical face, hair, skin tone and outfit) presenting the product from image 2.\n" +
         productSize.sizeLines(size) + "\n" +
         "PRODUCT FIDELITY (the most important requirement): the product is the exact same physical item as in image 2, as if cut out of that photo and placed " + (big ? "beside the person" : "in the person's hand") + ". Keep its exact silhouette, proportions, cap, material, colours, finish, logo and artwork. Copy every word on the label letter for letter in the same font, size and position. " +
@@ -1391,14 +1411,14 @@ async function handleRequest(req, res) {
         "FRAMING: the product is upright, its front facing the lens straight on, in sharp focus and evenly lit, clearly visible and not covered by hands.\n" +
         (size.place === "vehicle" ? "Natural outdoor daylight," : "Natural window light, casual home setting,") + " natural skin," + " natural skin texture, no beauty filter, relaxed friendly expression, mouth closed or just about to speak, eyes on the camera, no glam makeup, no other props or objects in the frame besides the product. " + String(b.extra || "").slice(0, 300) +
         "\n\n" + house.RECONSTRUCTION + "\n\n" + house.PHOTO_REALISM + "\n\n" + house.KEEP_MEDIUM;
-      const asked = { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
+      const asked = b.__scene ? { model, prompt: b.__scene.prompt, n: 1, aspect_ratio: "9:16", input_references: b.__scene.refs } : { model, prompt, n: 1, aspect_ratio: "9:16", input_references: [{ type: "image_url", image_url: { url: person } }, { type: "image_url", image_url: { url: b.product } }, ...angles.map((url) => ({ type: "image_url", image_url: { url } }))] }, t0 = Date.now();
       try {
         const r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) { intelStill("UGC start frame", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0 }); return send(res, r.status, { error: j.error?.message || "Start frame failed (" + r.status + ")" }); }
         const d = j.data?.[0];
         if (!d?.b64_json) { intelStill("UGC start frame", asked, { status: "failed", error: "The image model returned no picture.", cost: j.usage?.cost, latencyMs: Date.now() - t0 }); return send(res, 502, { error: "The image model returned no picture." }); }
-        intelStill("UGC start frame", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
+        intelStill(b.__scene ? "UGC scene picture" : "UGC start frame", asked, { cost: j.usage?.cost, latencyMs: Date.now() - t0 });
         logSpend("Images", j.usage?.cost, model);
         return send(res, 200, { image: `data:${d.media_type || "image/png"};base64,${d.b64_json}`, cost: (Number(j.usage?.cost) || 0) + sizeCost, size });
       } catch (e) { intelStill("UGC start frame", asked, { status: "failed", error: e.message, latencyMs: Date.now() - t0 }); return send(res, 502, { error: e.message }); }
@@ -1521,11 +1541,11 @@ async function handleRequest(req, res) {
     // what the Agent is doing right now (the chat page asks every second while it waits for the answer)
     if (req.method === "GET" && url.pathname === "/api/scripts/progress") {
       const p = scriptProgress.get(String(url.searchParams.get("id") || "").slice(0, 40));
-      return send(res, 200, { events: p ? p.events : [], ...(p && p.result ? { done: p.result } : {}) }), true;
+      return send(res, 200, { known: !!p, events: p ? p.events : [], ...(p && p.result ? { done: p.result } : {}) }), true;
     }
     if (req.method === "POST" && url.pathname === "/api/scripts") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
-      const b = await readBody(req);
+      const b = await readBody(req, 12e6); // text is cut to 9,000 characters a message; a few small picture frames are the only big part
       const msgs = (Array.isArray(b.messages) ? b.messages : []).filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
         .slice(-16).map((m) => ({ role: m.role, content: m.content.slice(0, 9000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return send(res, 400, { error: "Write a message first." });
@@ -1643,7 +1663,13 @@ async function handleRequest(req, res) {
         const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
         return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
-      } catch (e) { return answer(e.status || 502, { error: e.name === "TimeoutError" ? "The writer took too long, try again." : e.message }); }
+      } catch (e) {
+        // a provider's own words ("Provider returned error", account details) are logged, not shown
+        const own = !e.status || e.status < 400 || e.status === 400 || e.status === 413 || e.status === 400;
+        if (!own || e.name === "TimeoutError") console.error("scripts:", e.status || "", String(e.message).slice(0, 300));
+        const msg = e.name === "TimeoutError" ? "The writer took too long, try again." : e.status === 429 ? "The writer is busy right now, try again in a moment." : e.status === 401 || e.status === 402 || e.status === 403 ? "The writer's account needs attention (key or credit)." : e.status >= 500 ? "The writer's service had a problem, try again." : e.message;
+        return answer(e.status || 502, { error: msg });
+      }
     }
     // a 14 second sample of one music mood, so the Agent's suggested track can be played in the chat (made once, then kept)
     if (req.method === "GET" && url.pathname === "/api/music/preview") {

@@ -65,7 +65,7 @@ test("ad edit: product name, fact labels and end card are drawn, cards never cov
 });
 
 // Hybrid UGC: one narrated story over the creator, hands, the product and everyday use, every phrase on the shot that shows it
-test("hybrid ad: its own writer, one narrated story, real product photo for the reveal and details, silent filmed shots", () => {
+test("hybrid ad: its own writer, one narrated story, product animated for the reveal, real photo on the end card, silent filmed shots", () => {
   const director = require("../lib/ugc/director");
   const msg = director.writerMessages({ name: "Trail Pack", features: ["30 litre"], specs: [], approvedClaims: [], unverified: [], prohibitedClaims: [], brand: {} }, { format: "hybrid", duration: "20-30" });
   assert.match(msg[0].content, /main character/); assert.match(msg[0].content, /"hands"/); assert.doesNotMatch(msg[0].content, /talking avatar.*welcome/i);
@@ -80,7 +80,7 @@ test("hybrid ad: its own writer, one narrated story, real product photo for the 
   assert.equal(plan.kind, "hybrid");
   assert.deepEqual(plan.shots.map((s) => s.type), ["talking_head", "closeup", "demo", "broll", "detail", "talking_head", "endcard"]);
   assert.ok(plan.shots.filter((s) => s.narration).every((s) => s.speech === "voiceover" && s.tight), "one voice tells it, cut on each phrase");
-  assert.equal(plan.shots[1].source, "photo"); assert.equal(plan.shots[1].title, "Trail Pack");
+  assert.equal(plan.shots[1].source, "video"); assert.match(plan.shots[1].movement, /orbit/); // the reveal is the product animated from its real picture assert.equal(plan.shots[1].title, "Trail Pack");
   assert.equal(plan.shots[4].title, "30 litre"); assert.equal(plan.shots[0].framing, "closeup"); assert.equal(plan.shots[5].framing, "medium");
   assert.equal(director.FORMATS.hybrid.split(":")[0], "Hybrid UGC");
 });

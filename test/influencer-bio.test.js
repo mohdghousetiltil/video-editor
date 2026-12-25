@@ -105,3 +105,18 @@ test("Core lists influencers by the bio kept in Identity", async () => {
     const q = await tools.run("my_influencers", { query: "brown hair" }, { extras: {}, base: "http://x" }); assert.deepEqual(q.influencers.map((x) => x.name), ["Ana"]);
   } finally { global.fetch = realFetch; }
 });
+
+test("a description gives clean hair words and an age written as a bare number", () => {
+  const b = require("../lib/influencer-bio");
+  const a = b.fromText("a tall man with short black hair, 36, olive skin");
+  assert.equal(a.age, "36"); assert.equal(a.hairColor, "black"); assert.equal(a.hairStyle, "short");
+  const c = b.fromText("a 30 year old Black man with curly hair");
+  assert.equal(c.hairColor, "", "'Black man' is not black hair"); assert.equal(c.hairStyle, "curly");
+  assert.equal(b.fromText("Ben, 36yo male").age, "36");
+  assert.equal(b.fromText("he is 5 years old").age, "", "a child's age is not an influencer's");
+});
+
+test("the people card from Core is kept by the page, not dropped for lacking an ad link", () => {
+  const page = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /j\.ad\.kind===.people.&&Array\.isArray\(j\.ad\.list\)/);
+});

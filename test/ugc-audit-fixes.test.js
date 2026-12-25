@@ -8,11 +8,10 @@ const script = { title: "T", music: "ambient", lines: [
 const brief = { format: "hybrid", look: "natural_daylight", duration: "10-15" }, product = { name: "Shampoo", images: [{}], cta: "" };
 const plan = (speaks) => director.buildPlan({ script, brief, product, hasPhoto: true, model: "m", speaks });
 
-test("hybrid: the creator on camera speaks when the model has sound, the rest stay the story voice", () => {
-  const p = plan(true), by = (id) => p.shots.find((s) => s.id === id);
-  assert.equal(by("s1").speech, "native"); assert.equal(by("s1").dialogue, "Dull hair can ruin a good day."); assert.equal(by("s1").narration, "");
-  assert.equal(by("s4").speech, "native");
-  assert.equal(by("s2").speech, "voiceover"); assert.equal(by("s3").speech, "voiceover");
+test("hybrid: one story voice for every line, even when the model has sound, so the voice never changes mid-ad", () => {
+  const p = plan(true);
+  assert.ok(p.shots.filter((s) => s.source === "video").every((s) => s.speech === "voiceover"));
+  assert.equal(p.shots.find((s) => s.id === "s1").narration, "Dull hair can ruin a good day.");
 });
 test("hybrid: a silent model keeps voiceover everywhere (nothing that cannot be made)", () => {
   assert.ok(plan(false).shots.every((s) => s.speech !== "native"));

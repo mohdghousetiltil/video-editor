@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -97,6 +97,7 @@
   /* a link that is a button looks like one: no underline, one centred line, icon beside the words (icons only on very small phones) */
   .prop-a a.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;height:44px;padding:0 12px;text-decoration:none;white-space:nowrap;overflow:hidden}.prop-a a.btn .ic{width:18px;height:18px;flex:none}.prop-a a.btn span{white-space:nowrap}
   @media (max-width:360px){.prop-a a.btn span{display:none}}
+  .chatvid{display:block;width:100%;aspect-ratio:9/16;max-height:420px;object-fit:contain;margin-top:10px;border-radius:10px;background:#000}
   .prop-n{margin-top:10px;font-size:12.5px;color:var(--c-mute);line-height:1.4}
   .mo .mo-h{margin-top:12px;font-size:12px;font-weight:600;color:var(--c-text)}.mo ul{margin:4px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45;color:#C8D2E4}.mo li{margin:2px 0}
   .prop.sent{opacity:.85}
@@ -110,6 +111,9 @@
   .sugs button{text-align:left;padding:10px 14px;border:1px solid var(--c-line-strong);border-radius:8px;background:rgba(66,214,208,.06);color:#d8f3ef;font:600 14.5px/1.3 var(--font-ui,Jost,sans-serif);cursor:pointer}
   .sugs button:hover{border-color:var(--c-primary)}
   .msg .tools .btn{padding:6px 10px;font-size:12px}
+  html body .msg .tools .btn{width:44px;height:44px}
+  .sugs button{min-height:44px}
+  button.pick{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:44px}
   .msg.thinking{color:var(--c-mute);font-style:normal}
   /* "Thought for 12s": a small header, and the Agent's steps under it behind a thin line (open while it works, folded after) */
   .think-head{display:inline-flex;align-items:center;gap:.45em;font-size:.95em;font-weight:500;color:var(--c-mute)}
@@ -267,7 +271,7 @@
   .panel.ideasbar .ideas-head{min-height:40px}
   #ideasN{display:inline-block;min-width:22px;text-align:center;padding:1px 7px;border:1px solid var(--c-line);border-radius:999px;font-size:12px}
   .abil{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
-  .abil button{justify-content:center;min-height:42px;white-space:nowrap;text-align:center;padding:8px 14px;border-radius:999px}
+  .abil button{justify-content:center;min-height:44px;white-space:nowrap;text-align:center;padding:8px 14px;border-radius:999px}
   @media(min-width:640px){.abil{grid-template-columns:repeat(4,1fr)}}
   .agentbar{margin:0 0 14px}
   .chat{gap:14px}
@@ -357,7 +361,7 @@ html[data-ui-theme="normal"] #acts.open :is(#attach,#web){opacity:1;visibility:v
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] #acts *{transition:none !important}}
 /* Normal theme: the shortcuts sit on top of the message box, three at a time */
 html[data-ui-theme="normal"] #abil.rot{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 8px !important;padding:0 !important;overflow:visible !important;-webkit-mask:none !important;mask:none !important}
-html[data-ui-theme="normal"] #abil.rot button{width:auto !important;min-width:0 !important;height:34px !important;min-height:34px !important;padding:0 6px !important;margin:0 !important;gap:5px !important;justify-content:center !important;border-radius:999px !important;font-size:12px !important;white-space:nowrap;overflow:hidden;
+html[data-ui-theme="normal"] #abil.rot button{width:auto !important;min-width:0 !important;height:44px !important;min-height:44px !important;padding:0 6px !important;margin:0 !important;gap:5px !important;justify-content:center !important;border-radius:999px !important;font-size:12px !important;white-space:nowrap;overflow:hidden;
   transition:opacity .45s ease,transform .55s cubic-bezier(.32,.72,0,1),filter .45s ease}
 html[data-ui-theme="normal"] #abil.rot button svg{width:14px !important;height:14px !important;flex:none}
 html[data-ui-theme="normal"] #abil.rot button[hidden]{display:none !important}
@@ -382,6 +386,7 @@ html[data-ui-theme="normal"] body #starters.tick .idea small{display:none !impor
 #plan{display:none}body.wk-open #plan{display:block}
 #chatpill #calBtn{position:relative}
 .prop video{display:block;width:100%;max-height:60vh;margin-top:8px;border-radius:6px;background:#000}
+html[data-ui-theme="normal"] body #chatpill button{width:44px !important;height:44px !important;min-height:44px !important}#chatpill{height:44px}
 #chatpill #calBtn{order:0}#chatpill #calSep{order:1}#chatpill #histBtn{order:2}#chatpill i:not(#calSep){order:3}#chatpill #clear{order:4}
 #chatpill #calBtn.has::after{content:"";position:absolute;top:6px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--c-primary);box-shadow:0 0 0 2px var(--c-panel)}
 html[data-ui-theme="normal"] body #chatpill button{position:static !important;display:grid !important;place-items:center;width:42px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:999px !important;background:none !important;box-shadow:none !important;clip-path:none !important;font-size:0 !important;gap:0 !important;cursor:pointer;color:#a9b9cf !important;transition:background .25s,transform .25s cubic-bezier(.32,.72,0,1)}
@@ -438,6 +443,13 @@ html[data-ui-theme="neon"] body .cbox #send{background:var(--c-primary) !importa
 html[data-ui-theme="neon"] body .cbox:not(.has) #send{background:rgba(30,38,55,.9) !important;color:var(--c-mute) !important}
 html[data-ui-theme="neon"] body .panel.ideasbar{border-radius:0 !important}
 html[data-ui-theme="neon"] body .cbox{border-radius:0 !important;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px)) !important;border-color:var(--c-line-strong) !important}
+/* finger-sized: every tap target is at least 44px (the round compose buttons keep their look and get a bigger invisible area) */
+html[data-ui-theme="normal"] body #chatpill button{width:44px !important;height:44px !important;min-height:44px !important}
+html body .abil button{min-height:44px !important}
+html body #abil.rot button{min-height:44px !important;height:44px !important}
+html body #jump{width:44px !important;height:44px !important}
+.compose #camBtn{position:relative}
+.compose :is(#send,#camBtn,#toolsBtn)::after{content:"";position:absolute;inset:-4px}
 </style>
 </head>
 <body data-title="Core" data-sub="What are we making?">
@@ -710,9 +722,11 @@ function chooseCard(a,i){
     <div class="prop-a"><button type="button" class="btn primary" data-pgo="${i}">Continue</button><button type="button" class="btn" data-noad="${i}">Not yet</button></div>
     <div class="prop-n">Nothing is charged until you tap Make the ad on the next card.</div></div>`;
 }
+// a finished video plays right in the chat (only files this app serves)
+function vidTag(u){ return /^\/api\/[\w\/.-]+$/.test(String(u||''))?`<video class="chatvid" controls playsinline preload="metadata" src="${esc(u)}"></video>`:''; }
 function peopleCard(a){
   return `<div class="prop"><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your influencers')}</b></div>
-    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<div class="pick">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></div>`).join('')}</div>`:'<div class="prop-n">No influencer matches that.</div>'}</div>`;
+    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></button>`).join('')}</div>`:'<div class="prop-n">No influencer matches that.</div>'}</div>`;
 }
 function adCard(a,i){
   if(a.kind==='people') return peopleCard(a);
@@ -804,7 +818,7 @@ function socialCard(x,i){
   if(p.direct&&!yt&&!done) return tiktokCard(p,i,busy);
   return `<div class="prop post${done?' sent':''}">${postHead(p,done?'Posted':yt?'Post to YouTube':'Send to TikTok')}
     ${yt?`<div class="prop-r"><span>Title</span><b>${esc(p.title)}</b></div>${p.description?`<div class="prop-n">${esc(p.description)}</div>`:''}`:''}
-    ${done?`<div class="prop-n">${esc(p.note||'')}${p.url?` <a href="${esc(p.url)}" target="_blank" rel="noopener">Open it</a>`:''}</div>`
+    ${done?`${vidTag(p.url)}<div class="prop-n">${esc(p.note||'')}</div>`
       :`${yt?`<div class="prop-r"><span>Who can see it</span><select data-privacy="${i}" aria-label="Who can see it" ${busy?'disabled':''}><option value="private"${p.privacy==='private'||!p.privacy?' selected':''}>Only me</option><option value="unlisted"${p.privacy==='unlisted'?' selected':''}>Anyone with the link</option><option value="public"${p.privacy==='public'?' selected':''}>Everyone</option></select></div>`:''}
       <div class="prop-a"><button type="button" class="btn primary" data-post="${i}" ${busy?'disabled':''}>${busy?'Posting…':yt?'Post':'Send draft'}</button><button type="button" class="btn" data-nopost="${i}" ${busy?'disabled':''}>Not yet</button></div>
       <div class="prop-n">${p.error?esc(p.error):'Nothing is posted until you tap the button.'}</div>`}</div>`;
@@ -955,7 +969,7 @@ function paintLive(ev){
   want.forEach(w=>{ let el=[...box.children].find(c=>c.dataset.k===w.k);
     if(!el){ el=document.createElement('div'); el.dataset.k=w.k; box.appendChild(el); }
     el.className='lv '+w.cls; if(el.textContent!==w.text) el.textContent=w.text; });
-  toBottom();
+  follow(); // only while you are at the end: scrolling up to read is not undone every second
 }
 // reminders and scheduled videos: a card in the chat
 const bellOn=async()=>{ try{ const reg=await navigator.serviceWorker.getRegistration('/sw.js'); return !!(reg&&await reg.pushManager.getSubscription())&&Notification.permission==='granted'; }catch{ return false; } };
@@ -1012,14 +1026,26 @@ async function pullCore(){
 setTimeout(pullCore,1500); setInterval(pullCore,20000);
 document.addEventListener('visibilitychange',()=>{ pullCore(); if(!document.hidden) loadPlan(); });
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown') pullCore(); });
+// the chat is redrawn whole; the scroll position is kept (or stays at the end if you were reading the newest line), so nothing jumps
 function render(typeLast){
-  $('chat').innerHTML=(MORNING?morningCard(MORNING):'')+(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed&&/^\/[a-z-]*$/.test(m.video.url||'')?`<div class="row" style="margin-top:12px;white-space:normal"><a class="btn primary" href="${m.video.url}" target="_top">Open it</a></div>`:'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  const se=document.scrollingElement||document.documentElement, top=se.scrollTop, pin=pinned;
+  renderRaw(typeLast);
+  const goal=Math.max(0,se.scrollHeight-se.clientHeight), want=pin?goal:Math.min(top,goal);
+  if(Math.abs(se.scrollTop-want)>1) se.scrollTo({top:want,behavior:'instant'});
+}
+function renderRaw(typeLast){
+  $('chat').innerHTML=(MORNING?morningCard(MORNING):'')+(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed?vidTag(m.video.file):'')+(m.auto?autoCard(m.auto,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'');
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
 // Scrolling stays inside this page and never past its end: scrollIntoView also scrolls the app frame around the page,
 // which on a phone pushed everything up and left a blank screen.
-function toBottom(){ const se=document.scrollingElement||document.documentElement; se.scrollTo({top:Math.max(0,se.scrollHeight-se.clientHeight),behavior:'instant'}); }
+// pinned = you are at the newest line, so growing content (live steps, a video loading) follows; scroll up to read and it lets go
+let pinned=false;
+const atBottomNow=()=>{ const se=document.scrollingElement||document.documentElement; return se.scrollHeight-se.clientHeight-se.scrollTop<120; };
+addEventListener('scroll',()=>{ pinned=atBottomNow(); },{passive:true});
+function toBottom(){ const se=document.scrollingElement||document.documentElement; se.scrollTo({top:Math.max(0,se.scrollHeight-se.clientHeight),behavior:'instant'}); pinned=true; }
+function follow(){ if(pinned) toBottom(); }
 function toMsg(el){ const se=document.scrollingElement||document.documentElement; se.scrollTo({top:Math.max(0,Math.min(se.scrollHeight-se.clientHeight,se.scrollTop+el.getBoundingClientRect().top-12)),behavior:'instant'}); }
 // Core's team can work for a minute or more: the answer is collected here instead of holding one request open
 async function teamAnswer(pid){
@@ -1028,6 +1054,7 @@ async function teamAnswer(pid){
     await new Promise(r=>setTimeout(r,1200));
     let p=null; try{ const r=await fetch('/api/scripts/progress?id='+pid,{cache:'no-store'}); if(r.ok) p=await r.json(); }catch{}
     if(!p){ if(++lost>40) break; continue; }
+    if(p.known===false){ if(++lost>8) throw new Error('Core lost track of that reply, try again.'); continue; }
     lost=0;
     if(p.done){ if(p.done.code!==200) throw new Error(p.done.body.error||'Core could not finish, try again.'); return p.done.body; }
   }
@@ -1047,9 +1074,35 @@ async function guestReply(text){
   if(last){ await typeOut(last,m,38); last.classList.add('plans-in'); toBottom(); }
   $('send').disabled=false;
 }
+// the reply as it is kept in the chat (used when the answer arrives, and when it is collected after coming back to the page)
+function replyMsg(j,genre,t0){ j.reply=plain(j.reply); return {role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.ad&&(j.ad.link||j.ad.photoToken||(j.ad.kind==='people'&&Array.isArray(j.ad.list)&&j.ad.list.length))?{ad:j.ad}:{}),...(j.explainer&&j.explainer.manifest?{explainer:j.explainer}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; }
+// a reply still being made when you leave the page is collected when you come back
+function pendSet(pid,genre){ try{ localStorage.setItem('vd0CorePend',JSON.stringify({pid,genre,t0:Date.now()})); }catch{} }
+function pendClear(){ try{ localStorage.removeItem('vd0CorePend'); }catch{} }
+function failShow(msg,text,genre){
+  render(); $('err').innerHTML=esc(friendlyErr(msg))+' <button type="button" class="btn" id="retry">Try again</button>';
+  $('retry').onclick=()=>{ const l=msgs[msgs.length-1]; if(l&&l.role==='user'&&l.content===text){ msgs.pop(); save(); render(); } $('err').textContent=''; send(text,genre); };
+}
+let RESUMING=false;
+const THINK_RESUME='<div class="msg assistant thinking" id="thinking"><div class="think open"><div class="think-head"><span id="tlabel">Still working on your last message</span><span id="tsec">0s</span></div></div></div>';
+const render0=render; render=function(...a){ const r=render0.apply(this,a); if(RESUMING&&!document.getElementById('thinking')) $('chat').insertAdjacentHTML('beforeend',THINK_RESUME); return r; }; // the page redraws the chat while it loads: the waiting line is put back each time
+async function resumePending(){
+  let p=null; try{ p=JSON.parse(localStorage.getItem('vd0CorePend')||'null'); }catch{}
+  if(!p||!p.pid) return;
+  const l=msgs[msgs.length-1];
+  if(window.vd0Guest||Date.now()-p.t0>6*60000||!l||l.role!=='user'){ pendClear(); return; }
+  $('send').disabled=true; RESUMING=true; render(); toBottom();
+  const tick=setInterval(()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-p.t0)/1000)+'s'; },1000);
+  try{
+    const j=await teamAnswer(p.pid); clearInterval(tick); pendClear(); RESUMING=false;
+    const m=replyMsg(j,p.genre||'mix',p.t0); loadPlan(); msgs.push(m); save(); render(true); toBottom();
+  }catch(e){ clearInterval(tick); pendClear(); RESUMING=false; failShow(e.message,l.content,p.genre||'mix'); }
+  $('send').disabled=false;
+}
 async function send(text,genre){
   text=(text||'').trim(); if(!text||$('send').disabled) return; $('err').textContent='';
   if(window.vd0Guest) return guestReply(text);
+  if(text.length>9000) $('err').textContent='That is long: Core reads the first 9,000 characters.';
   // an idea or a rewrite keeps its own genre; typed requests use the Genre box
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
@@ -1060,7 +1113,7 @@ async function send(text,genre){
   const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking"><div class="think open"><div class="think-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="tlabel">Working</span><span id="tsec">0s</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></div><div class="live" id="live"><div class="lv now" data-k="x">Reading your request</div></div></div></div>');
   toBottom();
-  const t0=Date.now(); const poll=setInterval(async()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-t0)/1000)+'s'; try{ const r=await fetch('/api/scripts/progress?id='+pid); const j=await r.json(); paintLive(j.events||[]); }catch{} },900);
+  pendSet(pid,genre); const t0=Date.now(); const poll=setInterval(async()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-t0)/1000)+'s'; try{ const r=await fetch('/api/scripts/progress?id='+pid); const j=await r.json(); paintLive(j.events||[]); }catch{} },900);
   if($('input').value.trim()===text) fly($('input').value);
   $('send').disabled=true; $('input').value=''; fit();
   try{
@@ -1068,17 +1121,19 @@ async function send(text,genre){
     let j=await r.json().catch(()=>({}));
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
-    clearInterval(poll);
-    j.reply=plain(j.reply); const m={role:'assistant',content:j.reply,genre,took:Math.max(1,Math.round((Date.now()-t0)/1000)),...(j.script?{secs:j.secs,trimmed:j.trimmed}:{}),...(j.steps&&j.steps.length?{steps:j.steps,studied:j.studied}:{}),...(Array.isArray(j.music)&&j.music.length?{music:j.music.slice(0,2)}:{}),...(j.proposal&&j.proposal.cap?{proposal:j.proposal}:{}),...(j.life&&j.life.projectId?{life:j.life}:{}),...(j.ad&&(j.ad.link||j.ad.photoToken)?{ad:j.ad}:{}),...(j.explainer&&j.explainer.manifest?{explainer:j.explainer}:{}),...(j.social?{social:j.social}:{}),...(j.auto&&j.auto.id?{auto:j.auto}:{})}; loadPlan(); msgs.push(m); save(); render(true);
+    clearInterval(poll); pendClear();
+    const m=replyMsg(j,genre,t0);; loadPlan(); msgs.push(m); save(); render(true);
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     if(last) toMsg(last);
     if(last) await typeOut(last,m);
-  }catch(e){ clearInterval(poll); msgs.pop(); save(); render(); $('input').value=text; if(fromBox&&(att||sendMedia.length)){ attached=att; media=sendMedia; paintChips(); } $('err').textContent=friendlyErr(e.message); }
+  }catch(e){ clearInterval(poll); pendClear();
+    if(fromBox&&(att||sendMedia.length)){ msgs.pop(); save(); render(); $('input').value=text; attached=att; media=sendMedia; paintChips(); $('err').textContent=friendlyErr(e.message); }
+    else failShow(e.message,text,genre); } // your message stays in the chat, with a button to send it again
   $('send').disabled=false;
 }
 // a failure said the way a person would say it, not the server's words
-const friendlyErr=m=>{ m=String(m||''); if(/took too long|time.?d? ?out|aborted/i.test(m)) return 'That took me longer than it should. Want to try again?'; if(/failed to fetch|networkerror|load failed/i.test(m)) return 'I lost the connection for a moment. Try again?'; if(/OPENROUTER_API_KEY|api key/i.test(m)) return "I can't reach my writer right now: the server is missing its key."; return m; };
+const friendlyErr=m=>{ m=String(m||''); if(/took too long|time.?d? ?out|aborted/i.test(m)) return 'That took me longer than it should. Want to try again?'; if(/failed to fetch|networkerror|load failed/i.test(m)) return 'I lost the connection for a moment. Try again?'; if(/busy|too many|rate/i.test(m)) return 'Core is busy right now. Try again in a moment?'; if(/OPENROUTER_API_KEY|api key/i.test(m)) return "I can't reach my writer right now: the server is missing its key."; return m; };
 // what the Agent can do, one tap each (the first three just ask it, the last one is for your own idea)
 const ABIL=[
   ['flame','What is viral','What is going viral right now for my kind of videos? Show the strongest patterns (hooks, lengths, story shapes) with examples, and tell me what to make next.'],
@@ -1326,6 +1381,7 @@ $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
   coreSig(b);
   if(b.dataset.sug){ send(b.dataset.sug); return; }
+  if(b.dataset.person){ const inp=$('input'); inp.value='Make a video with '+b.dataset.person+': '; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.focus(); return; }
   if(b.dataset.exp){ const m=msgs[b.dataset.exp], x=m&&m.explainer; if(!x||window.vd0Guest||x.state==='making') return; x.state='making'; x.step='Starting'; delete x.error; save(); render(); expRun(+b.dataset.exp); return; }
   if(b.dataset.pinf||b.dataset.pstyle){ const [n,v]=(b.dataset.pinf||b.dataset.pstyle).split(':'), m=msgs[n], a=m&&m.ad; if(a&&a.kind==='choose'){ if(b.dataset.pinf) a.pick=v; else a.style=v; save(); render(); } return; }
   if(b.dataset.pgo){ const m=msgs[b.dataset.pgo], a=m&&m.ad; if(a&&a.kind==='choose'){ const c=a.candidates.find(x=>x.id===(a.pick||(a.candidates[0]||{}).id)); Object.assign(a,{kind:undefined,creator:c?c.id:'',creatorName:c?c.name:''}); delete a.kind; ['candidates','styles','pick','noneFit','why','audience','productImage'].forEach(k=>delete a[k]); save(); render(); } return; }
@@ -1382,6 +1438,7 @@ render();
 // a film that was being made when the page closed: keep following it (one with no id never started, so it is offered again)
 msgs.forEach(m=>{ const f=m.proposal&&m.proposal.film; if(f&&f.id) filmWatch(m); else if(f&&f.status==='planning'){ delete m.proposal.film; save(); render(); } });
 msgs.forEach(m=>{ if(m.ad&&m.ad.id&&['reading','making'].includes(m.ad.status)) adWatch(m); });
+resumePending();
 msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if(x.id) expRun(i); else { x.state='ready'; save(); render(); } });
 // an open earlier chat shows its end (the newest message), not its top
 // New chat sits in the page header, top right, and scrolls away with it

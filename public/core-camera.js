@@ -288,12 +288,14 @@
         } catch {}
         parts.push(one);
       }
-      const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value };
+      const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value, auto: true };
       if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) });
       d.close(); blob = null;
       msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name });
-      msgs.push({ role: 'assistant', content: 'Got your video. Should I swap your full body with ' + p.name + ', or only your face?' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : ''), swap: { ask } });
+      const am = { role: 'assistant', content: 'Got your video. I will put ' + p.name + ' in it.' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : ''), swap: { ask } };
+      msgs.push(am);
       save(); render(); toBottom();
+      start(am, 'person'); // no question: the whole person is swapped, the price is confirmed next
     } catch (x) {
       if (!d.open) d.showModal();
       err.textContent = x.message;
@@ -305,7 +307,7 @@
     const a = m.swap.ask; $('err').textContent = '';
     document.querySelectorAll('.swapv .pick button').forEach((b) => { b.disabled = true; });
     try {
-      const S = window.studio, title = part === 'face' ? 'Put ' + a.name + "'s face on you?" : 'Put ' + a.name + ' in your video?';
+      const S = window.studio, title = 'Put ' + a.name + ' in your video?';
       if (S && S.confirmSpend && !(await S.confirmSpend({ title, total: price(a, part), rows: [['Length', a.secs + ' s']] }))) return;
       const ids = [];
       for (const x of partsOf(a)) {
@@ -318,8 +320,7 @@
         ids.push(j.id);
       }
       m.swap = { token: a.token };
-      msgs.push({ role: 'user', content: said || (part === 'face' ? 'Only my face' : 'Full body') });
-      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + a.name + (part === 'face' ? "'s face on you" : ' into your video') + '. It takes a few minutes, and it will appear right here.', swap: ids.length > 1 ? { ids, title: 'Camera: ' + a.name } : { id: ids[0] } });
+      msgs.push({ role: 'assistant', content: 'On it. I am putting ' + a.name + ' into your video. It takes a few minutes, and it will appear right here.', swap: ids.length > 1 ? { ids, title: 'Camera: ' + a.name } : { id: ids[0] } });
       if (said) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
       save(); render(); toBottom(); follow();
     } catch (x) { $('err').textContent = x.message; }
@@ -327,20 +328,10 @@
   }
   const waiting = () => { const m = msgs[msgs.length - 1]; return m && m.swap && m.swap.ask ? m : null; };
   $('chat').addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-swap-part]'), m = waiting(); if (b && m) start(m, b.dataset.swapPart); });
-  // a typed answer to the question is taken here; anything else goes to Core as usual
-  const coreSend = window.send;
-  window.send = function (text, genre) {
-    const m = waiting(), t = String(text || '').toLowerCase();
-    if (m && t.length < 80) {
-      const face = /\bface\b/.test(t), body = /\b(full|body|whole|person|everything)\b/.test(t);
-      if (face !== body) return start(m, face ? 'face' : 'person', String(text).trim());
-    }
-    return coreSend(text, genre);
-  };
 
   // what a message with a swap shows under its text
   window.swapCard = (s) => s.ask
-    ? `<div class="swapv"><video src="/api/swap/source/${esc(s.ask.token)}.mp4" controls playsinline preload="metadata"></video><div class="pick"><button type="button" data-swap-part="person"><b>Full body</b></button><button type="button" data-swap-part="face"><b>Only my face</b></button></div></div>`
+    ? `<div class="swapv"><video src="/api/swap/source/${esc(s.ask.token)}.mp4" controls playsinline preload="metadata"></video><div class="pick"><button type="button" data-swap-part="person"><b>Swap</b></button></div></div>`
     : s.token ? `<div class="swapv"><video src="/api/swap/source/${esc(s.token)}.mp4" controls playsinline preload="metadata"></video></div>`
     : s.url
     ? `<div class="swapv"><video src="${esc(s.url)}" controls playsinline preload="metadata"></video><a class="btn" href="${esc(s.url)}?download=1">Download</a></div>`

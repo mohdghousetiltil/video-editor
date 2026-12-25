@@ -22,6 +22,120 @@
         "APP_PASSWORD": "",
         "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/211294985714/scratchpad/preview-data"
       }
+    },
+    {
+      "name": "life-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3299,
+      "env": {
+        "PORT": "3299",
+        "SHARE_PORT": "3298",
+        "APP_PASSWORD": "",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/950037402184/scratchpad/life-data"
+      }
+    },
+    {
+      "name": "youtube-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3199,
+      "env": {
+        "PORT": "3199",
+        "SHARE_PORT": "3198",
+        "APP_PASSWORD": "",
+        "DATABASE_URL": "",
+        "DATABASE_URL_MIRROR": "",
+        "RENDER_QUEUE": "",
+        "YOUTUBE_REDIRECT_URI": "http://localhost:3199/api/connect/youtube/callback",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/422143203383/scratchpad/yt-data"
+      }
+    },
+    {
+      "name": "story-copy",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "prototypes/story-copy/serve.mjs"
+      ],
+      "port": 3400
+    },
+    {
+      "name": "ad-check",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3188,
+      "env": {
+        "PORT": "3188",
+        "SHARE_PORT": "3187",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/509927760511/scratchpad/ad-check-data",
+        "OPENROUTER_API_KEY": "",
+        "OPENROUTER_TEXT_API_KEY": "",
+        "FAL_KEY": "",
+        "GEMINI_API_KEY": "",
+        "DATABASE_URL": "",
+        "S3_BUCKET": "",
+        "R2_ACCOUNT_ID": "",
+        "S3_ACCESS_KEY_ID": "",
+        "S3_SECRET_ACCESS_KEY": "",
+        "MONID_API_KEY": "",
+        "FREESOUND_API_KEY": "",
+        "YOUTUBE_CLIENT_ID": "",
+        "YOUTUBE_CLIENT_SECRET": "",
+        "TOKEN_ENCRYPTION_KEY": "",
+        "APP_PASSWORD": ""
+      }
+    },
+    {
+      "name": "ad-real",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3177,
+      "env": {
+        "PORT": "3177",
+        "SHARE_PORT": "3176",
+        "APP_PASSWORD": "",
+        "DATABASE_URL": "",
+        "DATABASE_URL_MIRROR": "",
+        "RENDER_QUEUE": "",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/509927760511/scratchpad/real-root"
+      }
+    },
+    {
+      "name": "core-audit",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server.js"
+      ],
+      "port": 3190,
+      "env": {
+        "PORT": "3190",
+        "SHARE_PORT": "3189",
+        "DATA_DIR": "C:/Users/moham/AppData/Local/Temp/claude/s/747033732442/scratchpad/core-audit-data",
+        "OPENROUTER_API_KEY": "stub-not-a-real-key",
+        "OPENROUTER_TEXT_API_KEY": "",
+        "FAL_KEY": "",
+        "GEMINI_API_KEY": "",
+        "DATABASE_URL": "",
+        "S3_BUCKET": "",
+        "R2_ACCOUNT_ID": "",
+        "S3_ACCESS_KEY_ID": "",
+        "S3_SECRET_ACCESS_KEY": "",
+        "MONID_API_KEY": "",
+        "FREESOUND_API_KEY": "",
+        "YOUTUBE_CLIENT_ID": "",
+        "YOUTUBE_CLIENT_SECRET": "",
+        "TOKEN_ENCRYPTION_KEY": "",
+        "APP_PASSWORD": "",
+        "NODE_OPTIONS": "--require C:/Users/moham/AppData/Local/Temp/claude/s/747033732442/scratchpad/stub-or.js"
+      }
     }
   ]
 }

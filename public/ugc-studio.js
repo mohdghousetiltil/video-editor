@@ -272,7 +272,7 @@
       ${todo.length > 1 && p.approvedNow ? `<div class="row"><button class="btn primary" type="button" data-act="genAll">Generate ${todo.length} shots · ≈ ${money(todo.reduce((a, s) => a + s.price, 0))}</button></div>` : ''}`;
     h += p.shots.map((s, i) => {
       const st = s.job?.status === 'Generating' ? 'Generating' : s.stale ? 'Requires attention' : (s.source === 'photo' || s.clip) ? 'Completed' : s.job?.status || 'Ready';
-      const start = s.start ? { holding: 'creator with product', creator: `creator, ${meta.slots[s.start.slot] || 'picture'}`, product: 'real product photo' }[s.start.kind] : '';
+      const start = s.start ? { holding: 'creator with product', creator: `creator, ${meta.slots[s.start.slot] || 'picture'}`, product: 'real product photo', scene: 'creator in the scene', previous: 'last frame of the shot before' }[s.start.kind] || '' : '';
       return `<div class="card" data-shot="${s.id}"><header><b>${i + 1}. ${esc(meta.shotTypes[s.type])}</b>${status(st)}</header>
         <p style="margin:4px 0">${esc(s.dialogue || s.narration || 'No words')}</p>
         <p class="meta">${s.source === 'video' ? `${s.genSeconds || '?'} s · ${s.resolution} · ≈ ${money(s.price)}` : s.source === 'photo' ? 'Your real product photo, animated free at assembly.' : 'Your own clip.'}${p.costs.perShot[s.id] ? ` · spent ${money(p.costs.perShot[s.id])}` : ''}</p>

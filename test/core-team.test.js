@@ -9,7 +9,7 @@ const call = (name, args = {}) => ({ id: "t" + name, function: { name, arguments
 const messages = [{ role: "system", content: coreSystem() }, { role: "user", content: "hello" }];
 
 test("every tool belongs to an agent or to Core's memory, and no agent names a tool that doesn't exist", () => {
-  const all = new Set([...TOOLS, WEB_TOOL].map((t) => t.function.name)), owned = new Set(["remember", "forget", "recall_chats", "project_note", "project_open", ...require("../lib/core-auto").TOOLS.map((t) => t.function.name), ...Object.values(AGENTS).flatMap((a) => a.tools)]);
+  const all = new Set([...TOOLS, WEB_TOOL].map((t) => t.function.name)), owned = new Set(["remember", "forget", "recall_chats", "project_note", "project_open", "my_influencers", ...require("../lib/core-auto").TOOLS.map((t) => t.function.name), ...Object.values(AGENTS).flatMap((a) => a.tools)]);
   assert.deepEqual([...all].filter((n) => !owned.has(n)), []);
   assert.deepEqual([...owned].filter((n) => !all.has(n)), []);
 });
