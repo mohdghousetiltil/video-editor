@@ -17,9 +17,9 @@ function makeKit(T, lib) {
   const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return (hash(xi, zi) * (1 - u) + hash(xi + 1, zi) * u) * (1 - v) + (hash(xi, zi + 1) * (1 - u) + hash(xi + 1, zi + 1) * u) * v; };
   const noise = (x, z) => (vn(x, z) * 0.55 + vn(x * 2.1 + 5, z * 2.1 + 9) * 0.3 + vn(x * 4.3 + 11, z * 4.3 + 3) * 0.15);
   const col = (c) => (Array.isArray(c) ? c : [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
-  const surfCache = {}, gcache = new Map(), gray = new T.Raycaster();
+  const surfCache = {}, gcache = new Map(), gray = new T.Raycaster(), made = [];
   const self = {
-    pending,
+    pending, made,
     model(name, mul) {
       const meta = catalog.get(String(name)) || { size: 2 }, g = new T.Group(); g.userData.model = String(name);
       const p = getGltf(String(name)).then((gltf) => {
@@ -61,13 +61,13 @@ function makeKit(T, lib) {
       const w = o.w || 300, d = o.d || 300, seg = Math.min(o.seg || 160, 300), g = new T.PlaneGeometry(w, d, seg, seg); g.rotateX(-Math.PI / 2);
       const p = g.attributes.position, cs = new Float32Array(p.count * 3);
       let ar = 0, ag = 0, ab = 0;
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = o.height ? o.height(x, z) : 0; p.setY(i, y); const c = col(o.color ? o.color(x, y, z) : SURF_COL[o.surface] || 0x778866); cs[i * 3] = c[0]; cs[i * 3 + 1] = c[1]; cs[i * 3 + 2] = c[2]; ar += c[0]; ag += c[1]; ab += c[2]; }
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = o.height ? o.height(x, z) : 0; p.setY(i, y); const c = col(typeof o.color === 'function' ? o.color(x, y, z) : o.color != null ? o.color : SURF_COL[o.surface] || 0x778866); cs[i * 3] = c[0]; cs[i * 3 + 1] = c[1]; cs[i * 3 + 2] = c[2]; ar += c[0]; ag += c[1]; ab += c[2]; }
       ar /= p.count; ag /= p.count; ab /= p.count;
       const sf = o.surface || (Math.min(ar, ag, ab) > 0.75 ? 'snow' : ag > ar * 1.05 && ag > ab ? 'grass' : ar > ab * 1.35 && ar > 0.35 ? 'sand' : Math.abs(ar - ab) < 0.06 ? 'rock' : 'dirt'), S = self.surface(sf);
       const tile = (t0) => { const t = t0.clone(); t.needsUpdate = true; t.repeat.set(w / S.tile, d / S.tile); return t; };
       g.setAttribute('color', new T.BufferAttribute(cs, 3)); g.computeVertexNormals();
       const mt = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: tile(S.map), normalMap: tile(S.normalMap), roughnessMap: tile(S.roughnessMap) }); mt.userData.noRim = true;
-      const m = new T.Mesh(g, mt); m.receiveShadow = true; return m;
+      const m = new T.Mesh(g, mt); m.receiveShadow = true; made.push(m); return m;
     },
     sky(topHex, horizonHex, sun) {
       const s = new T.Vector3(...(sun || [-0.4, 0.35, 0.6])).normalize();
@@ -143,7 +143,7 @@ function makeKit(T, lib) {
       for (const zz of [-Wd / 2 + 0.15, Wd / 2 - 0.15]) { const b = new T.Mesh(new T.BoxGeometry(L, 0.22, 0.12), beamM); b.position.set(L / 2, Hh - 0.16, zz); b.castShadow = b.receiveShadow = true; g.add(b); }
       const posts = Math.floor(L / 2.5) + 1, pg = new T.CylinderGeometry(0.11, 0.13, D + Hh + 0.5, 10), pm = new T.InstancedMesh(pg, beamM, posts * 2);
       for (let i = 0; i < posts; i++) for (let j = 0; j < 2; j++) { o.position.set(Math.min(L - 0.1, i * 2.5 + 0.1), (Hh + 0.5 - D) / 2, j ? Wd / 2 - 0.12 : -Wd / 2 + 0.12); o.rotation.set((hash(i, j) - 0.5) * 0.04, 0, (hash(j, i) - 0.5) * 0.04); o.updateMatrix(); pm.setMatrixAt(i * 2 + j, o.matrix); }
-      pm.castShadow = pm.receiveShadow = true; g.add(pm); g.userData.top = Hh; g.userData.walk = { L, W: Wd, H: Hh }; (self.walks = self.walks || []).push(g); return g;
+      pm.castShadow = pm.receiveShadow = true; g.add(pm); g.userData.top = Hh; g.userData.walk = { L, W: Wd, H: Hh }; (self.walks = self.walks || []).push(g); made.push(g); return g;
     },
     // a cloth flag that waves; light shines through it from behind. Call f.update(t) inside frame(t). It hangs from its left edge.
     flag(w, h, color) {
@@ -175,7 +175,7 @@ function makeKit(T, lib) {
         renderer.setRenderTarget(rt); renderer.state.buffers.depth.setMask(true); renderer.clear(); renderer.render(scene, vc);
         renderer.shadowMap.autoUpdate = sau; renderer.setRenderTarget(cur); m.visible = true;
       };
-      m.update = () => {}; return m;
+      m.update = () => {}; made.push(m); return m;
     },
     rbox(w, h, d, r, mat) {
       r = Math.min(r || 0.1, w / 2 - 0.001, h / 2 - 0.001); const sh = new T.Shape(), x = -w / 2, y = -h / 2;
@@ -228,13 +228,13 @@ float fxn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
 float fxw(vec2 q){ vec2 w = q + vec2(fxn(q * .15 + uTime * .05), fxn(q.yx * .15 - uTime * .05)) * 6.; return .018 * sin(w.x * 1.1 + uTime * 1.5) + .014 * sin(w.y * 1.6 - uTime * 1.2) + .03 * fxn(w * 1.3 + uTime * .5) + .015 * fxn(w * 3.1 - uTime * .8) + .006 * fxn(w * 7. + uTime); }
 float fxCaus(vec2 p, float t){ p *= .7; vec2 i = p; float c = 1.; for (int n = 0; n < 4; n++) { float tt = t * (1. - (3.5 / float(n + 1))); i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x)); c += 1. / length(vec2(p.x / (sin(i.x + tt) / .005), p.y / (cos(i.y + tt) / .005))); } c /= 4.; c = 1.17 - pow(min(c, 1.6), 1.4); return min(pow(abs(c), 8.), 1.5); }
 `;
-function fxPatch(m) {
+function fxPatch(m, big) {
   if (!m || !m.isMeshStandardMaterial || m.userData.fxDone) return; m.userData.fxDone = true;
   const nm = String(m.name || '').toLowerCase(), water = m.userData.fxWater, sss = !!m.userData.sss, rim = m.userData.noRim ? 0 : 1;
   if (!water) {
     if (/chrome|mirror|steel|silver|alumin|metal/.test(nm) && !m.metalnessMap) { m.metalness = 1; m.roughness = Math.min(m.roughness, 0.18); }
     else if (!m.roughnessMap && m.metalness < 0.5 && !/glass|paint|water|car|body|lacquer|gloss|wet|eye|lens|screen/.test(nm)) m.roughness = Math.max(m.roughness, 0.5); // no plastic shine on cloth, wood, skin, stone
-    if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.05) m.emissiveIntensity = m.transparent || m.emissiveIntensity > 1 ? Math.max(2.8, Math.min(m.emissiveIntensity * 2, 4)) * (m.transparent ? 0.3 : 1) : 3; /* glow cards and already-bright flames stay as they are */ // lamps, screens and fire glow into the bloom
+    if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.05) m.emissiveIntensity = m.transparent || m.emissiveIntensity > 1 ? Math.max(2.8, Math.min(m.emissiveIntensity * 2, 4)) * (m.transparent ? 0.3 : 1) : 3; if (big && m.emissiveIntensity > 1.4) m.emissiveIntensity = 1.4; /* a lit window or sign panel glows softly; only small lamps and bulbs blaze */ /* glow cards and already-bright flames stay as they are */ // lamps, screens and fire glow into the bloom
   }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: FXU.time, uSunV: FXU.sunV, uSunC: FXU.sunC, uWaterY: FXU.waterY, uCaus: FXU.caus });
@@ -257,7 +257,7 @@ function fxPrepare(T) {
   if (!dir) { let L = null; scene.traverse((o) => { if (!L && o.isDirectionalLight) L = o; }); if (L) { dir = L.position.clone().sub(L.target.position).normalize(); col = L.color.clone().multiplyScalar(L.intensity); } }
   sunW = dir ? dir.clone().normalize() : new T.Vector3(-0.4, 0.6, 0.5).normalize();
   FXU.sunC.value.copy(col || new T.Color(3, 3, 3)).multiplyScalar(0.33); FXU.waterY.value = waterY.y; FXU.caus.value = waterY.y > -1e5 ? 1 : 0;
-  scene.traverse((o) => { if (!o.isMesh) return; if (o.userData.isWater) { fxPatch(o.material); return; } (Array.isArray(o.material) ? o.material : [o.material]).forEach(fxPatch); if (o.castShadow && o.material && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
+  scene.traverse((o) => { if (!o.isMesh) return; if (o.userData.isWater) { fxPatch(o.material); return; } const big = (() => { if (!o.geometry) return false; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const sc = o.getWorldScale(new T.Vector3()); return o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) > 0.9; })(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm) => fxPatch(mm, big)); if (o.castShadow && o.material && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
   scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.shadow.radius = 4; o.shadow.blurSamples = 12; if (o.shadow.mapSize.x < 2048) o.shadow.mapSize.set(2048, 2048); o.shadow.normalBias = Math.max(o.shadow.normalBias, 0.02); } });
 }
 // ---- settle: AI scenes place things blind, so after they are built every library model is put on what is below it, boats float at the waterline,
@@ -296,6 +296,20 @@ function settleScene(kit) {
   propBoxes = props.map((g) => boxOf(g)); propList = props; kit.meshBoxes = null;
   return models.filter((g) => g.userData.mixer && !(g.userData.clips || []).some((c) => /fly|swim|glide|hover/i.test(c.name)));
 }
+/* a moving subject faces the way it travels: the scene is asked where the subject is a moment later, and after the frame the subject is turned to face that way
+   (library models face +x; an AI that moves a rider along z without turning him would slide him sideways) */
+let travel = null;
+function faceTravel(t) {
+  travel = null; const sj = api && api.subject; if (!sj || !living.length) return; let has = false; sj.traverse((o) => { if (living.includes(o)) has = true; }); if (!has) return;
+  api.frame(t + 0.2); const a = sj.getWorldPosition(new THREE.Vector3()); api.frame(Math.max(0, t - 0.2)); const b = sj.getWorldPosition(new THREE.Vector3());
+  const dx = a.x - b.x, dz = a.z - b.z; if (Math.hypot(dx, dz) > 0.08) travel = Math.atan2(-dz, dx); /* faster than 0.2 m/s */
+}
+function turnToTravel() {
+  const sj = api && api.subject; if (travel == null || !sj) return; let lv = null; sj.traverse((o) => { if (!lv && living.includes(o)) lv = o; }); if (!lv) return;
+  const fx = new THREE.Vector3(1, 0, 0).applyQuaternion(lv.getWorldQuaternion(new THREE.Quaternion())); let d = travel - Math.atan2(-fx.z, fx.x);
+  d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 0.35) return; /* already facing its way */
+  sj.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), d); sj.updateMatrixWorld(true);
+}
 let living = [], settleKit = null, propBoxes = [], propList = [];
 // like a film crew moving props off the set: a small prop the camera is inside, or one standing between the camera and the main subject, is hidden for that frame
 function clearView() {
@@ -319,13 +333,14 @@ function clearView() {
   const h = blocked(cp), dir = cp.clone().sub(sc).normalize(); cp.copy(sc).addScaledVector(dir, Math.max(1.5, h.distance - 0.4)); camera.lookAt(aim);
 }
 // a rider without a riding clip: hips lowered onto the mount's back, thighs forward and apart, shins down, so the person sits astride instead of standing on it
-function seatRider(g, mount, k = 0.64, spread = 0.4) {
+function seatRider(g, mount, k = 0.64, spread = 0.4, rear = 0) {
   const T = THREE, f = innerOf(g); if (!f) return; f.position.set(0, 0, 0); g.updateMatrixWorld(true);
   const bones = g.userData.seat || (g.userData.seat = (() => { const b = {}; g.traverse((o) => { if (!o.isBone) return; const n = o.name.toLowerCase().replace(/^mixamorig:?/, '');
     if (/^(hips|pelvis)$/.test(n)) b.hips = o; else if (/^(left|l_?)(up.?leg|thigh)$/.test(n)) b.lt = o; else if (/^(right|r_?)(up.?leg|thigh)$/.test(n)) b.rt = o; else if (/^(left|l_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.ls = o; else if (/^(right|r_?)(leg|shin|calf|lower.?leg)$/.test(n)) b.rs = o; }); return b; })());
   const mb = new T.Box3().setFromObject(mount), back = mb.min.y + k * (mb.max.y - mb.min.y), gp = g.getWorldPosition(new T.Vector3());
   const hipY = bones.hips ? bones.hips.getWorldPosition(new T.Vector3()).y - f.getWorldPosition(new T.Vector3()).y : 0.5 * new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
-  f.position.copy(g.worldToLocal(gp.clone().setY(back + 0.04 - hipY))); g.updateMatrixWorld(true);
+  const mf = new T.Vector3(1, 0, 0).transformDirection(mount.matrixWorld).setY(0).normalize(), ms = mb.getSize(new T.Vector3()); /* a saddle sits behind the middle of a bike */
+  f.position.copy(g.worldToLocal(gp.clone().setY(back + 0.04 - hipY).addScaledVector(mf, -rear * Math.max(ms.x, ms.z)))); g.updateMatrixWorld(true);
   const fwd = new T.Vector3(1, 0, 0).transformDirection(g.matrixWorld), side = new T.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
   const turn = (bone, ...rots) => { if (!bone) return; const u = bone.userData; if (u.written && bone.quaternion.equals(u.written)) bone.quaternion.copy(u.pre); /* the clip did not move it this frame: start from the pose before the last seat */
     u.pre = bone.quaternion.clone(); bone.parent.updateMatrixWorld(true); const pq = bone.parent.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion(); for (const [axis, ang] of rots) w.premultiply(new T.Quaternion().setFromAxisAngle(axis, ang));
@@ -342,7 +357,7 @@ function settleLiving() {
     if (mount) { seatRider(g, mount); continue; }
     /* a person standing where a bicycle, motorbike or still animal is: sits on it (saddle high on a bike, a back lower on an animal) */
     const ride = propList.find((pr) => RIDE.test(pr.userData.model || '') && pr.visible && (() => { const b = new T.Box3().setFromObject(pr).expandByScalar(0.25); return p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z; })());
-    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
+    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4, bike ? 0.12 : 0); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
     if (!hit || Math.abs(dy) > 3) { f.position.set(0, 0, 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); }
 }
 function makeFx(T, renderer) {
@@ -414,8 +429,8 @@ function draw(t) {
       let dx = c.x - c0.x, dz = c.z - c0.z; const l = Math.hypot(dx, dz); if (l > 0.002) { last = { x: dx / l, z: dz / l }; }
       const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, t, { x: c.x, y: c.y, z: c.z }, last, r);
       if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); }
-    } else api.frame(t);
-    settleLiving();
+    } else { faceTravel(t); api.frame(t); }
+    settleLiving(); turnToTravel();
     clearView();
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }
@@ -468,6 +483,7 @@ addEventListener('message', async (e) => {
       const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, SkeletonUtils: addons && addons.SkeletonUtils });
       api = build(THREE, scene, camera, W, H, kit);
       await Promise.all(kit.pending); // every model named in the scene is read before the first picture
+      for (const o of kit.made) if (!o.parent) scene.add(o); /* ground, water or a boardwalk the scene made but forgot to add */
       if (api && typeof api.frame === 'function') { api.frame(0); living = settleScene(kit); } kit.ready = true; settleKit = kit;
       if (!api || typeof api.frame !== 'function') throw new Error('The scene has no frame function.');
       fxPrepare(THREE); fx = makeFx(THREE, renderer); /* the film look runs on every scene */
