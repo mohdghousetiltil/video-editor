@@ -84,8 +84,8 @@
   .wave.on circle{animation:agWave 2.7s ease-out infinite}
   @keyframes agWave{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.8)}}
   @media (prefers-reduced-motion:reduce){.wave.on circle{animation:none;opacity:.5;transform:scale(1.5)}}
-  .wn{cursor:pointer}.wn.hub{fill:transparent;stroke:none}.wn.ag{fill:#9275FF;stroke:transparent;stroke-width:24px;filter:drop-shadow(0 0 6px rgba(146,117,255,.55))}
-  .wn.pr{fill:var(--c-ok);filter:drop-shadow(0 0 5px rgba(66,201,149,.7))}.wn.nw{fill:var(--c-primary)}.wn.fx{fill:var(--c-highlight)}.wn.dr{fill:var(--c-panel);stroke:#7C89A6;stroke-width:1.5;stroke-dasharray:2 2;opacity:.7}
+  .wn{cursor:pointer}.wn.hub{fill:transparent;stroke:none}.wn.ag{fill:#9275FF;stroke:transparent;stroke-width:24px;filter:url(#glow-3)}
+  .wn.pr{fill:var(--c-ok);filter:url(#glow-3)}.wn.nw{fill:var(--c-primary)}.wn.fx{fill:var(--c-highlight)}.wn.dr{fill:var(--c-panel);stroke:#7C89A6;stroke-width:1.5;stroke-dasharray:2 2;opacity:.7}
   .wt{fill:#C8D2E4;font:600 12.5px Outfit,system-ui,sans-serif;pointer-events:none}.wt.sub{fill:var(--c-mute);font:500 11px Jost,system-ui,sans-serif}.wt.cnt{fill:var(--c-text);font:700 11px Urbanist,system-ui,sans-serif}.wt.lbl{fill:var(--c-mute);font:500 10.5px Jost,system-ui,sans-serif}
   .heatbg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
   .radar-box>svg{position:relative}
@@ -105,13 +105,13 @@
   .hubic.think{animation:think 1.1s ease-in-out infinite}
   @keyframes think{0%,100%{filter:drop-shadow(0 0 3px rgba(255,180,84,.95)) drop-shadow(0 0 10px rgba(255,180,84,.6)) drop-shadow(0 0 22px rgba(255,180,84,.35))}50%{filter:drop-shadow(0 0 5px #FFE2A8) drop-shadow(0 0 16px rgba(255,200,120,.95)) drop-shadow(0 0 36px rgba(255,180,84,.7))}}
   @media (prefers-reduced-motion:reduce){.rip,.hubic.think{animation:none}}
-  .hubic{color:#FFB454;stroke:#FFC978;fill:none;stroke-width:1.6;filter:drop-shadow(0 0 3px rgba(255,180,84,.95)) drop-shadow(0 0 10px rgba(255,180,84,.6)) drop-shadow(0 0 22px rgba(255,180,84,.35));stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .hubic{color:#FFB454;stroke:#FFC978;fill:none;stroke-width:1.6;filter:url(#glow-b);stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
   .wt.hub{fill:var(--c-primary);font:800 11px Urbanist,system-ui,sans-serif;letter-spacing:.04em}
   /* the map builds once when it opens, in order: VD0, each agent clockwise with its success ring, then its lessons,
      fixes and shared topics. After that nothing moves, so nothing blinks. */
   .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .5s cubic-bezier(.3,.7,.2,1) forwards}
   .fade{animation:fadeIn .45s ease-out both}
-  .wn.pr{filter:drop-shadow(0 0 5px rgba(66,201,149,.7))}
+  .wn.pr{filter:url(#glow-3)}
   @keyframes draw{to{stroke-dashoffset:0}}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   .pop{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.2,.8,.2,1) both}
@@ -728,7 +728,10 @@ async function learnNow() {
 function renderWeb(st, lessons) {
   const svg = $('web'); svg.innerHTML = ''; svg._nodes = {}; svg.classList.toggle('again', !!svg._drawn); svg._drawn = true;
   const COL = ['#42D6D0', '#9275FF', '#42C995', '#FF7185', '#6EA8FF', '#FFB454']; // one colour per agent; its lessons and fixes share it
-  { const defs = svgEl('defs', {}, svg); [...new Set([...COL, ...Object.values(AG_COLOR)])].forEach((c) => { const g = svgEl('radialGradient', { id: 'heat-' + c.slice(1) }, defs); svgEl('stop', { offset: '0', 'stop-color': c, 'stop-opacity': '.55' }, g); svgEl('stop', { offset: '.45', 'stop-color': c, 'stop-opacity': '.18' }, g); svgEl('stop', { offset: '1', 'stop-color': c, 'stop-opacity': '0' }, g); }); }
+  { const defs = svgEl('defs', {}, svg);
+    // glows as SVG filters, not CSS drop-shadow: iPhone Safari draws no CSS filter on SVG shapes. Sized to the whole map (user space), so a straight line keeps its glow
+    [['glow-1', 1.6], ['glow-2', 2.6], ['glow-3', 4], ['glow-b', 3.2]].forEach(([id, sd]) => { const fl = svgEl('filter', { id, filterUnits: 'userSpaceOnUse', x: -500, y: -500, width: 1000, height: 1000 }, defs); svgEl('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: sd, result: 'b' }, fl); const m = svgEl('feMerge', {}, fl); ['b', ...(id === 'glow-b' ? ['b'] : []), 'SourceGraphic'].forEach((x) => svgEl('feMergeNode', { in: x }, m)); });
+    [...new Set([...COL, ...Object.values(AG_COLOR)])].forEach((c) => { const g = svgEl('radialGradient', { id: 'heat-' + c.slice(1) }, defs); svgEl('stop', { offset: '0', 'stop-color': c, 'stop-opacity': '.55' }, g); svgEl('stop', { offset: '.45', 'stop-color': c, 'stop-opacity': '.18' }, g); svgEl('stop', { offset: '1', 'stop-color': c, 'stop-opacity': '0' }, g); }); }
   const names = st.agents.map((a) => a.agent), n = Math.max(1, names.length);
   // the map takes the width it has: a wider picture (agents spread sideways, room for labels) on a big screen, the compact one on a phone
   const wide = (svg.parentNode.clientWidth || 0) >= 600, sx = wide ? 1.4 : 1;
@@ -768,8 +771,8 @@ function renderWeb(st, lessons) {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n, ax = Math.cos(a) * R * sx, ay = Math.sin(a) * R, t0 = T(i);
     const col = agColor(agent, i), hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
     hl._set = (ex, ey) => { const [bx, by] = edgeOf(ex, ey); hl.setAttribute('x1', bx.toFixed(2)); hl.setAttribute('y1', by.toFixed(2)); hl.setAttribute('x2', ex); hl.setAttribute('y2', ey); }; // the start slides round the outline as the agent turns
-    hl.style.strokeWidth = '1.6'; hl.style.strokeOpacity = '.7'; hl.style.filter = `drop-shadow(0 0 3px ${col}aa)`;
-    const pulse = svgEl('circle', { r: 2, cx: -999, cy: -999, fill: col, opacity: 0, style: `filter:drop-shadow(0 0 4px ${col})`, 'pointer-events': 'none' }, lines);
+    hl.style.strokeWidth = '1.6'; hl.style.strokeOpacity = '.7'; hl.setAttribute('filter', 'url(#glow-1)');
+    const pulse = svgEl('circle', { r: 2, cx: -999, cy: -999, fill: col, opacity: 0, filter: 'url(#glow-1)', 'pointer-events': 'none' }, lines);
         const mine = shown.filter((l) => l.agent === agent), spread = Math.min(Math.PI * 2 / n * 0.8, 0.32 * Math.max(1, mine.length - 1));
     mine.forEach((l, k) => {
       const b = a + (mine.length > 1 ? -spread / 2 + (spread * k) / (mine.length - 1) : 0), r = 132 + (k % 2) * 16, x = Math.cos(b) * r * sx, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
@@ -782,7 +785,7 @@ function renderWeb(st, lessons) {
         const fn = svgEl('circle', { class: 'wn fx pop', cx: fx, cy: fy, r: 3.5, style: at(tk + 0.5) + `;fill:${col};opacity:.85` }, ng);
         hover(fn, fx, fy, `<b>Fix that worked</b><span>${esc(l.fixes[0])}</span>`);
       }
-      const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: kind === 'pr' ? 7 : 6, style: at(tk + 0.3) + (kind === 'dr' ? `;fill:transparent;stroke:${col}` : `;fill:${col};filter:drop-shadow(0 0 ${kind === 'pr' ? 6 : 3}px ${col}aa)`) }, ng);
+      const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: kind === 'pr' ? 7 : 6, style: at(tk + 0.3) + (kind === 'dr' ? `;fill:transparent;stroke:${col}` : `;fill:${col};filter:url(#glow-${kind === 'pr' ? 3 : 2})`) }, ng);
       const status = kind === 'pr' ? `Proven: mistakes ${pct(l.before && l.before.rate)} → ${pct(l.after && l.after.rate)}` : kind === 'dr' ? 'Dropped: ' + (l.endWhy || 'no longer used') : 'New: being measured';
       hover(c, x, y, `<b>${esc(agName(agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</b>${esc((l.when ? l.when + ': ' : '') + l.do)}<br><span>${esc(status)} · from ${l.evidence.length} mistakes</span>`);
       place[l.id] = { x, y, agent, w: words(l.when + ' ' + l.do) };
@@ -792,7 +795,7 @@ function renderWeb(st, lessons) {
     const s = st.agents.find((x) => x.agent === agent); reach(ax, ay, ax, ay, dr + 6);
     svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${col.slice(1)})`, style: at(t0 + 0.3) }, ng);
     { const wv = svgEl('g', { class: 'wave' }, ng); [0, 1, 2].forEach((k) => svgEl('circle', { cx: ax, cy: ay, r: dr, style: `stroke:${col};animation-delay:${k * 0.9}s` }, wv)); (svg._nodes = svg._nodes || {})[agent] = wv; }
-    const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: dr, style: at(t0 + 0.3) + `;fill:${col};filter:drop-shadow(0 0 6px ${col}99)` }, ng);
+    const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: dr, style: at(t0 + 0.3) + `;fill:${col};filter:url(#glow-3)` }, ng);
     const o3 = { dx: 0, dy: 0, s: 1 }; orbs.push({ o3, ng, ax, ay, hl, pulse, ph: i * 0.37, z0: 70 * Math.sin(i * 2.4 + 1) });
     stretchy(g, [ng, lg], hl, ax, ay, o3);
     hover(g, ax, ay - dr, `<b>${esc(agName(agent))}</b><span>${live} lesson${live === 1 ? '' : 's'} in use · ${s && s.week.attempts ? s.week.success + '% right this week (' + s.week.attempts + (s.week.attempts === 1 ? ' try' : ' tries') + ')' : 'no work yet'}</span>`);
