@@ -143,6 +143,7 @@
   .g3-thumbs img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111622}.g3-thumbs span{display:block;padding:3px 5px;font-size:10.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(22,28,42,.8);color:#fff}
   /* story-style player: label and play in the top corners, four shot segments along the bottom */
   .g3-top{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}
+  #g3Fx{position:absolute;left:10px;top:10px;z-index:4;pointer-events:none;max-width:calc(100% - 20px);font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:6px 10px 7px;transition:opacity .3s}#g3Fx[hidden]{display:block !important;opacity:0}#g3Fx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 60px)}#g3Fx b{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;min-width:120px}#g3Fx b i{display:block;height:100%;width:0;background:var(--acc,#42D6D0);transition:width .15s ease-out}@media (max-width:600px){#g3Fx em{display:none}}
   .g3-shotname{pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:6px 12px;min-height:0 !important;min-width:0 !important;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g3-top button{pointer-events:auto;width:44px !important;height:44px !important;border-radius:50%;background:rgba(22,28,42,.6) !important;color:#fff !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);margin:-6px -6px 0 0}.g3-top button:hover{background:rgba(22,28,42,.8) !important}
   #g3Stage .g3-ctl{left:10px !important;right:10px !important;bottom:6px !important;padding:0 !important;gap:5px !important;background:none !important;border:0 !important;border-radius:0 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
@@ -373,7 +374,17 @@
   const DUNES_WORDS = /\b(horses?|riders?|gallop\w*|desert|dunes?|sands?|camels?|stallion|mare|pony|steed|canter)\b/i;
   const needsWorld = () => !!idea() && !DUNES_WORDS.test(idea());
   const waiters = {};
-  window.addEventListener('message', (e) => { const f = $('#g3Box'); if (!f || e.source !== f.contentWindow) return; const m = e.data || {}; const keys = m.type === 'error' ? ['ready', 'captured'] : [m.type]; keys.forEach((key) => (waiters[key] || []).splice(0).forEach((fn) => fn(m))); if (m.type === 'tick' && kind === 'world' && m.ended) { /* the loop in this page drives playback */ } });
+  window.addEventListener('message', (e) => { const f = $('#g3Box'); if (!f || e.source !== f.contentWindow) return; const m = e.data || {}; const keys = m.type === 'error' ? ['ready', 'captured'] : [m.type]; keys.forEach((key) => (waiters[key] || []).splice(0).forEach((fn) => fn(m))); if (m.type === 'tick' && kind === 'world' && m.ended) { /* the loop in this page drives playback */ } if (m.type === 'fx') fxShow(m); });
+  /* the 12 film passes landing one by one on the 3D render: a small bar on the stage, gone shortly after the last one */
+  let fxHide = 0;
+  const fxShow = (m) => {
+    const st = $('#g3Stage'); if (!st) return; let el = $('#g3Fx');
+    if (!el) { el = document.createElement('div'); el.id = 'g3Fx'; el.setAttribute('role', 'status'); el.innerHTML = '<span></span><b><i></i></b>'; st.appendChild(el); }
+    clearTimeout(fxHide); el.hidden = false; const n = m.n || 12, i = Math.min(n, m.i || 0), off = Array.isArray(m.off) ? m.off : [];
+    el.querySelector('i').style.width = (i / n * 100) + '%';
+    el.querySelector('span').innerHTML = 'Film look ' + (n - off.length < i ? i - off.length : i) + '/' + n + (m.done ? (off.length ? ' · ' + esc(off.join(', ')) + ' off on this device' : '') : (m.name ? '<em> · ' + esc(m.name) + (m.ok === false ? ' (off on this device)' : '') + '</em>' : ''));
+    if (m.done) fxHide = setTimeout(() => { el.hidden = true; }, off.length ? 5000 : 1800);
+  };
   const waitFor = (type, ms = 20000) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('The 3D scene took too long to start.')), ms); (waiters[type] = waiters[type] || []).push((m) => { clearTimeout(t); if (m.type === 'error') rej(new Error('The 3D scene could not run: ' + m.message)); else res(m); }); });
   function boxFrame() {
     const st = $('#g3Stage'); let f = $('#g3Box');

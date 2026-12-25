@@ -67,7 +67,7 @@ module.exports = function guide3dRoutes(ctx) {
       spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
       const msg = j.choices?.[0]?.message || {}, c = msg.content;
       const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
-      const w = g3.cleanWorld(text);
+      const w = g3.cleanWorld(text); if (!w.error) w.code = g3.addTints(idea, w.code);
       if (!w.error) {
         const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, library: lib.filter((m) => used.has(m.name)) };
         // the idea names a thing that has a realistic library model here, but the code built it from shapes: one more try naming the model (the first scene stays as the fallback)

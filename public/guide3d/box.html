@@ -21,7 +21,7 @@ function makeKit(T, lib) {
   const self = {
     pending, made,
     model(name, mul) {
-      const meta = catalog.get(String(name)) || { size: 2 }, g = new T.Group(); g.userData.model = String(name);
+      const meta = catalog.get(String(name)) || { size: 2 }, g = new T.Group(); g.userData.model = String(name); (self.models = self.models || []).push(g);
       /* the file arrives later: a traverse the scene code runs now (to recolour it, say) is kept and run again once the meshes are in */
       const later = [], walk = g.traverse.bind(g); g.traverse = (fn) => { if (!g.userData.loaded && typeof fn === 'function') later.push(fn); return walk(fn); };
       const p = getGltf(String(name)).then((gltf) => {
@@ -223,6 +223,14 @@ function makeKit(T, lib) {
     /* palm: a leaning, ringed trunk that curves up, a crown of drooping fronds with leaflets on both sides, coconuts under them; sways with K.palm(...).sway(t) is not needed: the crown moves by itself in the frame loop */
     /* a flying kite, big and bright enough to read on screen: a diamond sail in two colours on cross spars, a long ribbon tail that waves, and a string down to
        the flyer's hands when a holder group is given (K.kite(color, girl)). It flies where the scene puts it; with a holder it is kept at least 5 m up and within 12 m of them */
+    /* paint every copy of a library model the colour the idea gives it ("a red umbrella"): the main surfaces lose their own texture colour so the colour reads true */
+    tint(name, color) {
+      const c = new T.Color(color), seen = new Map();
+      (self.models || []).filter((g) => g.userData.model === String(name)).forEach((g) => g.traverse((o) => {
+        if (!o.isMesh || !o.material) return; let area = 0; const p = o.geometry && o.geometry.attributes.position; if (p) area = p.count;
+        const one = (m) => { if (!seen.has(m)) { const n = m.clone(); n.color = c.clone(); if (area > 60) n.map = null; n.needsUpdate = true; seen.set(m, n); } return seen.get(m); };
+        o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }));
+    },
     kite(color, holder, size) {
       const k = Number(size) > 0 ? Number(size) : 2.2, g = new T.Group(), body = new T.Group(); g.add(body); g.userData.flying = true;
       const c1 = new T.Color(color != null ? color : 0xe8302a), c2 = new T.Color(0xfff4e0), w = k * 0.4, top = k * 0.62, bot = -k * 0.38;
@@ -298,9 +306,15 @@ const fail = (e) => { if (broken) return; broken = true; playing = false; cancel
 // and a post pipeline (ambient occlusion, volumetric height fog with sun scattering, light shafts, emissive bloom, ACES filmic tone mapping, vignette, grain).
 const waterY = { y: -1e6 };
 let FXU = null, fx = null, sunW = null;
+/* the 12 film passes, switched on one by one after the first picture; each bit of fxMask is one pass, and a pass that breaks the picture on this device stays off */
+const FXNAMES = ['Procedural noise', 'Normal mapping', 'Roughness map', 'Ambient occlusion', 'Soft shadows', 'Subsurface scattering', 'Planar reflection', 'Water caustics', 'Fresnel rim light', 'Volumetric fog', 'Emissive bloom', 'ACES filmic tone mapping'];
+const FXALL = 4095; let fxMask = FXALL, fxBad = 0, fxRun = null, lastT = 0;
+const fxHas = (k) => (fxMask >> k) & 1;
+const FXBIT = 'uniform float uFx; bool fxB(float k){ return mod(floor(uFx / exp2(k)), 2.) > .5; }\n';
 const FXGLSL = `
 varying vec3 vCW;
 uniform float uTime, uWaterY, uCaus; uniform vec3 uSunV, uSunC;
+` + FXBIT + `
 float fxh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float fxn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fxh(i), fxh(i + vec2(1., 0.)), f.x), mix(fxh(i + vec2(0., 1.)), fxh(i + vec2(1., 1.)), f.x), f.y); }
 float fxw(vec2 q){ vec2 w = q + vec2(fxn(q * .15 + uTime * .05), fxn(q.yx * .15 - uTime * .05)) * 6.; return .018 * sin(w.x * 1.1 + uTime * 1.5) + .014 * sin(w.y * 1.6 - uTime * 1.2) + .03 * fxn(w * 1.3 + uTime * .5) + .015 * fxn(w * 3.1 - uTime * .8) + .006 * fxn(w * 7. + uTime); }
@@ -315,17 +329,18 @@ function fxPatch(m, big) {
     if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0.05) m.emissiveIntensity = m.transparent || m.emissiveIntensity > 1 ? Math.max(2.8, Math.min(m.emissiveIntensity * 2, 4)) * (m.transparent ? 0.3 : 1) : 3; if (big && m.emissiveIntensity > 1.4) m.emissiveIntensity = 1.4; /* a lit window or sign panel glows softly; only small lamps and bulbs blaze */ /* glow cards and already-bright flames stay as they are */ // lamps, screens and fire glow into the bloom
   }
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: FXU.time, uSunV: FXU.sunV, uSunC: FXU.sunC, uWaterY: FXU.waterY, uCaus: FXU.caus });
+    Object.assign(s.uniforms, { uTime: FXU.time, uSunV: FXU.sunV, uSunC: FXU.sunC, uWaterY: FXU.waterY, uCaus: FXU.caus, uFx: FXU.fx });
     if (water) Object.assign(s.uniforms, { tRefl: { value: water.rt.texture }, uTexM: { value: water.mat } });
     s.vertexShader = 'varying vec3 vCW;\n' + (water ? 'uniform mat4 uTexM; varying vec4 vRUv;\n' : '') + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCW = cw.xyz;' + (water ? ' vRUv = uTexM * cw;' : '') + ' }');
     let f = FXGLSL + (water ? 'uniform sampler2D tRefl; varying vec4 vRUv;\n' : '') + s.fragmentShader;
-    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (.85 + .3 * fxn(vCW.xz * 2.7 + vCW.y * 1.3)), .1, 1.);');
+    f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (!fxB(2.)) roughnessFactor = roughness;\nif (fxB(0.)) roughnessFactor = clamp(roughnessFactor * (.85 + .3 * fxn(vCW.xz * 2.7 + vCW.y * 1.3)), .1, 1.);');
+    if (!water) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!fxB(1.)) normal = nonPerturbedNormal;');
     if (water) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ float e = .06; float h0 = fxw(vCW.xz), hx = fxw(vCW.xz + vec2(e, 0.)), hz = fxw(vCW.xz + vec2(0., e)); vec3 nw = normalize(vec3(-(hx - h0) / e, 1., -(hz - h0) / e)); nw = normalize(mix(nw, vec3(0., 1., 0.), clamp(length(vViewPosition) / 160., 0., .85))); normal = normalize((viewMatrix * vec4(nw, 0.)).xyz); }');
     let add = 'vec3 fxV = normalize(vViewPosition); float fxNV = clamp(dot(normal, fxV), 0., 1.); if (isnan(fxNV)) fxNV = 1.; float fxBack = max(dot(-fxV, uSunV), 0.);\n';
-    if (rim) add += 'outgoingLight += uSunC * pow(1. - fxNV, 4.) * (.12 + .88 * fxBack) * .55;\n';
-    if (sss) add += 'outgoingLight += diffuseColor.rgb * uSunC * (pow(fxBack, 3.) * .9 + .12);\n';
-    if (!water) add += 'if (uCaus > .5 && vCW.y < uWaterY) { float dd = uWaterY - vCW.y; outgoingLight += diffuseColor.rgb * uSunC * fxCaus(vCW.xz * .8, uTime) * 1.6 * exp(-dd * .3); outgoingLight *= mix(vec3(1.), vec3(.5, .78, .85), clamp(dd * .3, 0., 1.)); }\n';
-    else add += '{ vec2 ruv = vRUv.xy / vRUv.w + normal.xy * .04; vec3 refl = texture2D(tRefl, ruv).rgb; float fr = .02 + .98 * pow(1. - fxNV, 5.); outgoingLight = mix(outgoingLight, refl, clamp(fr * 1.1 + .05, 0., .9)); }\n';
+    if (rim) add += 'if (fxB(8.)) outgoingLight += uSunC * pow(1. - fxNV, 4.) * (.12 + .88 * fxBack) * .55;\n';
+    if (sss) add += 'if (fxB(5.)) outgoingLight += diffuseColor.rgb * uSunC * (pow(fxBack, 3.) * .9 + .12);\n';
+    if (!water) add += 'if (uCaus > .5 && fxB(7.) && vCW.y < uWaterY) { float dd = uWaterY - vCW.y; outgoingLight += diffuseColor.rgb * uSunC * fxCaus(vCW.xz * .8, uTime) * 1.6 * exp(-dd * .3); outgoingLight *= mix(vec3(1.), vec3(.5, .78, .85), clamp(dd * .3, 0., 1.)); }\n';
+    else add += 'if (fxB(6.)) { vec2 ruv = vRUv.xy / vRUv.w + normal.xy * .04; vec3 refl = texture2D(tRefl, ruv).rgb; float fr = .02 + .98 * pow(1. - fxNV, 5.); outgoingLight = mix(outgoingLight, refl, clamp(fr * 1.1 + .05, 0., .9)); }\n';
     s.fragmentShader = f.replace('#include <opaque_fragment>', add + 'outgoingLight = min(outgoingLight, vec3(6.));\n#include <opaque_fragment>\n' + (water ? '' : 'if (diffuseColor.a >= .999) gl_FragColor.a = 1. + min(dot(totalEmissiveRadiance, vec3(.333)), 4.);\n'));
   };
   m.customProgramCacheKey = () => 'fx' + (water ? 'w' : '') + (sss ? 's' : '') + rim; m.needsUpdate = true;
@@ -499,6 +514,10 @@ function flyKites(t) {
     if (hand) { /* keep it flying near the flyer: at least 6 m up, at most 18 m away, as the scene may have put it anywhere */
       const d = gp.clone().sub(hand); let far = d.length(); if (far < 1e-3) { d.set(-6, 9, 0); far = d.length(); }
       if (d.y < 5) d.y = 5; if (d.length() > 12) d.setLength(12); const want = hand.clone().add(d); g.position.add(g.parent ? g.parent.worldToLocal(want.clone()).sub(g.parent.worldToLocal(gp.clone())) : want.sub(gp)); g.updateMatrixWorld(true); gp.copy(g.getWorldPosition(new T.Vector3())); }
+    if (hand) { /* the flyer on screen but the kite off it: move the kite into the picture, above and beside the flyer, as far as the string allows */
+      const hn = hand.clone().project(camera), kn = gp.clone().project(camera), inView = (q) => q.z < 1 && Math.abs(q.x) < 0.85 && Math.abs(q.y) < 0.85;
+      if (inView(hn) && !inView(kn)) { const want = new T.Vector3(hn.x * 0.4 + (hn.x > 0 ? -0.35 : 0.35), Math.min(0.75, hn.y + 0.8), hn.z).unproject(camera), d = want.sub(hand); if (d.y < 3) d.y = 3; d.setLength(Math.min(12, Math.max(6, d.length())));
+        const to = hand.clone().add(d); if (to.clone().project(camera).z < 1) { g.position.add(g.parent ? g.parent.worldToLocal(to.clone()).sub(g.parent.worldToLocal(gp.clone())) : to.clone().sub(gp)); g.updateMatrixWorld(true); gp.copy(to); } } }
     const look = hand || camera.position; g.lookAt(look.x, gp.y, look.z); /* sail faces the flyer, upright */
     K.body.rotation.set(-0.35 + Math.sin(t * 1.7 + n) * 0.08, 0, Math.sin(t * 1.3 + n * 2) * 0.22); K.body.position.set(Math.sin(t * 0.9 + n) * 0.5, Math.sin(t * 1.4 + n) * 0.35, 0);
     K.bows.forEach((b, i) => { b.position.set(Math.sin(t * 4 - i * 0.7) * 0.12 * (i + 1) * K.k * 0.15, K.bot - (i + 1) * K.k * 0.17, -0.02); b.rotation.set(0, 0, Math.sin(t * 5 - i * 0.8) * 0.5); });
@@ -563,38 +582,66 @@ void main(){ float d = texture2D(tD, vUv).r; if (d >= .99999) { gl_FragColor = v
   const rays = P('uniform sampler2D tC, tD; uniform vec2 uSun; uniform float uOn;\n' + `void main(){ vec2 st = (vUv - uSun) / 48. * .95, uv = vUv; float dec = 1.; vec3 acc = vec3(0.);
   for (int i = 0; i < 48; i++) { uv -= st; vec3 c = texture2D(tC, uv).rgb; if (any(isnan(c))) c = vec3(0.); acc += min(c, vec3(1.2)) * step(.99999, texture2D(tD, uv).r) * dec; dec *= .965; }
   float fall = clamp(1. - length((vUv - uSun) * vec2(1.78, 1.)) * .8, 0., 1.); gl_FragColor = vec4(acc / 48. * uOn * fall, 1.); }`, { tC: { value: main.texture }, tD: { value: dt }, uSun: { value: new T.Vector2() }, uOn: { value: 0 } });
-  const comp = P('uniform sampler2D tC, tD, tA, tB1, tB2, tB3, tR; uniform mat4 uIP, uCW; uniform vec3 uSunW, uSunC, uFogC; uniform float uExp, uDust, uBase, uT;\n' + VP + `
+  const comp = P(FXBIT + 'uniform sampler2D tC, tD, tA, tB1, tB2, tB3, tR; uniform mat4 uIP, uCW; uniform vec3 uSunW, uSunC, uFogC; uniform float uExp, uDust, uBase, uT;\n' + VP + `
 vec3 RRT(vec3 v){ vec3 a = v * (v + .0245786) - .000090537; vec3 b = v * (.983729 * v + .4329510) + .238081; return a / b; }
 vec3 aces(vec3 c){ const mat3 I = mat3(vec3(.59719, .07600, .02840), vec3(.35458, .90834, .13383), vec3(.04823, .01566, .83777)); const mat3 O = mat3(vec3(1.60475, -.10208, -.00327), vec3(-.53108, 1.10813, -.07276), vec3(-.07367, -.00605, 1.07602)); c *= uExp / .6; c = I * c; c = RRT(c); c = O * c; return clamp(c, 0., 1.); }
 void main(){ vec3 c = texture2D(tC, vUv).rgb; if (any(isnan(c)) || any(isinf(c))) c = vec3(0.); c = min(c, vec3(64.)); float d = texture2D(tD, vUv).r;
-  if (d < .99999) { c *= mix(1., texture2D(tA, vUv).r, .85);
+  if (d < .99999) { if (fxB(3.)) c *= mix(1., texture2D(tA, vUv).r, .85);
     vec3 v = vp(vUv), wp = (uCW * vec4(v, 1.)).xyz, cp = (uCW * vec4(0., 0., 0., 1.)).xyz, rd = normalize(wp - cp); float dist = length(v), k = 1. / 5., dy = wp.y - cp.y;
     float od = uDust * exp(-k * max(cp.y - uBase, 0.)) * dist * (abs(dy) > .01 ? (1. - exp(-k * dy)) / (k * dy) : 1.); float f = 1. - exp(-max(od, 0.));
-    c = mix(c, uFogC + uSunC * pow(max(dot(rd, uSunW), 0.), 6.) * 1.4, clamp(f, 0., .6)); }
-  c += texture2D(tB1, vUv).rgb * .3 + texture2D(tB2, vUv).rgb * .35 + texture2D(tB3, vUv).rgb * .45 + texture2D(tR, vUv).rgb * .9;
-  c = aces(c); c *= 1. - .22 * pow(length(vUv - .5) * 1.3, 2.6);
+    if (fxB(9.)) c = mix(c, uFogC + uSunC * pow(max(dot(rd, uSunW), 0.), 6.) * 1.4, clamp(f, 0., .6)); }
+  if (fxB(10.)) c += texture2D(tB1, vUv).rgb * .3 + texture2D(tB2, vUv).rgb * .35 + texture2D(tB3, vUv).rgb * .45 + texture2D(tR, vUv).rgb * .9;
+  if (fxB(11.)) { c = aces(c); c *= 1. - .22 * pow(length(vUv - .5) * 1.3, 2.6); } else c = clamp(c * uExp, 0., 1.);
   c = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, c * 12.92, vec3(lessThanEqual(c, vec3(.0031308))));
   c += (fract(sin(dot(vUv * 913.1 + uT, vec2(12.9898, 78.233))) * 43758.5453) - .5) * (2. / 255.); gl_FragColor = vec4(c, 1.); }`,
-    { tC: { value: main.texture }, tD: { value: dt }, tA: { value: ao2.texture }, tB1: { value: b1.texture }, tB2: { value: b2.texture }, tB3: { value: b3.texture }, tR: { value: ray.texture }, uIP: IP, uCW: CW, uSunW: { value: new T.Vector3() }, uSunC: { value: new T.Color() }, uFogC: { value: new T.Color() }, uExp: { value: 1 }, uDust: { value: 0.008 }, uBase: { value: 0 }, uT: { value: 0 } });
+    { uFx: FXU.fx, tC: { value: main.texture }, tD: { value: dt }, tA: { value: ao2.texture }, tB1: { value: b1.texture }, tB2: { value: b2.texture }, tB3: { value: b3.texture }, tR: { value: ray.texture }, uIP: IP, uCW: CW, uSunW: { value: new T.Vector3() }, uSunC: { value: new T.Color() }, uFogC: { value: new T.Color() }, uExp: { value: 1 }, uDust: { value: 0.008 }, uBase: { value: 0 }, uT: { value: 0 } });
   const sp = new T.Vector3(), fw = new T.Vector3();
   return {
     render(t) {
       camera.updateMatrixWorld(); FXU.time.value = t; FXU.sunV.value.copy(sunW).transformDirection(camera.matrixWorldInverse);
       renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
       IP.value.copy(camera.projectionMatrixInverse); PM.value.copy(camera.projectionMatrix); CW.value.copy(camera.matrixWorld);
-      run(aoM, ao); run(aoBlur, ao2);
-      const ex = renderer.toneMappingExposure || 1; bright.uniforms.uThr.value = 1.5; run(bright, b1); blurTo(b1, b1b, 1, 0); blurTo(b1b, b1, 0, 1); blurTo(b1, b2b, 1, 0); blurTo(b2b, b2, 0, 1); blurTo(b2, b3b, 1, 0); blurTo(b3b, b3, 0, 1);
-      camera.getWorldDirection(fw); sp.copy(sunW).multiplyScalar(1000).add(camera.position).project(camera); rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.uOn.value = Math.max(0, Math.min(1, (fw.dot(sunW) - 0.1) / 0.5)) * 0.6; run(rays, ray);
+      if (fxHas(3)) { run(aoM, ao); run(aoBlur, ao2); }
+      const ex = renderer.toneMappingExposure || 1; if (fxHas(10)) { bright.uniforms.uThr.value = 1.5; run(bright, b1); blurTo(b1, b1b, 1, 0); blurTo(b1b, b1, 0, 1); blurTo(b1, b2b, 1, 0); blurTo(b2b, b2, 0, 1); blurTo(b2, b3b, 1, 0); blurTo(b3b, b3, 0, 1);
+      camera.getWorldDirection(fw); sp.copy(sunW).multiplyScalar(1000).add(camera.position).project(camera); rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.uOn.value = Math.max(0, Math.min(1, (fw.dot(sunW) - 0.1) / 0.5)) * 0.6; run(rays, ray); }
       const u = comp.uniforms; u.uSunW.value.copy(sunW); u.uSunC.value.copy(FXU.sunC.value); u.uExp.value = ex; u.uT.value = t; u.uDust.value = scene.userData.dust == null ? 0.002 : scene.userData.dust; u.uBase.value = waterY.y > -1e5 ? waterY.y : 0;
       u.uFogC.value.copy(scene.fog && scene.fog.color ? scene.fog.color : (scene.background && scene.background.isColor ? scene.background : new T.Color(0.6, 0.65, 0.7)));
       run(comp, null);
     },
   };
 }
+/* apply fxMask: shader passes read the uFx bits, shadows fade with each light's shadow intensity, and without the post pipeline ACES is the renderer's own */
+function setFx() {
+  if (!FXU) return; FXU.fx.value = fxMask;
+  if (scene) scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.intensity = fxHas(4) ? 1 : 0; });
+  if (renderer && !fx) { const tm = fxHas(11) ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; if (renderer.toneMapping !== tm) { renderer.toneMapping = tm; scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); } }
+}
+const fxProbe = document.createElement('canvas'); fxProbe.width = 32; fxProbe.height = 18; const fxPx = fxProbe.getContext('2d', { willReadFrequently: true });
+const fxLuma = () => { fxPx.drawImage(canvas, 0, 0, 32, 18); const d = fxPx.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; return s / (d.length / 4); };
+/* the first picture shows plain at once, then the passes come on one by one (about a fifth of a second apart) so it gets better and better; after each one the picture
+   is checked, and a pass that makes it black or raises a GL error on this device is switched off again, alone, instead of the whole film look dropping out */
+function fxStepUp() {
+  const gl = renderer.getContext(), canDo = (k) => fx || ![3, 9, 10].includes(k); /* AO, fog and bloom need the post buffers */
+  fxMask = 0; fxBad = 0; setFx(); draw(lastT); let prev = fxLuma(), k = 0; gl.getError();
+  post({ type: 'fx', i: 0, n: FXNAMES.length, name: '' });
+  const step = () => { /* one pass on, checked; false once all are done */
+    if (k >= FXNAMES.length) return false;
+    const j = k++; let ok = canDo(j);
+    if (ok) { try { fxMask |= 1 << j; setFx(); draw(lastT); const err = gl.getError(), l = fxLuma(); ok = !err && !broken && Number.isFinite(l) && (l > prev * 0.35 || prev < 8); if (ok) prev = l; } catch (e) { ok = false; } }
+    if (!ok) { fxMask &= ~(1 << j); fxBad |= 1 << j; setFx(); draw(lastT); }
+    post({ type: 'fx', i: k, n: FXNAMES.length, name: FXNAMES[j], ok });
+    if (k >= FXNAMES.length) { fxRun = null; post({ type: 'fx', i: k, n: FXNAMES.length, done: true, off: FXNAMES.filter((x, q) => (fxBad >> q) & 1) }); }
+    return k < FXNAMES.length;
+  };
+  /* on screen: a pass about every 9 frames (0.15 s), so the picture visibly gets better; timers are not used, the browser slows them in frames like this one */
+  const later = () => { let n = 0; const f = () => { if (!fxRun) return; if (++n < 9) { requestAnimationFrame(f); return; } if (step()) later(); }; requestAnimationFrame(f); };
+  fxRun = { finish: () => { while (step()); } }; /* a picture is wanted now (thumbnails, guide frames, export): the rest are checked at once */
+  later();
+}
 function draw(t) {
   if (!api) return;
   try {
-    t = Math.max(0, Math.min(10, t));
+    t = Math.max(0, Math.min(10, t)); lastT = t;
     if (camStyle !== 'auto' && api.subject) { // the page's camera style moves the camera around the main subject, whatever the scene's own camera does
       const box = new THREE.Box3(), c = new THREE.Vector3(), c0 = new THREE.Vector3(), sz = new THREE.Vector3();
       api.frame(Math.max(0, t - 0.15)); box.setFromObject(api.subject); box.getCenter(c0);
@@ -658,7 +705,7 @@ addEventListener('message', async (e) => {
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 3000);
       // soft image-based light from a plain gradient room: gives metal and paint believable reflections
       { const room = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 v; void main(){ float h = v.y*.5+.5; vec3 c = mix(vec3(.55,.5,.45), vec3(.75,.85,1.), pow(h,.8)); c += vec3(1.,.9,.7)*pow(max(dot(normalize(v),normalize(vec3(-.4,.6,.5))),0.),30.)*2.; gl_FragColor = vec4(c,1.); }' })); room.add(dome); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
-      waterY.y = -1e6; FXU = { time: { value: 0 }, sunV: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, waterY: { value: -1e6 }, caus: { value: 0 } };
+      waterY.y = -1e6; FXU = { time: { value: 0 }, sunV: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, waterY: { value: -1e6 }, caus: { value: 0 }, fx: { value: FXALL } };
       const build = new Function('THREE', 'scene', 'camera', 'W', 'H', 'K', String(m.code || ''));
       const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, BGU: addons && addons.BGU, SkeletonUtils: addons && addons.SkeletonUtils });
       api = build(THREE, scene, camera, W, H, kit);
@@ -673,15 +720,16 @@ addEventListener('message', async (e) => {
       const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18; const px = probe.getContext('2d', { willReadFrequently: true });
       const luma = () => { let sum = 0; [1, 3.5, 6, 8.5].forEach((t) => { draw(t); px.drawImage(canvas, 0, 0, 32, 18); const d = px.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; sum += s / (d.length / 4); }); return sum / 4; };
       const avg = scene.userData.mood ? 255 : luma(); if (avg < 95) { /* a K.mood scene is already balanced: never brighten it */ renderer.toneMappingExposure = Math.min(3, Math.max(1, 115 / Math.max(avg, 20))); }
-      applyLook(); broken = false; draw(0); post({ type: 'ready' });
+      applyLook(); broken = false; fxMask = FXALL; setFx(); fxStepUp(); post({ type: 'ready' });
     } else if (m.cmd === 'style') { look = m.look && typeof m.look === 'object' ? m.look : null; if (api) { applyLook(); broken = false; draw(Number(m.t) || 0); } post({ type: 'styled' });
     } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
     } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
     else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
+      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = FXALL & ~fxBad; setFx(); /* pictures for the film and the thumbnails always carry every pass this device can draw */
       const urls = []; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', 0.92)); } });
-      post({ type: 'captured', urls });
+      fxMask = keep; setFx(); post({ type: 'captured', urls });
     }
   } catch (err) { fail(err); }
 });
