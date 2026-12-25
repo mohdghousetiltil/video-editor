@@ -379,6 +379,26 @@ function seatRider(g, mount, k = 0.64, spread = 0.4, rear = 0) {
   turn(bones.lt, [side, 1.35], [fwd, spread]); turn(bones.rt, [side, 1.35], [fwd, -spread]); turn(bones.ls, [side, -1.45]); turn(bones.rs, [side, -1.45]);
 }
 const RIDE = /bike|bicycle|cycle|motorbike|motorcycle|scooter|horse|pony|camel|donkey|mule|elephant/i;
+/* a person the scene put inside a boat or vehicle (in the wheelhouse, under a cabin roof, inside the hull) is moved once to the nearest
+   open deck spot: one where the topmost surface seen from above is low deck, not a roof, with deck all round it */
+const CRAFT = /boat|ship|yacht|canoe|kayak|raft|ferry|dinghy|trawler|barge|pinnace|tug|car|truck|van|bus|jeep|wagon|cart|tram|train/i;
+function deckSpot(g, p) {
+  if (g.userData.deck !== undefined) return g.userData.deck; g.userData.deck = null; const T = THREE;
+  let veh = null; for (let a = g.parent; a && a !== scene && !veh; a = a.parent) a.children.forEach((c) => { if (!veh && c !== g && c.userData.model && CRAFT.test(c.userData.model) && !living.includes(c)) veh = c; });
+  if (!veh) return null; const b = new T.Box3().setFromObject(veh), h = b.max.y - b.min.y; if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z) return null;
+  const rc = new T.Raycaster(), down = new T.Vector3(0, -1, 0), top = (x, z) => { rc.set(new T.Vector3(x, b.max.y + 0.5, z), down); const hh = rc.intersectObject(veh, true)[0]; return hh ? hh.point.y : null; };
+  const deckMax = b.min.y + Math.max(0.5, h * 0.45), here = top(p.x, p.z); if (here !== null && here < deckMax && top(p.x, p.z) !== null) { /* already on open deck if nothing is above the person's head */
+    rc.set(new T.Vector3(p.x, here + 0.2, p.z), new T.Vector3(0, 1, 0)); rc.far = 1.8; const roof = rc.intersectObject(veh, true)[0]; rc.far = Infinity; if (!roof) return null; }
+  let best = null, bd = 1e9; const st = 0.35;
+  for (let x = b.min.x + st; x < b.max.x; x += st) for (let z = b.min.z + st; z < b.max.z; z += st) {
+    const y = top(x, z); if (y === null || y > deckMax) continue; if ([[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([dx, dz]) => { const q = top(x + dx, z + dz); return q === null || Math.abs(q - y) > 0.3; })) continue;
+    const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = new T.Vector3(x, y, z); } }
+  if (best) g.userData.deck = g.worldToLocal(best).setY(0);
+  /* aboard a craft a person does not walk on the spot: idle if the model has it, else stands still; and faces the bow */
+  if (g.pose && !g.userData.aboard) { g.userData.aboard = true; const orig = g.pose, idle = (g.userData.clips || []).some((c) => /idle|stand/i.test(c.name)); g.pose = (n, t) => orig(/walk|run/i.test(String(n)) ? (idle ? 'idle' : n) : n, /walk|run/i.test(String(n)) && !idle ? 0 : t); }
+  const fw = new T.Vector3(1, 0, 0).transformDirection(veh.matrixWorld), lf = fw.clone().transformDirection(new T.Matrix4().copy(g.matrixWorld).invert()); g.userData.bow = Math.atan2(-lf.z, lf.x);
+  return g.userData.deck;
+}
 function settleLiving() {
   if (!settleKit) return; const T = THREE, p = new T.Vector3(); scene.updateMatrixWorld();
   const at = living.map((g) => g.getWorldPosition(new T.Vector3()));
@@ -388,8 +408,9 @@ function settleLiving() {
     if (mount) { seatRider(g, mount); continue; }
     /* a person standing where a bicycle, motorbike or still animal is: sits on it (saddle high on a bike, a back lower on an animal) */
     const ride = propList.find((pr) => RIDE.test(pr.userData.model || '') && pr.visible && (() => { const b = new T.Box3().setFromObject(pr).expandByScalar(0.25); return p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z; })());
-    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4, bike ? 0.12 : 0); continue; } const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
-    if (!hit || Math.abs(dy) > 3) { f.position.set(0, 0, 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); }
+    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4, bike ? 0.12 : 0); continue; } const off = deckSpot(g, p); if (off) p.copy(g.localToWorld(off.clone())); /* moved out of a wheelhouse or cabin onto open deck */
+    const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
+    if (!hit || Math.abs(dy) > 3) { f.position.set(off ? off.x : 0, 0, off ? off.z : 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); if (g.userData.bow != null) f.rotation.y = g.userData.bow; }
 }
 function makeFx(T, renderer) {
   /* phones: many mobile chips cannot draw into half-float or multisampled buffers, and then the passes silently drop out.
