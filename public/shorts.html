@@ -22,6 +22,7 @@
   .makego .mk-l{display:inline-flex;align-items:center;gap:10px}
   .makego .mk-p{display:inline-flex;align-items:center;padding:7px 12px;background:rgba(4,16,28,.82);color:var(--c-highlight);font:700 13px/1 var(--font-hud);letter-spacing:.05em;clip-path:polygon(8px 0,100% 0,100% 100%,0 100%,0 8px);text-shadow:0 0 10px rgba(255,180,84,.35)}
   .makego .mk-p b{color:inherit;font:inherit}
+  html body .makego .mk-p,html body .makego .mk-p b{color:var(--c-highlight) !important} /* the price stays gold: the app-wide rule that darkens text on a cyan button must not reach it */
   .makego:disabled .mk-p{opacity:.6}
   *{box-sizing:border-box}
   body{margin:0;background:var(--c-bg);color:var(--c-text);font:14px/1.5 Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
@@ -33,6 +34,19 @@
   textarea:focus,select:focus,input:focus{border-color:var(--c-primary)}
   label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--c-mute)}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0;align-items:end}
+  /* options: the focus box out front, the rest folded behind one line that reads back what is chosen */
+  .opt-focus{margin:12px 0 10px}
+  .opt-fold{border:1px solid var(--c-line,var(--line));border-radius:10px;background:rgba(255,255,255,.02);margin:0 0 14px}
+  .opt-fold>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;cursor:pointer}
+  .opt-fold>summary::-webkit-details-marker{display:none}
+  .opt-fold .of-t{font-weight:600;font-size:14px;color:var(--c-text,var(--text));flex:none}
+  .opt-fold .of-s{flex:1;min-width:0;font-size:13px;color:var(--c-mute,var(--mute));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+  .opt-fold .of-c{width:16px;height:16px;flex:none;stroke:var(--c-primary,var(--acc));stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
+  .opt-fold[open] .of-c{transform:rotate(180deg)}
+  .opt-fold[open]>summary{border-bottom:1px solid var(--c-line,var(--line))}
+  .opt-fold>.grid,.opt-fold>.meta,.opt-fold>.more-opts{margin-left:14px;margin-right:14px}
+  .opt-fold .of-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  @media (prefers-reduced-motion:reduce){.opt-fold .of-c{transition:none}}
   .grid>label{justify-content:flex-end}
   .grid>label:has(#sfx){min-height:50px;justify-content:flex-start}
   .btn{background:var(--c-bg-deep);color:var(--c-text);border:1px solid var(--c-line);border-radius:6px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
@@ -250,9 +264,11 @@
 
   <div class="panel" id="optPanel">
     <h2 id="optHead">3 · Options</h2>
-    <div class="grid">
+    <label class="opt-focus">Focus (optional)<input id="hint" maxlength="300" placeholder="e.g. the funniest moment, the car chase, the reveal"></label>
+    <details class="opt-fold" id="optFold">
+      <summary><span class="of-t">Settings</span><span class="of-s" id="optSum">15–30 s · Story · Michael · Auto music · Sound effects</span><svg class="of-c" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary>
+    <div class="grid of-grid">
       <label>Length<select id="len"><option value="15-30">15–30 seconds</option><option value="30-60">30–60 seconds</option></select></label>
-      <label>Focus (optional)<input id="hint" maxlength="300" placeholder="e.g. the funniest moment, the car chase, the reveal"></label>
       <label>Voiceover<select id="narration">
         <option value="story">Story (recommended)</option>
         <option value="auto">Commentary</option>
@@ -287,6 +303,7 @@
       <label>Caption style<select id="capStyle"><option value="bold">Bold: white, black outline</option><option value="box">Box: white on black</option><option value="minimal">Minimal: small, thin outline</option></select></label>
       <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text)"><input type="checkbox" id="safe" checked style="width:auto"> Crop safety: gentle zoom (max 1.12×), keeps a margin around the subject</label>
       </div>
+    </details>
     </details>
     <input type="file" id="musicFile" accept="audio/*" class="hidden">
     <div class="meta" id="musicNote"></div>
@@ -447,7 +464,7 @@ fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
   if (!j.voices) return;
   VOICES = j.voices;
   if (j.cameo) { cameoPrice = j.cameo.perPicture; if (j.cameo.videoPerSec) cameoSecPrice = j.cameo.videoPerSec; }
-  $('voice').innerHTML = j.voices.map((v) => `<option value="${esc(v.voice)}">${esc(String(v.label).replace(/\s*\((.*?)(?:,\s*(?:Kokoro|ElevenLabs))?\)\s*$/, (m, a) => a && !/^(Kokoro|ElevenLabs)$/.test(a) ? ' · ' + a : ''))}</option>`).join('');
+  $('voice').innerHTML = j.voices.map((v) => `<option value="${esc(v.voice)}">${esc(String(v.label).replace(/\s*\((.*?)(?:,\s*(?:Kokoro|ElevenLabs))?\)\s*$/, (m, a) => a && !/^(Kokoro|ElevenLabs)$/.test(a) ? ' · ' + a : ''))}</option>`).join(''); optSummary();
   if ($('voice').dataset.want) $('voice').value = $('voice').dataset.want;
   if (!$('voice').value) $('voice').selectedIndex = 0;
   if (typeof syncCameo === 'function') syncCameo(); // the influencer's voice can only be shown once the list is here
@@ -521,6 +538,7 @@ $('musicFile').onchange = async (e) => {
 S.presetChips($('presets'), (p) => {
   $('len').value = p.shortsLen; if ([...$('voice').options].some((o) => o.value === p.voice)) $('voice').value = p.voice;
   if ($('narration').value === 'off') $('narration').value = 'story';
+  optSummary();
   ['len', 'voice', 'narration'].forEach((k) => $(k).dispatchEvent(new Event('change')));
   toast(p.label + ': ' + p.shortsLen.replace('-', '–') + ' s, voice ' + ($('voice').selectedOptions[0]?.textContent || ''));
 });
@@ -541,6 +559,13 @@ function checkRange() {
 }
 ['from', 'to'].forEach((k) => $(k).addEventListener('input', checkRange));
 const fmt = (s) => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function optSummary() { // the folded settings line: what is chosen, in short
+  const pick = (id) => { const el = $(id); const o = el && el.selectedOptions && el.selectedOptions[0]; return o ? o.textContent.replace(/\s*\(.*\)\s*/, '').split(' · ')[0].replace(/…$/, '').trim() : ''; };
+  const pics = mode === 'pics', nar = $('narration').value;
+  const parts = [pick('len').replace(' seconds', ' s'), pics ? '' : nar === 'off' ? 'No voiceover' : pick('narration'), (pics || nar !== 'off') ? pick('voice') : '', ($('music').value === 'upload' ? 'Own music' : pick('music') + ($('music').value === 'none' ? '' : ' music')), $('sfx').checked ? 'Sound effects' : ''];
+  $('optSum').textContent = parts.filter(Boolean).join(' · ');
+}
+['len', 'narration', 'voice', 'music', 'sfx'].forEach((id) => $(id).addEventListener('change', optSummary)); optSummary();
 var mode = 'file'; let file = null, pollT = null; // var: preflight() may run before this line
 
 document.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => {
@@ -552,6 +577,7 @@ document.querySelectorAll('[data-src]').forEach((b) => b.onclick = () => {
   // pictures are always narrated, and the video-only choices don't apply
   $('narration').closest('label').classList.toggle('hidden', p);
   document.querySelector('.more-opts').classList.toggle('hidden', p);
+  optSummary();
   $('hint').placeholder = p ? 'What should it explain? e.g. how this engine works' : 'e.g. the funniest moment, the car chase, the reveal';
   syncCameo();
   shortSrc = null; applyCut();

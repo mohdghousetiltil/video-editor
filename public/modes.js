@@ -78,13 +78,16 @@
 
   // swipe: the ring follows the finger and the nearest mode is picked on release
   let g = null, swiped = 0;
-  track.addEventListener('pointerdown', (e) => { if (e.button) return; g = { x: e.clientX, rot, on: false, id: e.pointerId }; });
+  track.addEventListener('pointerdown', (e) => { if (e.button) return; g = { x: e.clientX, rot, on: false, id: e.pointerId, s: [[e.clientX, e.timeStamp]] }; });
   track.addEventListener('pointermove', (e) => {
     if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x;
-    if (!g.on) { if (Math.abs(dx) < 7) return; g.on = true; clearTimeout(timer); cancelAnimationFrame(raf); busyUntil = Infinity; g.rot = rot; g.x = e.clientX; track.classList.add('drag'); try { track.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } return; }
+    g.s.push([e.clientX, e.timeStamp]); if (g.s.length > 6) g.s.shift(); // recent finger positions, for the flick
+    if (!g.on) { if (Math.abs(dx) < 4) return; g.on = true; clearTimeout(timer); cancelAnimationFrame(raf); busyUntil = Infinity; g.rot = rot; g.x = e.clientX; track.classList.add('drag'); try { track.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } return; }
     rot = g.rot - dx / gap(); paint();
   });
-  const drop = () => { if (!g) return; const on = g.on; g = null; track.classList.remove('drag'); if (on) { swiped = Date.now(); pick(mod(Math.round(rot), N)); } };
+  // a quick flick carries on past the finger (up to two more modes), so a phone can spin through the ring without long drags
+  const fling = (s) => { const a = s[0], b = s[s.length - 1], dt = b[1] - a[1]; if (s.length < 2 || dt <= 0 || dt > 160) return 0; const v = (b[0] - a[0]) / dt; return Math.abs(v) < 0.3 ? 0 : Math.max(-2, Math.min(2, -v * 170 / gap())); };
+  const drop = () => { if (!g) return; const on = g.on, extra = on ? fling(g.s) : 0; g = null; track.classList.remove('drag'); if (on) { swiped = Date.now(); pick(mod(Math.round(rot + extra), N)); } };
   track.addEventListener('pointerup', drop); track.addEventListener('pointercancel', drop); track.addEventListener('lostpointercapture', drop);
   track.addEventListener('click', (e) => { const b = e.target.closest('.mring-b'); if (b && Date.now() - swiped > 250) pick(btns.indexOf(b)); });
   // scroll: a sideways swipe on a trackpad, or Shift + mouse wheel, turns the ring; the nearest mode is picked once it stops
