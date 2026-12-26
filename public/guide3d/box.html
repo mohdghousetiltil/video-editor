@@ -11,7 +11,7 @@ let THREE = null;
 // A small kit of ready-made, good-looking pieces for the AI-written scenes (terrain with colour, sky, rounded boxes, trees, rocks, clouds)
 function makeKit(T, lib) {
   const catalog = new Map(((lib && lib.catalog) || []).map((m) => [m.name, m])), parsed = new Map(), pending = [];
-  const getGltf = (name) => { if (!parsed.has(name)) parsed.set(name, new Promise((res, rej) => { const buf = lib && lib.models && lib.models[name]; if (!buf) return rej(new Error('missing ' + name)); new lib.GLTFLoader().parse(buf, '', res, rej); })); return parsed.get(name); };
+  const getGltf = (name) => { if (!parsed.has(name)) parsed.set(name, new Promise((res, rej) => { const buf = lib && lib.models && lib.models[name]; if (!buf) return rej(new Error('missing ' + name)); new lib.GLTFLoader().parse(buf, '', (g) => { try { shrinkTextures(g.scene); } catch (e) {} res(g); }, rej); })); return parsed.get(name); };
 
   const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
   const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return (hash(xi, zi) * (1 - u) + hash(xi + 1, zi) * u) * (1 - v) + (hash(xi, zi + 1) * (1 - u) + hash(xi + 1, zi + 1) * u) * v; };
@@ -167,6 +167,7 @@ function makeKit(T, lib) {
       const m = new T.Mesh(g, mat); m.position.y = y; m.receiveShadow = true; m.userData.isWater = true; waterY.y = y;
       const vc = new T.PerspectiveCamera(), rp = new T.Vector3(), cp = new T.Vector3(), nrm = new T.Vector3(0, 1, 0), view = new T.Vector3(), look = new T.Vector3(), tgt = new T.Vector3(), rot = new T.Matrix4(), plane = new T.Plane(), clip = new T.Vector4(), q = new T.Vector4();
       m.onBeforeRender = (renderer, scene, cam) => {
+        if (typeof fxHas === 'function' && !fxHas(6)) return; /* reflections off (phones): the scene is not drawn a second time */
         rp.set(0, y, 0); cp.setFromMatrixPosition(cam.matrixWorld); if (cp.y < y + 0.02) return;
         view.copy(cp); view.y = 2 * y - cp.y;
         rot.extractRotation(cam.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cp); tgt.copy(look); tgt.y = 2 * y - look.y;
@@ -292,12 +293,13 @@ function makeKit(T, lib) {
     cloud(size) {
       const g = new T.Group(), mt = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x666a70 }), s = size || 10;
       for (let i = 0; i < 6; i++) { const b = new T.Mesh(new T.SphereGeometry(s * (0.35 + hash(i, 1) * 0.3), 12, 10), mt); b.position.set((i - 2.5) * s * 0.45, hash(i, 2) * s * 0.25, hash(i, 3) * s * 0.3); b.scale.y = 0.6; g.add(b); }
-      return g;
+      g.userData.flying = true; return g; /* meant to float: never put on the ground */
     },
   };
   return self;
 }
 const W = 1280, H = 720, canvas = document.getElementById('c');
+let dur = 10; /* the scene's length in seconds, from the page */
 let look = null, addons = null, rigCamera = () => null, camStyle = 'auto', last = { x: 1, z: 0 };
 let renderer = null, scene = null, camera = null, api = null, raf = 0, playing = false, t0 = 0, loop = false, from = 0, broken = false;
 const post = (m) => parent.postMessage(m, '*');
@@ -307,10 +309,24 @@ const fail = (e) => { if (broken) return; broken = true; playing = false; cancel
 const waterY = { y: -1e6 };
 let FXU = null, fx = null, sunW = null; const fxQuery = {}; /* fxQuery.slow: a test can pretend frames take this many ms */
 /* the 12 film passes, switched on one by one after the first picture; each bit of fxMask is one pass, and a pass that breaks the picture on this device stays off */
-const FXNAMES = ['Procedural noise', 'Normal mapping', 'Roughness map', 'Ambient occlusion', 'Soft shadows', 'Subsurface scattering', 'Planar reflection', 'Water caustics', 'Fresnel rim light', 'Volumetric fog', 'Emissive bloom', 'ACES filmic tone mapping'];
-const FXALL = 4095; let fxMask = FXALL, fxBad = 0, fxSlow = 0, fxRun = null, lastT = 0;
+const FXNAMES = ['Procedural noise', 'Normal mapping', 'Roughness map', 'Ambient occlusion', 'Soft shadows', 'Subsurface scattering', 'Planar reflection', 'Water caustics', 'Fresnel rim light', 'Volumetric fog', 'Emissive bloom', 'ACES filmic tone mapping', 'Depth of field', 'Motion blur', 'Lens and colour grade', 'Lens flare'];
+const FXALL = 65535; let fxMask = FXALL, fxBad = 0, fxSlow = 0, fxRun = null, lastT = 0;
+/* phones never run the three heavy passes (ambient occlusion, planar reflection, emissive bloom), not live, not in pictures or exports: the other nine run as everywhere */
+const FXPHONE = (1 << 3) | (1 << 6) | (1 << 10);
+/* low-end phones also leave out subsurface scattering, water caustics, volumetric fog, depth of field, motion blur and lens flare: six of the original twelve run, plus the lens grade */
+const FXLOW = FXPHONE | (1 << 5) | (1 << 7) | (1 << 9) | (1 << 12) | (1 << 13) | (1 << 15);
+let fxFallback = false;
+const isPhone = () => { try { const ua = navigator.userAgent || ''; return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900); } catch (e) { return false; } };
+let fxPhone = 0, fxAdapt = 1, adN = 0, drawScale = 1, phoneTier = 'desktop';
+/* device tiers: desktop; phone; low-end phone (4 or fewer cores, or 3 GB memory or less, where the browser tells). Not every browser tells, so the frame-time check still decides the rest */
+function tierOf(m) { const ph = m.phoneTest != null ? !!Number(m.phoneTest) : isPhone(); if (!ph) return 'desktop'; if (m.lowTest != null) return Number(m.lowTest) ? 'low' : 'phone';
+  const cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8; return cores <= 4 || mem <= 3 ? 'low' : 'phone'; }
+/* phones: big model textures are made smaller when a model loads (at most 1024 px, 512 on a low-end phone): a quarter of the memory or less, and much faster to draw */
+function shrinkTextures(root) { const max = phoneTier === 'low' ? 512 : phoneTier === 'phone' ? 1024 : 0; if (!max) return; const done = new Set();
+  root.traverse((o) => { if (!o.isMesh) return; [].concat(o.material).forEach((m) => { if (!m) return; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (!t || done.has(t) || !t.image) continue; done.add(t);
+    const im = t.image, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= max) continue; const k2 = max / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k2)); c.height = Math.max(1, Math.round(h * k2)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } }); }); } /* fxAdapt: eye adaptation while playing, the picture slowly brightening in a dark shot and settling in a bright one */
 /* too slow to play smoothly (over ~40 ms a frame, under 25 fps): the heaviest passes go first, ambient occlusion, then bloom, fog, reflection, shadows, scattering, caustics */
-const FXHEAVY = [3, 10, 9, 6, 4, 5, 7], FXBUDGET = 40;
+const FXHEAVY = [3, 10, 12, 13, 9, 6, 4, 5, 7], FXBUDGET = 40;
 const fxHas = (k) => (fxMask >> k) & 1;
 const FXBIT = 'uniform float uFx; bool fxB(float k){ return mod(floor(uFx / exp2(k)), 2.) > .5; }\n';
 const FXGLSL = `
@@ -324,7 +340,7 @@ float fxCaus(vec2 p, float t){ p *= .7; vec2 i = p; float c = 1.; for (int n = 0
 `;
 function fxPatch(m, big) {
   if (!m || !m.isMeshStandardMaterial || m.userData.fxDone) return; m.userData.fxDone = true;
-  const nm = String(m.name || '').toLowerCase(), water = m.userData.fxWater, sss = !!m.userData.sss, rim = m.userData.noRim ? 0 : 1;
+  const nm = String(m.name || '').toLowerCase(), water = m.userData.fxWater, sss = !!m.userData.sss, rim = m.userData.noRim ? 0 : 1, wind = water ? 0 : (m.userData.wind || 0);
   if (!water) {
     if (/chrome|mirror|steel|silver|alumin|metal/.test(nm) && !m.metalnessMap) { m.metalness = 1; m.roughness = Math.min(m.roughness, 0.18); }
     else if (!m.roughnessMap && m.metalness < 0.5 && !/glass|paint|water|car|body|lacquer|gloss|wet|eye|lens|screen/.test(nm)) m.roughness = Math.max(m.roughness, 0.5); // no plastic shine on cloth, wood, skin, stone
@@ -333,7 +349,7 @@ function fxPatch(m, big) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: FXU.time, uSunV: FXU.sunV, uSunC: FXU.sunC, uWaterY: FXU.waterY, uCaus: FXU.caus, uFx: FXU.fx });
     if (water) Object.assign(s.uniforms, { tRefl: { value: water.rt.texture }, uTexM: { value: water.mat } });
-    s.vertexShader = 'varying vec3 vCW;\n' + (water ? 'uniform mat4 uTexM; varying vec4 vRUv;\n' : '') + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCW = cw.xyz;' + (water ? ' vRUv = uTexM * cw;' : '') + ' }');
+    s.vertexShader = 'varying vec3 vCW;\n' + (wind ? 'uniform float uTime;\n' : '') + (water ? 'uniform mat4 uTexM; varying vec4 vRUv;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + (wind ? '\n{ vec4 ww = modelMatrix * vec4(transformed, 1.); float hh = clamp((ww.y - modelMatrix[3].y) / 5., 0., 1.); hh *= hh; vec3 off = vec3(sin(uTime * 1.3 + ww.x * .35 + ww.z * .2) + .4 * sin(uTime * 3.7 + ww.x * 1.7), 0., cos(uTime * 1.1 + ww.z * .3) + .4 * sin(uTime * 4.1 + ww.z * 1.9)) * ' + (wind > 1 ? '.09' : '.05') + ' * hh; transformed += inverse(mat3(modelMatrix)) * off; } /* wind: tops sway, bases stay */' : '')).replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 cw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\ncw = modelMatrix * cw; vCW = cw.xyz;' + (water ? ' vRUv = uTexM * cw;' : '') + ' }');
     let f = FXGLSL + (water ? 'uniform sampler2D tRefl; varying vec4 vRUv;\n' : '') + s.fragmentShader;
     f = f.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (!fxB(2.)) roughnessFactor = roughness;\nif (fxB(0.)) roughnessFactor = clamp(roughnessFactor * (.85 + .3 * fxn(vCW.xz * 2.7 + vCW.y * 1.3)), .1, 1.);');
     if (!water) f = f.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (!fxB(1.)) normal = nonPerturbedNormal;');
@@ -345,7 +361,7 @@ function fxPatch(m, big) {
     else add += 'if (fxB(6.)) { vec2 ruv = vRUv.xy / vRUv.w + normal.xy * .04; vec3 refl = texture2D(tRefl, ruv).rgb; float fr = .02 + .98 * pow(1. - fxNV, 5.); outgoingLight = mix(outgoingLight, refl, clamp(fr * 1.1 + .05, 0., .9)); }\n';
     s.fragmentShader = f.replace('#include <opaque_fragment>', add + 'outgoingLight = min(outgoingLight, vec3(6.));\n#include <opaque_fragment>\n' + (water ? '' : 'if (diffuseColor.a >= .999) gl_FragColor.a = 1. + min(dot(totalEmissiveRadiance, vec3(.333)), 4.);\n'));
   };
-  m.customProgramCacheKey = () => 'fx' + (water ? 'w' : '') + (sss ? 's' : '') + rim; m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'fx' + (water ? 'w' : '') + (sss ? 's' : '') + rim + 'n' + wind; m.needsUpdate = true;
 }
 /* a flat surface the scene bent into a road, path or river can end up facing down and vanish: flat scene-made meshes draw from both sides */
 function twoSidedFlats(T) {
@@ -361,30 +377,135 @@ function fxPrepare(T) {
   if (!dir) { let L = null; scene.traverse((o) => { if (!L && o.isDirectionalLight) L = o; }); if (L) { dir = L.position.clone().sub(L.target.position).normalize(); col = L.color.clone().multiplyScalar(L.intensity); } }
   sunW = dir ? dir.clone().normalize() : new T.Vector3(-0.4, 0.6, 0.5).normalize();
   FXU.sunC.value.copy(col || new T.Color(3, 3, 3)).multiplyScalar(0.33); FXU.waterY.value = waterY.y; FXU.caus.value = waterY.y > -1e5 ? 1 : 0;
+  /* materials: car and bike paint gets a glossy clear coat, cloth (clothes, sofas, tents, umbrellas, flags) a soft fabric sheen, and plants sway in the wind */
+  const VEH = /car|taxi|truck|bus\b|van\b|jeep|suv|sedan|coupe|pickup|lorry|tractor|motorbike|motorcycle|scooter|moped|vespa|racing|vehicle|cadillac|mustang|beetle/i, NOTPAINT = /glass|window|windshield|tyre|tire|wheel|rubber|chrome|light|lamp|interior|seat|mirror|plate|grill|rim|engine|black|dark/i;
+  const CLOTHY = /person|woman|man\b|men\b|girl|boy|kid|child|human|character|people|lady|guy|sofa|couch|chair|armchair|bed\b|curtain|umbrella|tent|flag|towel|blanket|rug|carpet|pillow|cushion|scarf|banner|awning/i, CLOTHM = /cloth|fabric|shirt|pant|trouser|jean|denim|dress|jacket|coat|hoodie|sweater|skirt|scarf|hat|cap|sock|wool|cotton|silk|velvet|linen|knit|leather|canvas|top|bottom|outfit|suit|uniform|tshirt|blouse|vest/i;
+  const PLANT = /tree|palm|bush|grass|plant|fern|flower|reed|shrub|hedge|bamboo|leaf|leaves|foliage|crop|wheat|corn|vine|willow|oak|pine|birch|maple|sapling|weed/i;
+  const upg = new Map(), physOf = (m, set) => { const k = m.uuid + set.k; if (upg.has(k)) return upg.get(k); const p = new T.MeshPhysicalMaterial(); T.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; set.f(p); p.userData = { ...m.userData, fxDone: false }; upg.set(k, p); return p; };
+  scene.traverse((o) => { if (!o.isMesh || o.userData.isWater || o.isSkinnedMesh && false) return; const mod = modelOf(o), mn = mod ? String(mod.userData.model || '') : '', on = String(o.name || ''), palmed = settleKit && (settleKit.palms || []).some((p) => { let x = false; p.traverse((q) => { if (q === o) x = true; }); return x; });
+    const fix = (m) => { if (m && m.isMaterial && VEH.test(mn) && /glass|window|windshield|windscreen/i.test(String(m.name || '') + ' ' + on) && !m.userData.seeThru) { const k = m.uuid + 'gl'; if (!upg.has(k)) { const g2 = m.clone(); g2.transparent = true; g2.opacity = Math.min(g2.opacity == null ? 1 : g2.opacity, 0.3); g2.depthWrite = false; if ('roughness' in g2) g2.roughness = Math.min(g2.roughness, 0.08); g2.userData = { ...m.userData, seeThru: true, fxDone: true }; upg.set(k, g2); } return upg.get(k); } /* car windows you can see the driver through */
+      if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.transparent || m.userData.fxDone) return m; const mmn = String(m.name || '') + ' ' + on;
+      if (!palmed && (PLANT.test(mn) || PLANT.test(mmn)) && !/cactus|trunk|bark|pot|stone|rock/i.test(mmn)) m.userData.wind = /leaf|leaves|foliage|frond|grass|flower|reed/i.test(mmn + ' ' + mn) ? 2 : 1;
+      if (VEH.test(mn) && !NOTPAINT.test(mmn) && m.metalness < 0.95) return physOf(m, { k: 'cc', f: (p) => { p.clearcoat = 1; p.clearcoatRoughness = 0.07; p.roughness = Math.min(p.roughness, 0.45); } });
+      if ((CLOTHY.test(mn) && (CLOTHM.test(mmn) || !/skin|body|face|eye|hair|teeth|tongue|nail|head|metal|wood|plastic/i.test(mmn) && !/person|woman|man\b|men\b|girl|boy|kid|child|human|character|people|lady|guy/i.test(mn))) || CLOTHM.test(mmn)) return physOf(m, { k: 'sh', f: (p) => { p.sheen = 0.6; p.sheenRoughness = 0.75; p.sheenColor = (p.color || new T.Color(1, 1, 1)).clone().lerp(new T.Color(1, 1, 1), 0.35); } });
+      return m; };
+    if (Array.isArray(o.material)) o.material = o.material.map(fix); else o.material = fix(o.material); });
+  /* a hot, dry scene (sand or rock under a high sun, no rain or snow) shimmers in the distance */
+  { let biggest = null, br = 0; scene.traverse((o) => { if (!o.isMesh || !o.geometry || o.userData.isWater) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const sc = o.getWorldScale(new T.Vector3()), rr = o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z); if (rr > br) { br = rr; biggest = o; } });
+    const gm = biggest && [].concat(biggest.material)[0], hsl = gm && gm.color ? gm.color.getHSL({}) : null; scene.userData.heat = !!(hsl && sunW.y > 0.45 && !(settleKit && (settleKit.wet || settleKit.snowy)) && hsl.h > 0.04 && hsl.h < 0.17 && hsl.l > 0.4 && hsl.s > 0.12) || !!(gm && gm.vertexColors && sunW.y > 0.5 && !(settleKit && (settleKit.wet || settleKit.snowy)) && /desert|dune|sand/i.test(String(scene.userData.surface || ''))); }
   scene.traverse((o) => { if (!o.isMesh) return; if (o.userData.isWater) { fxPatch(o.material); return; } const big = (() => { if (!o.geometry) return false; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const sc = o.getWorldScale(new T.Vector3()); return o.geometry.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) > 0.9; })(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm) => fxPatch(mm, big)); if (o.castShadow && o.material && o.material.isMeshStandardMaterial) o.receiveShadow = true; });
-  scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.shadow.radius = 4; o.shadow.blurSamples = 12; if (o.shadow.mapSize.x < 2048) o.shadow.mapSize.set(2048, 2048); o.shadow.normalBias = Math.max(o.shadow.normalBias, 0.02); } });
+  scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) { o.shadow.radius = 4; o.shadow.blurSamples = 12; { const want = phoneTier === 'low' ? 1024 : 2048; if (o.shadow.mapSize.x !== want && (o.shadow.mapSize.x < want || phoneTier === 'low')) { o.shadow.mapSize.set(want, want); if (o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } } } /* a smaller shadow map on low-end phones */ o.shadow.normalBias = Math.max(o.shadow.normalBias, 0.02); } });
 }
 // ---- settle: AI scenes place things blind, so after they are built every library model is put on what is below it, boats float at the waterline,
 // overlapping props are pushed apart, and walking characters are kept on the deck or ground every frame. Corrections go on the model's inner group, so the scene's own motion still plays.
 const innerOf = (g) => g.children.find((c) => c.isGroup);
 const modelOf = (o) => { for (let p = o; p; p = p.parent) if (p.userData.model) return p; return null; };
+/* the ground under a prop, read at its centre and four points near its corners, so on a dune or hill no corner hangs in the air: on open ground it rests on the
+   lowest of them (a little sunk on the uphill side rather than floating), on a table or deck on what is under its middle. tilt: the slope, for small props to lean with it */
+const isGroundObj = (o) => { const m = modelOf(o); if (!m) return true; const b = new THREE.Box3().setFromObject(m), z = b.getSize(new THREE.Vector3()); return Math.max(z.x, z.z) > 15; };
+function restOf(g, b, kit) {
+  const T = THREE, c = b.getCenter(new T.Vector3()), sz = b.getSize(new T.Vector3()), top = b.max.y + 0.5;
+  /* the prop's own group counts as the prop: a car never stands on a box the scene hid inside it, a cart not on its own wheels */
+  let own = g; while (own.parent && own.parent !== scene) own = own.parent; if (own !== g) { const tb = new T.Box3().setFromObject(own), tz = tb.getSize(new T.Vector3()); if (Math.max(tz.x, tz.z) > 15 || tz.y > 30) own = g; }
+  const was = own.userData.noGround; g.userData.noGround = true; own.userData.noGround = true; let mid = null; const pts = [];
+  try { mid = kit.surfaceAt(c.x, c.z, top, false); if (mid) for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = c.x + i * sz.x * 0.35, z = c.z + j * sz.z * 0.35, h = kit.surfaceAt(x, z, top, false); pts.push(h ? new T.Vector3(x, h.y, z) : null); } }
+  finally { g.userData.noGround = false; own.userData.noGround = was; }
+  if (!mid) return null; const ground = isGroundObj(mid.obj); let y = mid.y, tilt = null;
+  if (ground) { const ok = pts.filter((p) => p && Math.abs(p.y - mid.y) < 1); ok.forEach((p) => { y = Math.min(y, p.y); });
+    if (ok.length === 4) { const n = new T.Vector3().crossVectors(pts[3].clone().sub(pts[1]), pts[2].clone().sub(pts[0])).normalize(); if (n.y < 0) n.negate(); const ang = Math.acos(Math.min(1, n.y)); if (ang > 0.05 && ang < 0.35) tilt = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n); } }
+  /* hanging off an edge (a cliff, a rock, a pier end): two or more corners have nothing under them within a metre of the middle; shift points back over the support */
+  const held = pts.filter((p) => p && Math.abs(p.y - mid.y) < 1); let shift = null;
+  if (held.length && held.length <= 2) { const m = new T.Vector3(); held.forEach((p) => m.add(p)); m.divideScalar(held.length); shift = new T.Vector3(m.x - c.x, 0, m.z - c.z).multiplyScalar(held.length === 1 ? 1.3 : 0.9); }
+  return { y, obj: mid.obj, ground, tilt, shift };
+}
+/* water under (x, z): the height of a water surface right below, or null (a pond or the sea, not just the scene's water level) */
+let wray = null; /* made on first use: Three.js is not loaded yet when this file starts */
+function waterAt(x, z) { if (waterY.y < -1e5) return null; const ws = []; scene.traverse((o) => { if (o.userData.isWater && o.visible) ws.push(o); }); if (!ws.length) return null;
+  wray = wray || new THREE.Raycaster(); wray.set(new THREE.Vector3(x, waterY.y + 50, z), new THREE.Vector3(0, -1, 0)); wray.far = 100; const h = wray.intersectObjects(ws, false)[0]; return h ? h.point.y : null; }
+/* light things over water float at the surface with a gentle bob instead of sinking to the bottom */
+const FLOATY = /buoy|crate|barrel|log|duck|swan|goose|raft|float|ball|bottle|lily|lotus|leaf|surfboard|paddle ?board|tube|ring|lifebuoy|cooler|keg|plank|coconut|pallet|box/i;
+let floaters = [];
+function bobFloaters(t) { for (const [i, F] of floaters.entries()) { const g = F.g, f = innerOf(g); if (!f || !g.visible) continue; const b = new THREE.Box3().setFromObject(g); if (b.isEmpty()) continue;
+  const dy = F.w - F.sink + Math.sin(t * 1.4 + i * 1.9) * 0.05 - b.min.y; if (Math.abs(dy) > 0.002) { const gw = g.getWorldPosition(new THREE.Vector3()); f.position.add(g.worldToLocal(gw.clone().add(new THREE.Vector3(0, dy, 0)))); g.updateMatrixWorld(true); } } }
+let fixed = 0;
+/* the season and weather the idea names, added to whatever scene the AI wrote: autumn colours and falling leaves, winter snow on the ground and trees,
+   spring blossom and petals, a warm summer; rain or snow falling when the idea says so and the scene forgot. Living things and vehicles keep their colours */
+function applySeason(kit, season, weather) {
+  const T = THREE; if (!season && !weather) return;
+  if (weather === 'rain' && !kit.precip) kit.rain({ amount: 6000 });
+  if ((weather === 'snow' || season === 'winter') && !kit.precip) kit.snowfall({ amount: weather === 'snow' ? 5000 : 2200 });
+  if (!season) return;
+  const keep = (o) => { for (let p = o; p; p = p.parent) { if (p.userData && (p.userData.mixer || p.userData.noSettle)) return true; if (/car|taxi|bus|truck|van|bike|bicycle|boat|ship|plane|train|person|man|woman|horse|dog|cat/i.test(p.name || '')) return true; } return false; };
+  const LEAF = /leaf|leaves|foliage|needle|grass|bush|hedge|crown|canopy|fern|ivy|shrub|plant|moss/i, hsl = {}, c = new T.Color();
+  const PAL = { autumn: [0xb5461a, 0xd2752a, 0xdca23a, 0x8f2f17, 0xc98a2b], spring: [0x6fae3c, 0x7dbb45, 0xf3c4d4, 0x6fae3c, 0xfbe4ec], summer: [0x3f7d2a, 0x4a8a2e, 0x3a7426], winter: [0xdfe7ee, 0xcfd9e2, 0xe9eef3] };
+  let k = 0; const big = new T.Box3(), sz = new T.Vector3();
+  scene.traverse((o) => {
+    if (!o.isMesh || keep(o)) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const geo = o.geometry, col = geo && geo.attributes && geo.attributes.color;
+    if (col && geo.attributes.position.count > 200) { big.setFromObject(o).getSize(sz); if (Math.max(sz.x, sz.z) > 20) { /* the ground: its painted colours turn with the season */
+      const a = col.array; for (let i = 0; i < a.length; i += 3) { const r = a[i], g = a[i + 1], b = a[i + 2], green = g > r * 0.95 && g > b;
+        const to = season === 'winter' ? [0.9, 0.93, 0.97, 0.85] : season === 'autumn' && green ? [0.55, 0.4, 0.18, 0.55] : season === 'spring' && green ? [0.38, 0.62, 0.26, 0.35] : season === 'summer' && green ? [0.5, 0.56, 0.24, 0.25] : null;
+        if (to) { a[i] = r + (to[0] - r) * to[3]; a[i + 1] = g + (to[1] - g) * to[3]; a[i + 2] = b + (to[2] - b) * to[3]; } }
+      col.needsUpdate = true; return; } }
+    if (col && season === 'winter' && geo.attributes.normal) { /* a painted tree (a pine): snow settles on what faces up, the rest stays green */ const a = col.array, nr = geo.attributes.normal.array; for (let i = 0; i < a.length; i += 3) { const up = Math.max(0, nr[i + 1]) * 0.75; a[i] += (0.93 - a[i]) * up; a[i + 1] += (0.95 - a[i + 1]) * up; a[i + 2] += (0.98 - a[i + 2]) * up; } col.needsUpdate = true; return; }
+    mats.forEach((m, j) => { if (!m || !m.color) return;
+      const named = LEAF.test((o.name || '') + ' ' + (m.name || '')); m.color.getHSL(hsl);
+      const greenish = !m.map && hsl.h > 0.17 && hsl.h < 0.47 && hsl.s > 0.18 && hsl.l > 0.08 && hsl.l < 0.75;
+      const ground = /grass|ground|lawn|terrain/i.test(m.name || '') && m.map;
+      if (!named && !greenish) return;
+      const nm = m.clone(); if (Array.isArray(o.material)) o.material[j] = nm; else o.material = nm; k++;
+      if (season === 'winter') { nm.color.lerp(c.setHex(0xe8eef4), ground ? 0.9 : 0.55); if (ground) nm.map = null; }
+      else { const pal = PAL[season], pick = pal[(k * 7 + (o.id || 0)) % pal.length]; nm.color.copy(nm.map ? nm.color.clone().lerp(c.setHex(pick), 0.6).lerp(c.setRGB(1, 1, 1), 0.25) : c.setHex(pick)); } /* a textured leaf is tinted (its texture stays), a plain one takes the colour */
+      nm.needsUpdate = true; }); });
+  if (season === 'autumn') kit.drift = makePrecip(T, 'leaves', 900);
+  if (season === 'spring') kit.drift = makePrecip(T, 'petals', 500);
+  if (season === 'summer') scene.traverse((o) => { if (o.isDirectionalLight) o.color.lerp(c.setHex(0xffe6bf), 0.3); }); /* a warmer sun */
+}
 function settleScene(kit) {
-  const T = THREE, v = new T.Vector3(), models = []; scene.updateMatrixWorld(true);
+  const T = THREE, v = new T.Vector3(), models = []; scene.updateMatrixWorld(true); fixed = 0; floaters = [];
   scene.traverse((o) => { if (o.userData.model && innerOf(o)) models.push(o); });
   // shapes the scene built itself (crates from boxes, rocks, barrels): wrapped once so they can be corrected the same way, while the scene keeps moving them as before
-  const plain = []; for (const o of [...scene.children]) { if (o.userData.model || o.userData.flying || o.userData.top != null || o.userData.isWater || o.isLight || o.isCamera || !(o.isMesh || o.isGroup)) continue; if (o.isMesh && (o.material && o.material.isShaderMaterial || o.material && o.material.userData.noRim || o.isInstancedMesh)) continue;
+  /* candidates: the scene's own top-level shapes, and inside a big group the AI made (a market, a camp) the shapes in it, so a crate in a group is grounded too */
+  const cands = [], look = (list, depth) => { for (const o of list) { if (o.userData.model || o.userData.flying || o.userData.top != null || o.userData.isWater || o.isLight || o.isCamera || !o.isGroup || depth > 2) { cands.push(o); continue; }
+      let hasModel = false; o.traverse((c) => { if (c !== o && c.userData.model) hasModel = true; }); const b = new T.Box3().setFromObject(o), z = b.isEmpty() ? null : b.getSize(new T.Vector3());
+      if (!hasModel && z && (Math.max(z.x, z.z) > 15 || z.y > 30)) look([...o.children], depth + 1); else cands.push(o); } };
+  look([...scene.children], 0);
+  const plain = []; for (const o of cands) { if (o.userData.model || o.userData.flying || o.userData.top != null || o.userData.isWater || o.isLight || o.isCamera || !(o.isMesh || o.isGroup)) continue; if (o.isMesh && (o.material && o.material.isShaderMaterial || o.material && o.material.userData.noRim || o.isInstancedMesh)) continue;
     let hasModel = false; o.traverse((c) => { if (c !== o && c.userData.model) hasModel = true; }); if (hasModel) continue; const b = new T.Box3().setFromObject(o); if (b.isEmpty()) continue; const z = b.getSize(v); if (Math.max(z.x, z.z) > 15 || z.y > 30) continue;
-    const w = new T.Group(); w.userData.model = 'shape'; w.userData.plain = true; const inner = new T.Group(); scene.add(w); w.add(inner); inner.add(o); plain.push(w); }
+    const w = new T.Group(); w.userData.model = 'shape'; w.userData.plain = true; const inner = new T.Group(), par = o.parent || scene; par.add(w); w.add(inner); inner.add(o); plain.push(w); } /* wrapped where it was, so a shape in a group keeps moving with its group */
   models.push(...plain); scene.updateMatrixWorld(true);
   const move = (g, d) => { const f = innerOf(g), gw = g.getWorldPosition(new T.Vector3()); f.position.add(g.worldToLocal(gw.clone().add(d))); g.updateMatrixWorld(true); };
   const boxOf = (g) => new T.Box3().setFromObject(g), props = models.filter((g) => !g.userData.mixer), restsOn = new Map();
   const big = (b) => { const z = b.getSize(v); return Math.max(z.x, z.z) > 15; };
+  /* which props the scene moves: their place at three moments. Something that never moves and hangs in the air with nothing touching it was misplaced; something
+     the scene lifts and lowers (a bird, a thrown ball, a drone made from shapes) is meant to be up there */
+  const seen = new Map(); for (const tt of [0, 2.5, 5]) { if (tt) { try { api.frame(tt); } catch (e) {} scene.updateMatrixWorld(true); } for (const g of props) { const q = boxOf(g); if (q.isEmpty()) continue; const m = seen.get(g) || { y0: 1e9, y1: -1e9, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; m.y0 = Math.min(m.y0, q.min.y); m.y1 = Math.max(m.y1, q.min.y); const cc = q.getCenter(v); m.x0 = Math.min(m.x0, cc.x); m.x1 = Math.max(m.x1, cc.x); m.z0 = Math.min(m.z0, cc.z); m.z1 = Math.max(m.z1, cc.z); seen.set(g, m); } }
+  try { api.frame(0); } catch (e) {} scene.updateMatrixWorld(true);
+  for (const g of props) { const m = seen.get(g); g.userData.liftsAI = !!m && m.y1 - m.y0 > 0.05; g.userData.movesAI = !!m && (g.userData.liftsAI || Math.hypot(m.x1 - m.x0, m.z1 - m.z0) > 0.05); }
+  const touching = (g, b) => { const e = b.clone().expandByScalar(0.3); for (const h of props) if (h !== g && !big(boxOf(h)) && boxOf(h).intersectsBox(e)) return true;
+    for (const [o, mb] of kit.meshBoxes || []) { if (modelOf(o) === g || isGroundObj(o)) continue; let mine = false; for (let p = o; p; p = p.parent) if (p === g) mine = true; if (!mine && mb.intersectsBox(e)) return true; } return false; };
+  const FLOATS = /bird|eagle|gull|parrot|crow|pigeon|plane|jet|airplane|aircraft|helicopter|drone|balloon|blimp|zeppelin|kite|cloud|butterfly|bee|dragon|bat\b|ufo|satellite|moon|sun\b|star|lantern|chandelier|lamp|light|sign|banner|flag|bunting|garland/i;
+  const SUNK = /rock|stone|boulder|post|pole|stake|pile|piling|stump|log|root|grave|anchor|reef|coral|shell|crab/i;
   for (const g of props) {
     const b = boxOf(g), sz = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()); if (big(b)) continue; /* piers, buildings and big scenery stay where the scene put them */
     if (/boat|ship|yacht|canoe|kayak|raft|ferry|dinghy|trawler|barge|pinnace/i.test(g.userData.model) && waterY.y > -1e5) { move(g, new T.Vector3(0, waterY.y - Math.min(1.5, Math.max(0.2, sz.y * 0.12)) - b.min.y, 0)); continue; }
-    g.userData.noGround = true; const hit = kit.surfaceAt(c.x, c.z, b.max.y + 0.5, false); g.userData.noGround = false; if (!hit) continue;
-    restsOn.set(g, modelOf(hit.obj)); const gap = b.min.y - hit.y;
-    if ((gap > 0.04 && gap < 2.5) || (gap < -0.04 && gap > -sz.y * 0.6 && !(hit.y < waterY.y))) move(g, new T.Vector3(0, -gap, 0));
+    let rest = restOf(g, b, kit); if (!rest) continue;
+    if (rest.shift && !g.userData.movesAI && rest.shift.length() > 0.05) { move(g, rest.shift); fixed++; b.copy(boxOf(g)); b.getCenter(c); const r2 = restOf(g, b, kit); if (!r2) continue; rest = r2; } /* moved back from the edge */
+    const wy = waterAt(c.x, c.z), nm0 = g.userData.model !== 'shape' ? g.userData.model : '';
+    if (wy != null && wy > rest.y + 0.05 && FLOATY.test(nm0) && sz.y < 4) { floaters.push({ g, w: wy, sink: Math.min(0.5, sz.y * 0.35) }); restsOn.set(g, null); fixed++; continue; } /* floats, bobbing (bobFloaters) */
+    restsOn.set(g, modelOf(rest.obj)); let gap = b.min.y - rest.y;
+    const named = g.userData.model !== 'shape' ? g.userData.model : '', floats = FLOATS.test(named);
+    if (gap >= 2.5) { /* high up: dropped only when it never moves, is not something that hangs or flies, and touches nothing that could hold it (a shelf, a wall, a post) */
+      if (gap > 12 || floats || g.userData.movesAI || touching(g, b)) continue; }
+    else if (gap < -sz.y * 0.6) { /* deep in the ground: a rock or post may be meant to be half buried; a named model sunk out of sight is lifted back out */
+      if (!named || SUNK.test(named) || rest.y < waterY.y) continue; }
+    else if (Math.abs(gap) <= 0.04 && !rest.tilt) continue;
+    if (rest.tilt && rest.ground && !g.userData.movesAI && sz.y < 2.5 && sz.y < 2 * Math.max(sz.x, sz.z) && Math.max(sz.x, sz.z) <= 3 && !SUNK.test(named)) { /* a small prop on a slope leans with it */
+      const f = innerOf(g), P = new T.Vector3(c.x, rest.y, c.z), R = new T.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(new T.Matrix4().makeRotationFromQuaternion(rest.tilt)).multiply(new T.Matrix4().makeTranslation(-P.x, -P.y, -P.z));
+      const M = f.matrixWorld.clone().premultiply(R).premultiply(f.parent.matrixWorld.clone().invert()); M.decompose(f.position, f.quaternion, f.scale); g.updateMatrixWorld(true);
+      const b2 = boxOf(g), r2 = restOf(g, b2, kit); if (r2) { move(g, new T.Vector3(0, r2.y - b2.min.y, 0)); fixed++; } continue; }
+    move(g, new T.Vector3(0, -gap, 0)); fixed++;
   }
   for (let it = 0; it < 4; it++) for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) {
     const gi = props[i], gj = props[j]; if (restsOn.get(gi) === gj || restsOn.get(gj) === gi) continue;
@@ -398,6 +519,11 @@ function settleScene(kit) {
     move(g, ox < oz ? new T.Vector3(Math.sign(cs.x - cl.x || 1) * (ox + 0.05), 0, 0) : new T.Vector3(0, 0, Math.sign(cs.z - cl.z || 1) * (oz + 0.05)));
   }
   propBoxes = props.map((g) => boxOf(g)); propList = props; kit.meshBoxes = null;
+  /* every frame after this, props the scene moves are kept on the ground (groundProps); not ones held, carried, flying, floating or resting on another prop */
+  movers = props.filter((g) => { if (floaters.some((F) => F.g === g)) return false; if (!g.userData.movesAI || g.userData.flying || big(boxOf(g)) || FLOATS.test(g.userData.model !== 'shape' ? g.userData.model : '')) return false; if (/boat|ship|yacht|canoe|kayak|raft|ferry|dinghy|trawler|barge/i.test(g.userData.model) && waterY.y > -1e5) return false;
+    const on = restsOn.get(g); if (on && on !== g && !isGroundObj(on)) return false; let top = g; while (top.parent && top.parent !== scene) top = top.parent; let carried = false; top.traverse((o) => { if (o !== g && o.userData.mixer) carried = true; }); return !carried; });
+  movers.forEach((g) => { g.userData.sig = ''; });
+  post({ type: 'grounded', fixed, moving: movers.length, floating: floaters.length });
   return models.filter((g) => g.userData.mixer && !(g.userData.clips || []).some((c) => /fly|swim|glide|hover/i.test(c.name)));
 }
 /* a moving subject faces the way it travels: the scene is asked where the subject is a moment later, and after the frame the subject is turned to face that way
@@ -414,7 +540,57 @@ function turnToTravel() {
   d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 0.35) return; /* already facing its way */
   sj.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), d); sj.updateMatrixWorld(true);
 }
-let living = [], settleKit = null, propBoxes = [], propList = [];
+let living = [], settleKit = null, propBoxes = [], propList = [], movers = [];
+/* props the scene moves (a cart, a rolling barrel, a box being pushed): put back on the ground each frame. One the scene lifts and lowers itself (a bouncing ball)
+   is left to do so, and only stopped from sinking into the ground. Only props that moved since the last frame are measured */
+/* contact shadows: a soft dark patch on the ground right under each person, animal and small prop, where light cannot reach, so nothing looks pasted on.
+   Lighter where ambient occlusion already darkens the contact. People and animals carry theirs as they move */
+let blobs = [], blobTex = null;
+function makeBlobs() {
+  const T = THREE; blobs.forEach((b) => b.m.removeFromParent()); blobs = [];
+  if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new T.CanvasTexture(c); }
+  const add = (g, live) => { const b = new T.Box3().setFromObject(g); if (b.isEmpty()) return; const z = b.getSize(new T.Vector3()); if (Math.max(z.x, z.z) > 8 || z.y > 12) return;
+    const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, color: 0x000000 }));
+    m.rotation.x = -Math.PI / 2; m.userData.noGround = true; m.renderOrder = 1; m.frustumCulled = false; scene.add(m); blobs.push({ m, g, live, w: Math.max(0.35, Math.min(z.x, z.z) * (live ? 0.9 : 1.15)), d: Math.max(0.35, Math.max(z.x, z.z) * (live ? 0.9 : 1.15)) }); };
+  living.forEach((g) => add(g, true)); propList.forEach((g) => { if (!big(new THREE.Box3().setFromObject(g)) && !floaters.some((F) => F.g === g)) add(g, false); });
+  placeBlobs(true);
+}
+const big = (b) => { const z = b.getSize(new THREE.Vector3()); return Math.max(z.x, z.z) > 15; };
+function placeBlobs(all) {
+  const T = THREE, p = new T.Vector3(), op = fxHas(3) ? 0.28 : 0.5;
+  for (const B of blobs) { if (!all && !B.live && !B.g.userData.movesAI) continue; const f = B.live ? innerOf(B.g) : null; (f || B.g).getWorldPosition(p);
+    if (!B.live) { const bx = new T.Box3().setFromObject(B.g); bx.getCenter(p); p.y = bx.min.y; }
+    const vis = B.g.visible && (B.live || true); B.m.visible = vis; if (!vis) continue;
+    let gy = p.y; if (settleKit) { B.g.userData.noGround = true; const h = settleKit.surfaceAt(p.x, p.z, p.y + 0.3, false); B.g.userData.noGround = false; if (h) gy = h.y; }
+    const lift = Math.max(0, p.y - gy); B.m.visible = lift < 1.2 && !(waterAt(p.x, p.z) > gy + 0.02) && !(B.g.userData.act && B.g.userData.act.k === 'car'); /* not under something in the air, not on water */
+    B.m.position.set(p.x, gy + 0.015, p.z); const k = 1 + lift * 0.6; B.m.scale.set(B.w * k, B.d * k, 1); B.m.material.opacity = op * Math.max(0, 1 - lift / 1.2); const q = B.g.getWorldQuaternion(new T.Quaternion()); B.m.rotation.set(-Math.PI / 2, 0, new T.Euler().setFromQuaternion(q, 'YXZ').y); }
+}
+/* heads: a person turns their head (within what a neck can do) toward whoever is nearby or toward the kite they fly, after the scene has posed them */
+function lookHeads() {
+  const T = THREE; for (const g of living) {
+    if (!g.userData.head) { let h = null; g.traverse((o) => { if (!h && o.isBone && /head/i.test(o.name) && !/end|top|nub/i.test(o.name)) h = o; }); g.userData.head = h || 'none'; }
+    const H = g.userData.head; if (H === 'none') continue;
+    if (g.userData.headOut && H.quaternion.equals(g.userData.headOut)) H.quaternion.copy(g.userData.headBase); else g.userData.headBase = H.quaternion.clone(); /* undo last frame's turn if the scene did not pose them again */
+    const hp = H.getWorldPosition(new T.Vector3()); let tgt = null, best = 12;
+    for (const o of living) { if (o === g) continue; const op = (innerOf(o) || o).getWorldPosition(new T.Vector3()); const bb = new T.Box3().setFromObject(o); op.y = bb.min.y + (bb.max.y - bb.min.y) * 0.85; const dd = op.distanceTo(hp); if (dd < best) { best = dd; tgt = op; } }
+    for (const k of (settleKit && settleKit.kites) || []) if (k.userData.kite && k.userData.kite.holder && (k.userData.kite.holder === g || (() => { let x = false; k.userData.kite.holder.traverse((o) => { if (o === g) x = true; }); return x; })())) tgt = k.getWorldPosition(new T.Vector3());
+    if (!tgt) { g.userData.headOut = null; continue; }
+    const face = innerOf(g) && innerOf(g).children.find((c) => c.isGroup) || innerOf(g) || g, F = new T.Vector3(0, 0, 1).applyQuaternion(face.getWorldQuaternion(new T.Quaternion())); F.y = 0; if (F.lengthSq() < 1e-6) continue; F.normalize();
+    const D = tgt.clone().sub(hp).normalize(), Dh = D.clone().setY(0).normalize(); let yaw = Math.atan2(F.x * Dh.z - F.z * Dh.x, F.dot(Dh)); if (Math.abs(yaw) > 1.9) { g.userData.headOut = null; continue; } /* behind them: no owl turns */
+    yaw = Math.max(-1, Math.min(1, yaw)); const pitch = Math.max(-0.35, Math.min(0.6, Math.asin(Math.max(-1, Math.min(1, D.y)))));
+    const R = new T.Quaternion().setFromEuler(new T.Euler(0, -yaw * 0.75, 0)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3().crossVectors(F, new T.Vector3(0, 1, 0)).normalize(), -pitch * 0.6));
+    const wq = H.getWorldQuaternion(new T.Quaternion()), pq = H.parent.getWorldQuaternion(new T.Quaternion()); H.quaternion.copy(pq.invert().multiply(R.multiply(wq))); H.updateMatrixWorld(true); g.userData.headOut = H.quaternion.clone(); }
+}
+function groundProps() {
+  if (!settleKit || !movers.length) return; const T = THREE; let n = 0;
+  for (const g of movers) { if (!g.visible || n > 24) continue; const f = innerOf(g); if (!f) continue;
+    const d = g.userData.plain ? f.children[0] : g; if (!d) continue; d.updateMatrix(); const sig = (g.userData.plain ? d.matrix : d.matrixWorld).elements.map((x) => x.toFixed(3)).join(','); if (sig === g.userData.sig) continue; n++;
+    const b = new T.Box3().setFromObject(g); if (b.isEmpty()) continue; const r = restOf(g, b, settleKit); if (!r) { g.userData.sig = sig; continue; }
+    const gap = b.min.y - r.y, sz = b.getSize(new T.Vector3()); let dy = 0;
+    if (g.userData.liftsAI) { if (gap < -0.02 && gap > -sz.y) dy = -gap; } else if (gap > -sz.y * 0.6 && gap < 2.5 && Math.abs(gap) > 0.02) dy = -gap;
+    if (dy) { const gw = g.getWorldPosition(new T.Vector3()); f.position.add(g.worldToLocal(gw.clone().add(new T.Vector3(0, dy, 0)))); g.updateMatrixWorld(true); }
+    d.updateMatrix(); g.userData.sig = (g.userData.plain ? d.matrix : d.matrixWorld).elements.map((x) => x.toFixed(3)).join(','); }
+}
 // like a film crew moving props off the set: a small prop the camera is inside, or one standing between the camera and the main subject, is hidden for that frame
 function clearView() {
   if (!api || !api.subject) return; const T = THREE, cp = camera.position, hitP = new T.Vector3(), sc = new T.Vector3(); let n = 0;
@@ -447,12 +623,100 @@ function seatRider(g, mount, k = 0.64, spread = 0.4, rear = 0) {
   const hipY = bones.hips ? bones.hips.getWorldPosition(new T.Vector3()).y - f.getWorldPosition(new T.Vector3()).y : 0.5 * new T.Box3().setFromObject(g).getSize(new T.Vector3()).y;
   const mf = new T.Vector3(1, 0, 0).transformDirection(mount.matrixWorld).setY(0).normalize(), ms = mb.getSize(new T.Vector3()); /* a saddle sits behind the middle of a bike */
   f.position.copy(g.worldToLocal(gp.clone().setY(back + 0.04 - hipY).addScaledVector(mf, -rear * Math.max(ms.x, ms.z)))); g.updateMatrixWorld(true);
-  const fwd = new T.Vector3(1, 0, 0).transformDirection(g.matrixWorld), side = new T.Vector3(0, 0, 1).transformDirection(g.matrixWorld);
+  const FR = frameOf(g), fwd = FR.fwd, side = FR.side.clone().negate(); /* the way the person faces, even when turned to face their mount */
   const turn = (bone, ...rots) => { if (!bone) return; const u = bone.userData; if (u.written && bone.quaternion.equals(u.written)) bone.quaternion.copy(u.pre); /* the clip did not move it this frame: start from the pose before the last seat */
     u.pre = bone.quaternion.clone(); bone.parent.updateMatrixWorld(true); const pq = bone.parent.getWorldQuaternion(new T.Quaternion()), w = new T.Quaternion(); for (const [axis, ang] of rots) w.premultiply(new T.Quaternion().setFromAxisAngle(axis, ang));
     bone.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq)); bone.updateMatrixWorld(true); u.written = bone.quaternion.clone(); };
   turn(bones.lt, [side, 1.35], [fwd, spread]); turn(bones.rt, [side, 1.35], [fwd, -spread]); turn(bones.ls, [side, -1.45]); turn(bones.rs, [side, -1.45]);
 }
+/* ---- people doing things: hands and feet put exactly on a point (two-joint reach), used for handlebars and pedals, a steering wheel, reins, a pram's handle and things held in the hand ---- */
+function limbsOf(g) {
+  if (g.userData.limbs !== undefined) return g.userData.limbs; const b = {};
+  g.traverse((o) => { if (!o.isBone) return; const n = o.name.toLowerCase().replace(/^mixamorig\d*:?|^def[-_]|^armature[_|]?/, '').replace(/\s+/g, '');
+    const sd = /^left|^l[_.]|[_.]l$|left$/.test(n) ? 'l' : /^right|^r[_.]|[_.]r$|right$/.test(n) ? 'r' : ''; if (!sd) return; const c = n.replace(/^(left|right|l[_.]|r[_.])|([_.][lr]|left|right)$/g, '');
+    const k = /^(arm|upperarm|uparm|upper_arm)$/.test(c) ? 'ua' : /^(forearm|lowerarm|lowarm|lower_arm|fore_arm)$/.test(c) ? 'fa' : /^hand$/.test(c) ? 'h' : /^(upleg|thigh|upperleg|upper_leg)$/.test(c) ? 'th' : /^(leg|shin|calf|lowerleg|lower_leg)$/.test(c) ? 'sh' : /^foot$/.test(c) ? 'f' : ''; if (k && !b[sd + k]) b[sd + k] = o; });
+  return (g.userData.limbs = b.lua && b.lfa && b.lh && b.rua && b.rfa && b.rh ? b : null);
+}
+function aimBone(bone, child, to) { /* turn the bone so its child joint points at 'to' (works whatever way the bone's own axes face) */
+  const T = THREE; bone.updateMatrixWorld(true); const o = bone.getWorldPosition(new T.Vector3()), a = child.getWorldPosition(new T.Vector3()).sub(o), b = to.clone().sub(o);
+  if (a.lengthSq() < 1e-10 || b.lengthSq() < 1e-10) return; const w = new T.Quaternion().setFromUnitVectors(a.normalize(), b.normalize()), pq = bone.parent.getWorldQuaternion(new T.Quaternion());
+  bone.quaternion.premultiply(pq.clone().invert().multiply(w).multiply(pq)); bone.updateMatrixWorld(true); if (bone.userData.written) bone.userData.written = bone.quaternion.clone(); }
+function reach(up, low, end, target, pole) { /* the elbow or knee bends toward 'pole'; a point out of reach is reached for in a straight line */
+  const T = THREE; up.updateMatrixWorld(true); const o = up.getWorldPosition(new T.Vector3()), e = low.getWorldPosition(new T.Vector3()), h = end.getWorldPosition(new T.Vector3());
+  const a = o.distanceTo(e), b = e.distanceTo(h), d = target.clone().sub(o), L = Math.min(Math.max(d.length(), Math.abs(a - b) + 0.01), (a + b) * 0.999), dir = d.normalize();
+  const x = (a * a - b * b + L * L) / (2 * L), rr = Math.sqrt(Math.max(0, a * a - x * x)), pl = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))); if (pl.lengthSq() < 1e-8) pl.set(0, -1, 0); pl.normalize();
+  aimBone(up, low, o.clone().addScaledVector(dir, x).addScaledVector(pl, rr)); aimBone(low, end, o.clone().addScaledVector(dir, L)); }
+function localBox(o) { /* the box of a model in its own axes (a world box of a turned model is too big) */
+  if (o.userData.lbox) return o.userData.lbox; const T = THREE, inv = new T.Matrix4().copy(o.matrixWorld).invert(), b = new T.Box3(), c = new T.Vector3(); o.updateMatrixWorld(true);
+  o.traverse((m) => { if (!m.isMesh || !m.geometry) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const g = m.geometry.boundingBox, M = inv.clone().multiply(m.matrixWorld);
+    for (let i = 0; i < 8; i++) b.expandByPoint(c.set(i & 1 ? g.max.x : g.min.x, i & 2 ? g.max.y : g.min.y, i & 4 ? g.max.z : g.min.z).applyMatrix4(M)); });
+  return (o.userData.lbox = b.isEmpty() ? null : b); }
+const CARS = /car|taxi|sedan|coupe|suv|jeep|pickup|van\b|truck|lorry|convertible|roadster|hatchback|wagon|limo|police|cadillac|mustang|beetle|tractor|bus\b/i;
+const PUSHY = /pram|stroller|buggy|pushchair|trolley|shopping.?cart|cart\b|wheelbarrow|lawn.?mower|wheelchair/i;
+const HOLDY = /cup|mug|phone|bag|handbag|purse|briefcase|suitcase|basket|bottle|book|fishing.?rod|\brod\b|torch|flashlight|lantern|camera|bouquet|flower|ice.?cream|coffee|tea\b|newspaper|\bmap\b|guitar|violin|parcel|package|gift|present|sword|spear|staff|cane|walking.?stick|broom|shovel|spade|axe|rake|bucket|tablet|laptop|balloon|drink|can\b|glass\b|jar\b|candle|fan\b|tray|plate|bowl|ball\b|racket|bat\b|net\b|pole\b/i;
+const LONGY = /rod|spear|staff|cane|stick|broom|shovel|spade|axe|rake|guitar|violin|pole|bat\b|racket|net\b|sword/i, HANGY = /bag|handbag|purse|briefcase|suitcase|basket|lantern|bucket|parcel|package|gift|present|balloon/i, NEAR = /phone/i;
+const people = { list: [], hold: [], push: [] };
+function frameOf(g) { /* the inner group holds the file, which faces +z; side is the person's left */ const T = THREE, f = innerOf(g), q = (f || g).getWorldQuaternion(new T.Quaternion()); return f ? { fwd: new T.Vector3(0, 0, 1).applyQuaternion(q).setY(0).normalize(), up: new T.Vector3(0, 1, 0), side: new T.Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize() } : { fwd: new T.Vector3(1, 0, 0).applyQuaternion(q).setY(0).normalize(), up: new T.Vector3(0, 1, 0), side: new T.Vector3(0, 0, -1).applyQuaternion(q).setY(0).normalize() }; }
+function faceLike(g, other) { /* turn a person (only about the vertical) so they face the way the other model faces; both kit models face +x in their own groups */ const T = THREE, f = innerOf(g); if (!f) return; g.updateMatrixWorld(true); other.updateMatrixWorld(true); const yaw = (o) => { const v = new T.Vector3(1, 0, 0).applyQuaternion(o.getWorldQuaternion(new T.Quaternion())); return Math.atan2(-v.z, v.x); }; f.rotation.set(0, Math.PI / 2 + yaw(other) - yaw(g), 0); f.updateMatrixWorld(true); }
+function placeWorld(o, pos, quat) { const T = THREE, M = new T.Matrix4().compose(pos, quat, o.getWorldScale(new T.Vector3())); if (o.parent) M.premultiply(new T.Matrix4().copy(o.parent.matrixWorld).invert()); M.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true); }
+function actPeople(rest, t = 0) {
+  const T = THREE;
+  if (rest) { /* once, after the scene is settled: who carries what, who pushes what */
+    people.list = living.filter((g) => limbsOf(g)); people.hold = []; people.push = []; const used = new Set();
+    const props = []; scene.traverse((o) => { if (o.userData.model && o.userData.model !== 'shape' && !o.userData.living && !living.includes(o) && o !== scene) props.push(o); });
+    for (const g of people.list) { const gp = (innerOf(g) || g).getWorldPosition(new T.Vector3()), hands = [];
+      for (const o of props) { const nm = o.userData.model || ''; if (used.has(o) || /umbrella|kite/i.test(nm)) continue; const bx = new T.Box3().setFromObject(o); if (bx.isEmpty()) continue; const sz = bx.getSize(new T.Vector3()), big = Math.max(sz.x, sz.y, sz.z);
+        const near = Math.hypot(Math.max(bx.min.x - gp.x, 0, gp.x - bx.max.x), Math.max(bx.min.z - gp.z, 0, gp.z - bx.max.z)), inGroup = o.parent && o.parent === g.parent && o.parent !== scene, mine = (() => { let p = o.parent; while (p) { if (p === g) return true; p = p.parent; } return false; })();
+        if (PUSHY.test(nm) && big < 2.2 && near < 1.3 && !people.push.find((P) => P.g === g)) { const fr = frameOf(g), lb = localBox(o); if (!lb) continue; used.add(o);
+          const rel = o.getWorldPosition(new T.Vector3()).sub(gp), q0 = (innerOf(g) || g).getWorldQuaternion(new T.Quaternion()).invert(); people.push.push({ g, o, rel: rel.applyQuaternion(q0), rq: q0.clone().multiply(o.getWorldQuaternion(new T.Quaternion())), lb }); continue; }
+        if (!HOLDY.test(nm) || hands.length >= 2) continue; if (big > (LONGY.test(nm) ? 3.5 : 1.3)) continue;
+        const handHigh = bx.min.y > gp.y + 0.3; if (!(mine || (inGroup && near < 1.2) || (near < 0.9 && handHigh) || near < 0.25)) continue; /* the scene put it at the person's hand, or in their group */
+        used.add(o); const q0 = (innerOf(g) || g).getWorldQuaternion(new T.Quaternion()).invert(); hands.push({ g, o, side: hands.length ? 'l' : 'r', kind: LONGY.test(nm) ? 'long' : HANGY.test(nm) ? 'hang' : NEAR.test(nm) ? 'ear' : 'front', rq: q0.multiply(o.getWorldQuaternion(new T.Quaternion())), lb: localBox(o) }); }
+      people.hold.push(...hands); }
+    return; }
+  for (const g of people.list) { const B = limbsOf(g), A = g.userData.act; if (!B) continue; g.updateMatrixWorld(true); const fr = frameOf(g);
+    const arm = (sd, to, out = 0.35) => reach(B[sd + 'ua'], B[sd + 'fa'], B[sd + 'h'], to, fr.up.clone().multiplyScalar(-1).addScaledVector(fr.side, sd === 'l' ? out : -out).addScaledVector(fr.fwd, -0.4));
+    const leg = (sd, to) => B[sd + 'th'] && B[sd + 'sh'] && B[sd + 'f'] && reach(B[sd + 'th'], B[sd + 'sh'], B[sd + 'f'], to, fr.fwd.clone().addScaledVector(fr.up, 0.3));
+    if (A && A.m) { const m = A.m, lb = localBox(m); if (!lb) continue; m.updateMatrixWorld(true); const W = (x, y, z) => m.localToWorld(new T.Vector3(x, y, z)), len = lb.max.x - lb.min.x, hgt = lb.max.y - lb.min.y, wid = lb.max.z - lb.min.z, cz = (lb.min.z + lb.max.z) / 2;
+      if (A.k === 'bike') { const hx = lb.max.x - len * 0.14, hy = lb.max.y - hgt * 0.04, hw = Math.min(0.3, Math.max(0.2, wid * 0.45));
+        arm('l', W(hx, hy, cz - hw), 0.5); arm('r', W(hx, hy, cz + hw), 0.5); /* hands on the bars */
+        if (A.pedal) { const gp = m.getWorldPosition(new T.Vector3()); if (A.last) A.ang += gp.distanceTo(A.last) / 0.34 * 0.55; A.last = gp; /* the cranks turn as the bike travels */
+          const bx = lb.min.x + len * 0.52, by = lb.min.y + hgt * 0.27, R = 0.17; leg('l', W(bx + Math.cos(A.ang) * R, by + Math.sin(A.ang) * R, cz - 0.13)); leg('r', W(bx - Math.cos(A.ang) * R, by - Math.sin(A.ang) * R, cz + 0.13)); }
+        else { const px = lb.min.x + len * 0.5, py = lb.min.y + hgt * 0.3; leg('l', W(px, py, cz - 0.22)); leg('r', W(px, py, cz + 0.22)); } /* motorbike: feet on the pegs */ }
+      else if (A.k === 'reins') { const rx = lb.max.x - len * 0.3, ry = lb.min.y + hgt * 0.72; arm('l', W(rx, ry, cz - 0.1), 0.2); arm('r', W(rx, ry, cz + 0.1), 0.2); }
+      else if (A.k === 'car') { const wx = A.sx + 0.42, wy = A.hy + 0.36, R = 0.17, tw = Math.sin(t * 0.8) * 0.12; arm('l', W(wx, wy + Math.sin(tw) * R * 0.3, A.sz - Math.cos(tw) * R), 0.4); arm('r', W(wx, wy - Math.sin(tw) * R * 0.3, A.sz + Math.cos(tw) * R), 0.4); } /* hands at ten to two on the wheel, steering a little */
+      continue; }
+    const P = people.push.find((x) => x.g === g); if (P) { const f = innerOf(g) || g, gp = f.getWorldPosition(new T.Vector3()), q = f.getWorldQuaternion(new T.Quaternion());
+      placeWorld(P.o, gp.clone().add(P.rel.clone().applyQuaternion(q)), q.clone().multiply(P.rq)); /* the pram goes where the person walks */
+      const lb = P.lb, o = P.o, near = o.worldToLocal(gp.clone()), endX = Math.abs(near.x - lb.min.x) < Math.abs(near.x - lb.max.x) ? lb.min.x + 0.04 : lb.max.x - 0.04, cz = (lb.min.z + lb.max.z) / 2, hw = Math.min(0.28, (lb.max.z - lb.min.z) * 0.4);
+      const a = o.localToWorld(new T.Vector3(endX, lb.max.y - 0.03, cz + hw)), b = o.localToWorld(new T.Vector3(endX, lb.max.y - 0.03, cz - hw)); const toL = a.clone().sub(gp).dot(fr.side) > b.clone().sub(gp).dot(fr.side); arm('l', toL ? a : b, 0.25); arm('r', toL ? b : a, 0.25); }
+  }
+  for (const H of people.hold) { const B = limbsOf(H.g); if (!B) continue; const fr = frameOf(H.g), sd = H.side, sh = B[sd + 'ua'].getWorldPosition(new T.Vector3()), out = sd === 'l' ? 1 : -1;
+    if (!(H.g.userData.act && H.g.userData.act.m)) { const to = H.kind === 'hang' ? sh.clone().addScaledVector(fr.up, -0.62).addScaledVector(fr.side, out * 0.1) : H.kind === 'ear' ? sh.clone().addScaledVector(fr.up, 0.2).addScaledVector(fr.fwd, 0.05).addScaledVector(fr.side, -out * 0.08) : H.kind === 'long' ? sh.clone().addScaledVector(fr.up, -0.32).addScaledVector(fr.fwd, 0.32).addScaledVector(fr.side, -out * 0.05) : sh.clone().addScaledVector(fr.up, -0.3).addScaledVector(fr.fwd, 0.3).addScaledVector(fr.side, -out * 0.08);
+      reach(B[sd + 'ua'], B[sd + 'fa'], B[sd + 'h'], to, fr.up.clone().multiplyScalar(-1).addScaledVector(fr.side, out * 0.4).addScaledVector(fr.fwd, -0.3)); }
+    const hp = B[sd + 'h'].getWorldPosition(new T.Vector3()), q = (innerOf(H.g) || H.g).getWorldQuaternion(new T.Quaternion()), lb = H.lb; if (!lb) continue;
+    if (H.kind === 'long') { const want = fr.fwd.clone().multiplyScalar(0.75).addScaledVector(fr.up, 0.66).normalize();
+      if (!H.grip) { /* once: the long axis, and which end is the handle (the thicker end: a reel, a grip, a blade's hilt), held a little in from it */
+        const inv = new T.Matrix4().copy(H.o.matrixWorld).invert(), v = new T.Vector3(), pts = []; H.o.traverse((m) => { if (!m.isMesh) return; const P = m.geometry.attributes.position, M = inv.clone().multiply(m.matrixWorld); for (let i = 0; i < P.count; i += Math.max(1, Math.floor(P.count / 600))) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(M).clone()); });
+        const sz = lb.getSize(new T.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? new T.Vector3(1, 0, 0) : sz.y >= sz.z ? new T.Vector3(0, 1, 0) : new T.Vector3(0, 0, 1); let lo = 1e9, hi = -1e9; pts.forEach((p) => { const k = p.dot(ax); lo = Math.min(lo, k); hi = Math.max(hi, k); });
+        const span = hi - lo || 1, endOf = (near) => { const c = new T.Vector3(); let n = 0, r = 0; pts.forEach((p) => { const k = p.dot(ax); if (Math.abs(k - near) < span * 0.14) { c.add(p); n++; } }); if (!n) return { c: ax.clone().multiplyScalar(near), r: 0 }; c.divideScalar(n); pts.forEach((p) => { const k = p.dot(ax); if (Math.abs(k - near) < span * 0.14) r += p.clone().sub(c).sub(ax.clone().multiplyScalar(p.clone().sub(c).dot(ax))).length(); }); return { c, r: r / n }; };
+        const A0 = endOf(lo), A1 = endOf(hi), mid = pts.reduce((q, p) => q + p.dot(ax), 0) / Math.max(1, pts.length), lowIsHandle = mid < (lo + hi) / 2; /* the detailed end (reel, grip, hilt) has most of the points */ H.dir = lowIsHandle ? ax.clone() : ax.clone().negate(); H.grip = (lowIsHandle ? A0.c : A1.c).clone().addScaledVector(H.dir, span * 0.08); }
+      const rq = new T.Quaternion().setFromUnitVectors(H.dir, want), off = H.grip.clone().multiply(H.o.getWorldScale(new T.Vector3())).applyQuaternion(rq);
+      placeWorld(H.o, hp.clone().sub(off), rq); } /* a rod points forward and up, held near its end */
+    else { const qq = q.clone().multiply(H.rq), c = new T.Vector3((lb.min.x + lb.max.x) / 2, H.kind === 'hang' ? lb.max.y : (lb.min.y + lb.max.y) / 2, (lb.min.z + lb.max.z) / 2).multiply(H.o.getWorldScale(new T.Vector3())).applyQuaternion(qq);
+      placeWorld(H.o, hp.clone().sub(c).addScaledVector(fr.up, H.kind === 'hang' ? -0.04 : 0).addScaledVector(fr.fwd, H.kind === 'front' ? 0.05 : 0), qq); } /* a bag hangs from the hand by its top; a cup or phone sits in it */
+  }
+}
+function seatCar(g, car) { /* a person the scene put inside a car sits in the driver's seat facing forward, legs out under the dashboard */
+  const T = THREE, f = innerOf(g); if (!f) return null; const lb = localBox(car); if (!lb) return null; car.updateMatrixWorld(true);
+  const A = g.userData.act && g.userData.act.m === car ? g.userData.act : (() => { const loc = car.worldToLocal(g.getWorldPosition(new T.Vector3())), wid = lb.max.z - lb.min.z, cz = (lb.min.z + lb.max.z) / 2, sdz = Math.abs(loc.z - cz) > wid * 0.08 ? Math.sign(loc.z - cz) : 1;
+    return { k: 'car', m: car, sx: lb.min.x + (lb.max.x - lb.min.x) * 0.56, sz: cz + sdz * wid * 0.22, hy: lb.min.y + (lb.max.y - lb.min.y) * 0.32 }; })();
+  g.userData.act = A; faceLike(g, car); f.position.set(0, 0, 0); g.updateMatrixWorld(true);
+  const bones = limbsOf(g), hips = (() => { let h = null; g.traverse((o) => { if (!h && o.isBone && /hips|pelvis/i.test(o.name)) h = o; }); return h; })(), hipY = hips ? hips.getWorldPosition(new T.Vector3()).y - f.getWorldPosition(new T.Vector3()).y : 0.95;
+  const seat = car.localToWorld(new T.Vector3(A.sx, A.hy, A.sz)); f.position.copy(g.worldToLocal(seat.clone().setY(seat.y - hipY))); g.updateMatrixWorld(true);
+  if (bones) { const fr = frameOf(g), foot = (z) => car.localToWorld(new T.Vector3(A.sx + 0.75, lb.min.y + (lb.max.y - lb.min.y) * 0.1, z)); if (bones.lth) { reach(bones.lth, bones.lsh, bones.lf, foot(A.sz - 0.12), fr.fwd.clone().addScaledVector(fr.up, 0.6)); reach(bones.rth, bones.rsh, bones.rf, foot(A.sz + 0.12), fr.fwd.clone().addScaledVector(fr.up, 0.6)); } }
+  return A; }
+function faceAlong(g, mount) { /* a rider faces where the bike or horse faces */ faceLike(g, mount); }
 const RIDE = /bike|bicycle|cycle|motorbike|motorcycle|scooter|horse|pony|camel|donkey|mule|elephant/i;
 /* a person the scene put inside a boat or vehicle (in the wheelhouse, under a cabin roof, inside the hull) is moved once to the nearest
    open deck spot: one where the topmost surface seen from above is low deck, not a roof, with deck all round it */
@@ -474,19 +738,23 @@ function deckSpot(g, p) {
   const fw = new T.Vector3(1, 0, 0).transformDirection(veh.matrixWorld), lf = fw.clone().transformDirection(new T.Matrix4().copy(g.matrixWorld).invert()); g.userData.bow = Math.atan2(-lf.z, lf.x);
   return g.userData.deck;
 }
+const DRIFT = { leaves: [0xc2541b, 0xd9822b, 0xe0a83a, 0x9e3a1c, 0xb8862e], petals: [0xf6d3df, 0xfbe9ef, 0xf2b8ca, 0xffffff] };
 function makePrecip(T, kind, n) {
-  const rain = kind === 'rain', g = new T.BufferGeometry(), seed = new Float32Array(n * 3), pos = new Float32Array(n * (rain ? 6 : 3));
+  const rain = kind === 'rain', drift = !!DRIFT[kind], g = new T.BufferGeometry(), seed = new Float32Array(n * 3), pos = new Float32Array(n * (rain ? 6 : 3));
   for (let i = 0; i < n; i++) { seed[i * 3] = Math.random() * 60 - 30; seed[i * 3 + 1] = Math.random() * 30; seed[i * 3 + 2] = Math.random() * 60 - 30; }
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  if (drift) { const col = new Float32Array(n * 3), c = new T.Color(); for (let i = 0; i < n; i++) { c.setHex(DRIFT[kind][i % DRIFT[kind].length]); col.set([c.r, c.g, c.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(col, 3)); }
   const mesh = rain ? new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xb8c6d8, transparent: true, opacity: 0.32, depthWrite: false }))
-                    : new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false }));
-  mesh.frustumCulled = false; mesh.userData.noSettle = true; scene.add(mesh); return { mesh, seed, n, rain };
+    : drift ? new T.Points(g, new T.PointsMaterial({ vertexColors: true, size: kind === 'leaves' ? 0.18 : 0.1, transparent: true, opacity: 0.95, depthWrite: false })) /* leaves and petals drift down slowly, swaying */
+    : new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, opacity: 0.85, depthWrite: false }));
+  mesh.frustumCulled = false; mesh.userData.noSettle = true; scene.add(mesh); return { mesh, seed, n, rain, drift };
 }
-function precipStep(t) {
-  const P = settleKit && settleKit.precip; if (!P) return; const a = P.mesh.geometry.attributes.position, cp = camera.position, sp = P.rain ? 16 : 1.1, len = 0.55;
+function precipStep(t) { if (!settleKit) return; if (settleKit.precip) stepPrecip(settleKit.precip, t); if (settleKit.drift) stepPrecip(settleKit.drift, t); }
+function stepPrecip(P, t) {
+  const a = P.mesh.geometry.attributes.position, cp = camera.position, sp = P.rain ? 16 : P.drift ? 0.75 : 1.1, len = 0.55;
   for (let i = 0; i < P.n; i++) { const sx = P.seed[i * 3], sy = P.seed[i * 3 + 1], sz = P.seed[i * 3 + 2];
     let y = (((sy - t * sp) % 30) + 30) % 30, x = (((sx - cp.x) % 60) + 90) % 60 - 30, z = (((sz - cp.z) % 60) + 90) % 60 - 30;
-    if (!P.rain) { x += Math.sin(t * 0.7 + i) * 0.6; z += Math.cos(t * 0.5 + i * 1.3) * 0.6; }
+    if (!P.rain) { const w = P.drift ? 1.7 : 0.6; x += Math.sin(t * 0.7 + i) * w; z += Math.cos(t * 0.5 + i * 1.3) * w; }
     x += cp.x; z += cp.z; y += cp.y - 12;
     if (P.rain) { a.array.set([x, y, z, x - 0.05, y + len, z], i * 6); } else a.array.set([x, y, z], i * 3); }
   a.needsUpdate = true;
@@ -534,11 +802,14 @@ function settleLiving() {
   for (const [i, g] of living.entries()) { const f = innerOf(g); if (!f) continue; g.getWorldPosition(p);
     /* a rider: an animated model sitting above another one (a woman on a horse, a child on a camel) stays where the scene put it */
     const mount = living.find((q, j) => j !== i && p.y > at[j].y + 0.5 && Math.hypot(p.x - at[j].x, p.z - at[j].z) < 1.2);
-    if (mount) { seatRider(g, mount); continue; }
+    const beside = !mount && limbsOf(g) && living.find((q, j) => j !== i && !limbsOf(q) && RIDE.test(q.userData.model || '') && Math.hypot(p.x - at[j].x, p.z - at[j].z) < 0.8); /* a person put at a horse's spot rides it */
+    if (mount || beside) { const mm = mount || beside; faceLike(g, mm); seatRider(g, mm); g.userData.act = { k: 'reins', m: mm }; continue; }
     /* a person standing where a bicycle, motorbike or still animal is: sits on it (saddle high on a bike, a back lower on an animal) */
     const ride = propList.find((pr) => RIDE.test(pr.userData.model || '') && pr.visible && (() => { const b = new T.Box3().setFromObject(pr).expandByScalar(0.25); return p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z; })());
-    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4, bike ? 0.12 : 0); continue; } const off = deckSpot(g, p); if (off) p.copy(g.localToWorld(off.clone())); /* moved out of a wheelhouse or cabin onto open deck */
-    const hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); const dy = hit ? hit.y - p.y : 0;
+    if (ride) { const bike = /bike|bicycle|cycle|scooter/i.test(ride.userData.model), moto = /motorbike|motorcycle|scooter|moped|vespa/i.test(ride.userData.model); faceAlong(g, ride); seatRider(g, ride, bike ? 0.8 : 0.64, bike ? 0.12 : 0.4, bike ? 0.12 : 0); if (!g.userData.act || g.userData.act.m !== ride) g.userData.act = bike || moto ? { k: 'bike', m: ride, pedal: bike && !moto, ang: 0 } : { k: 'reins', m: ride }; continue; }
+    const car = propList.find((pr) => CARS.test(pr.userData.model || '') && !RIDE.test(pr.userData.model || '') && pr.visible && (() => { const lb = localBox(pr); if (!lb) return false; const l = pr.worldToLocal(p.clone()); return l.x > lb.min.x + (lb.max.x - lb.min.x) * 0.15 && l.x < lb.max.x - (lb.max.x - lb.min.x) * 0.15 && l.z > lb.min.z + 0.1 && l.z < lb.max.z - 0.1; })());
+    if (car && seatCar(g, car)) continue; g.userData.act = null; const off = deckSpot(g, p); if (off) p.copy(g.localToWorld(off.clone())); /* moved out of a wheelhouse or cabin onto open deck */
+    let hit = settleKit.surfaceAt(p.x, p.z, p.y + 1.5, true); if (/duck|swan|goose|otter|seal|beaver/i.test(g.userData.model || '')) { const w = waterAt(p.x, p.z); if (w != null && (!hit || w > hit.y)) hit = { y: w - 0.12, obj: null }; } /* water birds and swimmers stay at the surface */ const dy = hit ? hit.y - p.y : 0;
     if (!hit || Math.abs(dy) > 3) { f.position.set(off ? off.x : 0, 0, off ? off.z : 0); continue; } const l = g.worldToLocal(p.clone().setY(hit.y)); f.position.set(l.x, l.y, l.z); if (g.userData.bow != null) f.rotation.y = g.userData.bow; }
 }
 function makeFx(T, renderer) {
@@ -597,18 +868,60 @@ void main(){ vec3 c = texture2D(tC, vUv).rgb; if (any(isnan(c)) || any(isinf(c))
   c = mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, c * 12.92, vec3(lessThanEqual(c, vec3(.0031308))));
   c += (fract(sin(dot(vUv * 913.1 + uT, vec2(12.9898, 78.233))) * 43758.5453) - .5) * (2. / 255.); gl_FragColor = vec4(c, 1.); }`,
     { uFx: FXU.fx, tC: { value: main.texture }, tD: { value: dt }, tA: { value: ao2.texture }, tB1: { value: b1.texture }, tB2: { value: b2.texture }, tB3: { value: b3.texture }, tR: { value: ray.texture }, uIP: IP, uCW: CW, uSunW: { value: new T.Vector3() }, uSunC: { value: new T.Color() }, uFogC: { value: new T.Color() }, uExp: { value: 1 }, uDust: { value: 0.008 }, uBase: { value: 0 }, uT: { value: 0 } });
+  /* the camera: comp draws into ldr, then one lens pass makes it look filmed. Depth of field (a soft background behind the subject, from a blurred half-size copy),
+     camera motion blur (each pixel smeared along how it moved since the last frame, a 180 degree shutter at 24 fps), a slight lens colour fringe at the edges,
+     a gentle film grade (teal shadows, warm highlights, a soft S curve), film grain, and ghosts and a halo when the sun is in the picture. Edge smoothing (FXAA)
+     where the device could not give the main picture 4x multisampling */
+  const ldr = tryRT([() => new T.WebGLRenderTarget(W, H, { type: T.UnsignedByteType, depthBuffer: false })]), h1 = new T.WebGLRenderTarget(W / 2, H / 2, { type: T.UnsignedByteType, depthBuffer: false }), h1b = new T.WebGLRenderTarget(W / 2, H / 2, { type: T.UnsignedByteType, depthBuffer: false });
+  const copy = P('uniform sampler2D tS;\nvoid main(){ gl_FragColor = texture2D(tS, vUv); }', { tS: { value: null } });
+  const PV = { value: new T.Matrix4() }, VPI = { value: new T.Matrix4() };
+  const lens = ldr && P(FXBIT + 'uniform sampler2D tL, tH, tD; uniform mat4 uIP, uPV, uVPI; uniform vec2 uPx, uSun; uniform float uT, uFocus, uAp, uMB, uSunOn, uAA, uNear, uFar;\n' + `
+float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+vec3 fxaa(vec2 uv){ vec3 c = texture2D(tL, uv).rgb; if (uAA < .5) return c; vec3 n = texture2D(tL, uv + vec2(0., uPx.y)).rgb, s = texture2D(tL, uv - vec2(0., uPx.y)).rgb, e = texture2D(tL, uv + vec2(uPx.x, 0.)).rgb, w = texture2D(tL, uv - vec2(uPx.x, 0.)).rgb;
+  float lc = lum(c), ln = lum(n), ls = lum(s), le = lum(e), lw = lum(w), mx = max(lc, max(max(ln, ls), max(le, lw))), mn = min(lc, min(min(ln, ls), min(le, lw)));
+  if (mx - mn < max(.04, mx * .125)) return c; vec2 dir = vec2(-((ln + 0.) - (ls + 0.)), (le - lw)); float k = 1. / (min(abs(dir.x), abs(dir.y)) + .02); dir = clamp(dir * k, -2., 2.) * uPx;
+  return (texture2D(tL, uv + dir * -.17).rgb + texture2D(tL, uv + dir * .17).rgb + texture2D(tL, uv + dir * -.5).rgb + texture2D(tL, uv + dir * .5).rgb) * .25; }
+float vz(vec2 uv){ float d = texture2D(tD, uv).r; vec4 v = uIP * vec4(uv * 2. - 1., d * 2. - 1., 1.); return -v.z / v.w; }
+uniform float uHeat;
+void main(){ vec2 uv = vUv; if (uHeat > 0.) { float dz = vz(vUv); uv.x += sin(vUv.y * 260. + uT * 7.) * .0011 * smoothstep(45., 220., dz) * uHeat; uv.y += sin(vUv.x * 90. + uT * 5.) * .0005 * smoothstep(45., 220., dz) * uHeat; } /* heat haze: far air shimmers */ vec3 c = fxaa(uv); float d = texture2D(tD, uv).r;
+  if (fxB(13.) && uMB > 0.) { vec4 wp = uVPI * vec4(uv * 2. - 1., d * 2. - 1., 1.); wp /= wp.w; vec4 pc = uPV * wp; vec2 pu = pc.xy / pc.w * .5 + .5, vel = (uv - pu) * uMB; float L = length(vel); if (L > .045) vel *= .045 / L;
+    if (L > .0008) { vec3 acc = c; for (int i = 1; i <= 6; i++) { float q = float(i) / 6. - .5; acc += texture2D(tL, uv + vel * q).rgb; } c = acc / 7.; } }
+  if (fxB(12.) && uAp > 0.) { float z = d >= .99999 ? uFar : vz(uv), coc = clamp(abs(z - uFocus) / (uFocus * 1.1 + .5), 0., 1.); coc = smoothstep(.08, .9, coc) * uAp; c = mix(c, texture2D(tH, uv).rgb, coc); }
+  if (fxB(14.)) { vec2 o = (uv - .5) * .0028 * length(uv - .5) * 2.; vec3 s0 = texture2D(tL, uv).rgb; c.r += (texture2D(tL, uv + o).r - s0.r) * .85; c.b += (texture2D(tL, uv - o).b - s0.b) * .85; /* only the fringe is added, so a blurred background stays blurred (no coloured edges) */
+    float l = lum(c); vec3 sh = vec3(-.01, .0, .016), hi = vec3(.025, .01, -.02); c += sh * (1. - smoothstep(0., .5, l)) + hi * smoothstep(.5, 1., l);
+    c = mix(c, c * c * (3. - 2. * c), .18); c = mix(vec3(lum(c)), c, 1.06);
+    float g = fract(sin(dot(uv * vec2(1280., 720.) + fract(uT * 7.13) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5; c += g * .035 * (1. - l * .6); }
+  if (fxB(15.) && uSunOn > .01) { vec2 sv = uSun - .5, asp = vec2(1.78, 1.); vec3 fl = vec3(0.);
+    for (int i = 0; i < 4; i++) { float k = -.4 - float(i) * .45, rr = .03 + float(i) * .025; vec2 gp = .5 + sv * k; float dd = length((uv - gp) * asp); fl += vec3(.55 + float(i) * .1, .7, .9 - float(i) * .12) * smoothstep(rr, rr * .4, dd) * .06; }
+    float hd = length((uv - .5) * asp) , hs = length(sv * asp); fl += vec3(1., .85, .6) * smoothstep(.03, 0., abs(hd - hs * .9 - .02)) * .05; fl += vec3(1., .9, .75) * pow(max(0., 1. - length((uv - uSun) * asp) * 2.2), 6.) * .25; c += fl * uSunOn; }
+  gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }`, { uFx: FXU.fx, tL: { value: ldr.texture }, tH: { value: h1.texture }, tD: { value: dt }, uIP: IP, uPV: PV, uVPI: VPI, uPx: { value: new T.Vector2(1 / W, 1 / H) }, uSun: { value: new T.Vector2() }, uT: { value: 0 }, uFocus: { value: 10 }, uAp: { value: 0 }, uMB: { value: 0 }, uSunOn: { value: 0 }, uAA: { value: main.samples ? 0 : 1 }, uNear: { value: 0.1 }, uFar: { value: 3000 }, uHeat: { value: 0 } });
+  let prevVP = null, prevT = -1, curS = 1; const VPm = new T.Matrix4(), fc = new T.Vector3();
+  /* draw size: a phone too slow at full size draws smaller and is scaled up, keeping every pass, before any pass is switched off */
+  const setScale = (sc) => { if (Math.abs(sc - curS) < 0.01) return; curS = sc; const w = Math.round(W * sc), h = Math.round(H * sc);
+    main.setSize(w, h); [ao, ao2, b1, b1b, ray].forEach((x) => x.setSize(Math.round(w / 2), Math.round(h / 2))); [b2, b2b].forEach((x) => x.setSize(Math.round(w / 4), Math.round(h / 4))); [b3, b3b].forEach((x) => x.setSize(Math.round(w / 8), Math.round(h / 8)));
+    if (ldr) { ldr.setSize(w, h); h1.setSize(Math.round(w / 2), Math.round(h / 2)); h1b.setSize(Math.round(w / 2), Math.round(h / 2)); lens.uniforms.uPx.value.set(1 / w, 1 / h); } aoBlur.uniforms.uPx.value.set(2 / w, 2 / h); };
   const sp = new T.Vector3(), fw = new T.Vector3();
   return {
+    setScale,
     render(t) {
       camera.updateMatrixWorld(); FXU.time.value = t; FXU.sunV.value.copy(sunW).transformDirection(camera.matrixWorldInverse);
       renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
       IP.value.copy(camera.projectionMatrixInverse); PM.value.copy(camera.projectionMatrix); CW.value.copy(camera.matrixWorld);
       if (fxHas(3)) { run(aoM, ao); run(aoBlur, ao2); }
-      const ex = renderer.toneMappingExposure || 1; if (fxHas(10)) { bright.uniforms.uThr.value = 1.5; run(bright, b1); blurTo(b1, b1b, 1, 0); blurTo(b1b, b1, 0, 1); blurTo(b1, b2b, 1, 0); blurTo(b2b, b2, 0, 1); blurTo(b2, b3b, 1, 0); blurTo(b3b, b3, 0, 1);
+      const ex = (renderer.toneMappingExposure || 1) * fxAdapt; if (fxHas(10)) { bright.uniforms.uThr.value = 1.5; run(bright, b1); blurTo(b1, b1b, 1, 0); blurTo(b1b, b1, 0, 1); blurTo(b1, b2b, 1, 0); blurTo(b2b, b2, 0, 1); blurTo(b2, b3b, 1, 0); blurTo(b3b, b3, 0, 1);
       camera.getWorldDirection(fw); sp.copy(sunW).multiplyScalar(1000).add(camera.position).project(camera); rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.uOn.value = Math.max(0, Math.min(1, (fw.dot(sunW) - 0.1) / 0.5)) * 0.6; run(rays, ray); }
       const u = comp.uniforms; u.uSunW.value.copy(sunW); u.uSunC.value.copy(FXU.sunC.value); u.uExp.value = ex; u.uT.value = t; u.uDust.value = scene.userData.dust == null ? 0.002 : scene.userData.dust; u.uBase.value = waterY.y > -1e5 ? waterY.y : 0;
       u.uFogC.value.copy(scene.fog && scene.fog.color ? scene.fog.color : (scene.background && scene.background.isColor ? scene.background : new T.Color(0.6, 0.65, 0.7)));
-      run(comp, null);
+      if (!lens) { run(comp, null); return; }
+      run(comp, ldr);
+      VPm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); const L = lens.uniforms; VPI.value.copy(VPm).invert();
+      const dtt = t - prevT; L.uMB.value = prevVP && dtt > 0.004 && dtt < 0.09 ? Math.min(3, (1 / 48) / dtt) : 0; PV.value.copy(prevVP && L.uMB.value ? prevVP : VPm); prevVP = (prevVP || new T.Matrix4()).copy(VPm); prevT = t;
+      /* focus: the subject's middle (its characters, or its box); a wide shot keeps most of the picture sharp, a close shot has a soft background */
+      let fd = 0; if (api && api.subject) { new T.Box3().setFromObject(api.subject).getCenter(fc); fd = fc.distanceTo(camera.position); }
+      L.uFocus.value = fd > 0.3 && Number.isFinite(fd) ? fd : 12; L.uAp.value = Math.max(0, Math.min(0.6, 9 / L.uFocus.value - 0.15)); L.uFar.value = camera.far;
+      L.uHeat.value = scene.userData.heat && fxHas(14) ? 1 : 0; L.uT.value = t; L.uSun.value.copy(rays.uniforms.uSun.value); { camera.getWorldDirection(fw); sp.copy(sunW).multiplyScalar(1000).add(camera.position).project(camera); L.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); const on = sp.z < 1 && Math.abs(sp.x) < 1.1 && Math.abs(sp.y) < 1.1 ? Math.max(0, Math.min(1, (fw.dot(sunW) - 0.3) / 0.4)) : 0; L.uSunOn.value = on * (scene.userData.night ? 0 : 1); }
+      if (fxHas(12)) { copy.uniforms.tS.value = ldr.texture; run(copy, h1); blurTo(h1, h1b, 1, 0); blurTo(h1b, h1, 0, 1); blurTo(h1, h1b, 2, 0); blurTo(h1b, h1, 0, 2); }
+      run(lens, null);
     },
   };
 }
@@ -623,23 +936,26 @@ const fxLuma = () => { fxPx.drawImage(canvas, 0, 0, 32, 18); const d = fxPx.getI
 /* the first picture shows plain at once, then the passes come on one by one (about a fifth of a second apart) so it gets better and better; after each one the picture
    is checked, and a pass that makes it black or raises a GL error on this device is switched off again, alone, instead of the whole film look dropping out */
 function fxStepUp() {
-  const gl = renderer.getContext(), canDo = (k) => fx || ![3, 9, 10].includes(k); /* AO, fog and bloom need the post buffers */
+  const gl = renderer.getContext(), canDo = (k) => fx || ![3, 9, 10, 12, 13, 14, 15].includes(k); /* AO, fog and bloom need the post buffers */
+  const order = FXNAMES.map((x, q) => q).filter((q) => !((fxPhone >> q) & 1)), N = order.length; /* on phones the heavy three are not counted at all */
   fxMask = 0; fxBad = 0; fxSlow = 0; setFx(); draw(lastT); let prev = fxLuma(), k = 0; gl.getError();
-  post({ type: 'fx', i: 0, n: FXNAMES.length, name: '' });
+  post({ type: 'fx', i: 0, n: N, name: '' });
   const ms = () => { let best = 1e9; for (let n = 0; n < 2; n++) { const a = performance.now(); draw(lastT); fxLuma(); best = Math.min(best, performance.now() - a); } return best; }; /* one frame, waited for on the GPU (the pixel read) */
   const slim = () => { /* live playback only: pictures and exports keep every pass that works */
-    fxSlow = 0; let t = ms(); if (fxQuery.slow) t = Math.max(t, Number(fxQuery.slow) || 0);
+    fxSlow = 0; const s0 = drawScale; let t = ms(); if (fxQuery.slow) t = Math.max(t, (Number(fxQuery.slow) || 0) * s0 * s0);
+    for (const sc of [0.8, 0.65]) { if (t <= FXBUDGET || sc >= drawScale) continue; drawScale = sc; applyLook(); t = ms(); if (fxQuery.slow) t = Math.max(t, (Number(fxQuery.slow) || 0) * sc * sc); } /* smaller first, every pass kept */
     for (const j of FXHEAVY) { if (t <= FXBUDGET) break; if (!fxHas(j)) continue; fxMask &= ~(1 << j); fxSlow |= 1 << j; setFx(); t = ms(); if (fxQuery.slow) t = Math.max(0, t + (Number(fxQuery.slow) - FXBUDGET) * (1 - FXHEAVY.indexOf(j) / 2)); }
+    if (phoneTier !== 'desktop' && (t > 66 || fxQuery.fallback)) fxFallback = true; /* still under about 15 frames a second at the smallest size: the page shows the pictures instead of the live view */
     draw(lastT);
   };
   const step = () => { /* one pass on, checked; false once all are done */
-    if (k >= FXNAMES.length) return false;
-    const j = k++; let ok = canDo(j);
+    if (k >= N) return false;
+    const j = order[k++]; let ok = canDo(j);
     if (ok) { try { fxMask |= 1 << j; setFx(); draw(lastT); const err = gl.getError(), l = fxLuma(); ok = !err && !broken && Number.isFinite(l) && (l > prev * 0.35 || prev < 8); if (ok) prev = l; } catch (e) { ok = false; } }
     if (!ok) { fxMask &= ~(1 << j); fxBad |= 1 << j; setFx(); draw(lastT); }
-    post({ type: 'fx', i: k, n: FXNAMES.length, name: FXNAMES[j], ok });
-    if (k >= FXNAMES.length) { slim(); fxRun = null; post({ type: 'fx', i: k, n: FXNAMES.length, done: true, off: FXNAMES.filter((x, q) => (fxBad >> q) & 1), slow: FXNAMES.filter((x, q) => (fxSlow >> q) & 1) }); }
-    return k < FXNAMES.length;
+    post({ type: 'fx', i: k, n: N, name: FXNAMES[j], ok });
+    if (k >= N) { slim(); fxRun = null; post({ type: 'fx', i: k, n: N, done: true, phone: !!fxPhone, tier: phoneTier, scale: drawScale, fallback: fxFallback, off: FXNAMES.filter((x, q) => (fxBad >> q) & 1), slow: FXNAMES.filter((x, q) => (fxSlow >> q) & 1) }); }
+    return k < N;
   };
   /* on screen: a pass about every 9 frames (0.15 s), so the picture visibly gets better; timers are not used, the browser slows them in frames like this one */
   const later = () => { let n = 0; const f = () => { if (!fxRun) return; if (++n < 9) { requestAnimationFrame(f); return; } if (step()) later(); }; requestAnimationFrame(f); };
@@ -649,24 +965,24 @@ function fxStepUp() {
 function draw(t) {
   if (!api) return;
   try {
-    t = Math.max(0, Math.min(10, t)); lastT = t;
+    t = Math.max(0, Math.min(dur, t)); lastT = t; const tr = t * 10 / dur; /* the camera rig's moves span 10 s: stretched over the scene's length */
     if (camStyle !== 'auto' && api.subject) { // the page's camera style moves the camera around the main subject, whatever the scene's own camera does
       const box = new THREE.Box3(), c = new THREE.Vector3(), c0 = new THREE.Vector3(), sz = new THREE.Vector3();
       api.frame(Math.max(0, t - 0.15)); box.setFromObject(api.subject); box.getCenter(c0);
       api.frame(t); box.setFromObject(api.subject); box.getCenter(c); box.getSize(sz);
       let dx = c.x - c0.x, dz = c.z - c0.z; const l = Math.hypot(dx, dz); if (l > 0.002) { last = { x: dx / l, z: dz / l }; }
-      const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, t, { x: c.x, y: c.y, z: c.z }, last, r);
+      const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, tr, { x: c.x, y: c.y, z: c.z }, last, r);
       if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); }
     } else { faceTravel(t); api.frame(t);
       /* a scene whose own camera math breaks (NaN from a missing value) would draw black: the chase rig films the subject instead */
       const cp = camera.position, q = camera.quaternion, bad = (v) => !Number.isFinite(v);
       if (api.subject && (bad(cp.x) || bad(cp.y) || bad(cp.z) || bad(q.x) || bad(q.w) || bad(camera.fov) || camera.fov <= 0)) {
         const box = new THREE.Box3().setFromObject(api.subject), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-        if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(t / 2.5))], t, { x: c.x, y: c.y, z: c.z }, last, r);
+        if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(tr / 2.5))], tr, { x: c.x, y: c.y, z: c.z }, last, r);
           if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
       } }
-    settleLiving(); turnToTravel(); holdProps(); precipStep(t); flyKites(t); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
-    clearView();
+    settleLiving(); groundProps(); bobFloaters(t); turnToTravel(); holdProps(); try { actPeople(false, t); } catch (e) { /* a pose that cannot be worked out leaves the person as the scene posed them */ } precipStep(t); flyKites(t); lookHeads(); placeBlobs(false); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
+    clearView(); if (phoneTier === 'low') { const cp = camera.position; propList.forEach((g, i) => { const b = propBoxes[i]; if (!b || !g.visible) return; const z = b.getSize(new THREE.Vector3()); if (Math.max(z.x, z.y, z.z) < 3 && b.distanceToPoint(cp) > 90) g.visible = false; }); } /* low-end phones: small things far away are not drawn */
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }
 }
@@ -679,7 +995,7 @@ function applyLook() {
   if (renderer.userData === undefined) renderer.userData = {};
   if (renderer.userData.exp0 === undefined) renderer.userData.exp0 = renderer.toneMappingExposure;
   renderer.toneMappingExposure = renderer.userData.exp0 * ((L && L.exposure) || 1);
-  const px = (L && L.pixel) || 1; renderer.setSize(Math.round(W / px), Math.round(H / px), false);
+  const px = (L && L.pixel) || 1; renderer.setSize(Math.round(W / px * drawScale), Math.round(H / px * drawScale), false); if (fx && fx.setScale) fx.setScale(drawScale);
   canvas.style.imageRendering = px > 1 ? 'pixelated' : 'auto';
   canvas.style.filter = gradeCss();
 }
@@ -687,8 +1003,9 @@ const gradeCss = () => (look && (look.sat || look.contrast) ? 'saturate(' + (loo
 function tick() {
   if (!playing) return;
   let t = from + (performance.now() - t0) / 1000;
-  if (t >= 10) { if (loop) { from = 0; t0 = performance.now(); t = 0; } else { playing = false; draw(10); post({ type: 'tick', t: 10, ended: true }); return; } }
-  draw(t); post({ type: 'tick', t }); raf = requestAnimationFrame(tick);
+  if (t >= dur) { if (loop) { from = 0; t0 = performance.now(); t = 0; } else { playing = false; draw(dur); post({ type: 'tick', t: dur, ended: true }); return; } }
+  if (!fxFallback) draw(t); post({ type: 'tick', t }); raf = requestAnimationFrame(tick); /* in the picture slideshow nothing is drawn live: the time still runs for the page */
+  if (fx && !fxRun && ++adN % 30 === 0) { const l = fxLuma(); if (l > 2) fxAdapt = Math.max(0.85, Math.min(1.2, fxAdapt * (1 + (Math.max(0.6, Math.min(1.6, 118 / l)) - 1) * 0.35))); } /* eye adaptation: measured twice a second while playing */
 }
 addEventListener('message', async (e) => {
   const m = e.data || {};
@@ -706,7 +1023,7 @@ addEventListener('message', async (e) => {
       }
       post({ type: 'inited' });
     } else if (m.cmd === 'load') {
-      if (m.slowTest) fxQuery.slow = Number(m.slowTest) || 0;
+      dur = Math.max(4, Math.min(30, Number(m.secs) || 10)); if (m.slowTest) fxQuery.slow = Number(m.slowTest) || 0; fxQuery.fallback = !!Number(m.fallbackTest || 0); phoneTier = tierOf(m); drawScale = phoneTier === 'low' ? 0.75 : 1;
       if (!THREE) throw new Error('Three.js is not loaded.');
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1); renderer.setSize(W, H, false); { const gl = renderer.getContext(), t = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType }); renderer.setRenderTarget(t); self.rtType = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? THREE.HalfFloatType : THREE.UnsignedByteType; renderer.setRenderTarget(null); t.dispose(); } /* water reflections use a buffer the device can draw into */
@@ -720,7 +1037,8 @@ addEventListener('message', async (e) => {
       api = build(THREE, scene, camera, W, H, kit);
       await Promise.all(kit.pending); // every model named in the scene is read before the first picture
       for (const o of kit.made) if (!o.parent) scene.add(o); /* ground, water or a boardwalk the scene made but forgot to add */
-      if (api && typeof api.frame === 'function') { api.frame(0); living = settleScene(kit); scene.updateMatrixWorld(true); holdProps(true); } kit.ready = true; settleKit = kit;
+      try { applySeason(kit, m.season, m.weather); } catch (e) { /* a season that cannot be added leaves the scene as written */ }
+      if (api && typeof api.frame === 'function') { api.frame(0); living = settleScene(kit); scene.updateMatrixWorld(true); holdProps(true); actPeople(true); makeBlobs(); } kit.ready = true; settleKit = kit;
       if (!api || typeof api.frame !== 'function') throw new Error('The scene has no frame function.');
       fxPrepare(THREE); fx = makeFx(THREE, renderer); /* the film look runs on every scene */
       // a soft fill light, and the exposure raised when the scene comes out dark (AI-written lights are often too weak)
@@ -729,7 +1047,7 @@ addEventListener('message', async (e) => {
       const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18; const px = probe.getContext('2d', { willReadFrequently: true });
       const luma = () => { let sum = 0; [1, 3.5, 6, 8.5].forEach((t) => { draw(t); px.drawImage(canvas, 0, 0, 32, 18); const d = px.getImageData(0, 0, 32, 18).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3; sum += s / (d.length / 4); }); return sum / 4; };
       const avg = scene.userData.mood ? 255 : luma(); if (avg < 95) { /* a K.mood scene is already balanced: never brighten it */ renderer.toneMappingExposure = Math.min(3, Math.max(1, 115 / Math.max(avg, 20))); }
-      applyLook(); broken = false; fxMask = FXALL; setFx(); fxStepUp(); post({ type: 'ready' });
+      applyLook(); broken = false; fxPhone = phoneTier === 'low' ? FXLOW : phoneTier !== 'desktop' ? FXPHONE : 0; fxFallback = false; if (m.offTest) fxPhone |= Number(m.offTest) & FXALL; /* tests: leave chosen passes out */ fxMask = FXALL & ~fxPhone; setFx(); fxStepUp(); post({ type: 'ready' });
     } else if (m.cmd === 'style') { look = m.look && typeof m.look === 'object' ? m.look : null; if (api) { applyLook(); broken = false; draw(Number(m.t) || 0); } post({ type: 'styled' });
     } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
     } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
@@ -737,9 +1055,9 @@ addEventListener('message', async (e) => {
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
       if (lost) { post({ type: 'error', message: 'The phone paused the 3D view to save memory. It will carry on in a moment.' }); return; } /* said directly, not through fail(): the view is not broken and the page tries again */
-      if (fxRun) fxRun.finish(); const keep = fxMask; fxMask = m.video ? keep : FXALL & ~fxBad; setFx(); /* video frames: the playback set, so a phone that dropped heavy passes for speed is never pushed past what it can do */ /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
+      if (fxRun) fxRun.finish(); fxAdapt = 1; const keepS = drawScale; if (drawScale !== 1) { drawScale = 1; applyLook(); } /* pictures and exports at full size */ const keep = fxMask; /* pictures and exports: the measured exposure, no eye adaptation, so every frame matches */ fxMask = m.video ? keep : FXALL & ~fxBad & ~fxPhone; setFx(); /* video frames: the playback set, so a phone that dropped heavy passes for speed is never pushed past what it can do */ /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
       const urls = [], o = shot || (shot = document.createElement('canvas')); o.width = W; o.height = H; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', m.video ? 0.88 : 0.92)); } }); /* one picture canvas, reused: no new 1280x720 canvas per frame */
-      fxMask = keep; setFx(); post({ type: 'captured', urls });
+      fxMask = keep; setFx(); if (keepS !== 1) { drawScale = keepS; applyLook(); } post({ type: 'captured', urls });
     }
   } catch (err) { fail(err); }
 });

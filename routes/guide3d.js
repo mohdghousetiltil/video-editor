@@ -53,15 +53,26 @@ module.exports = function guide3dRoutes(ctx) {
     return { scene: text };
   }
 
+  // the dice: one fresh idea (a fraction of a cent). If the AI cannot be reached the page uses its own saved ideas.
+  async function writeIdea(b) {
+    const theme = g3.IDEA_THEMES[Math.floor(Math.random() * g3.IDEA_THEMES.length)];
+    const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 120, temperature: 1, messages: [{ role: "user", content: g3.ideaPrompt(b.recent, theme) }] }) }, { safe: false });
+    const j = await res.json().catch(() => ({}));
+    const idea = g3.cleanIdeaReply(j.choices?.[0]?.message?.content);
+    if (!res.ok || idea.length < 30) return { idea: "", saved: true };
+    spend.log("3D guide idea", Number(j.usage?.cost) || g3.IDEA_COST, g3.CHECK_MODEL);
+    return { idea };
+  }
+
   // write the Three.js scene for the idea (one text call, a few cents). The reply is checked here, then only ever run in the browser's locked sandbox.
   async function writeWorld(b) {
     const idea = g3.cleanIdea(b.idea, 600);
     if (!idea) throw Object.assign(new Error("Write the idea first."), { status: 400 });
-    let last = "The 3D scene could not be written.", kept1 = null;
+    let last = "The 3D scene could not be written.", kept1 = null; const secs = g3.sceneSecondsOf(idea, b.secs); /* an edit keeps the scene's length */
     const kept = b.edit && b.code ? assetLib.byName(g3.modelNamesIn(b.code).filter((x) => x.startsWith("lib-"))) : [];
     const lib = [...kept, ...assetLib.pick(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : ""), 40).filter((m) => !kept.some((k) => k.name === m.name))];
     for (let n = 0; n < 2; n++) {
-      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style, lib) : g3.worldPrompt(idea, b.style, lib)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style, lib, secs) : g3.worldPrompt(idea, b.style, lib, secs)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(j.error?.message || `The 3D scene could not be written (${res.status}).`), { status: res.status });
       spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
@@ -69,7 +80,7 @@ module.exports = function guide3dRoutes(ctx) {
       const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
       const w = g3.cleanWorld(text); if (!w.error) w.code = g3.addTints(idea, w.code);
       if (!w.error) {
-        const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, library: lib.filter((m) => used.has(m.name)) };
+        const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, secs, ...g3.seasonOf(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")), library: lib.filter((m) => used.has(m.name)) };
         // the idea names a thing that has a realistic library model here, but the code built it from shapes: one more try naming the model (the first scene stays as the fallback)
         const miss = n ? [] : g3.missingThings(idea, w.code, lib);
         if (!miss.length) return done;
@@ -93,16 +104,16 @@ module.exports = function guide3dRoutes(ctx) {
     const dir = path.join(ROOT, "export-" + sid); fs.mkdirSync(dir, { recursive: true });
     if (Array.isArray(b.frames)) {
       const start = Math.max(0, Math.floor(Number(b.index) || 0));
-      if (b.frames.length > 40 || start + b.frames.length > 300) throw Object.assign(new Error("Too many frames."), { status: 400 });
+      if (b.frames.length > 40 || start + b.frames.length > 760) throw Object.assign(new Error("Too many frames."), { status: 400 });
       b.frames.forEach((u, i) => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(u)); if (!m) throw Object.assign(new Error("Frame " + (start + i) + " is not a JPEG picture."), { status: 400 }); fs.writeFileSync(path.join(dir, "f" + String(start + i).padStart(5, "0") + ".jpg"), Buffer.from(m[1], "base64")); });
       return { ok: true };
     }
     // how many frames are already here, in order from the first: an export cut off (a phone that crashed or reloaded) carries on from there
-    if (b.status) { let have = 0; while (have < 300 && fs.existsSync(path.join(dir, "f" + String(have).padStart(5, "0") + ".jpg"))) have++; return { have, joined: fs.existsSync(path.join(dir, "guide.mp4")) }; }
+    if (b.status) { let have = 0; while (have < 760 && fs.existsSync(path.join(dir, "f" + String(have).padStart(5, "0") + ".jpg"))) have++; return { have, joined: fs.existsSync(path.join(dir, "guide.mp4")) }; }
     if (!b.done) throw Object.assign(new Error("Nothing to do."), { status: 400 });
     const out = path.join(dir, "guide.mp4"), fps = 24;
     await new Promise((res, rej) => {
-      const p = require("child_process").spawn(ctx.FFMPEG || "ffmpeg", ["-y", "-framerate", String(fps), "-i", path.join(dir, "f%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-movflags", "+faststart", out], { stdio: "ignore" });
+      const p = require("child_process").spawn(ctx.FFMPEG || "ffmpeg", ["-y", "-framerate", String(fps), "-i", path.join(dir, "f%05d.jpg"), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-crf", "21", "-movflags", "+faststart", out], { stdio: "ignore" });
       p.on("error", rej); p.on("close", (c) => (c === 0 ? res() : rej(new Error("Could not join the frames into a video."))));
     });
     for (const f of fs.readdirSync(dir)) if (f.endsWith(".jpg")) fs.unlinkSync(path.join(dir, f));
@@ -184,7 +195,7 @@ module.exports = function guide3dRoutes(ctx) {
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
       if (req.method === "POST" && p === "export") return done(200, await exportGuide(await readBody(req, 40e6)));
-      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world")) return done(404, { error: "Not found." });
+      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world" && p !== "idea")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
@@ -192,6 +203,7 @@ module.exports = function guide3dRoutes(ctx) {
       if (p === "still") return done(200, await still(b));
       if (p === "check") return done(200, await check(b));
       if (p === "scene") return done(200, await writeScene(b));
+      if (p === "idea") return done(200, await writeIdea(b));
       if (p === "world") return done(200, await writeWorld(b));
       if (b.edit) { // change a finished film by words: the film goes to fal storage for a public link and the model gets it with the change asked for
         const src = String(b.edit), file = path.join(dirOf(src), "final.mp4");
