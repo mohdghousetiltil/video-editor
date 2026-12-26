@@ -737,11 +737,11 @@ module.exports = function storyRoutes(ctx) {
       try {
         const model = settings.get().textModel;
         const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 1500, reasoning: { effort: "low" }, response_format: { type: "json_object" },
-          messages: [{ role: "system", content: 'You are Core, the director who checks an AI film between its production steps. Give only advice that visibly improves the result. Never change the story, the look, the characters or what is said. Reply with JSON only: {"say":"one short plain sentence to the user about what you will improve","notes":[{"scene":1,"add":"at most 25 words added to that scene\'s prompt"}]}. Skip scenes that are already good.' },
+          messages: [{ role: "system", content: 'You are Nova, the director who checks an AI film between its production steps. Give only advice that visibly improves the result. Never change the story, the look, the characters or what is said. Reply with JSON only: {"say":"one short plain sentence to the user about what you will improve","notes":[{"scene":1,"add":"at most 25 words added to that scene\'s prompt"}]}. Skip scenes that are already good.' },
             { role: "user", content: `${next}\nCharacters and setting: ${String(b.bible || "").slice(0, 1500)}\nScenes:\n${list.join("\n")}` }] }), signal: AbortSignal.timeout(45000) }, { retries: 1 });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error?.message || "Core failed " + r.status);
-        spend.log("Core advice", j.usage?.cost, model);
+        if (!r.ok) throw new Error(j.error?.message || "Nova failed " + r.status);
+        spend.log("Nova advice", j.usage?.cost, model);
         const o = JSON.parse((j.choices?.[0]?.message?.content || "").replace(/^[^{]*|[^}]*$/g, ""));
         const notes = (Array.isArray(o.notes) ? o.notes : []).map((n) => ({ scene: Number(n.scene), add: String(n.add || "").replace(/\s+/g, " ").trim().slice(0, 220) })).filter((n) => Number.isInteger(n.scene) && n.scene >= 1 && n.scene <= list.length && n.add);
         return send(res, 200, { say: String(o.say || "").slice(0, 240), notes }), true;

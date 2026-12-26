@@ -96,7 +96,7 @@
       <select data-voice aria-label="Voice"><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
       <label class="ok"><input type="checkbox" data-ok> This is me, or I have permission from everyone in the video and from the person I'm swapping in.</label>
       <div class="msg2" data-err2></div>
-      <div class="acts2"><button type="button" data-again>Retake</button><button type="button" class="go" data-go>Send to Core</button></div>
+      <div class="acts2"><button type="button" data-again>Retake</button><button type="button" class="go" data-go>Send to Nova</button></div>
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
@@ -163,7 +163,7 @@
   }
   const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
   // the swap starts the moment the video is sent, so the button says what it will cost
-  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Core · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0))).toFixed(2) : 'Send to Core'; };
+  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0))).toFixed(2) : 'Send to Nova'; };
   const partsOf = (a) => a.parts || [a];
   const price = (a, part) => partsOf(a).reduce((t, x) => t + (x.secs >= 3 ? 0.126 * x.secs : 0.05 * x.secs + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0)) + (a.voice === 'real' ? 0.005 * x.secs : 0), 0);
 

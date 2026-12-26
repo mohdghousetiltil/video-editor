@@ -327,7 +327,7 @@
       ${(p.issues || []).map((i) => `<div class="flag ${i.severity === 'fail' ? 'fail' : i.severity === 'info' ? 'info' : ''}"><b>${esc(i.area)}</b>${i.shot ? ` · shot ${esc(i.shot)}` : ''}: ${esc(i.problem)}${i.fix ? `<br><span class="meta">${esc(i.fix)}</span>` : ''}
         ${i.severity === 'info' ? '' : `<div class="chips" data-key="${i.key}">${['fix', 'accepted', 'ignored'].map((k) => `<button type="button" class="btn small" data-act="decide" data-d="${k}" aria-pressed="${d[i.key] === k}">${d[i.key] === k ? '✓ ' : ''}${{ fix: 'Fix', accepted: 'Accept', ignored: 'Ignore' }[k]}</button>`).join('')}</div>`}</div>`).join('') || '<p class="meta">No findings from the free checks.</p>'}
       <h3>Not checked (watch for these yourself)</h3><ul class="meta">${q.notChecked.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <details><summary>Optional AI check of generated clips (paid, off by default)</summary><p class="meta">Uses the app’s AI judge. Turn it on in <a href="/intelligence">Intelligence</a>. You see the price first; nothing is remade.</p>
+      <details><summary>Optional AI check of generated clips (paid, off by default)</summary><p class="meta">Uses the app’s AI judge. Turn it on in <a href="/intelligence">CORE</a>. You see the price first; nothing is remade.</p>
       ${p.shots.filter((s) => s.job?.jobId && s.clip).map((s) => `<div class="row" data-job="${s.job.jobId}"><button class="btn small" type="button" data-act="judge">Judge ${esc(meta.shotTypes[s.type])} (${s.id})</button><span class="meta"></span></div>`).join('') || '<p class="meta">No generated clips.</p>'}</details></div>`;
     h += `<div class="panel"><h2>Export</h2><div class="row"><button class="btn primary" type="button" data-act="export">Export for ${esc(meta.presets[p.post.preset].label)}</button></div>
       ${p.exports.slice().reverse().map((e) => `<div class="card"><header><b>${esc(e.preset)}</b><span class="meta">${new Date(e.t).toLocaleString()}</span></header>
@@ -646,7 +646,7 @@
       const row = el.closest('[data-job]'), out = row.querySelector('.meta');
       const get = await fetch('/api/intel/judge'), plan = await get.json();
       if (!get.ok) throw new Error(plan.error);
-      if (!plan.enabled) return void (out.textContent = 'The AI judge is off. Turn it on in Intelligence.');
+      if (!plan.enabled) return void (out.textContent = 'The AI judge is off. Turn it on in CORE.');
       const hit = plan.shots.find((x) => x.id === row.dataset.job);
       if (!hit) return void (out.textContent = 'Nothing to judge for this clip (already judged, or no longer kept).');
       if (!confirm(`Judge this clip with ${plan.model}? About ${money(hit.cost)}.`)) return;

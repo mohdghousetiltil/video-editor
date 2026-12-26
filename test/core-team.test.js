@@ -23,7 +23,7 @@ test("Core keeps all its own tools and is also offered the team", async () => {
 test("a job goes to the agent with its own tools, and the report comes back to Core", async () => {
   const seen = []; let core = 0;
   const chat = async (m, tools) => {
-    if (m[0].content.startsWith("You are Core")) { if (core++ === 0) return { message: { tool_calls: [job("database", "what is stored?")] }, cost: 1 }; seen.push(m.at(-1).content); return { message: { content: "You have two tables." }, cost: 1 }; }
+    if (m[0].content.startsWith("You are Nova")) { if (core++ === 0) return { message: { tool_calls: [job("database", "what is stored?")] }, cost: 1 }; seen.push(m.at(-1).content); return { message: { content: "You have two tables." }, cost: 1 }; }
     seen.push(tools.map((t) => t.function.name).sort().join()); return { message: { content: "videos and users" }, cost: 1 };
   };
   const r = await runCore({ messages, deps: {}, chat });
@@ -36,7 +36,7 @@ test("a job goes to the agent with its own tools, and the report comes back to C
 test("an agent can't use another agent's tool by naming it", async () => {
   let ran = false, n = 0, reply = "";
   const chat = async (m) => {
-    if (m[0].content.startsWith("You are Core")) return { message: { tool_calls: [job("researcher", "look", true)] } };
+    if (m[0].content.startsWith("You are Nova")) return { message: { tool_calls: [job("researcher", "look", true)] } };
     if (n++ === 0) return { message: { tool_calls: [call("db_change", { sql: "delete from t where 1=1" })] } };
     reply = m.at(-1).content; return { message: { content: "report" } };
   };
@@ -56,7 +56,7 @@ test("Core does everyday work itself, without an agent; web search only when Sea
 
 test("a script from the Writer reaches the owner word for word, with no extra Core call", async () => {
   let core = 0;
-  const chat = async (m) => (m[0].content.includes("You are Core,") && !m[0].content.includes("You are the Writer") ? (core++, { message: { tool_calls: [job("writer", "a 30 s story")] } }) : { message: { content: "TITLE: The goat" } });
+  const chat = async (m) => (m[0].content.includes("You are Nova,") && !m[0].content.includes("You are the Writer") ? (core++, { message: { tool_calls: [job("writer", "a 30 s story")] } }) : { message: { content: "TITLE: The goat" } });
   const r = await runCore({ messages, deps: {}, chat, writerSystem: "write well" });
   assert.equal(r.text, "TITLE: The goat");
   assert.equal(core, 1);
@@ -66,7 +66,7 @@ test("the next agent is handed what the one before it returned", async () => {
   let core = 0, brief = "";
   const chat = async (m) => {
     const s = m[0].content;
-    if (s.startsWith("You are Core")) return ++core === 1 ? { message: { tool_calls: [{ id: "w", function: { name: "give_job", arguments: JSON.stringify({ agent: "writer", task: "story", reply_is_answer: false }) } }] } } : core === 2 ? { message: { tool_calls: [job("orchestrator", "plan it")] } } : { message: { content: "planned" } };
+    if (s.startsWith("You are Nova")) return ++core === 1 ? { message: { tool_calls: [{ id: "w", function: { name: "give_job", arguments: JSON.stringify({ agent: "writer", task: "story", reply_is_answer: false }) } }] } } : core === 2 ? { message: { tool_calls: [job("orchestrator", "plan it")] } } : { message: { content: "planned" } };
     if (s.includes("You are the Orchestrator")) { brief = m.at(-1).content; return { message: { content: "6 shots" } }; }
     return { message: { content: "TITLE: The goat" } };
   };

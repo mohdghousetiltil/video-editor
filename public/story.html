@@ -1315,7 +1315,7 @@ async function coreTalk(stage){
   const key=stage==='pictures'?'coreMove':'coreLook';
   if(scenes.some(s=>s[key]!==undefined)) return; // already asked for this film
   const say=t=>{ let b=$('coreSays'); if(!b){ b=document.createElement('div'); b.id='coreSays'; b.className='meta'; b.style.cssText='display:grid;gap:4px;margin:8px 0'; b.setAttribute('role','status'); $('final').after(b); }
-    const p=document.createElement('div'); p.innerHTML='<b>Core</b> · '+escH(t); b.append(p); };
+    const p=document.createElement('div'); p.innerHTML='<b>Nova</b> · '+escH(t); b.append(p); };
   try{
     const r=await fetch('/api/core/advise',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({stage,bible:$('bible').value,scenes:scenes.map(s=>s.prompt)})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error);

@@ -19,7 +19,8 @@ loadNormalFont();
     gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
     brain: svg('<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V6a2 2 0 0 0-3-2Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>'),
-    agent: svg('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M12 3v18M4 7.5l8 4.5 8-4.5"/>'), // Core: an outlined cube, the engine behind the app
+    core: svg('<path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M12 3v18M4 7.5l8 4.5 8-4.5"/>'), // CORE: the outlined cube
+    agent: svg('<circle cx="5.5" cy="17" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18.5" cy="15.5" r="2"/><path d="M6.5 15.2 11 7.8M13 7.8l4.5 5.9M7.5 16.8l9-1.1"/>'), // Nova: a constellation, three linked stars (one mind, many parts)
     pen: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
     people: svg('<circle cx="9" cy="8" r="3"/><path d="M3 19c.6-3 3-4.6 6-4.6s5.4 1.6 6 4.6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.6c1.8.6 2.7 2 3 4.4"/>'),
   };
@@ -45,10 +46,10 @@ loadNormalFont();
     ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Product, influencer, one finished clip'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
     ['/estudio', 'Explainer Studio', ICON.story, 'Charts, maps, diagrams drawn in code, free'],
-    ['/scripts', 'Core', ICON.agent, 'Researches what is viral, writes your story (chat)'],
+    ['/scripts', 'Nova', ICON.agent, 'Researches what is viral, writes your story (chat)'],
     ['/influencers', 'Influencers', ICON.people, 'Your AI influencer library'],
     ['/shorts', 'Clipper', ICON.shorts, 'Long video → ready-to-post clips'],
-    ['/intelligence', 'Intelligence', ICON.brain, 'What the app has learnt'],
+    ['/intelligence', 'CORE', ICON.core, 'What the app has learnt'],
     ['/history', 'History', ICON.history, 'Everything you made, search, retry'],
     ['/settings', 'Settings', ICON.gear, 'Models, Muse by Meta, spend cap'],
   ];

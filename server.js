@@ -302,6 +302,21 @@ const intel = space.perSpace((who) => createIntelligence(space.dirFor(DATA, who)
 const learning = require("./lib/intelligence/agent-learning").createAgentLearning({ dir: path.join(DATA, "intelligence"), ask: (q) => adAsk(q), embed: (texts) => embedTexts(texts) });
 // the lessons the owner taught from real tests: added once, then they live like every other lesson (lib/intelligence/owner-lessons.js)
 for (const x of require("./lib/intelligence/owner-lessons")) { try { learning.teach(x); } catch (e) { console.error("owner lesson:", e.message); } }
+// CORE: one mind. Its soul (agent/soul.md) and skills (agent/skills/*/SKILL.md) join the lessons above in every brief (lib/core-mind.js)
+// CORE's intelligence reports: the team's findings, gathered by Nova, judged in CORE's nightly study, proven ones made into skills (lib/intelligence/reports.js)
+// CORE judges findings and writes skills with a stronger model than the nightly lessons: accuracy over cost here (about US$0.05-0.10 a study, only when findings are waiting)
+const CORE_MODEL = process.env.CORE_MODEL || "anthropic/claude-sonnet-5.5";
+const coreAsk = async ({ messages }) => {
+  const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(180000),
+    body: JSON.stringify({ model: CORE_MODEL, max_tokens: 6000, temperature: 0.2, reasoning: { effort: "medium" }, messages }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(String(j.error?.message || "CORE's model answered " + r.status).slice(0, 200));
+  logSpend("CORE", j.usage?.cost, "studying the team's reports");
+  return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
+};
+const reports = require("./lib/intelligence/reports").createReports({ dir: path.join(DATA, "intelligence"), ask: (q) => coreAsk(q), learning, skillNames: () => mind.shipped(), models: () => intel.performance() });
+reports.wrap(learning);
+const mind = require("./lib/core-mind").createMind({ dir: path.join(__dirname, "agent"), models: () => intel.performance(), developed: () => reports.forMind() }); mind.wrap(learning); // models: what CORE measured about each model
 const learnSafe = (e) => { try { return learning.record(e); } catch (err) { console.error("agent learning:", err.message); return null; } };
 const learnNightly = () => space.run("owner", () => {
   try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); }
@@ -655,7 +670,7 @@ const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "c
 const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast-refs"), FFMPEG });
 const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
-const intelRoutes = require("./routes/intelligence")({ routerLog, learning, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
+const intelRoutes = require("./routes/intelligence")({ routerLog, learning, mind, reports, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
@@ -791,7 +806,7 @@ const embedTexts = async (input) => {
   const r = await orFetch(`${API}/embeddings`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(30000), body: JSON.stringify({ model, input }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !Array.isArray(j.data)) throw new Error(j.error?.message || "embeddings " + r.status);
-  spend.log("Intelligence", j.usage?.cost, model);
+  spend.log("CORE", j.usage?.cost, model);
   return j.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
 };
 const adAsk = async ({ messages, web = false }) => {
@@ -1564,7 +1579,7 @@ async function handleRequest(req, res) {
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return send(res, 400, { error: "Write a message first." });
       // the owner correcting Core is a mistake to learn from, kept with what Core had said
       if (!space.isGuest() && msgs.length > 1 && msgs[msgs.length - 2].role === "assistant" && learning.isCorrection(msgs[msgs.length - 1].content))
-        learnSafe({ agent: "core", task: "chat", ok: false, what: "The owner corrected Core: " + msgs[msgs.length - 1].content, text: msgs[msgs.length - 2].content, by: "owner" });
+        learnSafe({ agent: "core", task: "chat", ok: false, what: "The owner corrected Nova: " + msgs[msgs.length - 1].content, text: msgs[msgs.length - 2].content, by: "owner" });
       const learnt = space.isGuest() ? "" : await learning.briefFor({ agent: "core", task: "chat", text: msgs[msgs.length - 1].content }).catch(() => "");
       // a length asked for in the message ("15 sec") wins over the page's Length choice
       const asked = scriptKit.askedSecs(msgs[msgs.length - 1].content);
@@ -1662,20 +1677,22 @@ async function handleRequest(req, res) {
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
           const chat = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
           const r = team
-            ? await coreTeam.runCore({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish, writerSystem: sys, web: webOn, limit: ms })
+            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
-          steps = r.steps; return { text: r.text, cost: r.cost };
+          steps = r.steps;
+          if (team && r.found && r.found.length) { try { reports.collect({ by: "core", task: String((messages.filter((x) => x.role === "user").pop() || {}).content || "").slice(0, 200), consulted: r.consulted, unavailable: r.unavailable, found: r.found }); } catch (e) { console.error("core report:", e.message); } }
+          return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
-        const system = team ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
+        const system = team ? (mind.constitution("nova") ? mind.constitution("nova") + "\n\n" : "") + sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
-        return out.reply ? answer(200, { ...out, secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+        return out.reply ? answer(200, { ...out, core: mind.version(), secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) {
         // a provider's own words ("Provider returned error", account details) are logged, not shown
         const own = !e.status || e.status < 400 || e.status === 400 || e.status === 413 || e.status === 400;

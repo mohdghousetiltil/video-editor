@@ -4,13 +4,15 @@ const outcomes = require("../lib/outcomes");
 const registry = require("../lib/intelligence/model-capabilities");
 const router = require("../lib/intelligence/model-router");
 
-module.exports = function intelligenceRoutes({ routerLog = null, learning = null, intel, judge, send, readBody, liveModels, isGuest }) {
+module.exports = function intelligenceRoutes({ routerLog = null, learning = null, mind = null, reports = null, intel, judge, send, readBody, liveModels, isGuest }) {
   return async (req, res, url) => {
     if (!url.pathname.startsWith("/api/intel/")) return false;
     const done = (code, body) => { send(res, code, body); return true; };
     const q = url.searchParams, p = url.pathname.slice("/api/intel/".length);
     try {
       if (req.method === "GET" && p === "summary") return done(200, intel.summary());
+      // CORE in one line: its soul, its skills, what it has learnt and how many models it has measured (lib/core-mind.js)
+      if (req.method === "GET" && p === "mind") { const m = mind ? mind.summary() : { soul: false, skills: [], models_known: 0 }; let lessons = 0; try { lessons = learning ? ((learning.stats().lessons || {}).active || 0) : 0; } catch { lessons = 0; } let rep = null; try { rep = reports && !isGuest() ? reports.summary() : null; } catch { rep = null; } return done(200, { ...m, lessons, reports: rep }); }
       // the Intelligence agent's lessons for every agent (lib/intelligence/agent-learning.js); the owner's only
       // what pressing the brain would do: the repeated mistakes waiting to be studied and the rough price (reading it spends nothing)
       if (learning && req.method === "GET" && p === "learn") return isGuest() ? done(403, { error: "Only the owner can do this.", guest: true }) : done(200, await learning.plan());

@@ -1024,7 +1024,7 @@
     el.querySelectorAll('[data-redo]').forEach((b) => b.onclick = () => remake(+b.dataset.redo));
     drawGraphics(); // the clips exist now: graphics can be placed on them
     const go = el.querySelector('[data-gfx]'); if (go) go.onclick = () => { const d = $('xpGfx')?.querySelector('details'); if (d) d.open = true; $('xpGfx')?.scrollIntoView({ behavior: 'smooth' }); };
-    try { const s = await api('/report', undefined, 'GET'); el.querySelector('[data-learn]').textContent = s.shots ? `Intelligence, this format only: ${s.shots} clips recorded, ${s.rated} rated by you, ${s.remakes} remakes, $${s.cost.toFixed(2)} in video.` : ''; } catch {}
+    try { const s = await api('/report', undefined, 'GET'); el.querySelector('[data-learn]').textContent = s.shots ? `CORE, this format only: ${s.shots} clips recorded, ${s.rated} rated by you, ${s.remakes} remakes, $${s.cost.toFixed(2)} in video.` : ''; } catch {}
   }
 
   const state = () => (X.draft ? { opts: X.opts, idea: X.idea, draft: X.draft, scriptOk: X.scriptOk, plan: X.plan, data: X.data, approved: X.approved, frames: X.frames, map: X.map } : null);

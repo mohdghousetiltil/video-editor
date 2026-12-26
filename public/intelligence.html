@@ -681,10 +681,13 @@ function stretchy(node, groups, hubLine, ax, ay, orb = { dx: 0, dy: 0, s: 1 }) {
 
 // the brain's real outer edge: the icon's strokes are painted once on a hidden canvas, and for every degree around it we walk inward from outside
 // until we meet paint. A thread leaves the brain from that spot, so it never shows inside the icon whatever the agent's direction.
+// CORE's symbol in the middle of the map: the outlined cube (the brain icon elsewhere stays the Director's)
+const coreSymbol = () => { if (document.getElementById('i-core')) return; const NS = 'http://www.w3.org/2000/svg', el = document.createElementNS(NS, 'svg'); el.setAttribute('aria-hidden', 'true'); el.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  el.innerHTML = '<symbol id="i-core" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M12 3v18M4 7.5l8 4.5 8-4.5"/></symbol>'; document.body.appendChild(el); };
 let BRAIN_EDGE_CACHE; // built on first use, once the icon sprite is on the page
 const brainEdge = () => BRAIN_EDGE_CACHE !== undefined ? BRAIN_EDGE_CACHE : (BRAIN_EDGE_CACHE = (() => {
   try {
-    const sym = document.getElementById('i-brain'); if (!sym) return null;
+    coreSymbol(); const sym = document.getElementById('i-core'); if (!sym) return null;
     const cv = document.createElement('canvas'); cv.width = cv.height = 360; const c = cv.getContext('2d'); if (!c) return null;
     c.scale(15, 15); c.lineWidth = 2.2; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#fff'; // 1.6 stroke plus its glow, in icon units
     for (const el of sym.children) { const d = el.getAttribute && el.getAttribute('d'); if (d) c.stroke(new Path2D(d)); }
@@ -773,7 +776,7 @@ function renderWeb(st, lessons) {
   const at = (t) => `animation-delay:${t.toFixed(2)}s`, T = (i) => 0.25 + i * 0.14;
   const line = (x1, y1, x2, y2, cls, t, parent = lines, col) => { const e = svgEl('line', { class: 'wl ' + cls, x1, y1, x2, y2, pathLength: 1, style: at(t) + (col ? `;stroke:${col};stroke-opacity:.5` : '') }, parent); e._set = (ex, ey) => { e.setAttribute('x2', ex); e.setAttribute('y2', ey); }; return e; };
   // where a thread leaves the brain: on its outer outline (the icon is a little wider than tall), in the direction of the agent
-  const edgeOf = (x, y) => { const L = Math.hypot(x, y) || 1, ux = x / L, uy = y / L; const BRAIN_EDGE = brainEdge(); let r; if (BRAIN_EDGE) { const deg = ((Math.atan2(uy, ux) * 180 / Math.PI) + 360) % 360, k = Math.floor(deg), f = deg - k; r = BRAIN_EDGE[k % 360] * (1 - f) + BRAIN_EDGE[(k + 1) % 360] * f + 0.3; } else r = 1 / Math.sqrt((ux / 15.5) ** 2 + (uy / 14) ** 2); return [ux * r, uy * r]; };
+  const edgeOf = (x, y) => { const L = Math.hypot(x, y) || 1, ux = x / L, uy = y / L; const BRAIN_EDGE = brainEdge(); let r; if (BRAIN_EDGE) { const deg = ((Math.atan2(uy, ux) * 180 / Math.PI) + 360) % 360, k = Math.floor(deg), f = deg - k; r = (BRAIN_EDGE[k % 360] * (1 - f) + BRAIN_EDGE[(k + 1) % 360] * f) * 28 / 36 + 0.3; /* the cube is drawn at 28, its outline was measured at 36 */ } else r = 1 / Math.sqrt((ux / 15.5) ** 2 + (uy / 14) ** 2); return [ux * r, uy * r]; };
   const place = {}, o3s = {}, o3of = (a) => o3s[a] || (o3s[a] = { dx: 0, dy: 0, s: 1, th: 0, DX: 0, DY: 0 }), words = (t) => new Set(String(t).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 4));
   // strong links only: two active lessons of different agents that say nearly the same thing (four or more shared words, and at least half the words of the shorter one).
   // Each lesson keeps its one best match. The two agents are seated side by side round the brain and the two dots are drawn close together, joined by a short line.
@@ -802,9 +805,13 @@ function renderWeb(st, lessons) {
     const d = Math.min(0.08, gap / 6), side = (a) => Math.sign(Math.atan2(Math.sin(a - mid), Math.cos(a - mid))) || 1;
     meet[A.id] = mid + side(angOf(iA)) * d; meet[B.id] = mid + side(angOf(iB)) * d;
   });
-  const hub = svgEl('circle', { class: 'wn hub pop', r: 22 }, nodes); svg._brain = svgEl('use', { href: '#i-brain', class: 'hubic pop', x: -18, y: -18, width: 36, height: 36 }, nodes); // the app's own brain icon
-  hub.setAttribute('tabindex', 0); hub.setAttribute('role', 'button'); hub.setAttribute('aria-label', 'Study past mistakes now');
-  hub.addEventListener('click', (e) => { e.stopPropagation(); learnNow(); });
+  const hub = svgEl('circle', { class: 'wn hub pop', r: 22 }, nodes); coreSymbol(); svg._brain = svgEl('use', { href: '#i-core', class: 'hubic pop', x: -14, y: -14, width: 28, height: 28 }, nodes); // CORE: the cube
+  hub.setAttribute('tabindex', 0); hub.setAttribute('role', 'button'); hub.setAttribute('aria-label', 'CORE: what it works with; press to study past mistakes');
+  // CORE holds the soul, the agent rules, the skills and the lessons every agent works under: shown on hover and on a press, which also starts a study
+  const coreTip = () => { const m = window._coreMind, [bx, by] = toBox(svg, 0, -24), k = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    tipAt(box, tip, bx, by, '<b>CORE</b>' + (m ? '<span>SOUL.md · AGENTS.md · SKILLS.md · MEMORY.md · QUALITY.md · LEARNING.md<br>' + k(m.skills.length, 'skill', 'skills') + ' · ' + k(m.lessons || 0, 'lesson', 'lessons') + ' · ' + k(m.models_known || 0, 'model known', 'models known') + '<br>Governs ' + (m.governed || []).map((a) => esc(a === 'nova' ? 'Nova' : agName(a))).join(', ') + ' and every other agent' + (m.version ? ' · rules ' + esc(m.version) : '') + (m.reports && m.reports.reports ? '<br>' + k(m.reports.reports, 'report', 'reports') + ' from the team · ' + m.reports.validated + ' validated · ' + m.reports.open + ' being investigated' + ((m.reports.skills.testing + m.reports.skills.approved) ? ' · ' + k(m.reports.skills.testing + m.reports.skills.approved, 'skill', 'skills') + ' made by CORE' : '') + (m.reports.owner ? ' · ' + m.reports.owner + ' waiting for you' : '') : '') + '<br>Press to study the latest mistakes.</span>' : '<span>The soul, the rules and the skills every agent works under.<br>Press to study the latest mistakes.</span>')); };
+  hub.addEventListener('mouseenter', coreTip); hub.addEventListener('focus', coreTip);
+  hub.addEventListener('click', (e) => { e.stopPropagation(); coreTip(); learnNow(); });
   hub.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); learnNow(); } });
   ring.forEach((agent, i) => {
     const a = angOf(i), ax = Math.cos(a) * R * sx, ay = Math.sin(a) * R, t0 = T(i);
@@ -914,8 +921,8 @@ function renderWeb(st, lessons) {
 })();
 
 // CORE in one line: the soul, the skills, the lessons and the models it has measured, all used together in every brief
-get('/api/intel/mind').then((m) => { if (!m || !m.skills) return; const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
-  const el = $('mind'); el.textContent = [m.soul ? 'Soul' : '', n(m.skills.length, 'skill', 'skills'), n(m.lessons || 0, 'lesson', 'lessons'), n(m.models_known || 0, 'model known', 'models known')].filter(Boolean).join(' · ');
+get('/api/intel/mind').then((m) => { if (!m || !m.skills) return; window._coreMind = m; const n = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+  const el = $('mind'); el.textContent = [m.soul ? 'Soul' : '', n(m.skills.length, 'skill', 'skills'), n(m.lessons || 0, 'lesson', 'lessons'), n(m.models_known || 0, 'model known', 'models known'), m.reports && m.reports.reports ? n(m.reports.reports, 'report', 'reports') : ''].filter(Boolean).join(' · ');
   el.title = m.skills.map((s) => s.name.replace(/-/g, ' ') + ': ' + s.description).join('\n'); el.hidden = false; }).catch(() => {});
 async function loadLearning() {
   try {

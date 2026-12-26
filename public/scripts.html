@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#161C2A">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-title" content="VD0">
-<title>Core</title>
+<title>Nova</title>
 <style>
   html{background:var(--c-bg);color-scheme:dark}
   *{box-sizing:border-box}
@@ -452,7 +452,7 @@ html body #jump{width:44px !important;height:44px !important}
 .compose :is(#send,#camBtn,#toolsBtn)::after{content:"";position:absolute;inset:-4px}
 </style>
 </head>
-<body data-title="Core" data-sub="What are we making?">
+<body data-title="Nova" data-sub="What are we making?">
 <div class="wrap">
   <div class="panel ideasbar">
     <div class="opts" hidden>
@@ -785,7 +785,7 @@ const postHead=(p,title)=>`<div class="post-h"><i class="${p.platform==='youtube
 // Guest mode: Core answers every question with the sign-up message and the plans. Nothing is sent to the server.
 window.vd0GuestCore=true;
 // placeholder plans and prices: edit freely. There is no checkout yet.
-const PLANS=[['Starter','A$9',['900 credits a month','Core and scripts','AI films up to 30 s']],['Creator','A$29',['3,000 credits a month','Influencers and camera swap','Posting and analytics'],'Popular'],['Studio','A$79',['9,000 credits a month','Everything in Creator','Longer films, best models']]];
+const PLANS=[['Starter','A$9',['900 credits a month','Nova and scripts','AI films up to 30 s']],['Creator','A$29',['3,000 credits a month','Influencers and camera swap','Posting and analytics'],'Popular'],['Studio','A$79',['9,000 credits a month','Everything in Creator','Longer films, best models']]];
 function plansCard(){
   return `<div class="plans-row">${PLANS.map(([n,p,f,tag])=>`<div class="plan${tag?' best':''}"><div class="plan-t"><b>${n}</b>${tag?`<em>${tag}</em>`:''}</div><div class="plan-p" data-keep>${p}<span> /month</span></div><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><button type="button" data-plan="${n}">Choose ${n}</button></div>`).join('')}</div><div class="plan-dots" aria-hidden="true">${PLANS.map((_,k)=>`<u${k?'':' class="on"'}></u>`).join('')}</div>`;
 }
@@ -812,7 +812,7 @@ document.addEventListener('click',e=>{
 // posting and connecting: the post itself only happens from the Post button here
 function socialCard(x,i){
   if(x.connect){ const n=x.connect==='tiktok'?'TikTok':'YouTube';
-    return `<div class="prop"><div class="prop-h"><b>Connect ${n}</b></div>${x.ready?`<div class="prop-a"><a class="btn primary" href="/api/connect/${esc(x.connect)}/start" target="_blank" rel="noopener">Connect ${n}</a></div><div class="prop-n">You sign in on ${n}. Core never sees your password.</div>`:`<div class="prop-n">${n} needs its app keys added on the server first.</div>`}</div>`; }
+    return `<div class="prop"><div class="prop-h"><b>Connect ${n}</b></div>${x.ready?`<div class="prop-a"><a class="btn primary" href="/api/connect/${esc(x.connect)}/start" target="_blank" rel="noopener">Connect ${n}</a></div><div class="prop-n">You sign in on ${n}. Nova never sees your password.</div>`:`<div class="prop-n">${n} needs its app keys added on the server first.</div>`}</div>`; }
   const p=x.post; if(!p) return '';
   const yt=p.platform==='youtube', done=p.state==='posted', busy=p.state==='posting';
   if(p.direct&&!yt&&!done) return tiktokCard(p,i,busy);
@@ -867,7 +867,7 @@ function weekOn(v){ wkHas=v; wkSync(); try{ localStorage.setItem('vd0HasWeek',v?
 try{ if(!GUEST&&!window.vd0Guest&&localStorage.getItem('vd0HasWeek')==='1') weekOn(true); }catch{}
 function weekItem(x){
   const v=x.kind==='video', after=!x.post?'saved in History':x.post.platform==='tiktok'?'sent to TikTok as a draft':'posted to YouTube ('+x.post.privacy+')';
-  const what=v?`${x.style==='map'?'Map documentary':'AI film'}, about ${+x.seconds} s. Up to ${+x.credits} credits, ${after}`:x.kind==='run'?'Core does this and messages you':'Reminder';
+  const what=v?`${x.style==='map'?'Map documentary':'AI film'}, about ${+x.seconds} s. Up to ${+x.credits} credits, ${after}`:x.kind==='run'?'Nova does this and messages you':'Reminder';
   const bad=x.last&&!x.last.ok&&!x.now?x.last.text:'';
   return `<div class="wk-i${x.on||x.now?'':' off'}"><b>${esc(x.title)}</b><small>${x.now?'Being made now':esc(x.time)}${/^Every/.test(x.when)?', '+esc(x.when.replace(/ at .*/,'').toLowerCase().replace(/\b(sun|mon|tue|wed|thu|fri|sat)\b/g,d=>d[0].toUpperCase()+d.slice(1))):''} · ${esc(what)}</small>${bad?`<small class="bad">Last time: ${esc(bad)}</small>`:''}
     ${x.now?'':`<span class="wk-a"><button type="button" class="${x.on?'':'go'}" data-wk="${esc(x.id)}" data-act="${x.on?'off':'on'}">${x.on?'Turn off':'Turn on'}</button><button type="button" class="x" data-wk="${esc(x.id)}" data-act="delete" aria-label="Remove ${esc(x.title)}">×</button></span>`}</div>`;
@@ -906,7 +906,7 @@ async function loadPlan(err){
     // shown only with something on it, or when there are ideas ready to schedule; otherwise it stays out of the way
     if(all.length) drawWeek();
     else if(j.ideas) box.innerHTML=`<div class="wk wkp"><div class="wk-foot" style="border-top:0">${+j.ideas} idea${j.ideas===1?'':'s'} ready to put on the calendar.<button type="button" class="btn" data-wkplan="ideas">Schedule my ${+j.ideas} ideas</button></div></div>`;
-    else box.innerHTML='<div class="wk wkp"><div class="wk-foot" style="border-top:0">Nothing scheduled yet. Ask Core to plan your week.</div></div>';
+    else box.innerHTML='<div class="wk wkp"><div class="wk-foot" style="border-top:0">Nothing scheduled yet. Ask Nova to plan your week.</div></div>';
   }
   if(typeof err==='string'&&err&&box.querySelector('.wk')) box.querySelector('.wk').insertAdjacentHTML('beforeend',`<div class="wk-foot" role="alert">${esc(err)}</div>`);
 }
@@ -953,7 +953,7 @@ function agentLine(m){
   const st=(m.steps||[]).filter(x=>x.tool!=='measure_script'); if(!st.length) return '';
   const taught=st.filter(x=>x.tool==='suggest_lesson'&&!x.error).length;
   // the finished answer shows no "thought for": only a pointer when the Agent suggested a lesson for you to approve
-  return taught?`<div class="astep"><a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in Intelligence</a></div>`:'';
+  return taught?`<div class="astep"><a class="ask" href="/intelligence#agent">Review the suggested lesson${taught>1?'s':''} in CORE</a></div>`:'';
 }
 // what the Agent is doing right now: finished steps get a tick, the one in progress pulses
 function paintLive(ev){
@@ -1054,11 +1054,11 @@ async function teamAnswer(pid){
     await new Promise(r=>setTimeout(r,1200));
     let p=null; try{ const r=await fetch('/api/scripts/progress?id='+pid,{cache:'no-store'}); if(r.ok) p=await r.json(); }catch{}
     if(!p){ if(++lost>40) break; continue; }
-    if(p.known===false){ if(++lost>8) throw new Error('Core lost track of that reply, try again.'); continue; }
+    if(p.known===false){ if(++lost>8) throw new Error('Nova lost track of that reply, try again.'); continue; }
     lost=0;
-    if(p.done){ if(p.done.code!==200) throw new Error(p.done.body.error||'Core could not finish, try again.'); return p.done.body; }
+    if(p.done){ if(p.done.code!==200) throw new Error(p.done.body.error||'Nova could not finish, try again.'); return p.done.body; }
   }
-  throw new Error('Core took too long, try again.');
+  throw new Error('Nova took too long, try again.');
 }
 // a guest's answer: Core thinks for a moment, writes the line out, then the plans come in
 async function guestReply(text){
@@ -1106,7 +1106,7 @@ async function resumePending(){
 async function send(text,genre){
   text=(text||'').trim(); if(!text||$('send').disabled) return; $('err').textContent='';
   if(window.vd0Guest) return guestReply(text);
-  if(text.length>9000) $('err').textContent='That is long: Core reads the first 9,000 characters.';
+  if(text.length>9000) $('err').textContent='That is long: Nova reads the first 9,000 characters.';
   // an idea or a rewrite keeps its own genre; typed requests use the Genre box
   genre=genre||$('genre').value;
   const asked=K.askedSecs(text); if(asked){ setLength(asked); saveOpts(); }
@@ -1137,12 +1137,12 @@ async function send(text,genre){
   $('send').disabled=false;
 }
 // a failure said the way a person would say it, not the server's words
-const friendlyErr=m=>{ m=String(m||''); if(/took too long|time.?d? ?out|aborted/i.test(m)) return 'That took me longer than it should. Want to try again?'; if(/failed to fetch|networkerror|load failed/i.test(m)) return 'I lost the connection for a moment. Try again?'; if(/busy|too many|rate/i.test(m)) return 'Core is busy right now. Try again in a moment?'; if(/OPENROUTER_API_KEY|api key/i.test(m)) return "I can't reach my writer right now: the server is missing its key."; return m; };
+const friendlyErr=m=>{ m=String(m||''); if(/took too long|time.?d? ?out|aborted/i.test(m)) return 'That took me longer than it should. Want to try again?'; if(/failed to fetch|networkerror|load failed/i.test(m)) return 'I lost the connection for a moment. Try again?'; if(/busy|too many|rate/i.test(m)) return 'Nova is busy right now. Try again in a moment?'; if(/OPENROUTER_API_KEY|api key/i.test(m)) return "I can't reach my writer right now: the server is missing its key."; return m; };
 // what the Agent can do, one tap each (the first three just ask it, the last one is for your own idea)
 const ABIL=[
   ['flame','What is viral','What is going viral right now for my kind of videos? Show the strongest patterns (hooks, lengths, story shapes) with examples, and tell me what to make next.'],
   ['target','Competitors','Scan my competitors and tell me what they post, how it performs and what I can do better.'],
-  ['brain','My channel','Look at the videos I have made and what Intelligence has learnt. What is working, what is not, and what should I make next?'],
+  ['brain','My channel','Look at the videos I have made and what CORE has learnt. What is working, what is not, and what should I make next?'],
   ['zap','Plan my week',WEEK_ASK],
   ['camera','Life video',null,'Make a life video: '],
   ['heart','Track a post',null,'I posted this video, please track it: '],
@@ -1178,14 +1178,14 @@ function morningCard(m){
     m.ended&&m.ended.length?`<div class="mo-h">Dropped</div><ul>${li(m.ended.slice(0,3).map(e=>`${e.lesson} (${e.why})`))}</ul>`:'',
     m.bugs&&m.bugs.length?`<div class="mo-h">Bugs to fix</div><ul>${li(m.bugs.map(b=>`${b.where}: ${b.error} (${b.count} times)`))}</ul>`:'',
   ].join('');
-  return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What Intelligence learnt yesterday</b></div><div class="prop-n">${esc(rows.join(' '))}</div>${parts}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
+  return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What CORE learnt yesterday</b></div><div class="prop-n">${esc(rows.join(' '))}</div>${parts}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
 }
 $('chat').addEventListener('click',e=>{ if(!e.target.closest('[data-morning]')||!MORNING) return; localStorage.setItem(CK('morning'),MORNING.day); MORNING=null; render(); });
 (async()=>{ if(GUEST) return; try{ const r=await fetch('/api/intel/morning'); if(!r.ok) return; const j=await r.json(); if(j.empty||localStorage.getItem(CK('morning'))===j.day) return; MORNING=j; render(); }catch{} })();
 // no ability buttons: on a new chat the box itself suggests them, one at a time, 6 seconds each; send with the box empty sends the one shown
 $('abil').hidden=true;
 // suggestions the Agent made for Intelligence that wait for a yes or no
-fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in Intelligence →'; } }).catch(()=>{});
+fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in CORE →'; } }).catch(()=>{});
 setIdeas(!msgs.length);
 // the box starts as one line and grows with the words, up to about five lines
 const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()||!!(hintNow&&hintNow())); };
@@ -1321,7 +1321,7 @@ fetch('/auth/me').then(r=>r.ok?r.json():null).then(me=>{
   if(theirs(msgs)){ chatGone(chatId()); msgs=[]; chatId(newChatId()); save(); render(); setIdeas(true); }
 }).catch(()=>{});
 $('clear').onclick=()=>{
-  if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user') return void($('err').textContent='Wait for Core to finish this reply first.');
+  if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user') return void($('err').textContent='Wait for Nova to finish this reply first.');
   if(msgs.length){
     if(normalUi){ if(!putAway()&&!confirm('This chat could not be saved to history. Start a new one anyway?')) return; }
     else if(!confirm('Start a new chat? This one will be cleared.')) return;
@@ -1342,13 +1342,13 @@ function coreSig(b){ try{
 async function showMemory(){
   let d=$('memDlg');
   if(!d){
-    d=document.createElement('dialog'); d.id='memDlg'; d.setAttribute('aria-label','What Core knows'); document.body.appendChild(d);
+    d=document.createElement('dialog'); d.id='memDlg'; d.setAttribute('aria-label','What Nova knows'); document.body.appendChild(d);
     d.addEventListener('click',async e=>{
       if(e.target===d||e.target.closest('[data-close]')) return void d.close();
       const b=e.target.closest('button'); if(!b) return;
       let body=null;
-      if(b.dataset.forget){ if(!confirm('Delete this from Core\'s memory?')) return; body={action:'forget',n:+b.dataset.forget}; }
-      else if(b.dataset.edit){ const f=(d._data.facts||[]).find(x=>x.n===+b.dataset.edit); const t=f&&prompt('Correct what Core knows:',f.text); if(!t||t.trim()===f.text) return; body={action:'edit',n:f.n,text:t.trim()}; }
+      if(b.dataset.forget){ if(!confirm('Delete this from Nova\'s memory?')) return; body={action:'forget',n:+b.dataset.forget}; }
+      else if(b.dataset.edit){ const f=(d._data.facts||[]).find(x=>x.n===+b.dataset.edit); const t=f&&prompt('Correct what Nova knows:',f.text); if(!t||t.trim()===f.text) return; body={action:'edit',n:f.n,text:t.trim()}; }
       else if(b.dataset.proj){ const [id,change,at]=b.dataset.proj.split('|'); if(change==='delete'&&!confirm('Delete this project and its record?')) return; body={action:'project',id,change,at:at?+at:undefined}; }
       if(!body) return;
       b.disabled=true;
@@ -1359,16 +1359,16 @@ async function showMemory(){
   const day=t=>{ try{ return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }catch{ return ''; } };
   const paint=()=>{ const m=d._data||{}, facts=m.facts||[], sec=m.sections||{}, proj=m.projects||[], chats=m.chats||[], learnt=m.learnt||{};
     const groups=Object.keys(sec).filter(k=>k!=='log').map(k=>[sec[k],facts.filter(f=>f.section===k)]).filter(g=>g[1].length);
-    d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="lead">Core uses this in every chat. Fix or delete anything that is wrong.</p><p class="err" role="alert"></p>'+
-      (groups.length?groups.map(([name,list])=>'<h3>'+esc(name)+'</h3>'+list.map(f=>'<div class="row"><span class="t">'+esc(f.text)+'</span><button type="button" class="i" data-edit="'+f.n+'" aria-label="Correct this">✎</button><button type="button" class="x" data-forget="'+f.n+'" aria-label="Delete this">×</button></div>').join('')).join(''):'<p class="none">Nothing yet. Core saves lasting things you tell it, and what it learns from your results.</p>')+
+    d.innerHTML='<header><b>What Nova knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="lead">Nova uses this in every chat. Fix or delete anything that is wrong.</p><p class="err" role="alert"></p>'+
+      (groups.length?groups.map(([name,list])=>'<h3>'+esc(name)+'</h3>'+list.map(f=>'<div class="row"><span class="t">'+esc(f.text)+'</span><button type="button" class="i" data-edit="'+f.n+'" aria-label="Correct this">✎</button><button type="button" class="x" data-forget="'+f.n+'" aria-label="Delete this">×</button></div>').join('')).join(''):'<p class="none">Nothing yet. Nova saves lasting things you tell it, and what it learns from your results.</p>')+
       '<h3>Projects</h3>'+(proj.length?proj.map(p=>'<div class="proj'+(p.status==='done'?' done':'')+'"><div class="ph"><b>'+esc(p.name)+'</b><small>'+esc(p.kind)+' · '+esc(p.status==='done'?'finished':'last touched '+day(p.updated))+'</small><button type="button" class="i" data-proj="'+esc(p.id)+'|'+(p.status==='done'?'reopen':'done')+'">'+(p.status==='done'?'Reopen':'Finish')+'</button><button type="button" class="x" data-proj="'+esc(p.id)+'|delete" aria-label="Delete this project">×</button></div>'+
-        (p.entries||[]).filter(e=>!e.replaced&&!e.closed).slice(-6).map(e=>'<div class="row sm"><span class="t"><em>'+esc(e.type==='open'?'open':e.type==='decision'?'decided':e.type==='resolved'?'solved':'note')+'</em> '+esc(e.text)+'</span><button type="button" class="x" data-proj="'+esc(p.id)+'|remove|'+e.at+'" aria-label="Remove this line">×</button></div>').join('')+'</div>').join(''):'<p class="none">No ongoing projects yet. Core starts one when work lasts longer than one chat.</p>')+
-      '<h3>Recent chats Core can look back at</h3>'+(chats.length?chats.map(c=>'<div class="row sm"><span class="t">'+esc(c.title)+'</span><small>'+esc(day(c.when))+'</small></div>').join(''):'<p class="none">No saved chats yet.</p>')+
+        (p.entries||[]).filter(e=>!e.replaced&&!e.closed).slice(-6).map(e=>'<div class="row sm"><span class="t"><em>'+esc(e.type==='open'?'open':e.type==='decision'?'decided':e.type==='resolved'?'solved':'note')+'</em> '+esc(e.text)+'</span><button type="button" class="x" data-proj="'+esc(p.id)+'|remove|'+e.at+'" aria-label="Remove this line">×</button></div>').join('')+'</div>').join(''):'<p class="none">No ongoing projects yet. Nova starts one when work lasts longer than one chat.</p>')+
+      '<h3>Recent chats Nova can look back at</h3>'+(chats.length?chats.map(c=>'<div class="row sm"><span class="t">'+esc(c.title)+'</span><small>'+esc(day(c.when))+'</small></div>').join(''):'<p class="none">No saved chats yet.</p>')+
       '<p class="foot">Learnt from '+(learnt.signals||0)+' of your approvals, posts and finished videos.</p>';
   };
-  d._paint=paint; d._data={}; d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="none">Loading…</p>'; d.showModal();
-  try{ const r=await fetch('/api/core/memory',{cache:'no-store'}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Core\'s memory could not be read.'); d._data=j; paint(); }
-  catch(err){ d.innerHTML='<header><b>What Core knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="err">'+esc(err.message)+'</p>'; }
+  d._paint=paint; d._data={}; d.innerHTML='<header><b>What Nova knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="none">Loading…</p>'; d.showModal();
+  try{ const r=await fetch('/api/core/memory',{cache:'no-store'}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Nova\'s memory could not be read.'); d._data=j; paint(); }
+  catch(err){ d.innerHTML='<header><b>What Nova knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="err">'+esc(err.message)+'</p>'; }
 }
 function showChats(){
   let d=$('chatsDlg');
@@ -1379,7 +1379,7 @@ function showChats(){
       const del=e.target.closest('[data-del]'), open=e.target.closest('[data-open]');
       if(del){ if(confirm('Delete this chat?')){ keepChats(pastChats().filter(c=>c.id!==del.dataset.del)); chatGone(del.dataset.del); d._paint(); syncChats(); } return; }
       if(!open) return;
-      if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user'){ d.close(); return void($('err').textContent='Wait for Core to finish this reply first.'); }
+      if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user'){ d.close(); return void($('err').textContent='Wait for Nova to finish this reply first.'); }
       const c=pastChats().find(x=>x.id===open.dataset.open); if(!c) return;
       if(!putAway()){ d.close(); return void($('err').textContent='This chat could not be saved, so the other one was not opened.'); }
       keepChats(pastChats().filter(x=>x.id!==c.id));

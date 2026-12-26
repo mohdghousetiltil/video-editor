@@ -21,6 +21,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server.js shorts.js glitch.js ./
 COPY lib ./lib
+COPY agent ./agent
 COPY tools/asset-library/index.json ./tools/asset-library/index.json
 COPY routes ./routes
 COPY public ./public

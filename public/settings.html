@@ -214,7 +214,7 @@ async function loadAccounts() {
 }
 $('accList').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-off]'); if (!b) return;
-  if (!confirm('Disconnect ' + b.dataset.name + '? Core will no longer be able to read or post to it.')) return;
+  if (!confirm('Disconnect ' + b.dataset.name + '? Nova will no longer be able to read or post to it.')) return;
   b.disabled = true;
   try {
     const r = await fetch('/api/connect/' + b.dataset.off + '/disconnect', { method: 'POST' }), j = await r.json();
