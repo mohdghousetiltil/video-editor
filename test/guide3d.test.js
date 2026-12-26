@@ -460,3 +460,35 @@ test("seasons and weather come from the idea's words, and the writer is told the
   assert.match(g3.worldPrompt("an autumn park", "", []), /added to your scene afterwards/);
   assert.doesNotMatch(g3.worldPrompt("a man walks to work", "", []), /added to your scene afterwards/);
 });
+
+test("the look after the render: faults are read, anything unreadable counts as fine, one fix round only", () => {
+  const g = require("../lib/guide3d"), fs = require("fs"), path = require("path");
+  const bad = g.cleanReview('```json\n{"ok":false,"problems":["add wagons behind the engine","put the horse close to the camera","c","d long enough","e long enough"]}\n```');
+  assert.equal(bad.ok, false); assert.deepEqual(bad.problems, ["add wagons behind the engine", "put the horse close to the camera", "d long enough"]); // short junk dropped, at most three
+  assert.deepEqual(g.cleanReview('{"ok":true,"problems":[]}'), { ok: true, problems: [] });
+  assert.equal(g.cleanReview('{"ok":true,"problems":["said fine but listed something"]}').ok, true); // ok:true wins
+  assert.equal(g.cleanReview("not json at all").ok, true); assert.equal(g.cleanReview("").ok, true); // a look that cannot be read never blocks
+  const prompt = g.reviewPrompt("a red train with wagons", [{ name: "lib-boxcar", what: "boxcar, cosy stylised" }]);
+  assert.match(prompt, /a red train with wagons/); assert.match(prompt, /lib-boxcar \(boxcar\)/); assert.match(prompt, /JSON/);
+  assert.match(g.reviewEdit(["add wagons"]), /keep everything else exactly as it is: add wagons\./);
+  const route = fs.readFileSync(path.join(__dirname, "..", "routes", "guide3d.js"), "utf8"), page = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8");
+  assert.match(route, /p === "review"/); assert.match(route, /unchecked: true/);
+  assert.match(page, /await reviewWorld\(/); assert.equal((page.match(/api\('\/world', \{ idea: first\.for/g) || []).length, 1, "exactly one automatic fix call");
+  assert.match(page, /the fix did not help: the first scene stays/);
+});
+
+test("a photographed sky lights the scene: chosen by the idea, read in the box, a bad file falls back to the gradient", () => {
+  const al = require("../lib/asset-library"), fs = require("fs"), path = require("path");
+  const night = al.pickSky("a girl walks through a city street at night"), dawn = al.pickSky("a train crosses a green valley at dawn");
+  assert.ok(night && /^https?:\/\/|^\//.test(night.url) && /\.hdr$/.test(night.url), "a night street gets a sky");
+  assert.ok(dawn && night.url !== dawn.url, "different ideas get different skies");
+  assert.equal(al.pickSky("a kitchen with a cat"), null, "an indoor idea gets no outdoor sky");
+  const box = fs.readFileSync(path.join(__dirname, "..", "public", "guide3d", "box.html"), "utf8"), page = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8"), route = fs.readFileSync(path.join(__dirname, "..", "routes", "guide3d.js"), "utf8");
+  assert.match(box, /function readHdr\(/); assert.match(box, /pm2\.fromEquirectangular/); assert.match(box, /the plain gradient light stays/);
+  assert.match(page, /sky, skyName:/); assert.match(route, /sky: assetLib\.pickSky\(/);
+  // the reader itself: a tiny flat (uncompressed) Radiance picture
+  const src = box.slice(box.indexOf("function readHdr("), box.indexOf("// ---- Film look")), T = { DataUtils: { toHalfFloat: (x) => x }, DataTexture: function (d, w, h) { this.d = d; this.w = w; this.h = h; }, RGBAFormat: 1, HalfFloatType: 2, EquirectangularReflectionMapping: 3, LinearSRGBColorSpace: "l", LinearFilter: 4 };
+  const readHdr = new Function(src + "; return readHdr;")(), w = 8, h = 4, head = Buffer.from("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y " + h + " +X " + w + "\n", "latin1"), px = Buffer.alloc(w * h * 4, 128);
+  const whole = Buffer.concat([head, px]), tex = readHdr(T, whole.buffer.slice(whole.byteOffset, whole.byteOffset + whole.length)); assert.equal(tex.w, w); assert.equal(tex.h, h); assert.ok(tex.d.length === w * h * 4);
+  assert.throws(() => readHdr(T, new Uint8Array(Buffer.from("not a picture at all")).buffer), /not an HDR/);
+});

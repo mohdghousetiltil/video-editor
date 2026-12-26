@@ -304,6 +304,27 @@ let look = null, addons = null, rigCamera = () => null, camStyle = 'auto', last 
 let renderer = null, scene = null, camera = null, api = null, raf = 0, playing = false, t0 = 0, loop = false, from = 0, broken = false;
 const post = (m) => parent.postMessage(m, '*');
 const fail = (e) => { if (broken) return; broken = true; playing = false; cancelAnimationFrame(raf); const at = String((e && e.stack) || '').split('\n').slice(1, 5).map((l) => { const m = /at\s+(?:new\s+)?([\w.$<>]+)\s*\(?.*?(?::(\d+):\d+)?\)?\s*$/.exec(l.trim()); return m ? m[1] + (m[2] ? ':' + m[2] : '') : ''; }).filter(Boolean).join(' < '); post({ type: 'error', message: (String((e && e.message) || e) + (at ? ' [' + at + ']' : '')).slice(0, 260) }); console.error(e); };
+/* a photographed sky as light: the library's Radiance .hdr (RLE RGBE, 1024x512) is read here and turned into the scene's image-based lighting, so paint, glass and metal reflect a real sky.
+   Only the light comes from it; the sky you see stays the scene's own. Any file that cannot be read leaves the plain gradient light in place. */
+function readHdr(T, buf) {
+  const u = new Uint8Array(buf); let p = 0; const line = () => { let s = ''; while (p < u.length && u[p] !== 10) s += String.fromCharCode(u[p++]); p++; return s; };
+  if (!/^#\?(RADIANCE|RGBE)/.test(line())) throw new Error('not an HDR picture');
+  let l; while ((l = line()) !== '' && p < u.length) { /* header lines */ }
+  const m = /^-Y (\d+) \+X (\d+)$/.exec(line()); if (!m) throw new Error('unsupported HDR layout');
+  const h = +m[1], w = +m[2]; if (w < 8 || w > 4096 || h < 4 || h > 2048) throw new Error('odd HDR size');
+  const rgbe = new Uint8Array(w * h * 4), row = new Uint8Array(w * 4);
+  for (let y = 0; y < h; y++) {
+    if (u[p] === 2 && u[p + 1] === 2 && ((u[p + 2] << 8) | u[p + 3]) === w) {
+      p += 4;
+      for (let ch = 0; ch < 4; ch++) { let x = 0; while (x < w) { let n = u[p++]; if (n > 128) { n -= 128; const v = u[p++]; while (n-- > 0 && x < w) row[(x++) * 4 + ch] = v; } else { while (n-- > 0 && x < w) row[(x++) * 4 + ch] = u[p++]; } } }
+    } else { for (let x = 0; x < w * 4; x++) row[x] = u[p++]; }
+    rgbe.set(row, y * w * 4);
+  }
+  const out = new Uint16Array(w * h * 4), toH = T.DataUtils.toHalfFloat;
+  for (let i = 0; i < w * h; i++) { const e = rgbe[i * 4 + 3], k = e ? Math.pow(2, e - 136) : 0; out[i * 4] = toH(Math.min(60, rgbe[i * 4] * k)); out[i * 4 + 1] = toH(Math.min(60, rgbe[i * 4 + 1] * k)); out[i * 4 + 2] = toH(Math.min(60, rgbe[i * 4 + 2] * k)); out[i * 4 + 3] = toH(1); }
+  const tex = new T.DataTexture(out, w, h, T.RGBAFormat, T.HalfFloatType); tex.mapping = T.EquirectangularReflectionMapping; tex.colorSpace = T.LinearSRGBColorSpace; tex.minFilter = T.LinearFilter; tex.magFilter = T.LinearFilter; tex.generateMipmaps = false; tex.flipY = true; tex.needsUpdate = true;
+  return tex;
+}
 // ---- Film look, on for every scene (no setting): material touches (roughness variation, fresnel rim light, light through thin cloth, caustics under water, mirror water)
 // and a post pipeline (ambient occlusion, volumetric height fog with sun scattering, light shafts, emissive bloom, ACES filmic tone mapping, vignette, grain).
 const waterY = { y: -1e6 };
@@ -1031,6 +1052,7 @@ addEventListener('message', async (e) => {
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 3000);
       // soft image-based light from a plain gradient room: gives metal and paint believable reflections
       { const room = new THREE.Scene(), dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 v; void main(){ float h = v.y*.5+.5; vec3 c = mix(vec3(.55,.5,.45), vec3(.75,.85,1.), pow(h,.8)); c += vec3(1.,.9,.7)*pow(max(dot(normalize(v),normalize(vec3(-.4,.6,.5))),0.),30.)*2.; gl_FragColor = vec4(c,1.); }' })); room.add(dome); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
+      if (m.sky && m.sky.byteLength && phoneTier !== 'low') { try { const hdr = readHdr(THREE, m.sky), pm2 = new THREE.PMREMGenerator(renderer); const env = pm2.fromEquirectangular(hdr); scene.environment = env.texture; scene.environmentIntensity = 0.85; pm2.dispose(); hdr.dispose(); post({ type: 'sky', name: String(m.skyName || '') }); } catch (e) { /* the plain gradient light stays */ } }
       waterY.y = -1e6; FXU = { time: { value: 0 }, sunV: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, 1, 1) }, waterY: { value: -1e6 }, caus: { value: 0 }, fx: { value: FXALL } };
       const build = new Function('THREE', 'scene', 'camera', 'W', 'H', 'K', String(m.code || ''));
       const kit = makeKit(THREE, { catalog: m.catalog, models: m.models, GLTFLoader: addons && addons.GLTFLoader, BGU: addons && addons.BGU, SkeletonUtils: addons && addons.SkeletonUtils });

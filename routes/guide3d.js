@@ -41,6 +41,20 @@ module.exports = function guide3dRoutes(ctx) {
     try { const v = JSON.parse(m ? m[0] : txt); const same = v.same !== false; if (b.scene === "world") return { ok: v.ok === true && same, onlyLook: v.ok === true && !same, problems: String(v.problems || "").slice(0, 200) }; const fine = v.ok === true && v.face !== false && Number(v.horses) === 1 && Number(v.riders) === 1; return { ok: fine && same, onlyLook: fine && !same, horses: v.horses, riders: v.riders, problems: String(v.problems || "").slice(0, 200) }; } catch (e) { return { ok: true, unchecked: true }; }
   }
 
+  // after the 3D render: the vision model looks at the four shots and names clear faults. Never blocks: a look that cannot run says everything is fine.
+  async function review(b) {
+    const imgs = (Array.isArray(b.images) ? b.images : []).filter(g3.isPicture).slice(0, 4);
+    if (imgs.length < 2) return { ok: true, problems: [], unchecked: true };
+    let r; try {
+      r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 1500, temperature: 0, reasoning: { effort: "low" }, messages: [{ role: "user", content: [{ type: "text", text: g3.reviewPrompt(b.idea, (Array.isArray(b.models) ? b.models : []).filter((m) => m && typeof m.name === "string")) }, ...imgs.map((u) => ({ type: "image_url", image_url: { url: u } }))] }] }) });
+    } catch { return { ok: true, problems: [], unchecked: true }; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: true, problems: [], unchecked: true };
+    spend.log("3D guide review", Number(j.usage?.cost) || g3.REVIEW_COST, g3.CHECK_MODEL);
+    const c = j.choices?.[0]?.message?.content, text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
+    return g3.cleanReview(text);
+  }
+
   // write the scene from the idea: one cheap text call. If it is unavailable the director's own words are used as they are.
   async function writeScene(b) {
     const idea = g3.cleanIdea(b.idea);
@@ -80,7 +94,7 @@ module.exports = function guide3dRoutes(ctx) {
       const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
       const w = g3.cleanWorld(text); if (!w.error) w.code = g3.addTints(idea, w.code);
       if (!w.error) {
-        const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, secs, ...g3.seasonOf(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")), library: lib.filter((m) => used.has(m.name)) };
+        const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, secs, ...g3.seasonOf(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")), library: lib.filter((m) => used.has(m.name)), sky: assetLib.pickSky(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")) };
         // the idea names a thing that has a realistic library model here, but the code built it from shapes: one more try naming the model (the first scene stays as the fallback)
         const miss = n ? [] : g3.missingThings(idea, w.code, lib);
         if (!miss.length) return done;
@@ -168,7 +182,7 @@ module.exports = function guide3dRoutes(ctx) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.guidePerSecond || x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
-          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, reviewCost: g3.REVIEW_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
         });
       }
       if (req.method === "GET" && p === "last") { // the newest finished film of this person (their History keeps every one)
@@ -195,13 +209,14 @@ module.exports = function guide3dRoutes(ctx) {
         await serveThumb(res, video, path.join(dirOf(id), "thumb.jpg")); return true;
       }
       if (req.method === "POST" && p === "export") return done(200, await exportGuide(await readBody(req, 40e6)));
-      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world" && p !== "idea")) return done(404, { error: "Not found." });
+      if (req.method !== "POST" || (p !== "still" && p !== "video" && p !== "check" && p !== "scene" && p !== "world" && p !== "idea" && p !== "review")) return done(404, { error: "Not found." });
       const b = await readBody(req, 40e6);
       if (!getKey()) return done(500, { error: "OPENROUTER_API_KEY missing. Put it in .env and restart." });
       const blocked = await spend.capBlock();
       if (blocked) return done(429, { error: blocked, limit: true });
       if (p === "still") return done(200, await still(b));
       if (p === "check") return done(200, await check(b));
+      if (p === "review") return done(200, await review(b));
       if (p === "scene") return done(200, await writeScene(b));
       if (p === "idea") return done(200, await writeIdea(b));
       if (p === "world") return done(200, await writeWorld(b));

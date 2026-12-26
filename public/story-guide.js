@@ -528,7 +528,8 @@
     // the ready-made models the scene asks for (K.model('name')) are fetched here and handed to the frame
     const cat = [...(cfg.models3d || []), ...(w.library || [])], names = [...new Set([...String(w.code).matchAll(/K\.model\(\s*["']([\w-]+)["']/g)].map((x) => x[1]))].filter((n) => cat.some((c) => c.name === n)).slice(0, 16), models = {};
     await Promise.all(names.map(async (n) => { const c = cat.find((x) => x.name === n); try { const r = await fetch(c.url || '/models/' + c.dir + '/' + n + '.glb'); /* library models (lib-...) come from the CC0 asset site */ if (r.ok) models[n] = await r.arrayBuffer(); } catch (e) { /* the frame shows a grey box for a missing model */ } }));
-    const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models, secs: D, season: w.season || '', weather: w.weather || '' }, '*'); await ready;
+    let sky = null; if (w.sky && w.sky.url) { try { const r = await fetch(w.sky.url); if (r.ok) sky = await r.arrayBuffer(); } catch (e) { /* the plain gradient light is used */ } } /* a photographed sky (about 1.3 MB) lights the scene: paint and metal reflect a real sky */
+    const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models, sky, skyName: w.sky ? w.sky.name : '', secs: D, season: w.season || '', weather: w.weather || '' }, '*'); await ready;
     f.contentWindow.postMessage({ cmd: 'style', look: lookOf(), t: 0 }, '*');
     f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, t: 0 }, '*');
     const got = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs(D) }, '*'); const c = await got; const lab = camLabels();
@@ -555,14 +556,32 @@
     if (!ok) { b.removeAttribute('data-fill'); b.style.setProperty('--fill', '0%'); return; }
     b.style.setProperty('--fill', '100%'); setTimeout(() => { if (!fillT || true) { b.removeAttribute('data-fill'); b.style.setProperty('--fill', '0%'); } }, 700);
   }
+  // after the render a vision model looks at the four shots. A clear fault (a train with no wagons, an animal nobody can see) gets ONE automatic fix: the scene writer is told what is wrong
+  // and the scene is drawn again; the fixed scene is kept only when a second look finds fewer faults, otherwise the first scene stays. It never blocks and never loops.
+  async function reviewWorld(label) {
+    const look = (w) => api('/review', { idea: w.for, images: ['s1', 's2', 's3', 's4'].map((id) => guide[id]).filter(Boolean), models: w.library || [] });
+    let shown = world;
+    try {
+      label('Checking the 3D scene…');
+      const first = world, r1 = await look(first); if (r1.ok || !(r1.problems || []).length) return;
+      label('Fixing the 3D scene…');
+      const w2 = await api('/world', { idea: first.for, style: curStyle(), edit: 'Fix these faults seen in the rendered pictures and keep everything else exactly as it is: ' + r1.problems.join('; ') + '.', code: first.code, secs: first.secs });
+      const next = { for: first.for, code: w2.code, labels: w2.labels, library: w2.library || [], secs: w2.secs || first.secs, season: w2.season || first.season || '', weather: w2.weather || first.weather || '', sky: w2.sky || first.sky || null };
+      await useWorld(next); shown = next;
+      label('Checking the fixed scene…');
+      const r2 = await look(next);
+      if (r2.ok || (r2.problems || []).length < r1.problems.length) { world = next; return; }
+      await useWorld(first); shown = first; // the fix did not help: the first scene stays
+    } catch (e) { if (shown !== world) { try { await useWorld(world); } catch (x) { /* the scene on show stays */ } } }
+  }
   async function ensureScene() {
     if (!needsWorld()) { useDunes(); return true; }
     if (world && world.for === idea()) { if (kind !== 'world') await useWorld(world); return true; }
-    const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: cfg.worldCost || 0.03, rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)]], note: 'About three cents. The scene is drawn free in your browser. If it fails you are told and nothing else is spent.' });
+    const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: (cfg.worldCost || 0.03) * 2 + (cfg.reviewCost || 0.01) * 2, rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)], ['Check and fix', 'It looks at the four shots and, only if it sees a clear fault (a missing wagon, a hidden animal), rewrites the scene once']], note: 'About four cents when the first look finds nothing, at most about ten cents when it fixes the scene once. You pay only for what it uses. The scene is drawn free in your browser.' });
     if (!ok) return false;
     fillStart(45000);
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…';
-    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' }; await useWorld(world); return true; }
+    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '', sky: w.sky || null }; await useWorld(world); await reviewWorld((t) => { if (d) d.lastChild.textContent = t; }); return true; }
     catch (e) { err(e.message); return false; }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); }
   }
@@ -580,7 +599,7 @@
     let good = false;
     try {
       const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code, secs: world.secs } : { idea: base + '. ' + ask, style: curStyle() };
-      const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; recordClip(); sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
+      const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' , sky: w.sky || (world && world.sky) || null }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; recordClip(); sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
     busy.scene = false; btn.disabled = false; btn.textContent = label; refresh();
   }
