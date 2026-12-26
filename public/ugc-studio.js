@@ -35,7 +35,10 @@
     const was = btn && btn.dataset.busy ? btn.innerHTML : null;
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); if (was !== null) btn.innerHTML = btn.dataset.busy + '<span class="wdots" aria-hidden="true"></span>'; }
     busy++; say('');
-    try { await fn(); } catch (e) { say(e.message); }
+    try { await fn(); } catch (e) {
+      say(e.message);
+      if (/creator no longer exists/i.test(e.message) && p) { try { await reloadCreators(); paint(); say('That creator is not in your list any more. The list is updated: pick one of the creators shown.'); } catch {} } // a stale list: refresh it instead of leaving a dead tile
+    }
     busy--;
     if (btn && btn.isConnected) { btn.disabled = false; btn.removeAttribute('aria-busy'); if (was !== null) btn.innerHTML = was; }
   }
