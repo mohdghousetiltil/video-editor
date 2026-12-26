@@ -9,7 +9,7 @@
 <link id="jost-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&family=Urbanist:wght@400;500;600;700&display=swap">
 
 <meta name="apple-mobile-web-app-title" content="VD0">
-<title>Intelligence</title>
+<title>CORE</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh}
@@ -78,7 +78,7 @@
   .rpt{fill:var(--c-primary);stroke:var(--c-panel);stroke-width:2}.rhit{fill:transparent;cursor:pointer}
   .grow{transform-origin:0 0;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}.grow.late{animation-delay:.15s}
   @keyframes grow{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
-  .wl{stroke:var(--c-line);stroke-width:1.2}.wl.fx{stroke:rgba(255,180,84,.55);stroke-dasharray:2 3}.wl.rel{fill:none;stroke:rgba(200,210,228,.4);stroke-width:1.4}
+  .wl{stroke:var(--c-line);stroke-width:1.2}.wl.fx{stroke:rgba(255,180,84,.55);stroke-dasharray:2 3}.wl.rel{fill:none;stroke:rgba(146,117,255,.7);stroke-width:1.4}
   #web .wn:focus,#web .wn:focus-visible{outline:none} /* no square selection box round the brain or a dot */
   .wave circle{fill:none;stroke-width:1.6;opacity:0;transform-box:fill-box;transform-origin:center;pointer-events:none}
   .wave.on circle{animation:agWave 2.7s ease-out infinite}
@@ -158,12 +158,12 @@
 <script src="/theme.js"></script>
 <script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
-<body data-title="Intelligence" data-sub="What the app has learnt from your productions.">
+<body data-title="CORE" data-sub="What the app has learnt from your productions.">
 <div class="wrap">
 <section id="simple">
   <div class="panel">
     <div class="hero">
-      <div><span>Intelligence score</span><b id="score">0</b><i><u id="scoreBar"></u></i></div>
+      <div><span>CORE score</span><b id="score">0</b><i><u id="scoreBar"></u></i></div>
       <div><span>Experience</span><b id="xp">0</b></div>
     </div>
   </div>
@@ -541,7 +541,7 @@ const AG_COLOR = { core: '#42D6D0', writer: '#9275FF', director: '#42C995', vide
 const AG_NODE = { core: ['core'], writer: ['writer'], director: ['video', 'director'] }; // which map node shows each working agent
 const agColor = (k, i) => AG_COLOR[String(k).toLowerCase()] || ['#42D6D0', '#9275FF', '#42C995', '#FF7185', '#6EA8FF', '#FFB454'][i % 6];
 const AG_WORD = { idle: 'Idle', thinking: 'Thinking', brainstorming: 'Ideating', talking: 'Talking', working: 'Running', writing: 'Writing', researching: 'Searching' };
-const AG_ALL = ['Core', 'Orchestrator', 'Director', 'Writer', 'Researcher', 'Reviewer'].map((n) => ({ id: n, name: n, state: 'idle' }));
+const AG_ALL = ['Nova', 'Orchestrator', 'Director', 'Writer', 'Researcher', 'Reviewer'].map((n) => ({ id: n, name: n, state: 'idle' }));
 function paintAgents(list) {
   const box = $('ags');
   if (!box.children) return; // no real page (tests)
@@ -575,7 +575,7 @@ let t;
 $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(library, 250); });
 window.studio.models().then(({ map }) => { NAMES = map; }).catch(() => {}).finally(load);
 // ---------- the simple view: four numbers, the radar, the knowledge map (lib/intelligence/agent-learning.js) ----------
-const AG = { core: 'Core', writer: 'Writer', video: 'Video', effects: 'Effects', 'ugc-shots': 'UGC clips', director: 'Director' };
+const AG = { core: 'Nova', writer: 'Writer', video: 'Video', effects: 'Effects', 'ugc-shots': 'UGC clips', director: 'Director' };
 const agName = (a) => AG[a] || a.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -642,7 +642,8 @@ function stretchy(node, groups, hubLine, ax, ay, orb = { dx: 0, dy: 0, s: 1 }) {
   let sx0 = 0, sy0 = 0, ox = 0, oy = 0, vx = 0, vy = 0, raf = 0, drag = false, k = 1;
   // each agent also drifts softly on its own, on periods of its own, so the whole map breathes without any two parts moving together
   let fx = 0, fy = 0; const ph = Math.random() * 100, sp = 0.55 + Math.random() * 0.5;
-  const apply = () => { const X = ox + fx + orb.dx, Y = oy + fy + orb.dy, t = `translate(${X.toFixed(2)} ${Y.toFixed(2)}) translate(${ax.toFixed(2)} ${ay.toFixed(2)}) scale(${orb.s.toFixed(3)}) translate(${(-ax).toFixed(2)} ${(-ay).toFixed(2)})`; groups.forEach((g) => g.setAttribute('transform', t)); hubLine._set(ax + X, ay + Y); };
+  // the agent and its lessons turn round the middle together (so its lessons always point outward and stay beside the same neighbours), plus its own drift and drag
+  const apply = () => { const X = ox + fx + orb.dx, Y = oy + fy + orb.dy, DX = ox + fx, DY = oy + fy, th = orb.th || 0, t = `translate(${DX.toFixed(2)} ${DY.toFixed(2)}) rotate(${(th * 180 / Math.PI).toFixed(3)}) translate(${ax.toFixed(2)} ${ay.toFixed(2)}) scale(${orb.s.toFixed(3)}) translate(${(-ax).toFixed(2)} ${(-ay).toFixed(2)})`; groups.forEach((g) => g.setAttribute('transform', t)); hubLine._set(ax + X, ay + Y); orb.DX = DX; orb.DY = DY; if (orb.moved) orb.moved(); };
   if (!(matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     const t0 = performance.now(), idle = (now) => {
       if (!node.isConnected) return; // the map was redrawn: this one is gone
@@ -763,20 +764,48 @@ function renderWeb(st, lessons) {
   const line = (x1, y1, x2, y2, cls, t, parent = lines, col) => { const e = svgEl('line', { class: 'wl ' + cls, x1, y1, x2, y2, pathLength: 1, style: at(t) + (col ? `;stroke:${col};stroke-opacity:.5` : '') }, parent); e._set = (ex, ey) => { e.setAttribute('x2', ex); e.setAttribute('y2', ey); }; return e; };
   // where a thread leaves the brain: on its outer outline (the icon is a little wider than tall), in the direction of the agent
   const edgeOf = (x, y) => { const L = Math.hypot(x, y) || 1, ux = x / L, uy = y / L; const BRAIN_EDGE = brainEdge(); let r; if (BRAIN_EDGE) { const deg = ((Math.atan2(uy, ux) * 180 / Math.PI) + 360) % 360, k = Math.floor(deg), f = deg - k; r = BRAIN_EDGE[k % 360] * (1 - f) + BRAIN_EDGE[(k + 1) % 360] * f + 0.3; } else r = 1 / Math.sqrt((ux / 15.5) ** 2 + (uy / 14) ** 2); return [ux * r, uy * r]; };
-  const place = {}, words = (t) => new Set(String(t).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 4));
+  const place = {}, o3s = {}, o3of = (a) => o3s[a] || (o3s[a] = { dx: 0, dy: 0, s: 1, th: 0, DX: 0, DY: 0 }), words = (t) => new Set(String(t).toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 4));
+  // strong links only: two active lessons of different agents that say nearly the same thing (four or more shared words, and at least half the words of the shorter one).
+  // Each lesson keeps its one best match. The two agents are seated side by side round the brain and the two dots are drawn close together, joined by a short line.
+  const lw = {}; shown.forEach((l) => { lw[l.id] = words(l.when + ' ' + l.do); });
+  const cand = [];
+  for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+    const A = shown[i], B = shown[j]; if (A.agent === B.agent || A.status !== 'active' || B.status !== 'active') continue;
+    let same = 0; for (const w of lw[A.id]) if (lw[B.id].has(w)) same++;
+    const frac = same / Math.max(1, Math.min(lw[A.id].size, lw[B.id].size));
+    if (same >= 4 && frac >= 0.5) cand.push({ A, B, s: same + frac });
+  }
+  const pairs = [], taken = new Set();
+  cand.sort((x, y) => y.s - x.s).forEach(({ A, B }) => { if (!taken.has(A.id) && !taken.has(B.id)) { taken.add(A.id); taken.add(B.id); pairs.push([A, B]); } });
+  const ring = (() => { // linked agents next to each other; each agent keeps its own colour whatever its seat
+    if (!pairs.length) return names.slice();
+    const wgt = (a, b) => pairs.filter(([A, B]) => (A.agent === a && B.agent === b) || (A.agent === b && B.agent === a)).length;
+    const deg = (a) => pairs.filter(([A, B]) => A.agent === a || B.agent === a).length;
+    const left = names.slice().sort((a, b) => deg(b) - deg(a)), out = [left.shift()];
+    while (left.length) { const last = out[out.length - 1]; let bi = 0, bw = -1; left.forEach((c, k) => { const w = wgt(last, c); if (w > bw) { bw = w; bi = k; } }); out.push(left.splice(bw > 0 ? bi : left.indexOf(names.find((x) => left.includes(x))), 1)[0]); }
+    return out;
+  })();
+  const angOf = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / n, gap = 2 * Math.PI / n, meet = {}; // where each linked lesson sits: just its own side of the spot between the two agents
+  pairs.forEach(([A, B]) => {
+    const iA = ring.indexOf(A.agent), iB = ring.indexOf(B.agent), mid = (iA + 1) % n === iB ? angOf(iA) + gap / 2 : (iB + 1) % n === iA ? angOf(iB) + gap / 2 : null;
+    if (mid == null) return; // not neighbours: no line rather than one across the map
+    const d = Math.min(0.08, gap / 6), side = (a) => Math.sign(Math.atan2(Math.sin(a - mid), Math.cos(a - mid))) || 1;
+    meet[A.id] = mid + side(angOf(iA)) * d; meet[B.id] = mid + side(angOf(iB)) * d;
+  });
   const hub = svgEl('circle', { class: 'wn hub pop', r: 22 }, nodes); svg._brain = svgEl('use', { href: '#i-brain', class: 'hubic pop', x: -18, y: -18, width: 36, height: 36 }, nodes); // the app's own brain icon
   hub.setAttribute('tabindex', 0); hub.setAttribute('role', 'button'); hub.setAttribute('aria-label', 'Study past mistakes now');
   hub.addEventListener('click', (e) => { e.stopPropagation(); learnNow(); });
   hub.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); learnNow(); } });
-  names.forEach((agent, i) => {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n, ax = Math.cos(a) * R * sx, ay = Math.sin(a) * R, t0 = T(i);
-    const col = agColor(agent, i), hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
+  ring.forEach((agent, i) => {
+    const a = angOf(i), ax = Math.cos(a) * R * sx, ay = Math.sin(a) * R, t0 = T(i);
+    const col = agColor(agent, names.indexOf(agent)), hl = line(...edgeOf(ax, ay), ax, ay, 'draw', t0, lines, col), ng = svgEl('g', { class: 'agn' }, nodes), lg = svgEl('g', {}, lines);
     hl._set = (ex, ey) => { const [bx, by] = edgeOf(ex, ey); hl.setAttribute('x1', bx.toFixed(2)); hl.setAttribute('y1', by.toFixed(2)); hl.setAttribute('x2', ex); hl.setAttribute('y2', ey); }; // the start slides round the outline as the agent turns
     hl.style.strokeWidth = '1.6'; hl.style.strokeOpacity = '.7'; hl.setAttribute('filter', 'url(#glow-1)');
     const pulse = svgEl('circle', { r: 2, cx: -999, cy: -999, fill: col, opacity: 0, filter: 'url(#glow-1)', 'pointer-events': 'none' }, lines);
-        const mine = shown.filter((l) => l.agent === agent), spread = Math.min(Math.PI * 2 / n * 0.8, 0.32 * Math.max(1, mine.length - 1));
+        const mine = shown.filter((l) => l.agent === agent), fan = mine.filter((l) => meet[l.id] == null), spread = Math.min(Math.PI * 2 / n * 0.8, 0.32 * Math.max(1, fan.length - 1));
     mine.forEach((l, k) => {
-      const b = a + (mine.length > 1 ? -spread / 2 + (spread * k) / (mine.length - 1) : 0), r = 132 + (k % 2) * 16, x = Math.cos(b) * r * sx, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
+      const fk = fan.indexOf(l), linked = fk < 0;
+      const b = linked ? meet[l.id] : a + (fan.length > 1 ? -spread / 2 + (spread * fk) / (fan.length - 1) : 0), r = linked ? 140 : 132 + (fk % 2) * 16, x = Math.cos(b) * r * sx, y = Math.sin(b) * r, tk = t0 + 0.55 + k * 0.07;
       const kind = l.status !== 'active' ? 'dr' : l.proven ? 'pr' : 'nw';
       reach(ax, ay, x, y, 8);
       line(ax, ay, x, y, 'draw', tk, lg, col);
@@ -789,7 +818,7 @@ function renderWeb(st, lessons) {
       const c = svgEl('circle', { class: 'wn pop ' + kind, cx: x, cy: y, r: kind === 'pr' ? 7 : 6, style: at(tk + 0.3) + (kind === 'dr' ? `;fill:transparent;stroke:${col}` : `;fill:${col};filter:url(#glow-${kind === 'pr' ? 3 : 2})`) }, ng);
       const status = kind === 'pr' ? `Proven: mistakes ${pct(l.before && l.before.rate)} → ${pct(l.after && l.after.rate)}` : kind === 'dr' ? 'Dropped: ' + (l.endWhy || 'no longer used') : 'New: being measured';
       hover(c, x, y, `<b>${esc(agName(agent))}${l.model ? ' · ' + esc(l.model.split('/').pop()) : ''}</b>${esc((l.when ? l.when + ': ' : '') + l.do)}<br><span>${esc(status)} · from ${l.evidence.length} mistakes</span>`);
-      place[l.id] = { x, y, agent, w: words(l.when + ' ' + l.do) };
+      place[l.id] = { x, y, agent, o3: o3of(agent) };
     });
     // a filled dot that grows with the number of lessons the agent holds (the number itself is in its name and on hover)
     const live = mine.filter((l) => l.status === 'active').length, dr = Math.min(24, 7 + 4 * Math.sqrt(live));
@@ -797,19 +826,22 @@ function renderWeb(st, lessons) {
     svgEl('circle', { class: 'heat', cx: ax, cy: ay, r: dr * 3.4, fill: `url(#heat-${col.slice(1)})`, style: at(t0 + 0.3) }, ng);
     { const wv = svgEl('g', { class: 'wave' }, ng); [0, 1, 2].forEach((k) => svgEl('circle', { cx: ax, cy: ay, r: dr, style: `stroke:${col};animation-delay:${k * 0.9}s` }, wv)); (svg._nodes = svg._nodes || {})[agent] = wv; }
     const g = svgEl('circle', { class: 'wn ag pop', cx: ax, cy: ay, r: dr, style: at(t0 + 0.3) + `;fill:${col};filter:url(#glow-3)` }, ng);
-    const o3 = { dx: 0, dy: 0, s: 1 }; orbs.push({ o3, ng, ax, ay, hl, pulse, ph: i * 0.37, z0: 70 * Math.sin(i * 2.4 + 1) });
+    const o3 = o3of(agent); orbs.push({ o3, ng, ax, ay, hl, pulse, ph: i * 0.37, z0: 70 * Math.sin(i * 2.4 + 1) });
     stretchy(g, [ng, lg], hl, ax, ay, o3);
     hover(g, ax, ay - dr, `<b>${esc(agName(agent))}</b><span>${live} lesson${live === 1 ? '' : 's'} in use · ${s && s.week.attempts ? s.week.success + '% right this week (' + s.week.attempts + (s.week.attempts === 1 ? ' try' : ' tries') + ')' : 'no work yet'}</span>`);
   });
   // the picture fits what is drawn: a margin round the farthest dot, never tighter than the brain and a short branch; the phone gets a square, a wide panel a banner
   { const half = Math.max(130, far + 14); svg.setAttribute('viewBox', wide ? `${(-half * 1.56).toFixed(1)} ${(-half).toFixed(1)} ${(half * 3.12).toFixed(1)} ${(2 * half).toFixed(1)}` : `${(-half).toFixed(1)} ${(-half).toFixed(1)} ${(2 * half).toFixed(1)} ${(2 * half).toFixed(1)}`); }
   // lessons about the same thing in different agents (three or more shared words), drawn last
-  const ids = Object.keys(place), end = T(n - 1) + 1.3; let rel = 0;
-  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
-    const p = place[ids[i]], q = place[ids[j]]; if (p.agent === q.agent) continue;
-    let same = 0; for (const w of p.w) if (q.w.has(w)) same++;
-    if (same >= 3 && ++rel) svgEl('path', { class: 'wl rel draw', d: `M${p.x},${p.y} Q${(p.x + q.x) * 0.3},${(p.y + q.y) * 0.3} ${q.x},${q.y}`, pathLength: 1, style: at(end) }, lines);
-  }
+  // the strong links: a short straight line between the two close dots; its ends ride on the dots as the agents turn, drift or are dragged
+  const end = T(n - 1) + 1.3, rels = [];
+  const at3 = (p) => { const o = p.o3, th = o.th || 0, c = Math.cos(th), s = Math.sin(th); return [(p.x * c - p.y * s + (o.DX || 0)).toFixed(1), (p.x * s + p.y * c + (o.DY || 0)).toFixed(1)]; }; // where the dot really is now
+  const relPath = (p, q) => { const [x1, y1] = at3(p), [x2, y2] = at3(q); return `M${x1},${y1} L${x2},${y2}`; };
+  pairs.forEach(([A, B]) => { const p = place[A.id], q = place[B.id]; if (!p || !q || meet[A.id] == null) return;
+    rels.push({ p, q, el: svgEl('path', { class: 'wl rel draw', d: relPath(p, q), pathLength: 1, style: at(end) }, lines) }); });
+  const moveRels = () => rels.forEach((r) => r.el.setAttribute('d', relPath(r.p, r.q)));
+  if (rels.length) Object.values(o3s).forEach((o) => { o.moved = moveRels; });
+  const rel = rels.length;
   if (rel) $('webKey').insertAdjacentHTML('beforeend', '<span><i class="sw rel"></i>Same topic</span>');
   // the universe: the agents orbit the middle in 3D (slow turn around the centre with a perspective, so near ones grow and brighten and far ones shrink and dim),
   // and a field of stars turns with them. Reduced motion draws it once and leaves it still.
@@ -820,7 +852,7 @@ function renderWeb(st, lessons) {
   const orbit = (now) => {
     if (!svg.isConnected || svg._gen !== gen) return;
     const t = still ? 0 : now / 1000, th = t * 0.16;
-    orbs.forEach((o) => { const [x, y] = spin(o.ax, o.ay, 0, th); o.o3.dx = x - o.ax; o.o3.dy = y - o.ay; o.o3.s = 1; });
+    orbs.forEach((o) => { const [x, y] = spin(o.ax, o.ay, 0, th); o.o3.dx = x - o.ax; o.o3.dy = y - o.ay; o.o3.s = 1; o.o3.th = th; });
     orbs.forEach((o) => { // a small spark runs from the middle out along each thread, one after another
       const x1 = +o.hl.getAttribute('x1'), y1 = +o.hl.getAttribute('y1'), x2 = +o.hl.getAttribute('x2'), y2 = +o.hl.getAttribute('y2'), u = still ? 0.5 : svg._studying ? 1 - ((t * 0.7 + o.ph) % 1) : ((t * 0.22 + o.ph) % 1); // while studying the sparks run back INTO the brain, faster
       o.pulse.setAttribute('cx', (x1 + (x2 - x1) * u).toFixed(1)); o.pulse.setAttribute('cy', (y1 + (y2 - y1) * u).toFixed(1)); o.pulse.setAttribute('opacity', (Math.sin(u * Math.PI) * 0.95).toFixed(2)); });
