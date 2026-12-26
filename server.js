@@ -63,8 +63,14 @@ money.init(DATA);
 const space = require("./lib/space");
 const imgDir = () => path.join(space.dirFor(DATA), "img");
 const dbFile = () => path.join(space.dirFor(DATA), "influencers.json");
-const readInf = () => { try { return JSON.parse(fs.readFileSync(dbFile(), "utf8")); } catch { return []; } };
-const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); fs.writeFileSync(dbFile(), JSON.stringify(a, null, 2)); };
+// a half-written file (another request saving at the same moment) must never look like "no influencers": keep the last good list per file and use it
+const infGood = new Map();
+const readInf = () => {
+  const f = dbFile();
+  try { const a = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(a)) { infGood.set(f, a); return a; } } catch (e) { if (e.code === "ENOENT") return []; }
+  return infGood.get(f) || [];
+};
+const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); const f = dbFile(), tmp = f + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(a, null, 2)); fs.renameSync(tmp, f); infGood.set(f, a); };
 const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(imgDir(), `${id}.${e}`)).find((f) => fs.existsSync(f));
 // Body profiles of an influencer (face front, face turned left and right, face side profile, back, back of the head, half body, full body front and side), generated from the main picture: data/img/<id>.views/<view>.<ext>
 const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side", "profile", "backhead"];
