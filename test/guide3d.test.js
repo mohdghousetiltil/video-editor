@@ -313,7 +313,8 @@ test("the scene code check refuses escapes but lets ordinary properties like sha
 test("ready-made models: every catalog entry has a file, and K.model names are found", () => {
   const fs = require("fs"), path = require("path");
   const g = require("../lib/guide3d");
-  for (const m of g.MODELS3D) assert.ok(fs.existsSync(path.join(__dirname, "..", "public", "models", m.dir, m.name + ".glb")), m.name);
+  assert.deepEqual(g.MODELS3D, [], "every ready-made model comes from the CC0 library now (lib/asset-library.js), none is built in");
+  for (const d of ["trains", "cars", "people", "animals"]) assert.ok(!fs.existsSync(path.join(__dirname, "..", "public", "models", d)), d + " (the old Kenney and Quaternius files) are gone");
   assert.deepEqual(g.modelNamesIn("a=K.model('Horse'); b=K.model( \"sedan\", 2)"), ["Horse", "sedan"]);
   assert.ok(g.worldPrompt("a train").includes("K.model(name"));
 });
