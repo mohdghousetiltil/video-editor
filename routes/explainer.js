@@ -185,7 +185,7 @@ module.exports = function explainerRoutes(ctx) {
         if (script.split(" ").length < 10) return done(400, { error: "Approve a script first." });
         need(); if (await overCap(res)) return true;
         const opts = ex.options(b), saved = readChars();
-        const args = { script, seconds: opts.seconds, opts, effects: EFFECTS, moods: MOODS, saved };
+        const args = { script, seconds: opts.seconds, opts, effects: EFFECTS, moods: MOODS, saved, style: ex.pickStyle({ title: b.title, category: b.category, script }) };
         const a = await think(req, ex.planPrompt({ ...args, title: b.title, category: b.category }), "Explainer plan");
         const plan = ex.validatePlan(a.data, args);
         return done(200, { plan, scenes: ex.toScenes(plan), data: plan.takes.map((t) => ex.formatData(plan, t.id, b.category)), voices: orch.NARRATOR_VOICES[String(b.tts_model || "")] || null, cost: a.cost, model: a.model });
@@ -248,7 +248,7 @@ module.exports = function explainerRoutes(ctx) {
         if (!item) return done(400, { error: "Describe it first." });
         need(); if (await overCap(res)) return true;
         const base = b.change ? castFile(item.reference) : null; // a change starts from the current picture
-        const { d, cost } = await picture(req, { prompt: ex.referencePrompt(kind === "hero" ? "object" : kind, item, b.change), aspect: kind === "world" ? "9:16" : "16:9", refs: base ? [base] : [] }, "Explainer reference");
+        const { d, cost } = await picture(req, { prompt: ex.referencePrompt(kind === "hero" ? "object" : kind, item, b.change, b.style), aspect: kind === "world" ? "9:16" : "16:9", refs: base ? [base] : [] }, "Explainer reference");
         const id = crypto.randomBytes(8).toString("hex"), ext = /jpe?g/.test(d.media_type || "") ? "jpg" : /webp/.test(d.media_type || "") ? "webp" : "png";
         fs.writeFileSync(path.join(CAST, `${id}.${ext}`), Buffer.from(d.b64_json, "base64"));
         return done(200, { id, url: `/api/cast/${id}`, cost });

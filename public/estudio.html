@@ -154,6 +154,12 @@
     money: { type: 'money', dur: 6, narration: '', data: { mode: 'versus', title: 'New comparison', items: [{ label: 'A', value: 100 }, { label: 'B', value: 60 }] } },
     timeline: { type: 'timeline', dur: 8, narration: '', data: { title: 'New timeline', events: [{ date: '2020', label: 'Start' }, { date: '2024', label: 'Now' }] } },
     map: { type: 'map', dur: 8, narration: '', data: { title: 'New route', places: [{ name: 'Mumbai', lat: 19.07, lon: 72.88 }, { name: 'Delhi', lat: 28.61, lon: 77.21 }] } },
+    stat: { type: 'stat', dur: 6, narration: '', data: { title: 'New big number', value: 72, suffix: '%', label: 'What the number means' } },
+    rank: { type: 'rank', dur: 8, narration: '', data: { title: 'New top list', items: [{ label: 'First' }, { label: 'Second' }, { label: 'Third' }] } },
+    compare: { type: 'compare', dur: 8, narration: '', data: { title: 'New comparison', left: { label: 'Before', points: ['A point'] }, right: { label: 'After', points: ['A point'] } } },
+    steps: { type: 'steps', dur: 8, narration: '', data: { title: 'New steps', steps: [{ label: 'First step' }, { label: 'Second step' }] } },
+    quote: { type: 'quote', dur: 7, narration: '', data: { title: 'New quote', quote: 'The words someone said.', by: 'Who said it' } },
+    donut: { type: 'donut', dur: 7, narration: '', data: { title: 'New split', items: [{ label: 'A', value: 60 }, { label: 'B', value: 40 }] } },
     arch: { type: 'arch', dur: 8, narration: '', data: { title: 'New diagram', nodes: [{ id: 'a', label: 'App', kind: 'client' }, { id: 'b', label: 'Server', kind: 'service' }], links: [{ from: 'a', to: 'b' }] } }
   };
   function err(m) { $('err').textContent = m || ''; }
@@ -278,7 +284,7 @@
   };
   $('cancel').onclick = function () { if (job) api('/' + job + '/cancel', {}); };
   api('').then(function (j) {
-    info = j; opts($('aspect'), j.aspects); opts($('theme'), j.themes); opts($('addType'), j.types);
+    info = j; opts($('aspect'), j.aspects); opts($('theme'), ['auto'].concat(j.themes)); $('theme').value = 'auto'; /* Auto: the director picks the look that fits the topic */ opts($('addType'), j.types);
     j.voices.forEach(function (v) { var o = document.createElement('option'); o.value = v.model + '|' + v.voice; o.textContent = v.label; $('voice').appendChild(o); });
     j.moods.forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; $('music').appendChild(o); });
     $('unavail').hidden = j.available; $('plan').title = j.gemini ? '' : 'GEMINI_API_KEY is not set on this server';

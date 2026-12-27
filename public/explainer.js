@@ -773,7 +773,7 @@
   const KIND = { character: 'Character', world: 'Location', hero: 'Hero object' };
   const MAIN = { character: ['head', 'hair', 'body', 'clothes', 'colours', 'face', 'accessories', 'continuity'], world: ['look', 'materials', 'light', 'colours', 'continuity'], hero: ['shape', 'material', 'scale', 'details', 'condition', 'colour'] };
   async function drawRef(kind, item, change) {
-    const j = await api('/ref', { kind, item, change });
+    const j = await api('/ref', { kind, item, change, style: X.plan && X.plan.style }); // drawn in the film's own art style
     item.reference = j.id; item.approved = false; X.frames = {};
     keep(); drawPlan();
   }
