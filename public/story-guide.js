@@ -591,6 +591,7 @@
   // "Try 5 camera takes": the scene is drawn five times, each with its own four shots from the library, side by side; the one you tap is the one the film follows. Free, in the browser.
   async function makeTakes() {
     if (kind !== 'world' || busy.scene || busy.auto || busy.film) return; const f = boxFrame(), pn = $('#g3Takes'), btn = $('#g3TakesBtn'); if (!f || !pn) return;
+    if (takes.length === 5 && pn.innerHTML) { pn.hidden = !pn.hidden; return; } /* drawn already: the button just shows or hides them */
     busy.scene = true; refresh(); btn.disabled = true; err(''); pause(); takes = [];
     try {
       for (let i = 0; i < 5; i++) {
@@ -609,6 +610,7 @@
     if (busy.scene || busy.auto || busy.film || kind !== 'world') return; takeNow = i; err('');
     pause(); if (reviewReady || Object.keys(stills).length) hideReview(); await stopRec(); hideFilm();
     document.querySelectorAll('#g3Takes .g3-take').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.take) === i)));
+    { const pn = $('#g3Takes'); if (pn) pn.hidden = true; } /* picked: out of the way */
     busy.scene = true; refresh(); g3Say('Drawing take ' + (i + 1)); try { await recapture(); unblank(); show(0); } catch (e) { err(e.message); } busy.scene = false; refresh(); g3Say('');
     const st = $('#g3Stage'); if (st) st.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
   }
