@@ -376,3 +376,13 @@ test("the orb jiggles like water when shaken, stays put, and a tap still turns N
   assert.match(nv, /if \(turns >= 2\) \{ vx = vy = 0; wobble\(/, "a shake does not throw the orb");
   assert.match(nv, /orb\.addEventListener\('click', \(\) => \{ if \(dragged\) \{ dragged = false; return; \}/, "a shake is a drag, so it never toggles; a tap or a still hold does");
 });
+
+test("the ring's drop fades in and out with no pop, thins into the 2 px line, and the smoke sloshes with a shake", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /\.nova-orb\.ring-in \.nova-dot,\.nova-orb\.ring-out \.nova-dot\{opacity:min\(1,calc\(var\(--dp,1\) \* 2\.5\)\);transition:none\}/);
+  assert.match(nv, /width:5px;height:5px/, "a smaller drop");
+  assert.match(nv, /\* \(1 - var\(--sw,0\) \* \.6\)\)/, "5 px thins to 2 px as it circles");
+  assert.match(nv, /\.nova-orb\.on\{--sw:1\}/, "it stays on the line while it fades, instead of jumping back to the start");
+  assert.match(nv, /uniform vec2 u_slosh;/); assert.match(nv, /drawOrb\(still \? 0 : orbT, col, slosh\)/);
+  assert.match(nv, /if \(!wob\) slosh = null;/, "the smoke settles when the jiggle does");
+});

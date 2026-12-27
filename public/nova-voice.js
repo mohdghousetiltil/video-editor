@@ -38,12 +38,14 @@
     // fades as she goes live. Turning off reverses it gently: the ring unwinds and the drop sinks back into the orb.
     // One value drives the trail and the drop, so they never drift apart
     '@property --sw{syntax:"<number>";inherits:true;initial-value:0}@property --dp{syntax:"<number>";inherits:true;initial-value:1}' +
-    '.nova-dot{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transform:rotate(calc(var(--sw,0) * 1turn));transition:opacity .3s ease}' +
-    '.nova-dot::before{content:"";position:absolute;left:50%;top:-2px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px rgba(214,202,255,.95),0 0 16px 4px rgba(170,150,255,.55);' +
-    'transform:translateY(calc((1 - var(--dp,1)) * 12px)) scale(calc(.75 + var(--dp,1) * .25),calc(.75 + var(--dp,1) * .25 + var(--dp,1) * (1 - var(--dp,1)) * 1.4))}' +
-    '.nova-dot::after{content:"";position:absolute;left:50%;top:calc(1.5px + (1 - var(--dp,1)) * 12px);width:calc(var(--dp,1) * (1 - var(--dp,1)) * 18px);height:max(0px,calc(7px - (1.5px + (1 - var(--dp,1)) * 12px)));transform:translateX(-50%);border-radius:0 0 40% 40%/0 0 100% 100%;background:linear-gradient(#fff,rgba(255,255,255,.55))}' +
+    '.nova-dot{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transform:rotate(calc(var(--sw,0) * 1turn));transition:opacity .35s ease}.nova-orb.on{--sw:1}.nova-orb:not(.on) .nova-dot{transition:none}' +
+    '.nova-dot::before{content:"";position:absolute;left:50%;top:-1.5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(214,202,255,.9),0 0 12px 3px rgba(170,150,255,.45);' +
+    // it pulls out of the orb, then, as it circles, thins down to the ring's 2 px line and becomes the line itself
+    'transform:translateY(calc((1 - var(--dp,1)) * 12px)) scale(calc((.75 + var(--dp,1) * .25) * (1 - var(--sw,0) * .6)),calc((.75 + var(--dp,1) * .25 + var(--dp,1) * (1 - var(--dp,1)) * 1.4) * (1 - var(--sw,0) * .6)))}' +
+    '.nova-dot::after{content:"";position:absolute;left:50%;top:calc(1px + (1 - var(--dp,1)) * 12px);width:calc(var(--dp,1) * (1 - var(--dp,1)) * 14px);height:max(0px,calc(7px - (1px + (1 - var(--dp,1)) * 12px)));transform:translateX(-50%);border-radius:0 0 40% 40%/0 0 100% 100%;background:linear-gradient(#fff,rgba(255,255,255,.55))}' +
     '.nova-orb.ring-in,.nova-orb.ring-out{animation:novaDraw 1.1s linear forwards}.nova-orb.ring-out{animation:novaUnwind .8s linear forwards}' +
-    '.nova-orb.ring-in .nova-dot,.nova-orb.ring-out .nova-dot{opacity:1}' +
+    '.nova-orb.ring-in .nova-dot,.nova-orb.ring-out .nova-dot{opacity:min(1,calc(var(--dp,1) * 2.5));transition:none}' + // it fades in as it leaves the orb and out as it sinks back: no pop
+   
     '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(rgba(214,202,255,.35) 0,#fff calc(var(--sw) * 100%),transparent 0)}.nova-orb.ring-in::after{opacity:.6}' +
     '.nova-orb.ring-out::before{opacity:1;background:conic-gradient(rgba(255,194,202,.35) 0,#FFC2CA calc(var(--sw) * 100%),transparent 0)}' +
     '@keyframes novaDraw{0%{--dp:0;--sw:0;animation-timing-function:cubic-bezier(.6,0,.4,1.3)}32%{--dp:1;--sw:0;animation-timing-function:cubic-bezier(.5,0,.2,1)}100%{--dp:1;--sw:1}}' +
@@ -51,17 +53,17 @@
     '@media (prefers-reduced-motion:reduce){.nova-orb.ring-in,.nova-orb.ring-out{animation:none}.nova-dot{display:none}.nova-orb.ring-in::before{background:rgba(214,202,255,.95)}.nova-orb.ring-out::before{opacity:0}}';
 
   const RED = [1, 0.30, 0.39], PURPLE = [0x92 / 255, 0x75 / 255, 1];
-  let level = 0, shown = 0, orbRaf = 0, analyser = null, abuf = null, drawOrb = null, orbT = 0, orbLast = 0, col = RED.slice();
+  let slosh = null, level = 0, shown = 0, orbRaf = 0, analyser = null, abuf = null, drawOrb = null, orbT = 0, orbLast = 0, col = RED.slice();
   (function () { // the shader, set up once
     const c = orb.querySelector('canvas'), gl = c.getContext('webgl', { antialias: true, alpha: true }); if (!gl) return;
-    const frag = ['precision mediump float;', 'uniform vec2 u_resolution; uniform float u_time; uniform vec3 u_color;',
+    const frag = ['precision mediump float;', 'uniform vec2 u_resolution; uniform float u_time; uniform vec3 u_color; uniform vec2 u_slosh;',
       'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }',
       'float noise(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y); }',
       'float fbm(vec2 p){ float v=0.0, a=0.6; for(int i=0;i<3;i++){ v+=a*noise(p); p*=2.0; a*=0.5; } return v; }',
       'void main(){ vec2 uv = gl_FragCoord.xy / u_resolution.xy; float t = u_time * 0.22;',
-      '  vec2 drift = vec2(sin(t) + 0.6*sin(t*1.7+1.3), cos(t*0.8) + 0.6*cos(t*1.3+2.1)); vec2 p = vec2(uv.x*1.8, uv.y) + drift*0.7;',
+      '  vec2 drift = vec2(sin(t) + 0.6*sin(t*1.7+1.3), cos(t*0.8) + 0.6*cos(t*1.3+2.1)); vec2 p = vec2(uv.x*1.8, uv.y) + drift*0.7 + u_slosh*(1.2+2.0*uv.y);',
       '  vec2 q = vec2(fbm(p+drift), fbm(p+vec2(3.2,1.5)-drift)); float f = fbm(p + 1.2*q);',
-      '  float shade = clamp(clamp(1.0-uv.y,0.0,1.0) + (f-0.5)*0.8*smoothstep(0.0,0.3,uv.y), 0.0, 1.0); vec3 white = vec3(0.99,1.0,1.0);',
+      '  float shade = clamp(clamp(1.0-uv.y+u_slosh.y*0.9+u_slosh.x*(uv.x-0.5)*2.2,0.0,1.0) + (f-0.5)*0.8*smoothstep(0.0,0.3,uv.y), 0.0, 1.0); vec3 white = vec3(0.99,1.0,1.0);',
       '  vec3 col = mix(white, mix(white,u_color,0.5), smoothstep(0.28,0.52,shade)); col = mix(col, u_color, smoothstep(0.58,0.88,shade));',
       '  float edge = smoothstep(0.5, 0.49, distance(uv, vec2(0.5))); gl_FragColor = vec4(col*edge, edge); }'].join('\n');
     const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
@@ -72,8 +74,8 @@
     const a = gl.getAttribLocation(pr, 'a_pos'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     const px = Math.round(64 * Math.min(window.devicePixelRatio || 1, 2)); c.width = c.height = px; gl.viewport(0, 0, px, px);
     gl.uniform2f(gl.getUniformLocation(pr, 'u_resolution'), px, px);
-    const time = gl.getUniformLocation(pr, 'u_time'), color = gl.getUniformLocation(pr, 'u_color');
-    drawOrb = (t, k) => { gl.uniform3f(color, k[0], k[1], k[2]); gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+    const time = gl.getUniformLocation(pr, 'u_time'), color = gl.getUniformLocation(pr, 'u_color'), slosh = gl.getUniformLocation(pr, 'u_slosh');
+    drawOrb = (t, k, sl) => { gl.uniform3f(color, k[0], k[1], k[2]); gl.uniform1f(time, t); gl.uniform2f(slosh, sl ? sl[0] : 0, sl ? sl[1] : 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   })();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const voiceOn = () => state !== 'off' && state !== 'standby';
@@ -119,12 +121,14 @@
     if (wob) {
       const age = (performance.now() - wob.at) / 1000, a = wob.amp * Math.exp(-age * 4.2), w = a * Math.sin(age * 2 * Math.PI * 4.5);
       if (age > 1.3 || a < 0.004) { wob = null; orb.style.removeProperty('--wx'); orb.style.removeProperty('--wy'); }
-      else { orb.style.setProperty('--wx', (wob.ax * w).toFixed(4)); orb.style.setProperty('--wy', (-wob.ax * w * 0.9 + (1 - wob.ax) * w).toFixed(4)); orbT += dt * a * 12; }
+      else { orb.style.setProperty('--wx', (wob.ax * w).toFixed(4)); orb.style.setProperty('--wy', (-wob.ax * w * 0.9 + (1 - wob.ax) * w).toFixed(4)); orbT += dt * a * 12;
+        const w2 = a * Math.sin(age * 2 * Math.PI * 4.5 - 1.1); slosh = [wob.ax * w2 * 1.6, (1 - wob.ax) * w2 * 1.6 + Math.abs(w2) * 0.4]; } // the smoke lags the shell a little, sloshes, and settles with it
     }
+    if (!wob) slosh = null;
     const want = voiceOn() ? PURPLE : RED; let moving = false;
     for (let i = 0; i < 3; i++) { col[i] += (want[i] - col[i]) * Math.min(1, dt * 6); if (Math.abs(want[i] - col[i]) > 0.003) moving = true; }
     if (voiceOn()) orbT += dt * (state === 'thinking' ? 0.5 : 1 + shown * 3); // the liquid stirs with the sound; off, it is still
-    if (drawOrb) drawOrb(still ? 0 : orbT, col);
+    if (drawOrb) drawOrb(still ? 0 : orbT, col, slosh);
     if (voiceOn() || gliding || moving || wob || shown > 0.005) orbRaf = requestAnimationFrame(orbLoop);
     else { orbRaf = 0; orb.style.removeProperty('--lv'); }
   }
