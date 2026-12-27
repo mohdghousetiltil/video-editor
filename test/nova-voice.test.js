@@ -54,6 +54,24 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /voice:window\.novaVoiceTurn===true\|\|undefined/);
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: true/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
-  assert.match(js, /document\.hidden && state !== 'off'\) stop\(\)/); // never listens in the background
+  assert.match(js, /document\.hidden && state !== 'off'\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
   assert.doesNotMatch(js, /@keyframes|animation:/); // no idle motion on the button
+});
+
+test("wake word: off until the server has both a Picovoice key and keyword, owner only", async () => {
+  const mk = (env, guest = false) => { const out = {}; const h = createVoiceRoutes({ send: (r, s, b) => { out.s = s; out.b = b; }, isGuest: () => guest, env, spend: {}, readBody: async () => ({}) });
+    return h({ method: "GET" }, {}, new URL("http://x/api/core/voice/wake")).then(() => out); };
+  assert.deepEqual((await mk({})).b, { off: true });
+  assert.deepEqual((await mk({ PICOVOICE_ACCESS_KEY: "k" })).b, { off: true });
+  assert.deepEqual((await mk({ PICOVOICE_ACCESS_KEY: " k ", PICOVOICE_KEYWORD: "AA\nBB" })).b, { key: "k", keyword: "AABB" });
+  assert.equal((await mk({ PICOVOICE_ACCESS_KEY: "k", PICOVOICE_KEYWORD: "x" }, true)).s, 403);
+  const js = fs.readFileSync("public/nova-voice.js", "utf8");
+  assert.match(js, /porcupine-web@4\.0\.1/); assert.match(js, /state === 'standby'\) \{ wakeOff\(\); start\(\)/);
+});
+
+test("Nova page: what CORE learnt sits behind the i icon, not in the chat; the header stays on screen", () => {
+  const page = fs.readFileSync("public/scripts.html", "utf8");
+  assert.doesNotMatch(page, /\$\('chat'\)\.innerHTML=\(MORNING/);
+  assert.match(page, /id="moInfo"/);
+  assert.match(page, /body \.wrap>\.pagehead\{position:sticky/);
 });
