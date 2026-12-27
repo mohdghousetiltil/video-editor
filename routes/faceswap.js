@@ -352,6 +352,7 @@ module.exports = function swapRoutes(ctx) {
         if (!size) return send(res, 400, { error: "Empty upload." }), true;
         fs.writeFileSync(raw, Buffer.concat(chunks));
       }
+      const whole = url.pathname === "/api/swap/link" && url.searchParams.get("whole") === "1"; // the owner's own posted video, kept whole (up to 60 s) for the camera
       const cleanup = () => {
         if (remote) { if (url.searchParams.get("last") === "1") takes.dropTake(key).catch(() => {}); } // the last part read: the take leaves the bucket
         else if (dl) fs.rm(dl, { recursive: true, force: true }, () => {}); else fs.unlink(raw, () => {});
@@ -359,12 +360,12 @@ module.exports = function swapRoutes(ctx) {
       try {
         // first 15 s, short side at most 720 px, the sound is kept (PixVerse hands it back), a size small enough to send inline
         // ?start=&len= takes one part of a longer recording (Core swaps those in parts of up to 15 s and joins them)
-        const start = Math.min(600, Math.max(0, Number(url.searchParams.get("start")) || 0)), len = Math.min(15, Math.max(1, Number(url.searchParams.get("len")) || 15));
+        const start = Math.min(600, Math.max(0, Number(url.searchParams.get("start")) || 0)), len = Math.min(whole ? 60 : 15, Math.max(1, Number(url.searchParams.get("len")) || (whole ? 60 : 15))); // whole: the owner's own posted video, up to 60 s, handed to the camera to swap in parts
         // from the bucket ffmpeg seeks before reading, so only the part it needs is fetched
         await run(["-y", ...(remote && start ? ["-ss", start.toFixed(3)] : []), "-i", raw, ...(!remote && start ? ["-ss", start.toFixed(3)] : []), "-t", len.toFixed(3), "-vf", "scale='if(lt(iw,ih),min(iw,720),-2)':'if(lt(iw,ih),-2,min(ih,720))',fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", file(token)], DIR);
       } catch (e) { cleanup(); return send(res, 400, { error: "Couldn't read that video: " + String(e.message).split(raw).join("the recording").slice(-160) }), true; }
       cleanup();
-      if (fs.statSync(file(token)).size > MAX_VIDEO_FILE) { fs.unlink(file(token), () => {}); return send(res, 413, { error: "That video is too heavy even after shrinking it. Try a shorter one." }), true; }
+      if (fs.statSync(file(token)).size > (whole ? MAX_UPLOAD : MAX_VIDEO_FILE)) { fs.unlink(file(token), () => {}); return send(res, 413, { error: "That video is too heavy even after shrinking it. Try a shorter one." }), true; }
       return send(res, 200, { token, duration: await mediaDuration(file(token)), previewUrl: `/api/swap/source/${token}.mp4` }), true;
     }
     if (req.method === "GET" && (m = url.pathname.match(/^\/api\/swap\/source\/([a-f0-9]{24})\.mp4$/))) return serveMp4(req, res, file(m[1])), true;

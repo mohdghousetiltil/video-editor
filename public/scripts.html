@@ -114,6 +114,8 @@
   html body .msg .tools .btn{width:44px;height:44px}
   .sugs button{min-height:44px}
   button.pick{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:44px}
+  .pick.on{border-color:var(--c-primary)}
+  .rm-go{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.rm-go .tool{flex:1 1 140px;justify-content:center;gap:6px;min-height:44px}
   .msg.thinking{color:var(--c-mute);font-style:normal}
   /* "Thought for 12s": a small header, and the Agent's steps under it behind a thin line (open while it works, folded after) */
   .think-head{display:inline-flex;align-items:center;gap:.45em;font-size:.95em;font-weight:500;color:var(--c-mute)}
@@ -733,7 +735,7 @@ function chooseCard(a,i){
 // a finished video plays right in the chat (only files this app serves)
 function vidTag(u){ return /^\/api\/[\w\/.-]+$/.test(String(u||''))?`<video class="chatvid" controls playsinline preload="metadata" src="${esc(u)}"></video>`:''; }
 function peopleCard(a){
-  return `<div class="prop"><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your influencers')}</b></div>
+  return `<div class="prop"${a.remake?' data-remake="1"':''}${a.remake&&a.own?' data-own="1"':''}${a.remake&&a.own&&a.link?` data-link="${esc(a.link)}"`:''}><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your influencers')}</b></div>
     ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></button>`).join('')}</div>`:'<div class="prop-n">No influencer matches that.</div>'}</div>`;
 }
 function adCard(a,i){
@@ -1256,7 +1258,7 @@ $('file').onchange=async e=>{ const list=[...e.target.files]; e.target.value='';
   for(const f of list){
     try{
       if(/^image\//.test(f.type)){ if(media.length>=4) throw new Error('Up to 4 pictures or videos at a time.'); if(f.size>25e6) throw new Error('That picture is too large (25 MB at most).'); media.push(await readImage(f)); }
-      else if(/^video\//.test(f.type)){ if(media.length>=4) throw new Error('Up to 4 pictures or videos at a time.'); if(f.size>400e6) throw new Error('That video is too large (400 MB at most).'); $('err').textContent='Reading the video…'; media.push(await readVideo(f)); $('err').textContent=''; }
+      else if(/^video\//.test(f.type)){ if(media.length>=4) throw new Error('Up to 4 pictures or videos at a time.'); if(f.size>400e6) throw new Error('That video is too large (400 MB at most).'); $('err').textContent='Reading the video…'; media.push(await readVideo(f)); window.__novaLastVideo=f; $('err').textContent=''; }
       else if(f.size<=2e6&&(/\.(txt|md|srt|vtt|csv)$/i.test(f.name)||/^text\//.test(f.type))){ let t=(await f.text()).replace(/\r/g,'').trim(); const cut=t.length>5000; t=t.slice(0,5000); attached={name:f.name,text:t,cut}; if(cut) $('err').textContent='Only the first 5,000 characters of that file are sent.'; }
       else throw new Error('Attach pictures, a video, or a plain text file (.txt .md .srt .vtt .csv).');
     }catch(x){ $('err').textContent=x.message; }
@@ -1420,6 +1422,21 @@ $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;
   coreSig(b);
   if(b.dataset.sug){ send(b.dataset.sug); return; }
+  if(b.dataset.person&&b.closest('[data-remake]')){ const card=b.closest('[data-remake]'), who=b.dataset.person; card.querySelectorAll('.pick').forEach(x=>x.classList.toggle('on',x===b));
+    let go=card.querySelector('.rm-go'); if(!go){ go=document.createElement('div'); go.className='rm-go'; card.appendChild(go); }
+    go.innerHTML=(card.dataset.own?`<button type="button" class="tool" data-rmown="${esc(who)}">${ic('video')}Swap into my video</button>`:'')+`<button type="button" class="tool" data-rmcam="${esc(who)}">${ic('camera')}Record my take</button><button type="button" class="tool" data-rmgen="${esc(who)}">${ic('sparkles')}Make it from scratch</button>`; return; }
+  if(b.dataset.rmcam){ const who=b.dataset.rmcam; msgs.push({role:'user',content:'Let me record my own take, with '+who+'.'},{role:'assistant',content:'Opening the camera with '+who+' picked. Record your take, then tap Send and I will put '+who+' in.'}); save(); render(); toBottom();
+    const act=()=>{ if(window.novaCamera) window.novaCamera.open(who); }; if(typeof window.novaOnReply==='function'&&window.novaVoice&&window.novaVoice.state!=='off'){ window.novaOnReply(msgs[msgs.length-1].content); window.novaAfterSpeech(act); } else act(); return; }
+  if(b.dataset.rmown){ const who=b.dataset.rmown, card=b.closest('[data-remake]'), link=card.dataset.link||''; b.disabled=true; $('err').textContent=link?'Getting your video…':'';
+    try{ let file=null;
+      if(link){ const r=await fetch('/api/swap/link?whole=1',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:link})}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Your video could not be fetched.');
+        const v=await fetch(j.previewUrl); if(!v.ok) throw new Error('Your video could not be fetched.'); const bl=await v.blob(); file=new File([bl],'my-video.mp4',{type:'video/mp4'}); }
+      else file=window.__novaLastVideo||null;
+      if(!file) throw new Error('Attach your video with + (or paste its link), then pick again.');
+      if(!(window.novaCamera&&await window.novaCamera.openVideo(file,who))) throw new Error('That video could not be opened.');
+      $('err').textContent='';
+    }catch(e){ $('err').textContent=e.message; } finally{ b.disabled=false; } return; }
+  if(b.dataset.rmgen){ send('Make a similar video of '+b.dataset.rmgen+' from scratch, based on the video I shared.'); return; }
   if(b.dataset.person){ const inp=$('input'); inp.value='Make a video with '+b.dataset.person+': '; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.focus(); return; }
   if(b.dataset.exp){ const m=msgs[b.dataset.exp], x=m&&m.explainer; if(!x||window.vd0Guest||x.state==='making') return; x.state='making'; x.step='Starting'; delete x.error; save(); render(); expRun(+b.dataset.exp); return; }
   if(b.dataset.pinf||b.dataset.pstyle){ const [n,v]=(b.dataset.pinf||b.dataset.pstyle).split(':'), m=msgs[n], a=m&&m.ad; if(a&&a.kind==='choose'){ if(b.dataset.pinf) a.pick=v; else a.style=v; save(); render(); } return; }

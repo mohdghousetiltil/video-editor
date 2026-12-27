@@ -1692,6 +1692,16 @@ async function handleRequest(req, res) {
         logSpend("Agent video review", j.usage?.cost, model);
         return cleanScript(j.choices?.[0]?.message?.content || "");
       };
+      const visionWatch = async (frames, facts) => { // a video the owner shared from social media: what it is and why it works
+        const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(50000),
+          body: JSON.stringify({ model, max_tokens: 600, temperature: 0.4, messages: [
+            { role: "system", content: "You watch a short social media video from six frames in time order plus a few facts. Plain words, no markdown, no lists of more than 4 items. Say: what happens in it and the format (talking head, skit, tutorial, trend, product demo...); the hook in the first seconds; why it works or not (idea, pacing, face, emotion, text on screen); and whether a similar video made with an AI influencer for a short-video channel is likely to do well, with the one thing that would make or break it. Do not name or guess who the real person in it is." },
+            { role: "user", content: [{ type: "text", text: "Facts: " + JSON.stringify(facts) }, ...frames.map((f) => ({ type: "image_url", image_url: { url: f } }))] }] }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(String(j.error?.message || "Watching the video failed.").slice(0, 160));
+        logSpend("Nova watched a shared video", j.usage?.cost, model);
+        return cleanScript(j.choices?.[0]?.message?.content || "");
+      };
       const extras = {}; // things the page shows beside the reply (the suggested music tracks)
       const web = {};
       let answer = (code, body) => send(res, code, body);
@@ -1712,7 +1722,7 @@ async function handleRequest(req, res) {
         const spoken = b.voice === true ? "\nThe owner is TALKING to you (voice) and will hear your reply read aloud: answer like you speak, in one to three short sentences, no lists, no markdown, no links. If they ask for a script or long text, write it in full as usual and start with one short spoken line about it. Treat a spoken request to post, publish, delete or spend as a request to show the card, never as their confirmation." : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, visionWatch, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools

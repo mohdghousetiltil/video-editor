@@ -33,15 +33,15 @@
   .cam .ib{display:grid;place-items:center}
   .cam .ib svg{width:20px;height:20px}
   .cam .ib.tg{color:#8a96ab}
-  .cam .ib.tg[aria-pressed="true"]{color:#42D6D0;box-shadow:inset 0 0 0 2px #42D6D0}
+  .cam .ib.tg[aria-pressed="true"]{color:#fff;box-shadow:inset 0 0 0 2px #fff}
   .cam .ib:active{transform:scale(.92)}
   .cam .trim{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#aab6ca}
-  .cam .trim button{flex:none;height:34px;border-radius:8px;border:1px solid #42D6D0;background:transparent;color:#42D6D0;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .trim button{flex:none;height:34px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
   .cam .trim button:active{transform:scale(.96)}
   .cam .trim:empty{display:none}
   .cam .ainote{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#F5B544}
   .cam .ainote span{flex:1}
-  .cam .ainote button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;border-radius:8px;border:1px solid #42D6D0;background:transparent;color:#42D6D0;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .ainote button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
   .cam .ainote button svg{width:16px;height:16px}
   .cam .ainote button:active{transform:scale(.96)}
   .cam .ainote button:disabled{opacity:.5;cursor:default}
@@ -49,25 +49,38 @@
   .cam .trim button{display:inline-flex;align-items:center;gap:6px}
   .cam .trim button svg{width:16px;height:16px}
   @media (max-width:600px){.cam .trim button span{display:none}.cam .trim button{width:40px;justify-content:center;padding:0}}
-  .cam .top{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
-  .cam .pill{padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.55);font-size:13px;font-variant-numeric:tabular-nums}
-  .cam .pill.rec{background:#e5484d}
-  .cam .ib{width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;cursor:pointer}
-  .cam .bot{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px;background:#161C2A}
-  .cam .shut{justify-self:center;width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:transparent;padding:5px;cursor:pointer}
-  .cam .shut i{display:block;width:100%;height:100%;border-radius:50%;background:var(--acc,#42D6D0);transition:border-radius .2s,transform .2s}
-  .cam .shut.on i{border-radius:6px;transform:scale(.62)}
+  .cam .top{position:absolute;left:0;right:0;top:0;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 28px;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none}
+  .cam .top>*{pointer-events:auto}.cam .top .tr{justify-self:end}
+  .cam .pill{justify-self:center;padding:6px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:500 13px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .cam .pill.rec{background:#e5484d;color:#fff}
+  .cam .pill.rec::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#fff;vertical-align:1px}
+  .cam .ib{width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.42);color:#fff;font-size:20px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid, like a camera app */
+  .cam .stage>video,.cam .stage>canvas{object-fit:cover}
+  .cam .bot{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
+  .cam .bot[data-rec]{position:absolute;left:0;right:0;bottom:0;z-index:2;padding-top:40px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+  .cam .stage .ai-pills{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+  .cam .ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+  .cam .ctl .side{display:flex;justify-content:center}
+  .cam .shut{--p:0;position:relative;width:80px;height:80px;border-radius:50%;border:0;padding:7px;cursor:pointer;background:conic-gradient(#e5484d calc(var(--p) * 360deg),rgba(255,255,255,.95) 0)} /* the ring fills red over the 60 s */
+  .cam .shut::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#000}
+  .cam .shut i{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:border-radius .2s,transform .2s}
+  .cam .shut.on i{border-radius:8px;transform:scale(.5)}
   .cam .shut:disabled{opacity:.4;cursor:default}
-  .cam .who{display:flex;gap:10px;overflow-x:auto;padding-bottom:2px}
-  .cam .who button{flex:none;width:76px;border:2px solid transparent;border-radius:8px;background:#1E2637;color:#cfd8e8;padding:6px 4px;font:500 12px inherit;cursor:pointer}
-  .cam .who button.on{border-color:var(--pick,#42D6D0);color:#fff}
-  .cam .who img{display:block;width:56px;height:56px;margin:0 auto 5px;border-radius:50%;object-fit:cover}
-  .cam .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .cam select{width:100%;height:44px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:#1E2637;color:#fff;padding:0 12px}
-  .cam label.ok{text-transform:none;letter-spacing:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#aab6ca}
+  .cam .bot[data-review]{position:relative;z-index:2;margin-top:-16px;border-radius:16px 16px 0 0;background:#121826;box-shadow:0 -1px 0 rgba(255,255,255,.06)}
+  .cam .who{display:flex;gap:12px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .cam .who button{flex:none;width:72px;border:0;border-radius:8px;background:transparent;color:#aab6ca;padding:2px;font:500 12px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .who button.on{color:#fff}
+  .cam .who img{display:block;width:58px;height:58px;margin:0 auto 6px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px transparent;transition:box-shadow .15s}
+  .cam .who button.on img{box-shadow:0 0 0 2px #121826,0 0 0 4px #fff}
+  .cam .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  .cam select{width:100%;height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#1A2232;color:#fff;padding:0 12px;font:400 14px Jost,system-ui,sans-serif}
+  .cam label.ok{text-transform:none;letter-spacing:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#aab6ca}
+  .cam label.ok input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:#fff}
   .cam .acts2{display:flex;gap:10px}
-  .cam .acts2 button{height:48px;border-radius:8px;border:0;cursor:pointer;font:600 15px inherit;background:#252F45;color:#fff;padding:0 18px}
-  .cam .acts2 button.go{flex:1;background:var(--acc,#42D6D0);color:#0D1420}
+  .cam .acts2 button{height:50px;border-radius:10px;border:0;cursor:pointer;font:600 15px Outfit,system-ui,sans-serif;background:#232C40;color:#fff;padding:0 18px}
+  .cam .acts2 button.go{flex:1;background:#fff;color:#0D1420}
+  .cam .acts2 button:active{transform:scale(.97)}
   .cam .acts2 button:disabled{opacity:.5;cursor:default}
   .cam .msg2{font-size:13px;color:#ff8f9c}.cam .msg2:empty{display:none}
   .cam [hidden]{display:none!important}
@@ -87,9 +100,9 @@
   const d = document.createElement('dialog');
   d.className = 'cam'; d.setAttribute('aria-label', 'Camera');
   d.innerHTML = `
-    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button></span></div>
+    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button></span></div>
     <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
-    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><div class="msg2" data-err1></div></div>
+    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button></span><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     <div class="bot" data-review hidden>
       <div class="trim" data-trim></div>
       <div class="who" data-who></div>
@@ -235,7 +248,7 @@
     if (ai && ai.ai) ai.startTimeline(stream);
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     rec.onstop = () => {
-      clearInterval(timer); shut.classList.remove('on'); info.classList.remove('rec');
+      clearInterval(timer); shut.classList.remove('on'); info.classList.remove('rec'); shut.style.removeProperty('--p');
       const t = rec.mimeType; rec = null;
       line = ai && ai.ai ? ai.stopTimeline() : [];
       if (src !== stream) src.getVideoTracks().forEach((x) => x.stop()); // the canvas copy, not the camera
@@ -250,7 +263,8 @@
     rec.start(500);
     shut.classList.add('on'); info.classList.add('rec'); q('[data-flip]').hidden = true;
     const t0 = Date.now();
-    const tick = () => { const s = (Date.now() - t0) / 1000; info.textContent = '● ' + s.toFixed(0) + ' / ' + MAX + ' s'; if (s >= MAX && rec && rec.state === 'recording') rec.stop(); };
+    const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+    const tick = () => { const s = (Date.now() - t0) / 1000; info.textContent = mmss(Math.min(s, MAX)) + ' / ' + mmss(MAX); shut.style.setProperty('--p', Math.min(1, s / MAX).toFixed(4)); if (s >= MAX && rec && rec.state === 'recording') rec.stop(); };
     tick(); timer = setInterval(tick, 250);
   }
   // the quiet or still start and end are left out, so only the part that matters goes to the paid video model
@@ -403,7 +417,27 @@
   // Nova opens the camera when asked ("open the camera", "swap my face with Mia"): the influencer named is picked for you.
   // The swap itself still starts only on Send, after the consent box, with its price on the button.
   let wantName = '';
-  window.novaCamera = { open(said) { wantName = String(said || ''); btn.onclick(); return d.open; } };
+  // The owner's own posted video (a link Nova fetched, or one they attached) goes straight to the review step, as if just recorded:
+  // the same parts, price on Send and consent box, which then asks them to confirm the video is theirs and they are in it.
+  const OK_TEXT = q('[data-ok]').parentNode.lastChild.textContent;
+  const okText = (own) => { const l = q('[data-ok]').parentNode; l.lastChild.textContent = own ? ' This is my own video and I am the person in it, and I have permission from the person I\'m swapping in.' : OK_TEXT; q('[data-ok]').checked = false; };
+  window.novaCamera = {
+    open(said) { wantName = String(said || ''); okText(false); btn.onclick(); return d.open; },
+    async openVideo(file, said) {
+      if (!file || !/^video\//.test(file.type || 'video/mp4')) return false;
+      const url = URL.createObjectURL(file);
+      const secs = await new Promise((ok) => { const v = document.createElement('video'); v.preload = 'metadata'; v.onloadedmetadata = () => ok(v.duration || 0); v.onerror = () => ok(0); v.src = url; });
+      URL.revokeObjectURL(url);
+      if (!secs) return false;
+      wantName = String(said || ''); okText(true);
+      discard = true; d.showModal(); stopStream(true);
+      blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = [];
+      mode(true); info.textContent = secs > MAX ? 'Your video (the first ' + MAX + ' s)' : 'Your video';
+      take.src = URL.createObjectURL(blob); take.play().catch(() => {});
+      q('[data-trim]').innerHTML = ''; q('[data-go]').textContent = label(); loadWho();
+      return true;
+    },
+  };
   d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(true); take.pause(); if (ai) ai.closeAudio(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };

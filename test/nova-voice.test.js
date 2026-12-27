@@ -162,7 +162,7 @@ test("Nova opens the camera and pages when asked, and leaves questions alone", (
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   assert.match(page, /window\.novaAfterSpeech\(cmd\.act\)/);
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
-  assert.match(cam, /window\.novaCamera = \{ open\(said\)/);
+  assert.match(cam, /window\.novaCamera = \{\s*open\(said\)/);
 });
 
 test("Nova's commands work on meaning: many ways of asking, and questions or 'turn off' are left to her", () => {
@@ -230,4 +230,41 @@ test("Nova says hello only in a new chat, cleans up the microphone, and says 'gi
   assert.match(v, /'Searching now\.'/);
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   assert.match(page, /window\.novaOnWork\(p\.events\)/);
+});
+
+test("a shared social video: Nova watches it, judges it, and a remake is cast from the influencer card (never a swap into the original)", async () => {
+  const path = require("path");
+  const tools = require("../lib/agent-tools");
+  const def = tools.TOOLS.find((t) => t.function.name === "watch_link_video");
+  assert.ok(def, "the watch tool exists");
+  const inf = tools.TOOLS.find((t) => t.function.name === "my_influencers");
+  assert.ok(inf.function.parameters.properties.remake);
+  // a link that is not public is refused before anything is fetched or paid for
+  const run = tools.runTool || tools.run || tools.callTool;
+  if (typeof run === "function") {
+    const r = await run("watch_link_video", { link: "http://127.0.0.1/x.mp4" }, { visionWatch: async () => "x" });
+    assert.match(String(r && r.error), /public web link/);
+  }
+  const team = fs.readFileSync(path.join(__dirname, "..", "lib", "core-team.js"), "utf8");
+  assert.match(team, /SHARED VIDEOS:/); assert.match(team, /If they ever say a video is NOT theirs, never swap into it/);
+  const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(srv, /const visionWatch = async/); assert.match(srv, /visionReview, visionWatch,/);
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /data-remake/); assert.match(page, /data-rmcam/); assert.match(page, /window\.novaCamera\.open\(who\)/);
+  assert.match(page, /Make a similar video of '\+b\.dataset\.rmgen\+' from scratch/);
+});
+
+test("the owner's own shared video: a third option swaps the influencer straight into it, after an ownership consent", () => {
+  const path = require("path");
+  const tools = require("../lib/agent-tools");
+  const p = tools.TOOLS.find((t) => t.function.name === "my_influencers").function.parameters.properties;
+  assert.ok(p.own_video && p.video_link);
+  const team = fs.readFileSync(path.join(__dirname, "..", "lib", "core-team.js"), "utf8");
+  assert.match(team, /own_video true/); assert.match(team, /Do not ask whether the video is theirs/);
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /data-own="1"/); assert.match(page, /Swap into my video/); assert.match(page, /\/api\/swap\/link\?whole=1/);
+  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
+  assert.match(cam, /async openVideo\(file, said\)/); assert.match(cam, /This is my own video and I am the person in it/);
+  const sw = fs.readFileSync(path.join(__dirname, "..", "routes", "faceswap.js"), "utf8");
+  assert.match(sw, /const whole = url\.pathname === "\/api\/swap\/link"/); assert.match(sw, /Math\.min\(whole \? 60 : 15/);
 });
