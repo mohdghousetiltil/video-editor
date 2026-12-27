@@ -23,7 +23,10 @@ const ENGINES = {
   // also take things out of the shot when the user asks in their message. Tested 2026-12-25: far more real than PixVerse.
   // It takes 3 to 15 second clips of at least 720 px; anything else goes to PixVerse instead.
   kling: { app: "fal-ai/kling-video/o3/standard/video-to-video/edit", name: "Kling O3 Edit", perSec: () => Number(process.env.SWAP_KLING_PRICE || 0.126), keepsSound: true, minSecs: 3, minPx: 720,
-    input: (v, f, o = {}) => ({ video_url: v, image_urls: [f], keep_audio: true, prompt: klingPrompt(o) }) },
+    // a saved influencer goes in as a Kling "element" (a character): the front face picture plus the full-body and half-body
+    // profiles, which keeps the face and body far closer to the real person than one picture does. An uploaded picture stays @Image1.
+    input: (v, f, o = {}) => o.front ? { video_url: v, elements: [{ frontal_image_url: o.front, reference_image_urls: [f, ...(o.refs || [])].slice(0, 3) }], keep_audio: true, prompt: klingPrompt({ ...o, who: "@Element1" }) }
+      : { video_url: v, image_urls: [f], keep_audio: true, prompt: klingPrompt(o) } },
   wan: { app: "fal-ai/wan/v2.2-14b/animate/replace", name: "Wan Animate Replace", perSec: () => Number(process.env.SWAP_WAN_PRICE || 0.08), keepsSound: false,
     input: (v, f) => ({ video_url: v, image_url: f, resolution: "720p", video_quality: "high", enable_safety_checker: true, enable_output_safety_checker: true }) },
 };
@@ -37,8 +40,16 @@ function klingPrompt(o = {}) {
   if (o.holding && !o.note) keep.push("the " + o.holding + " in the hand");
   if (o.sunglasses) keep.push("the sunglasses");
   const note = String(o.note || "").replace(/\s+/g, " ").trim().slice(0, 200);
-  return "Replace the person in @Video1 with the person from @Image1: the same face, hair and skin, photorealistic, natural skin texture, wearing the same clothes as the person in @Video1. " +
-    "Keep " + keep.join(", ") + " exactly as in @Video1." + (note ? " The user also asked: \"" + note + "\". Do that, and if something is taken away, show what would naturally be behind it." : "");
+  // the whole person is replaced: face, hair, skin, body and clothes come from the picture, unless the user asks to keep their own clothes
+  const ownClothes = /\bkeep\b[^.]{0,20}\b(clothes|outfit|dress|shirt|top)\b/i.test(note), who = o.who || "@Image1";
+  return "Replace the whole person in @Video1 with the person from " + who + ": their exact face, hair, skin tone, body shape and build, " +
+    (ownClothes ? "wearing the same clothes as the person in @Video1" : "wearing the clothes the person in " + who + " wears") + ". Nothing of the original person's face, hair or body may remain. " +
+    "Keep " + keep.join(", ") + " exactly as in @Video1. " +
+    // what makes it look like real footage rather than AI: real skin and hair, the room's own light on them, the phone camera's own look
+    "It must look like real, unedited phone-camera footage of a real person: natural skin with pores and fine texture, no smoothing, no beauty filter, no plastic or waxy look, " +
+    "real individual hair strands that move naturally, the room's light and shadows falling on the face, body and clothes exactly as on the original person, matching colour, grain, sharpness and motion blur, " +
+    "the same face in every frame, natural blinking, teeth and tongue that look real when talking, hands with five natural fingers." +
+    (note ? " The user also asked: \"" + note + "\". Do that, and if something is taken away, show what would naturally be behind it." : "");
 }
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
@@ -468,11 +479,20 @@ module.exports = function swapRoutes(ctx) {
         ]);
         const keyframe = frameNo || (Number.isInteger(b.keyframe) && b.keyframe >= 1 && b.keyframe <= Math.ceil(secs * 24) ? b.keyframe : 1);
         keyframeUsed = keyframe;
-        out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe, holding, sunglasses: shades, note }));
+        // Kling with a saved influencer: their front face picture and half-body profile go along too (see ENGINES.kling)
+        let front = null, refs = [];
+        if (engine === "kling" && voiceKey.startsWith("inf:") && viewFile) {
+          const up = async (f) => { const j = await frameToJpeg(dataUrlOf(f)); return providers.falUpload(Buffer.from(j.split(",")[1], "base64"), "image/jpeg", "ref.jpg"); };
+          try {
+            const fr = viewFile(b.influencer_id, "front") || imgFile(b.influencer_id), half = viewFile(b.influencer_id, "half");
+            [front, ...refs] = await Promise.all([fr, ...(half ? [half] : [])].map(up));
+          } catch (e) { front = null; refs = []; console.error("swap element pictures:", e.message); } // the single picture is used instead
+        }
+        out = await providers.submitFalApp(E.app, E.input(video, faceUrl, { keyframe, holding, sunglasses: shades, note, front, refs }));
         // the face it was made with, kept for the measured check when the swap is ready (deleted with the work files)
         const faceFile = path.join(DIR, b.token + ".face-" + out.id.replace(/[^\w-]/g, "").slice(-24) + ".jpg");
         try { fs.writeFileSync(faceFile, Buffer.from(face.split(",")[1], "base64")); } catch {}
-        out.check = { face: faceFile, token: b.token, engine, video, faceUrl, keyframe, holding, sunglasses: shades, note, cropped: !!crop, estimate: estimate(engine, secs) };
+        out.check = { face: faceFile, token: b.token, engine, video, faceUrl, front, refs, keyframe, holding, sunglasses: shades, note, cropped: !!crop, estimate: estimate(engine, secs) };
       } catch (e) {
         const refused = "x" + crypto.randomBytes(9).toString("hex");
         learn(refused);
@@ -520,7 +540,7 @@ module.exports = function swapRoutes(ctx) {
       else {
         try {
           const E = ENGINES[c.engine], keyframe = next ? next.frame : c.keyframe;
-          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe, holding: c.holding, sunglasses: c.sunglasses, note: c.note }));
+          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe, holding: c.holding, sunglasses: c.sunglasses, note: c.note, front: c.front, refs: c.refs }));
           const { faceCheck, voiceTask, voiceDone, voiceError, cropDone, status, videoUrl, ...rest } = job;
           jobs.set(o.id, { ...rest, ...o.job, startedAt: Date.now(), status: "pending", faceCheck: { ...c, result: null, keyframe, remakeOf: id } });
           const h = history.get(id) || {};

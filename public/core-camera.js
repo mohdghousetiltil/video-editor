@@ -1,7 +1,7 @@
 // Core's camera: record up to a minute in 1080p (swapped in parts of up to 15 s, then joined), pick an influencer, confirm the price once, and the finished swap arrives in the chat.
 // The swap itself is the existing face swap (routes/faceswap.js): upload to /api/swap/source, start with /api/swap, follow with /api/jobs/<id>.
 (() => {
-  const MAX = 60, PART = 15;
+  const MAX = 60, PART = 14.5; // under Kling's 15 s limit even after the cut rounds up, so no part falls back to PixVerse
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool'; btn.id = 'camBtn';
   btn.title = 'Record a video and swap in your influencer'; btn.setAttribute('aria-label', btn.title);
@@ -163,7 +163,22 @@
   }
   const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
   // the swap starts the moment the video is sent, so the button says what it will cost
-  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0))).toFixed(2) : 'Send to Nova'; };
+  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
+  // the whole person is swapped, so the model needs the influencer's full body and clothes, not a head-and-shoulders picture.
+  // An influencer without an approved full-body profile gets one made first, once, with the existing profile maker.
+  const BODY_PIC = 0.07;
+  const needsBody = (p) => !!p && !(p.views && p.views.full && (p.approval || {}).full !== 'rejected');
+  async function makeBody(p, go) {
+    go.textContent = 'Making ' + p.name + "'s full-body picture…";
+    const r = await fetch('/api/influencers/' + encodeURIComponent(p.id) + '/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: ['full'] }) });
+    if (!r.ok && r.status !== 202) return false;
+    for (let t = Date.now(); Date.now() - t < 200000;) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      const s = await (await fetch('/api/influencers/' + encodeURIComponent(p.id) + '/profiles')).json().catch(() => ({}));
+      if (!s.running) return !s.error && !(s.failed || []).length;
+    }
+    return false;
+  }
   const partsOf = (a) => a.parts || [a];
   const price = (a, part) => partsOf(a).reduce((t, x) => t + (x.secs >= 3 ? 0.126 * x.secs : 0.05 * x.secs + (part === 'face' || x.holding || x.hands || x.sunglasses || x.eyesUnsure ? 0.07 : 0)) + (a.voice === 'real' ? 0.005 * x.secs : 0), 0);
 
@@ -270,6 +285,7 @@
     if (!infs.some((p) => p.id === who)) who = infs.length ? infs[0].id : null;
     box.innerHTML = infs.map((p) => `<button type="button" data-id="${esc(p.id)}" class="${p.id === who ? 'on' : ''}"><img src="${esc(p.image)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
     if (!infs.length) err.textContent = 'You have no influencer with a picture yet. Add one on the Influencers page first.';
+    q('[data-go]').textContent = label();
   }
   const money = (n) => '$' + n.toFixed(2);
   // the video goes into the chat and Core asks what to swap; nothing is paid until that is answered
@@ -283,7 +299,7 @@
       const eng = await (await fetch('/api/swap/engines')).json();
       if (!eng.ready) throw new Error('Face swap needs FAL_KEY set on the server first.');
       const [a0, b0] = span(), dur = b0 - a0, cut = a0 > 0 || b0 < took;
-      const n = Math.max(1, Math.ceil((dur - 0.5) / PART)), len = n > 1 || cut ? Math.min(PART, dur / n) : PART, parts = [];
+      const n = Math.max(1, Math.ceil(dur / PART)), len = n > 1 || cut ? Math.min(PART, dur / n) : PART, parts = [];
       const key = await sendDirect();
       for (let k = 0; k < n; k++) {
         go.textContent = n > 1 ? (key ? 'Preparing part ' : 'Uploading part ') + (k + 1) + ' of ' + n + '…' : key ? 'Preparing…' : 'Uploading…';
@@ -298,13 +314,15 @@
         } catch {}
         parts.push(one);
       }
+      let faceDeep = false; // no full-body picture could be made: the swap still runs, from the main picture
+      if (needsBody(p)) faceDeep = !(await makeBody(p, go).catch(() => false));
       const said = String(($('input') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value, auto: true, said };
       if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) });
       d.close(); blob = null;
       msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name + (said ? '. ' + said : '') });
       if (said && $('input')) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
-      const am = { role: 'assistant', content: 'Got your video. I will put ' + p.name + ' in it.' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : ''), swap: { ask } };
+      const am = { role: 'assistant', content: 'Got your video. I will put ' + p.name + ' in it.' + (ask.sunglasses || ask.eyesUnsure ? '\n\n' + (ask.sunglasses ? 'You have sunglasses on, so ' : 'I could not see your eyes clearly open in this video, so ') + p.name + ' will wear dark sunglasses too. Eyes made up for a video often come out shut. For real eyes, record again with your eyes open and no sunglasses.' : '') + (faceDeep ? '\n\nI could not make a full-body picture of ' + p.name + ', so the body and clothes may stay closer to yours this time.' : ''), swap: { ask } };
       msgs.push(am);
       save(); render(); toBottom();
       start(am, 'person'); // no question and no button: the whole person is swapped with the chosen influencer as soon as the video is sent
@@ -395,7 +413,7 @@
   q('[data-again]').onclick = () => mode(false);
   q('[data-go]').onclick = make;
   q('[data-voice]').onchange = () => { q('[data-go]').textContent = label(); };
-  q('[data-who]').onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; who = b.dataset.id; d.querySelectorAll('[data-who] button').forEach((x) => x.classList.toggle('on', x === b)); };
+  q('[data-who]').onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; who = b.dataset.id; d.querySelectorAll('[data-who] button').forEach((x) => x.classList.toggle('on', x === b)); q('[data-go]').textContent = label(); };
   window.swapFollow = follow; // an earlier chat opened from history may still have a video being made
   render(); follow();
 })();
