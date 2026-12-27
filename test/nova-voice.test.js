@@ -278,3 +278,14 @@ test("the face mesh can be hidden while tracking keeps running, and the choice i
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
   assert.match(cam, /data-mesh aria-pressed="true"/); assert.match(cam, /pref\('mesh', v\)/); assert.match(cam, /ai\.setMesh\(pref\('mesh'\)\)/);
 });
+
+test("the camera starts fast once allowed: picture first, microphone in parallel, a start on touch, and recording waits for the mic", () => {
+  const path = require("path");
+  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
+  assert.match(cam, /split \? \{ video: VIDEO\(\) \} : \{ video: VIDEO\(\), audio: true \}/); // one combined question until allowed
+  assert.match(cam, /getUserMedia\(\{ audio: true \}\)\.catch\(\(\) => null\)/);
+  assert.match(cam, /s\.addTrack\(t\)/);
+  assert.match(cam, /async function record\(\) \{\n    if \(micWait\)/);
+  assert.match(cam, /btn\.addEventListener\('pointerdown', earlyCam\)/);
+  assert.match(cam, /data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24"[^>]*><path d="M11 19H4/);
+});

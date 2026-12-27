@@ -102,7 +102,7 @@
   d.innerHTML = `
     <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/></svg></button><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button></span></div>
     <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
-    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button></span><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg></button></span></div><div class="msg2" data-err1></div></div>
+    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button></span><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     <div class="bot" data-review hidden>
       <div class="trim" data-trim></div>
       <div class="who" data-who></div>
@@ -214,6 +214,16 @@
   const allowSteps = navigator.standalone ? 'Settings › Apps › Safari › Camera and Microphone › Allow' : 'in Safari tap aA › Website Settings › Camera and Microphone › Allow';
   const tipOnce = () => { try { if (!iOS || localStorage.getItem('vd0-cam-tip')) return; localStorage.setItem('vd0-cam-tip', '1'); } catch { return; } q('[data-err1]').textContent = 'Tip: so iPhone stops asking each time, ' + allowSteps + '.'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden && !stream) release(); });
+  // Fast start: once the camera and microphone are already allowed, the camera is asked for on its own (the picture shows the
+  // moment it is ready) and the microphone in parallel, its track joining the stream when it arrives. Before they are allowed
+  // they are asked for together, so a phone shows one question, not two. The camera is even asked for when a finger first
+  // touches the camera button (pointerdown), so the picture is often ready by the time the tap ends.
+  const VIDEO = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } });
+  let allowed = false, early = null, micWait = null;
+  const checkAllowed = async () => { try { const [c, m] = await Promise.all(['camera', 'microphone'].map((name) => navigator.permissions.query({ name }))); allowed = c.state === 'granted' && m.state === 'granted'; } catch { allowed = false; } };
+  checkAllowed();
+  const earlyCam = () => { if (!allowed || early || d.open || (parked && parked.facing === facing)) return; early = { facing, at: Date.now(), p: navigator.mediaDevices.getUserMedia({ video: VIDEO() }) }; early.p.catch(() => {}); };
+  const takeEarly = () => { const e = early; early = null; if (e && e.facing === facing && Date.now() - e.at < 4000) return e.p; if (e) e.p.then((x) => x.getTracks().forEach((t) => t.stop()), () => {}); return null; };
   async function startCam() {
     stopStream(true); const mine = opening;
     shut.disabled = true; info.textContent = 'Starting camera…'; q('[data-err1]').textContent = '';
@@ -221,7 +231,10 @@
       const reuse = parked && parked.facing === facing && parked.stream.getTracks().every((t) => t.readyState === 'live') ? parked.stream : null;
       if (reuse) { clearTimeout(parkTimer); parked = null; reuse.getTracks().forEach((t) => { t.enabled = true; }); }
       // a new camera is asked for while the paused one is still on, then the paused one is let go
-      const s = reuse || await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: true });
+      const pre = reuse ? null : takeEarly(), split = !reuse && (allowed || !!pre);
+      const mic = split ? navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null) : null;
+      const s = reuse || await (pre || navigator.mediaDevices.getUserMedia(split ? { video: VIDEO() } : { video: VIDEO(), audio: true }));
+      if (mic) micWait = mic.then((a) => { const t = a && a.getAudioTracks()[0]; if (!t) return; if (stream === s && !s.getAudioTracks().length) s.addTrack(t); else t.stop(); }).finally(() => { micWait = null; });
       if (mine !== opening || !d.open) return s.getTracks().forEach((t) => t.stop()); // closed or flipped while the phone was asking
       if (!reuse) release();
       stream = s; camFacing = facing; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
@@ -229,6 +242,7 @@
       resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
       shut.disabled = false;
       if (!reuse) tipOnce();
+      if (!allowed) checkAllowed(); // next time: the fast start
       startAI();
     } catch (e) {
       info.textContent = 'No camera';
@@ -240,7 +254,8 @@
     meshBtn.hidden = frameBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
     if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
   }
-  function record() {
+  async function record() {
+    if (micWait) { shut.disabled = true; await micWait; shut.disabled = false; if (!stream || !d.open || rec) return; } // the microphone is a moment behind the camera
     const type = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const parts = []; discard = false;
     const src = ai ? ai.recordStream(stream) : stream; stopAt = null; recStart = performance.now();
@@ -410,6 +425,7 @@
     following = false;
   }
 
+  btn.addEventListener('pointerdown', earlyCam);
   btn.onclick = () => {
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
     d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
