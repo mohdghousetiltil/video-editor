@@ -1061,7 +1061,7 @@ function toMsg(el){ const se=document.scrollingElement||document.documentElement
 async function teamAnswer(pid){
   const until=Date.now()+6*60000, voice=window.novaVoiceTurn===true; let lost=0;
   while(Date.now()<until){
-    await new Promise(r=>setTimeout(r,voice?300:1200)); // a spoken turn checks often: her voice starts on the first sentence written
+    await new Promise(r=>setTimeout(r,voice?200:1200)); // a spoken turn checks often: her voice starts on the first sentence written
     let p=null; try{ const r=await fetch('/api/scripts/progress?id='+pid,{cache:'no-store'}); if(r.ok) p=await r.json(); }catch{}
     if(!p){ if(++lost>(voice?160:40)) break; continue; }
     if(p.known===false){ if(++lost>(voice?32:8)) throw new Error('Nova lost track of that reply, try again.'); continue; }
@@ -1137,7 +1137,8 @@ async function send(text,genre){
   if($('input').value.trim()===text) fly($('input').value);
   $('send').disabled=true; if(fromBox){ $('input').value=''; fit(); draftSave(''); } failClear(); // Try again and suggestions leave what you are typing alone
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,voice:window.novaVoiceTurn===true||undefined,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
+    const cutNow=window.novaCut; window.novaCut=null; // what she had said before you talked over her
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,voice:window.novaVoiceTurn===true||undefined,cut:window.novaVoiceTurn===true&&cutNow?String(cutNow).slice(-400):undefined,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     let j=await r.json().catch(()=>({}));
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');

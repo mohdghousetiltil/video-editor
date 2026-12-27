@@ -100,7 +100,7 @@
   const d = document.createElement('dialog');
   d.className = 'cam'; d.setAttribute('aria-label', 'Camera');
   d.innerHTML = `
-    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/></svg></button><button type="button" class="ib tg" data-frame aria-pressed="true" aria-label="Auto-framing" title="Auto-framing: keep my face centred" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg></button></span></div>
+    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/></svg></button></span></div>
     <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
     <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button></span><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     <div class="bot" data-review hidden>
@@ -115,10 +115,10 @@
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
   let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
-  const stage = q('[data-stage]'), countEl = q('[data-count]'), frameBtn = q('[data-frame]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]');
+  const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]');
   let ai = null, aiNote = '', counting = 0, trim = null, keepAll = false, line = [], stopAt = null, recStart = 0;
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
-  meshBtn.setAttribute('aria-pressed', String(pref('mesh'))); frameBtn.setAttribute('aria-pressed', String(pref('frame'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
+  meshBtn.setAttribute('aria-pressed', String(pref('mesh'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
   const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   // the camera AI is loaded when the app starts, so it is ready before the camera opens. Inside the app the shell asks for it
   // once every page has loaded ("warm-ai"); on its own the page starts it a few seconds after it settles. The shell is told
@@ -134,12 +134,12 @@
   }
   // "AI off" always says why, with a Retry; the camera itself keeps working without it
   const aiOff = (why, detail) => {
-    aiNote = why; meshBtn.hidden = frameBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop();
+    aiNote = why; meshBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop();
     q('[data-aiwhy]').textContent = 'Camera AI is off: ' + why + '. You can still record by tapping the button.';
     q('[data-ainote]').title = detail || ''; q('[data-ainote]').hidden = false; q('[data-airetry]').disabled = false;
     if (!rec && stream) info.textContent = liveText();
   };
-  const aiOn = () => { aiNote = ''; q('[data-ainote]').hidden = true; meshBtn.hidden = frameBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); };
+  const aiOn = () => { aiNote = ''; q('[data-ainote]').hidden = true; meshBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); };
   async function startAI() {
     if (!stream) return;
     try { await loadAI(); } catch { return aiOff('the camera AI file could not be downloaded. Check the connection and press Retry'); }
@@ -152,7 +152,7 @@
       if (st.ai === true) aiOn();
       if (st.ai === false) aiOff(st.why, st.detail);
     } });
-    ai.setFrame(pref('frame')); ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user');
+    ai.setFrame(false); // no auto face zoom: the whole picture, as the camera sees it ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user');
     const me = ai;
     if (await me.ready && ai === me && stream && d.open) ai.start();
   }
@@ -198,12 +198,12 @@
   // The camera is paused, not stopped, when it closes: a phone asks for permission again on every fresh start (iPhone), so
   // reopening within 3 minutes switches the same camera back on without asking. Paused tracks are disabled, so nothing is
   // recorded or shown, and after 3 minutes, or when the app goes to the background, the camera is fully released.
-  let parked = null, parkTimer = 0;
+  let parked = null, parkTimer = 0, away = false;
   const release = () => { clearTimeout(parkTimer); if (parked) parked.stream.getTracks().forEach((t) => t.stop()); parked = null; };
   const stopStream = (keep) => {
     opening++; cancelCount(); if (ai) ai.stop();
     if (stream) {
-      if (keep && stream.getTracks().every((t) => t.readyState === 'live')) { release(); stream.getTracks().forEach((t) => { t.enabled = false; }); parked = { stream, facing: camFacing }; parkTimer = setTimeout(release, 180000); }
+      if (keep && stream.getTracks().every((t) => t.readyState === 'live')) { release(); stream.getAudioTracks().forEach((t) => { t.stop(); stream.removeTrack(t); }); stream.getTracks().forEach((t) => { t.enabled = false; }); parked = { stream, facing: camFacing }; parkTimer = setTimeout(release, 180000); }
       else stream.getTracks().forEach((t) => t.stop());
     }
     stream = null; live.srcObject = null;
@@ -213,7 +213,11 @@
   const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const allowSteps = navigator.standalone ? 'Settings › Apps › Safari › Camera and Microphone › Allow' : 'in Safari tap aA › Website Settings › Camera and Microphone › Allow';
   const tipOnce = () => { try { if (!iOS || localStorage.getItem('vd0-cam-tip')) return; localStorage.setItem('vd0-cam-tip', '1'); } catch { return; } q('[data-err1]').textContent = 'Tip: so iPhone stops asking each time, ' + allowSteps + '.'; };
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !stream) release(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (rec) return; release(); if (stream) { stopStream(false); away = true; } }
+    else if (away) { away = false; if (d.open && !q('[data-rec]').hidden) startCam(); }
+  });
+  addEventListener('pagehide', () => { release(); if (stream) stopStream(false); });
   // Fast start: once the camera and microphone are already allowed, the camera is asked for on its own (the picture shows the
   // moment it is ready) and the microphone in parallel, its track joining the stream when it arrives. Before they are allowed
   // they are asked for together, so a phone shows one question, not two. The camera is even asked for when a finger first
@@ -231,7 +235,7 @@
       const reuse = parked && parked.facing === facing && parked.stream.getTracks().every((t) => t.readyState === 'live') ? parked.stream : null;
       if (reuse) { clearTimeout(parkTimer); parked = null; reuse.getTracks().forEach((t) => { t.enabled = true; }); }
       // a new camera is asked for while the paused one is still on, then the paused one is let go
-      const pre = reuse ? null : takeEarly(), split = !reuse && (allowed || !!pre);
+      const pre = reuse ? null : takeEarly(), split = !!reuse || allowed || !!pre;
       const mic = split ? navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null) : null;
       const s = reuse || await (pre || navigator.mediaDevices.getUserMedia(split ? { video: VIDEO() } : { video: VIDEO(), audio: true }));
       if (mic) micWait = mic.then((a) => { const t = a && a.getAudioTracks()[0]; if (!t) return; if (stream === s && !s.getAudioTracks().length) s.addTrack(t); else t.stop(); }).finally(() => { micWait = null; });
@@ -251,7 +255,7 @@
   }
   function mode(review) {
     q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; stage.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
-    meshBtn.hidden = frameBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
+    meshBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
     if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
   }
   async function record() {
@@ -464,7 +468,6 @@
     if (ai) { ai.destroy(); ai = null; } if (window.CameraAI) CameraAI.reset(); aiNote = ''; startAI();
   };
   meshBtn.onclick = () => { const v = !pref('mesh'); pref('mesh', v); meshBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setMesh(v); };
-  frameBtn.onclick = () => { const v = !pref('frame'); pref('frame', v); frameBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setFrame(v); };
   handsBtn.onclick = () => { const v = !pref('hands'); pref('hands', v); handsBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setGestures(v); if (!v) cancelCount(); if (!rec && stream) info.textContent = liveText(); };
   q('[data-again]').onclick = () => mode(false);
   q('[data-go]').onclick = make;

@@ -54,7 +54,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /voice:window\.novaVoiceTurn===true\|\|undefined/);
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
-  assert.match(js, /document\.hidden && state !== 'off'\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
+  assert.match(js, /document\.hidden\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
   assert.doesNotMatch(js, /@keyframes|animation:/); // no idle motion on the button
 });
 
@@ -84,12 +84,12 @@ test("the orb is the only voice control: no mic button, red off and purple on, f
   assert.match(js, /if \(sp > 120\) \{ gliding = true/);
 });
 
-test("one conversation: an instant hmm, and the reply spoken the moment it arrives", () => {
+test("one conversation: a hmm now and then, and the reply spoken the moment it arrives", () => {
   const path = require("path");
   const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   assert.match(v, /FILLERS = \['Hmm\.'/);
-  assert.match(v, /const hmm = filler\(my\)/);            // played as soon as you stop talking
+  assert.match(v, /const hmm = maybeFiller\(my\)/);       // now and then, a moment after you stop talking
   assert.match(v, /window\.novaOnReply = \(reply\)/);      // the chat hands over the reply
   assert.match(v, /sayStart\(my, hmm\)/);                 // spoken after the hmm, not after the typing
   assert.match(v, /window\.novaOnPartial = /);              // and while it is still being written
@@ -288,4 +288,52 @@ test("the camera starts fast once allowed: picture first, microphone in parallel
   assert.match(cam, /async function record\(\) \{\n    if \(micWait\)/);
   assert.match(cam, /btn\.addEventListener\('pointerdown', earlyCam\)/);
   assert.match(cam, /data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24"[^>]*><path d="M11 19H4/);
+});
+
+test("Settings: the monthly spend has a refresh button that only re-reads the figures", () => {
+  const path = require("path");
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "settings.html"), "utf8");
+  assert.match(page, /id="spendRefresh" aria-label="Refresh this month's spend"/);
+  assert.match(page, /function paintSpend\(fresh\) \{ return fetch\('\/api\/spend' \+ \(fresh \? '\?fresh=1' : ''\)/);
+  const handler = page.slice(page.indexOf("$('spendRefresh').onclick"), page.indexOf("$('spendRefresh').onclick") + 500);
+  assert.doesNotMatch(handler, /method:\s*'(POST|DELETE|PUT)'/); // nothing is reset or deleted
+});
+
+test("the Nova orb goes behind the More menu while it is open", () => {
+  const path = require("path");
+  const nv = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const orbOpen = +nv.match(/body\.radial-open \.nova-orb\{z-index:(\d+)\}/)[1], scrim = +css.match(/\.radial-scrim\{[^}]*z-index:(\d+)/)[1];
+  assert.ok(orbOpen < scrim);
+});
+
+test("sound is not left muted: the camera lets go of the mic when paused or hidden, Nova closes her audio engine, and auto face zoom is gone", () => {
+  const path = require("path");
+  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
+  assert.match(cam, /stream\.getAudioTracks\(\)\.forEach\(\(t\) => \{ t\.stop\(\); stream\.removeTrack\(t\); \}\)/);
+  assert.match(cam, /if \(document\.hidden\) \{ if \(rec\) return; release\(\); if \(stream\) \{ stopStream\(false\); away = true; \} \}/);
+  assert.match(cam, /addEventListener\('pagehide'/);
+  assert.doesNotMatch(cam, /data-frame|frameBtn/); assert.match(cam, /ai\.setFrame\(false\)/);
+  const nv = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /if \(ctx\) \{ const c = ctx; ctx = null; analyser = null; c\.close\(\)/);
+  assert.match(nv, /navigator\.audioSession\.type = 'auto'/);
+  assert.match(nv, /if \(document\.hidden\) \{ wakeOff\(\); stop\(\); \}/);
+});
+
+test("Nova talks like a person: occasional hmm, waits through a mid-thought pause, starts on the first clause, and knows where she was cut off", () => {
+  const path = require("path");
+  const nv = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /END_SIL = 0\.65/);
+  assert.match(nv, /FILL_CHANCE = 0\.35/); assert.match(nv, /if \(my - lastFill < 2 \|\| Math\.random\(\) > FILL_CHANCE\)/);
+  assert.match(nv, /if \(!line && lastFill === my\) return false;/); // no hmm and "give me a sec" in one turn
+  assert.match(nv, /HOLD_MS = 1400/); assert.match(nv, /UNFINISHED\.test\(text\)/);
+  const UNF = new Function("return " + nv.match(/UNFINISHED = (\/[^\n]*\/i)/)[1])();
+  for (const t of ["So I was thinking, and", "umm", "make it about my", "I want a video about..."]) assert.ok(UNF.test(t), t);
+  for (const t of ["Make a video about my cat.", "What is trending today?", "Open the camera"]) assert.ok(!UNF.test(t), t);
+  assert.match(nv, /const c = !sChars && !sLead && sTaken === 0 && t\.trim\(\)\.match/);
+  assert.match(nv, /window\.novaCut = sHeard\.join\(' '\)/);
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /cut:window\.novaVoiceTurn===true&&cutNow/); assert.match(page, /voice\?200:1200/);
+  const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(srv, /const VOICE_MANNER = "\\nHOW YOU TALK:/); assert.match(srv, /They talked over you just now/);
 });

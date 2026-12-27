@@ -146,7 +146,7 @@
     <h2><button type="button" aria-expanded="false">Spending<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="grid">
       <label>Monthly cap ($) (default $30; 0 = no cap; resets on the 9th)<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <div><div class="meta" id="spendNow">Since the 9th: …</div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
+      <div><div class="row" style="gap:8px;align-items:center"><span class="meta" id="spendNow">Since the 9th: …</span><button type="button" class="btn" id="spendRefresh" aria-label="Refresh this month's spend" title="Refresh this month's spend" style="min-width:44px;min-height:44px;padding:0;display:inline-grid;place-items:center"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button><span class="meta" id="spendNote"></span></div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
       <label>Daily video limit ($) (default $1.50; 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Guests' daily limit ($), all guests together (default $1; 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Weekly video limit ($) (default $10; 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
@@ -285,10 +285,15 @@ async function paintBalances(fresh) {
 }
 $('balRefresh').onclick = () => paintBalances(true);
 paintBalances(false);
-fetch('/api/spend').then((r) => r.json()).then((j) => {
+// this month's spend: read again on demand (the refresh button only re-reads the figures; nothing is reset or deleted)
+function paintSpend(fresh) { return fetch('/api/spend' + (fresh ? '?fresh=1' : ''), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   $('spendNow').textContent = 'Since the 9th: $' + (j.capUsed || 0).toFixed(2) + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
   const L = j.limits; if (L) $('videoNote').textContent = 'Video today: $' + (L.today + L.pending).toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '') + ' · this week: $' + (L.week + L.pending).toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');
-}).catch(() => {});
+}); }
+paintSpend(false).catch(() => {});
+$('spendRefresh').onclick = async () => { const b = $('spendRefresh'); b.disabled = true; $('spendNote').textContent = 'Checking…';
+  try { await Promise.all([paintSpend(true), paintBalances(true)]); $('spendNote').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  catch { $('spendNote').textContent = 'Could not check just now.'; } finally { b.disabled = false; } };
 fetch('/api/film-storage').then((r) => r.json()).then((s) => {
   if (!s.on) return;
   const gb = (n) => (n / 1e9).toFixed(n < 1e8 ? 2 : 1);

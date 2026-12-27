@@ -4,7 +4,7 @@
 // One controller owns every state: off, listening, hearing, thinking, speaking.
 (() => {
   const send = document.getElementById('send'); if (!send || window.vd0Guest) return;
-  const RATE = 16000, PRE = 0.35, END_SIL = 0.8, MAX_SEC = 60, START_MS = 160, BARGE_MS = 260, SAY_MAX = 600;
+  const RATE = 16000, PRE = 0.35, END_SIL = 0.65, MAX_SEC = 60, START_MS = 160, BARGE_MS = 260, SAY_MAX = 600;
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool nova-mic'; btn.id = 'novaMic';
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
@@ -22,6 +22,7 @@
   // it stays above the message box and where it stops is remembered. Off, it does not move by itself. Same liquid shader as login.html.
   const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button');
   orb.innerHTML = '<canvas></canvas>'; document.body.appendChild(orb);
+  css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;overflow:hidden;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
     'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(var(--lv,1));transition:box-shadow .3s ease,background .3s ease}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
@@ -141,9 +142,10 @@
   async function start() {
     err('');
     try {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
       stream = await navigator.mediaDevices.getUserMedia({ audio: CLEAN_MIC });
       cleanUp(stream);
-    } catch { err('Allow the microphone to talk to Nova, or type instead.'); return; }
+    } catch { try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {} err('Allow the microphone to talk to Nova, or type instead.'); return; }
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     await ctx.resume();
     if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; abuf = new Float32Array(analyser.fftSize); analyser.connect(ctx.destination); }
@@ -183,6 +185,10 @@
     try { node && node.disconnect(); src && src.disconnect(); } catch {}
     if (stream) stream.getTracks().forEach((t) => t.stop());
     node = src = stream = null; rec = null; set('off');
+    // let the phone go back to normal sound: an audio engine left open after the microphone keeps an iPhone in call mode,
+    // which turns down music and other apps. A fresh one is made the next time Nova listens.
+    if (ctx) { const c = ctx; ctx = null; analyser = null; c.close().catch(() => {}); }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
   }
 
   // every ~128 ms of microphone sound: track the room's noise, find the start and end of speech, and notice talking over Nova
@@ -198,8 +204,8 @@
     if (!rec) {
       loud = talking ? loud + ms : 0;
       if (loud >= (state === 'speaking' ? BARGE_MS : START_MS)) {
-        if (state === 'speaking') { turn++; hush(); } // talked over: stop now, and no late sentence of the old reply plays
-        rec = [...pre]; quiet = 0; set('hearing');
+        if (state === 'speaking') { window.novaCut = sHeard.join(' ').slice(-400); turn++; hush(); } // talked over: stop now, and no late sentence of the old reply plays
+        holdCancel(); rec = [...pre]; quiet = 0; set('hearing');
       }
       return;
     }
@@ -211,12 +217,21 @@
 
   // a short "hmm" the moment you stop talking, so Nova never sounds silent while she hears and thinks. Made once with her own
   // voice (the server keeps it, so it is paid for only the first time, a fraction of a cent) and played from memory after that.
-  const FILLERS = ['Hmm.', 'Mm-hmm.', 'Hmm, okay.'];
-  let fillers = [], fillerPlaying = null, fillerN = 0;
+  // Like a person: only now and then (about one turn in three, never two in a row), a moment after you stop, and not at all when
+  // her answer is already on its way or a "give me a sec" is coming.
+  const FILLERS = ['Hmm.', 'Mm-hmm.', 'Right.', 'Okay.', 'Mm.'], FILL_CHANCE = 0.35, FILL_DELAY = 650;
+  let fillers = [], fillerPlaying = null, fillerN = 0, lastFill = -9;
   function loadFillers() {
     if (fillers.length) return;
     fillers = FILLERS.map((t) => fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).catch(() => null));
+  }
+  function maybeFiller(my) {
+    if (my - lastFill < 2 || Math.random() > FILL_CHANCE) return Promise.resolve();
+    return new Promise((ok) => setTimeout(ok, FILL_DELAY)).then(() => {
+      if (my !== turn || state !== 'thinking' || sRunning || sChars > 0) return; // her answer got here first
+      lastFill = my; return filler(my);
+    });
   }
   async function filler(my) {
     const buf = fillers.length ? await fillers[fillerN++ % fillers.length] : null;
@@ -253,6 +268,7 @@
   }
   function waitLine(my, line) {
     if (my !== turn || waitTurn === my || state !== 'thinking' || sRunning || sChars > 0 || !waits) return false;
+    if (!line && lastFill === my) return false; // she already said hmm this turn: one sound is enough
     waitTurn = my;
     const buf = waits[line || WAITS[waitN++ % WAITS.length]];
     sAfter = Promise.resolve(sAfter).then(async () => { // after the hmm, and before her first sentence
@@ -267,9 +283,14 @@
     const my = turn;
     if ((events || []).some((e) => e && e.phase === 'tool' && LOOKUP.test(String(e.tool || '')))) waitLine(my, SEARCHING);
   };
+  // A pause mid-thought is not the end of a turn: when the words end on "and", "so", "but", "like", "um", a comma or "...", she
+  // waits up to HOLD_MS for the rest and joins the two parts; a finished sentence goes straight through.
+  const HOLD_MS = 1400, UNFINISHED = /(?:\b(?:and|so|but|or|because|cause|like|um+|uh+|erm|the|a|an|to|of|with|if|then|that|my|i|is|was|about|for)|,|\.\.\.|…|-)\s*$/i;
+  let held = null;
+  const holdCancel = () => { if (held && held.timer) { clearTimeout(held.timer); held.timer = 0; } };
   async function heard(chunks) {
-    const my = ++turn; set('thinking');
-    const hmm = filler(my); // at once, while the words are still being read
+    const my = ++turn; set('thinking'); holdCancel();
+    const hmm = maybeFiller(my); // now and then, a moment after you stop
     let text = '';
     try {
       const r = await fetch('/api/core/voice/hear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: wav(chunks, ctx.sampleRate) }) });
@@ -278,8 +299,19 @@
       text = String(j.text || '').trim();
     } catch (e) { err(e.message); if (state !== 'off') set('listening'); return; }
     if (my !== turn || state === 'off') return;
-    // a cough, a breath or only "um" is not a question: nothing is sent, and the "hmm" stops
-    if (!text || /^(?:(?:u+m+|u+h+|h+m+|m+h*m*|a+h+|e+r+m*)[\s,.!?-]*)+$/i.test(text)) { hush(); set('listening'); return; }
+    const before = held ? held.text : ''; held = null;
+    // a cough, a breath or only "um" is not a question: nothing is sent, and the "hmm" stops (unless it ends a held thought)
+    if (!text || /^(?:(?:u+m+|u+h+|h+m+|m+h*m*|a+h+|e+r+m*)[\s,.!?-]*)+$/i.test(text)) { if (!before) { hush(); set('listening'); return; } text = ''; }
+    text = (before + ' ' + text).trim();
+    if (!before && UNFINISHED.test(text) && text.split(/\s+/).length < 40) { // sounds unfinished: listen a moment longer
+      hush(); held = { text, timer: setTimeout(() => { const h = held; held = null; if (h && state === 'listening') heardText(h.text, ++turn); }, HOLD_MS) };
+      set('listening'); return;
+    }
+    return heardText(text, my, hmm);
+  }
+  async function heardText(text, my, hmm = Promise.resolve()) {
+    if (state === 'off') return;
+    set('thinking');
     if (/\b(good ?bye|bye),? nova\b|\bstop listening\b/i.test(text)) { standby(); return; } // "Hey Nova" brings it back
     // Nova and her voice are one: the words go into the chat as your message, and her reply is spoken while it is being written.
     // The chat hands on each piece as it streams in (novaOnPartial) and the finished reply (novaOnReply); whole sentences are
@@ -302,9 +334,11 @@
   const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
-  function sayStart(my, after) { sThen = null; sq = []; sTurn = my; sFinal = false; sRunning = false; sAfter = after || null; sSaid = new Set(); sChars = 0; sRound = 0; sTaken = 0; sCapped = false; }
+  function sayStart(my, after) { sThen = null; sq = []; sTurn = my; sFinal = false; sRunning = false; sAfter = after || null; sSaid = new Set(); sChars = 0; sRound = 0; sTaken = 0; sCapped = false; sLead = ''; sHeard = []; }
+  let sLead = '', sHeard = []; // sHeard: the lines she has started saying this turn // the first clause, spoken before its sentence was finished: never said twice
   function sayAdd(lines) {
     for (let line of lines) {
+      if (sLead && line && line.startsWith(sLead)) line = line.slice(sLead.length).trim();
       if (sCapped || !line || sSaid.has(norm(line))) continue;
       if (sChars + line.length > SAY_MAX && sChars > 0) { sCapped = true; sq.push({ line: 'The rest is on screen.' }); break; }
       sSaid.add(norm(line)); sChars += line.length; sq.push({ line });
@@ -316,7 +350,11 @@
   function sayPartial(p) {
     if (p.round !== sRound) { sRound = p.round; sTaken = 0; } // a new round of hers (after looking something up) starts its own text
     const t = clean(p.text), m = t.match(/^[\s\S]*[.!?]["')\]]?(?=\s)/);
-    if (!m) return;
+    if (!m) { // no sentence finished yet: her voice starts on the first clause, so she answers sooner
+      const c = !sChars && !sLead && sTaken === 0 && t.trim().match(/^([^.!?]{40,}?[,;:])\s/);
+      if (c) { sayAdd([c[1]]); sLead = c[1]; }
+      return;
+    }
     const done = sentences(m[0]), fresh = done.slice(sTaken);
     sTaken = done.length; sayAdd(fresh);
   }
@@ -335,7 +373,7 @@
       const q = sq.shift(); let buf;
       try { buf = await fetchOne(q); if (sq[0]) fetchOne(sq[0]).catch(() => {}); } catch (e) { err(e.message); sq = []; break; }
       if (my !== turn) break;
-      set('speaking');
+      set('speaking'); sHeard.push(q.line);
       await new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(analyser || ctx.destination); s.onended = done; playing = s; s.start(); });
       playing = null;
     }
@@ -410,6 +448,7 @@
   }
 
   btn.addEventListener('click', () => { if (state === 'off') start(); else { wakeOff(); stop(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'off') { wakeOff(); stop(); } }); // no listening in the background
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { wakeOff(); stop(); } }); // no listening in the background, and the sound engine let go
+  addEventListener('pagehide', () => { wakeOff(); stop(); });
   window.novaVoice = { get state() { return state; }, stop };
 })();
