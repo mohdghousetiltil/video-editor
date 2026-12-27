@@ -476,7 +476,7 @@ test("video limits: daily and weekly, counted in the user's time zone, videos on
 
 test("every page runs inside the shell: studio.js on each page, the shell holds the music, safe areas come from variables", () => {
   const fs = require("fs"), path = require("path"), pub = path.join(__dirname, "..", "public");
-  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html" && f !== "login.html" && f !== "index.html"); // the password screen stands alone; index.html only sends you on to Story
+  const pages = fs.readdirSync(pub).filter((f) => f.endsWith(".html") && f !== "shell.html" && !["login.html", "index.html", "terms.html", "privacy.html"].includes(f)); // the password screen and the public legal pages stand alone; index.html only sends you on to Story
   assert.ok(pages.length >= 10);
   for (const p of pages) { const h = fs.readFileSync(path.join(pub, p), "utf8"); if (/http-equiv="refresh"/.test(h) && h.length < 800) continue; /* a page that only sends you elsewhere (ugc.html to UGC Studio) */ assert.match(h, /<script src="\/studio\.js"/, p + " must load studio.js (it sends the page into the shell)"); }
   const shell = fs.readFileSync(path.join(pub, "shell.html"), "utf8");

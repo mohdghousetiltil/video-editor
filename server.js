@@ -366,7 +366,7 @@ function PUBLIC_URL_RAW() { return (process.env.PUBLIC_URL || "").trim(); }
 // Password screen (APP_PASSWORD): /login page, /auth/login and /auth/logout; see lib/auth.js
 const { createAuth, safeNext } = require("./lib/auth");
 const auth = createAuth({ password: process.env.APP_PASSWORD, user: process.env.APP_USER, secret: process.env.AUTH_SECRET });
-const OPEN_FILES = /^\/(login(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png|orb-voice\.mp3)$/;
+const OPEN_FILES = /^\/(login(\.html)?|terms(\.html)?|privacy(\.html)?|manifest\.webmanifest|icon[\w-]*\.(svg|png)|favicon-32\.png|apple-touch-icon\.png|orb-voice\.mp3)$/;
 if (!UNLOCKED) console.error("PROXY_KEY is not set but PUBLIC_URL is: the API is locked. Set PROXY_KEY (same value as in Cloudflare).");
 // Paid endpoints are refused once the monthly cap (Settings) is reached.
 // Orchestrator prompt composer for Single clip (see lib/orchestrator.js): the same request is composed once (cache)
