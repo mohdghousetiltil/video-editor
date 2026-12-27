@@ -53,7 +53,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /<script src="\/nova-voice\.js"><\/script>/);
   assert.match(page, /voice:window\.novaVoiceTurn===true\|\|undefined/);
   assert.match(page, /window\.novaLastReply=/);
-  assert.match(js, /echoCancellation: true/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
+  assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
   assert.match(js, /document\.hidden && state !== 'off'\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
   assert.doesNotMatch(js, /@keyframes|animation:/); // no idle motion on the button
 });
@@ -163,4 +163,71 @@ test("Nova opens the camera and pages when asked, and leaves questions alone", (
   assert.match(page, /window\.novaAfterSpeech\(cmd\.act\)/);
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
   assert.match(cam, /window\.novaCamera = \{ open\(said\)/);
+});
+
+test("Nova's commands work on meaning: many ways of asking, and questions or 'turn off' are left to her", () => {
+  const path = require("path");
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const body = v.slice(v.indexOf("  const PAGES = ["), v.indexOf("  function camera("));
+  const cmd = new Function("window", "camera", "page", body + "; return window.novaCommand;")({}, () => {}, () => {});
+  for (const s of ["turn on the camera", "can you switch on the camera", "camera please", "fire up the camera", "Can I film myself?", "I wanna shoot a video of myself", "okay nova open my camera"])
+    assert.equal(cmd(s) && cmd(s).reply, "Opening the camera.", s);
+  for (const s of ["face swap", "Put Mia in my video", "make me look like Mia", "turn me into Emma", "I want to be Mia"])
+    assert.match(cmd(s).reply, /tap Send/, s);
+  for (const [s, r] of [["history", "Opening History."], ["pull up settings", "Opening Settings."], ["switch to the clipper", "Opening the Clipper."], ["let me see my influencers", "Opening Influencers."], ["take me back to story", "Opening Story mode."]])
+    assert.equal(cmd(s).reply, r, s);
+  for (const s of ["turn off the camera", "close the camera", "don't open the camera", "write a story about a dragon", "What does the camera do?", "Why is my history empty", "create a script for my history channel", "tell me about the clipper", "thanks"])
+    assert.equal(cmd(s), null, s);
+});
+
+test("Nova's own reply can open the camera or a page with a hidden tag, which is never shown or spoken", () => {
+  const path = require("path");
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const body = v.slice(v.indexOf("  const PAGES = ["), v.indexOf("  function page(url)"));
+  const did = [];
+  const w = {}; new Function("window", "stop", "state", body.replace("function camera(said) {", "function camera(said) { window.__did.push('camera'); return;") + "; window.__page = (u) => window.__did.push(u);")(w, () => {}, "off");
+  w.__did = did;
+  const a = w.novaTagged("Sure, opening the camera. [[open:camera]]", "get the cam going");
+  assert.equal(a.text, "Sure, opening the camera."); a.act(); assert.deepEqual(did, ["camera"]);
+  assert.equal(w.novaTagged("Here you go. [[open:/history]]").act !== null, true);
+  assert.equal(w.novaTagged("Nope [[open:https://evil.example]]").act, null); // only the app's own pages
+  assert.equal(w.novaTagged("Just text").act, null);
+  const clean = new Function(v.slice(v.indexOf("  const clean = "), v.indexOf("\n", v.indexOf("  const clean = "))) + "; return clean;")();
+  assert.equal(clean("Opening it now. [[open:/settings]]"), "Opening it now.");
+  assert.equal(clean("Opening it now. [[op"), "Opening it now."); // half-written tag while streaming
+  const team = fs.readFileSync(path.join(__dirname, "..", "lib", "core-team.js"), "utf8");
+  assert.match(team, /\[\[open:camera\]\]/);
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /window\.novaTagged\(m\.content,text\)/);
+});
+
+test("Nova speaks a little slower, and still speaks if slowing fails", async () => {
+  const { slower, PACE } = require("../lib/nova-voice");
+  assert.equal(PACE, 0.9);
+  const junk = Buffer.from("x".repeat(500));
+  assert.equal(await slower(junk, { ffmpeg: "no-such-ffmpeg" }), junk);
+  assert.equal(await slower(junk), junk);
+});
+
+test("Nova says hello only in a new chat, cleans up the microphone, and says 'give me a sec' while she works", () => {
+  const path = require("path");
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  // hello once per chat
+  const g = v.slice(v.indexOf("  const HELLOS = ["), v.indexOf("  // while she looks something up"));
+  const store = {}, said = [];
+  const w = { chatId: () => "chat-1" };
+  const greet = new Function("window", "localStorage", "speak", "turn", g + "; return greet;")(w,
+    { getItem: (k) => store[k] ?? null, setItem: (k, x) => { store[k] = String(x); } }, (t) => said.push(t), 1);
+  greet(); assert.match(said[0], /Hey runner/);
+  for (let i = 0; i < 30; i++) greet();
+  assert.ok(said.slice(1).every((t) => /all ears|listening|Go ahead/.test(t)), "no second hello in the same chat");
+  assert.ok(said.length < 31, "sometimes she just listens");
+  w.chatId = () => "chat-2"; const before = said.length; greet(); assert.match(said[before], /runner/);
+  // the device's voice cleanup and the speech band
+  assert.match(v, /noiseSuppression: \{ ideal: true \}/); assert.match(v, /voiceIsolation/); assert.match(v, /highpass/); assert.match(v, /applyConstraints/);
+  // wait lines: once a turn, after a moment, or at once when she searches
+  assert.match(v, /setTimeout\(\(\) => waitLine\(my\), WAIT_MS\)/);
+  assert.match(v, /'Searching now\.'/);
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(page, /window\.novaOnWork\(p\.events\)/);
 });

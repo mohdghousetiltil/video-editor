@@ -1065,6 +1065,7 @@ async function teamAnswer(pid){
     if(p.known===false){ if(++lost>(voice?32:8)) throw new Error('Nova lost track of that reply, try again.'); continue; }
     lost=0;
     if(p.say&&typeof window.novaOnPartial==='function') window.novaOnPartial(p.say);
+    if(voice&&Array.isArray(p.events)&&p.events.length&&typeof window.novaOnWork==='function') window.novaOnWork(p.events); // looking something up: she says so
     if(p.done){ if(p.done.code!==200) throw new Error(p.done.body.error||'Nova could not finish, try again.'); return p.done.body; }
   }
   throw new Error('Nova took too long, try again.');
@@ -1139,8 +1140,11 @@ async function send(text,genre){
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     clearInterval(poll); pendClear();
-    const m=replyMsg(j,genre,t0);; loadPlan(); msgs.push(m); save(); render(true);
+    const m=replyMsg(j,genre,t0);; loadPlan();
+    const tag=typeof window.novaTagged==='function'?window.novaTagged(m.content,text):null; if(tag&&typeof m.content==='string') m.content=tag.text; // she asked the app to open the camera or a page
+    msgs.push(m); save(); render(true);
     if(typeof window.novaOnReply==='function') window.novaOnReply(String(m.content||'')); // spoken now, while it types out
+    if(tag&&tag.act){ if(typeof window.novaAfterSpeech==='function') window.novaAfterSpeech(tag.act); else tag.act(); }
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     // a new reply opens at its first line, so you read it from the top; nothing pulls the screen down while it types

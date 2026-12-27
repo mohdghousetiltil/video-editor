@@ -129,10 +129,20 @@
   const set = (s) => { state = s; orbState(); btn.dataset.state = s; btn.setAttribute('aria-label', LABEL[s]); btn.title = LABEL[s]; if (input) input.placeholder = s === 'off' ? holder : LABEL[s] + '…'; };
   set('off');
 
+  // the device's own voice cleanup, on whenever she listens: echo (her own voice from the speaker), background noise and level,
+  // plus voice isolation where the phone or browser has it. A device without one of these simply skips it.
+  const CLEAN_MIC = { echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true }, voiceIsolation: { ideal: true }, channelCount: { ideal: 1 } };
+  function cleanUp(st) {
+    const tr = st && st.getAudioTracks && st.getAudioTracks()[0]; if (!tr) return;
+    const has = (tr.getCapabilities && tr.getCapabilities()) || {}, want = {};
+    for (const k of ['echoCancellation', 'noiseSuppression', 'autoGainControl', 'voiceIsolation']) if (has[k] && [].concat(has[k]).includes(true)) want[k] = true;
+    if (Object.keys(want).length && tr.applyConstraints) tr.applyConstraints(want).catch(() => {});
+  }
   async function start() {
     err('');
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: CLEAN_MIC });
+      cleanUp(stream);
     } catch { err('Allow the microphone to talk to Nova, or type instead.'); return; }
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     await ctx.resume();
@@ -140,9 +150,12 @@
     src = ctx.createMediaStreamSource(stream);
     node = ctx.createScriptProcessor(2048, 1, 1);
     node.onaudioprocess = (e) => frame(e.inputBuffer.getChannelData(0));
-    src.connect(node); node.connect(ctx.destination); // the processor only runs when connected; it writes silence
+    // only the voice band reaches her ears: the low hum (fans, traffic, desk knocks) and the high hiss are cut before she listens
+    const lowCut = ctx.createBiquadFilter(); lowCut.type = 'highpass'; lowCut.frequency.value = 100;
+    const highCut = ctx.createBiquadFilter(); highCut.type = 'lowpass'; highCut.frequency.value = 7000;
+    src.connect(lowCut); lowCut.connect(highCut); highCut.connect(node); node.connect(ctx.destination); // the processor only runs when connected; it writes silence
     floor = 0.01; loud = quiet = 0; rec = null; pre = []; idleAt = Date.now();
-    loadFillers();
+    loadFillers(); loadWaits();
     set('listening');
     greet();
   }
@@ -214,8 +227,46 @@
 
   // turning voice on: Nova says hello first. A few fixed lines in turn, each made once with her voice and kept by the server.
   const HELLOS = ['Hey runner, this is Nova. What shall we play with today?', 'Hey runner, Nova here. What are we making today?', 'Hi runner, it\'s Nova. What shall we play with today?'];
-  function greet() { let n = 0; try { n = +localStorage.getItem('novaHello') || 0; localStorage.setItem('novaHello', String(n + 1)); } catch {} speak(HELLOS[n % HELLOS.length], turn); }
+  // The hello is for the first time in a new chat. After that she says something short, or nothing at all, and just listens.
+  const BACK = ['I\'m all ears.', 'I\'m listening.', 'Go ahead.'];
+  function greet() {
+    let id = 'local', n = 0, seen = [];
+    try { id = typeof window.chatId === 'function' ? String(window.chatId()) : 'local'; } catch {}
+    try { n = +localStorage.getItem('novaHello') || 0; seen = JSON.parse(localStorage.getItem('novaHelloChats') || '[]'); } catch {}
+    if (!seen.includes(id)) {
+      try { localStorage.setItem('novaHello', String(n + 1)); localStorage.setItem('novaHelloChats', JSON.stringify([...seen, id].slice(-50))); } catch {}
+      return speak(HELLOS[n % HELLOS.length], turn);
+    }
+    if (Math.random() < 0.4) return; // sometimes she just listens
+    speak(BACK[Math.floor(Math.random() * BACK.length)], turn);
+  }
 
+  // while she looks something up, or her answer takes a moment, she says so once: "Searching now", "Give me a sec"...
+  // Made once with her voice like the hmm, so after the first time these cost nothing.
+  const WAITS = ['Give me a sec.', 'Looking into it.', 'One moment.', 'Let me check.'], SEARCHING = 'Searching now.', WAIT_MS = 2600;
+  let waits = null, waitTurn = -1, waitN = 0;
+  function loadWaits() {
+    if (waits || !ctx) return;
+    waits = {};
+    for (const t of [...WAITS, SEARCHING]) waits[t] = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).catch(() => null);
+  }
+  function waitLine(my, line) {
+    if (my !== turn || waitTurn === my || state !== 'thinking' || sRunning || sChars > 0 || !waits) return false;
+    waitTurn = my;
+    const buf = waits[line || WAITS[waitN++ % WAITS.length]];
+    sAfter = Promise.resolve(sAfter).then(async () => { // after the hmm, and before her first sentence
+      const b = await buf; if (!b || my !== turn) return;
+      await new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(analyser || ctx.destination); s.onended = done; fillerPlaying = s; s.start(); });
+      fillerPlaying = null;
+    });
+    return true;
+  }
+  const LOOKUP = /search|research|trend|browse|news|db_query|db_tables|consult|give_job/i;
+  window.novaOnWork = (events) => { // the chat passes on what she is doing; looking something up gets "Searching now"
+    const my = turn;
+    if ((events || []).some((e) => e && e.phase === 'tool' && LOOKUP.test(String(e.tool || '')))) waitLine(my, SEARCHING);
+  };
   async function heard(chunks) {
     const my = ++turn; set('thinking');
     const hmm = filler(my); // at once, while the words are still being read
@@ -235,6 +286,7 @@
     // spoken as soon as they are complete, and the finished reply only adds what was not already said.
     let spoke = false;
     sayStart(my, hmm);
+    setTimeout(() => waitLine(my), WAIT_MS); // nothing to say yet after a moment: she says so
     window.novaOnPartial = (p) => { if (my === turn && state !== 'off' && p && p.text) sayPartial(p); };
     window.novaOnReply = (reply) => { window.novaOnReply = window.novaOnPartial = null; spoke = true; if (my !== turn || state === 'off') return; sayFinal(reply || ''); };
     window.novaVoiceTurn = true;
@@ -246,7 +298,7 @@
   // ---- what Nova says, as a queue that can grow while she talks: each line's sound is asked for as soon as it is queued ----
   let sThen = null, sq = [], sTurn = 0, sFinal = false, sRunning = false, sAfter = null, sSaid = new Set(), sChars = 0, sRound = 0, sTaken = 0, sCapped = false;
   const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[open:[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
@@ -292,25 +344,46 @@
     if (sFinal) { set('listening'); sayDone(); } else set('thinking'); // more of the reply is still being written
   }
   // ---- things Nova does at once when asked, by voice or typed: open the camera (also for a face swap) and open any page ----
-  // Only a short, direct request counts ("open the camera", "take me to History"), so a question about a page is still answered.
   const PAGES = [
     [/\b(story( mode)?|stories)\b/, '/story', 'Story mode'], [/\b(2\.?5 ?d|two and a half d)\b/, '/story?format=2.5d', 'the 2.5D story'],
     [/\bugc( studio)?\b/, '/ugc-studio', 'UGC Studio'], [/\binfluencers?\b/, '/influencers', 'Influencers'], [/\bexplainer\b/, '/estudio', 'Explainer Studio'],
     [/\bsingle( clip)?\b/, '/single', 'Single clip'], [/\b(motion|poses?)\b/, '/motion', 'Poses and motion'], [/\b(clipper|shorts|clips)\b/, '/shorts', 'the Clipper'],
     [/\bhistory\b/, '/history', 'History'], [/\b(core|intelligence)\b/, '/intelligence', 'CORE'], [/\bsettings?\b/, '/settings', 'Settings'],
   ];
+  // Read for what is meant, not exact words: "turn on the camera", "can I film myself", "pull up my history", "history please".
+  // A question about something ("how do I…", "what is…"), turning something off, or asking her to make something goes to Nova as usual.
+  const GO = /\b(open|opening|start|turn on|switch on|launch|show|bring up|pull up|fire up|load|activate|enable|use|get|go( back)? to|goto|take me( back)? to|head to|jump to|switch to|navigate to|visit|need|want|wanna|let me see|lets see)\b/;
+  const ASK = /^(how|what|whats|why|where|when|which|who|whose|does|is|are|was|were|explain|tell me (about|how|what|why)|describe|help me understand)\b/;
+  const NO = /\b(don'?t|do not|not|never|no need|close|turn off|switch off|stop|disable|hide|exit|quit|leave)\b/;
+  const MAKE = /\b(make|create|write|generate|draft|build|render|produce|plan|script|edit|post|upload|schedule)\b/;
+  const CAM = /\b(camera|cam|cams|webcam|selfie( mode| cam| camera)?|front camera|recorder)\b/;
+  const FILM = /\b(record|film|shoot|capture)\b.*\b(me|myself|a video|video of me|my video|a clip|a selfie)\b|\bvideo of (me|myself)\b/;
+  const SWAP = /\bface ?swap\b|\bswap\b.*\b(face|me|myself|with|into|for)\b|\b(change|replace)\b.*\b(my face|me|myself)\b|\b(turn|make)\b (me|myself) (into|look like|like)\b|\bput \w+( \w+)? (in|into) my (video|clip)\b|\bi (want|wanna) to be\b/;
   window.novaCommand = (text) => {
-    const t = String(text || '').toLowerCase().replace(/[^a-z0-9.\s']/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(hey |hi |ok |okay )?(nova )?(please |can you |could you |will you )?/, '');
-    if (!t || t.split(' ').length > 10) return null;
-    if (/^(swap|change|replace) (my )?(face|me)\b|^put \w+ in my video|^(make|do) (a )?(face )?swap\b/.test(t))
+    const t = String(text || '').toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9.\s']/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^((hey|hi|hello|ok|okay|so|um+|uh+|right|alright|nova|please|just)\b\s*)+/, '');
+    if (!t || t.split(' ').length > 14 || ASK.test(t) || NO.test(t)) return null;
+    if (/\bcamera settings?\b/.test(t)) return null;
+    if (SWAP.test(t) && !/\b(story|ad|script)\b/.test(t))
       return { reply: 'Opening the camera. Record yourself, then tap Send and I will do the swap.', act: () => camera(text) };
-    if (/^(open|start|turn on|launch|show)( me)? (the |my )?camera\b|^(record|film) (a |me|myself)/.test(t))
+    if (!MAKE.test(t) && ((CAM.test(t) && (GO.test(t) || t.split(' ').length <= 4)) || FILM.test(t)))
       return { reply: 'Opening the camera.', act: () => camera(text) };
-    const m = t.match(/^(open|go to|take me to|show me|show|switch to|bring up|jump to)( the| my)? (.+?)( page| tab| screen)?$/);
-    if (!m) return null;
-    const hit = PAGES.find(([re]) => re.test(m[3]));
+    if (MAKE.test(t)) return null; // "make a story" is a job for Nova, not a page to open
+    const hit = PAGES.find(([re]) => re.test(t));
     if (!hit) return null;
+    const words = t.replace(/\b(the|my|page|tab|screen|section|please|now|for me|thanks|thank you)\b/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    if (!GO.test(t) && words > 3) return null; // a bare name ("history", "settings please") counts; a longer sentence needs an ask to go there
     return { reply: 'Opening ' + hit[2] + '.', act: () => page(hit[1]) };
+  };
+  // Nova's own reply can end with [[open:camera]] or [[open:/history]] when she understood a request the words above did not catch
+  const OPEN_OK = new Set(PAGES.map((p) => p[1]));
+  window.novaTagged = (content, said) => {
+    const m = /\[\[open:([^\]\s]+)\]\]/i.exec(String(content || ''));
+    const text = String(content || '').replace(/\s*\[\[open:[^\]]*\]\]/gi, '').trim();
+    if (!m) return { text, act: null };
+    const to = m[1].toLowerCase();
+    if (to === 'camera') return { text, act: () => camera(said) };
+    return { text, act: OPEN_OK.has(to) ? () => page(to) : null };
   };
   function camera(said) { if (state !== 'off') stop(); if (window.novaCamera) window.novaCamera.open(said); } // her microphone is let go first: the camera records you
   function page(url) {
