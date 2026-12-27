@@ -131,6 +131,7 @@
   .wli{cursor:pointer}.wli>i.sk{background:#FFB454;border-radius:2px}#webList .wli>i.nw{background:#FF7185}#webList .wli>i.pr{background:#FFB454;box-shadow:0 0 0 3px rgba(255,180,84,.22)}
   @media (prefers-reduced-motion:reduce){.ring,.wli,.ncard{animation:none}}
   .rip{fill:none;stroke:#FFB454;stroke-width:1.6;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;opacity:0;animation:ripOut 1.8s cubic-bezier(.2,.6,.3,1) forwards;pointer-events:none}
+  .rip.core{stroke:#FFB454;stroke-width:1.5}.nn.t-core.reading .hubic{filter:drop-shadow(0 0 6px #FFB454)}
   @keyframes ripOut{0%{transform:scale(1);opacity:.75}100%{transform:scale(8);opacity:0}}
   .hubic.think{animation:think 1.1s ease-in-out infinite}
   @keyframes think{0%,100%{filter:drop-shadow(0 0 3px rgba(255,180,84,.95)) drop-shadow(0 0 10px rgba(255,180,84,.6)) drop-shadow(0 0 22px rgba(255,180,84,.35))}50%{filter:drop-shadow(0 0 5px #FFE2A8) drop-shadow(0 0 16px rgba(255,200,120,.95)) drop-shadow(0 0 36px rgba(255,180,84,.7))}}
@@ -752,20 +753,35 @@ function netLayout(net, wide) {
 }
 
 let netSel = null;
+// press CORE: a wave goes out across the map while CORE reads the newest records, then the map redraws with what changed (reading spends nothing)
+async function netWave(svg) {
+  if (svg._reading) return; svg._reading = true;
+  const hub = svg.querySelector('.nn.t-core'); if (hub) hub.classList.add('reading');
+  [0, 0.35, 0.7].forEach((d) => svgEl('circle', { class: 'rip core', r: 22, style: 'animation-delay:' + d + 's' }, svg));
+  try { await Promise.all([refreshNet(), new Promise((r) => setTimeout(r, 1700))]); if (netPending && netPending.net && netPending.net.nodes) { renderStats(netPending.st); renderRadar(netPending.st); renderNet(netPending.net, netPending.st); } }
+  catch { if (hub) hub.classList.remove('reading'); } finally { svg._reading = false; netPending = null; }
+}
+let netPending = null;
+async function refreshNet() { const [st, net] = await Promise.all([get('/api/intel/learning'), get('/api/intel/network')]); netPending = { st, net }; }
 function renderNet(net, st) {
   const svg = $('web'); svg.innerHTML = ''; svg.classList.toggle('again', !!svg._drawn); svg._drawn = true;
   const wide = (svg.parentNode.clientWidth || 0) >= 600, { N, by, E } = netLayout(net, wide), c = net.counts;
   const kn = N.filter((n) => n.type === 'knowledge');
   $('webEmpty').hidden = kn.length > 0;
-  // above the map: the four numbers that say how VD0's intelligence is doing (all counted from the records)
-  const tile = (v, l, s) => `<div class="nt"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  $('webTop').innerHTML = `<div class="ntiles">${tile(c.knowledge, 'Knowledge nodes', c.corroborated ? c.corroborated + ' from 2+ agents' : '')}${tile(c.validated, 'Validated', '')}${tile(c.improved, 'Skills improved', '')}${tile(c.awaiting, 'Awaiting validation', '')}</div>`
-    + `<p class="meta ncount">${c.agents} agents · ${net.domains.length} domains${c.gaps ? ` · <span class="gap">${c.gaps} with no evidence yet</span>` : ''} · ${N.length} nodes · ${E.length} links</p>`;
+  $('webTop').hidden = true; // the map speaks for itself: no totals above it
   $('webKey').innerHTML = [['CORE', NET_COL.core], ['Agent', NET_COL.agent], ['Domain', NET_COL.domain, 'ring'], ['Skill · validated', NET_COL.validated], ['New · being tested', NET_COL.testing], ['Dropped', NET_COL.dropped, 'ring'], ['Evidence', NET_COL.evidence, 'sq']]
     .map(([t, col, k]) => `<span><i class="nd${k ? ' ' + k : ''}" style="${k === 'ring' ? 'border-color' : 'background'}:${col}"></i>${t}</span>`).join('');
   { const defs = svgEl('defs', {}, svg);
     [['glow-1', 1.6], ['glow-2', 2.6], ['glow-3', 4]].forEach(([id, sd]) => { const fl = svgEl('filter', { id, filterUnits: 'userSpaceOnUse', x: -600, y: -600, width: 1200, height: 1200 }, defs); svgEl('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: sd, result: 'b' }, fl); const m = svgEl('feMerge', {}, fl); ['b', 'SourceGraphic'].forEach((x) => svgEl('feMergeNode', { in: x }, m)); });
     [...new Set(N.filter((n) => ['agent', 'domain', 'core'].includes(n.type)).map(netColor))].forEach((col) => { const g = svgEl('radialGradient', { id: 'heat-' + col.slice(1) }, defs); svgEl('stop', { offset: '0', 'stop-color': col, 'stop-opacity': '.45' }, g); svgEl('stop', { offset: '.5', 'stop-color': col, 'stop-opacity': '.12' }, g); svgEl('stop', { offset: '1', 'stop-color': col, 'stop-opacity': '0' }, g); }); }
+  // a field of stars turning slowly round CORE behind everything (as on the earlier map): nearer ones larger and brighter
+  const starG = svgEl('g', { 'pointer-events': 'none' }, svg), SX = wide ? 1.5 : 1;
+  const stars = Array.from({ length: 64 }, () => { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 190, q = Math.sqrt(1 - u * u);
+    return { x: r * q * Math.cos(a), y: r * q * Math.sin(a) * 0.9, z: r * u, tw: Math.random() * 6, el: svgEl('circle', { cx: 0, cy: 0, r: 0.8, fill: '#DCE6FF' }, starG) }; });
+  const starsAt = (t) => { const th = t * 0.16; stars.forEach((q) => { const a = th * (0.5 + Math.abs(q.z) / 160), x = q.x * Math.cos(a) - q.y * Math.sin(a), y = q.x * Math.sin(a) + q.y * Math.cos(a);
+    q.el.setAttribute('cx', (x * SX).toFixed(1)); q.el.setAttribute('cy', y.toFixed(1)); q.el.setAttribute('r', (0.6 + Math.abs(q.z) / 200).toFixed(2));
+    q.el.setAttribute('opacity', ((0.25 + 0.6 * Math.max(0, Math.min(1, (q.z + 160) / 320))) * (0.7 + 0.3 * Math.sin(t * 1.3 + q.tw))).toFixed(2)); }); };
+  starsAt(0);
   const lines = svgEl('g', { class: 'nl' }, svg), sparks = svgEl('g', {}, svg), dots = svgEl('g', {}, svg), labs = svgEl('g', { class: 'nlab' }, svg), tip = $('wtip'), box = svg.parentNode;
   const at = (t) => `animation-delay:${t.toFixed(2)}s`, ORDER = { core: 0, agent: 0.25, domain: 0.45, skill: 0.65, knowledge: 0.8, evidence: 0.95 };
   // lines: a kind each, so their look says what they mean
@@ -784,15 +800,21 @@ function renderNet(net, st) {
     if (['core', 'agent', 'domain', 'skill'].includes(n.type)) { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
     n.r = r;
   });
-  const put = (n) => { n.g.setAttribute('transform', `translate(${(n.x + (n.dx || 0)).toFixed(1)} ${(n.y + (n.dy || 0)).toFixed(1)})`); if (n.t) n.t.setAttribute('transform', `translate(${(n.x + (n.dx || 0)).toFixed(1)} ${(n.y + (n.dy || 0)).toFixed(1)})`); };
-  const pos = (n) => [n.x + (n.dx || 0), n.y + (n.dy || 0)];
+  const put = (n) => { const [x, y] = pos(n), tr = `translate(${x.toFixed(1)} ${y.toFixed(1)})`; n.g.setAttribute('transform', tr); if (n.t) n.t.setAttribute('transform', tr); };
+  // where a node is drawn: its place turned slowly round CORE (in round space, so the stretched wide map stays an oval), plus its own drift,
+  // plus the rubber pull while someone drags it or a node joined to it
+  let turn = 0; const drag = { id: null, ox: 0, oy: 0, near: new Set() };
+  const pull = (n) => (drag.id == null ? 0 : n.id === drag.id ? 1 : n.type !== 'core' && drag.near.has(n.id) ? 0.35 : 0);
+  const pos = (n) => { const c = Math.cos(turn), s2 = Math.sin(turn), ux = n.x / SX, k = pull(n);
+    return [(ux * c - n.y * s2) * SX + (n.dx || 0) + drag.ox * k, ux * s2 + n.y * c + (n.dy || 0) + drag.oy * k]; };
+  const redraw = () => { N.forEach(put); E.forEach(lineTo); };
   const lineTo = (e) => { const a = by.get(e.a), b = by.get(e.b); let [x1, y1] = pos(a), [x2, y2] = pos(b);
     const edge = (cx, cy, ox, oy) => { const L = Math.hypot(ox - cx, oy - cy) || 1; return [cx + ((ox - cx) / L) * 18, cy + ((oy - cy) / L) * 18]; }; // threads leave the cube's edge, not its middle
     if (a.type === 'core') [x1, y1] = edge(x1, y1, x2, y2); if (b.type === 'core') [x2, y2] = edge(x2, y2, x1, y1);
     e.el.setAttribute('x1', x1.toFixed(1)); e.el.setAttribute('y1', y1.toFixed(1)); e.el.setAttribute('x2', x2.toFixed(1)); e.el.setAttribute('y2', y2.toFixed(1)); };
   N.forEach(put); E.forEach(lineTo);
   // the picture fits what is drawn
-  { let far = 140; N.forEach((n) => { far = Math.max(far, Math.abs(n.x) / (wide ? 1.56 : 1) + n.r + 16, Math.abs(n.y) + n.r + 18); });
+  { let far = 140; N.forEach((n) => { far = Math.max(far, Math.hypot(n.x / SX, n.y) + n.r + 18); }); // round, so nothing leaves the picture as the map turns
     svg.setAttribute('viewBox', wide ? `${(-far * 1.56).toFixed(1)} ${(-far).toFixed(1)} ${(far * 3.12).toFixed(1)} ${(2 * far).toFixed(1)}` : `${(-far).toFixed(1)} ${(-far).toFixed(1)} ${(2 * far).toFixed(1)} ${(2 * far).toFixed(1)}`); }
   // hover: a one-line hint; press: the node's intelligence profile below the map, and everything not joined to it steps back
   const near = (n) => new Set([n.id, ...E.filter((e) => e.a === n.id || e.b === n.id).map((e) => (e.a === n.id ? e.b : e.a))]);
@@ -803,8 +825,28 @@ function renderNet(net, st) {
     netCard(n, net, by, E, (id) => select(by.get(id))); };
   N.forEach((n) => { const g = n.g;
     g.addEventListener('pointerenter', () => hint(n)); g.addEventListener('pointerleave', () => { tip.hidden = true; });
-    g.addEventListener('click', (e) => { e.stopPropagation(); tip.hidden = true; select(netSel === n.id && n.type !== 'core' ? null : n); });
-    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n); } else if (e.key === 'Escape') select(null); }); });
+    const press = () => { tip.hidden = true; if (n.type === 'core') netWave(svg); else select(netSel === n.id ? null : n); };
+    let moved = false;
+    g.addEventListener('click', (e) => { e.stopPropagation(); if (moved) { moved = false; return; } press(); });
+    if (n.type !== 'core') { // stretch: the node follows the finger with growing resistance, the nodes joined to it come part of the way, and it springs back
+      g.style.cursor = 'grab'; g.style.touchAction = 'none';
+      const soft = (d) => d / (1 + Math.abs(d) / 120) * 0.95;
+      let x0 = 0, y0 = 0, k = 1, on = false;
+      g.addEventListener('pointerdown', (e) => { const r = svg.getBoundingClientRect(); k = svg.viewBox.baseVal.width / r.width; x0 = e.clientX; y0 = e.clientY; on = true; moved = false;
+        cancelAnimationFrame(drag.raf); drag.id = n.id; drag.near = near(n); drag.ox = drag.oy = 0; g.setPointerCapture(e.pointerId); g.style.cursor = 'grabbing'; tip.hidden = true; });
+      g.addEventListener('pointermove', (e) => { if (!on) return; const dx = (e.clientX - x0) * k, dy = (e.clientY - y0) * k; if (!moved && Math.hypot(dx, dy) < 3) return; moved = true;
+        drag.ox = soft(dx); drag.oy = soft(dy); if (still) redraw(); });
+      const letGo = () => { if (!on) return; on = false; g.style.cursor = 'grab'; if (!moved) { drag.id = null; return; }
+        if (still) { drag.id = null; drag.ox = drag.oy = 0; redraw(); return; }
+        let vx = 0, vy = 0, last = performance.now();
+        const step = (now) => { const dt = Math.min(0.033, (now - last) / 1000); last = now; // a damped spring: a soft wobble, then still
+          vx += (-170 * drag.ox - 11 * vx) * dt; vy += (-170 * drag.oy - 11 * vy) * dt; drag.ox += vx * dt; drag.oy += vy * dt;
+          if (Math.hypot(drag.ox, drag.oy) < 0.05 && Math.hypot(vx, vy) < 0.5) { drag.id = null; drag.ox = drag.oy = 0; return; }
+          drag.raf = requestAnimationFrame(step); };
+        drag.raf = requestAnimationFrame(step); };
+      g.addEventListener('pointerup', letGo); g.addEventListener('pointercancel', letGo);
+    }
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } else if (e.key === 'Escape') select(null); }); });
   if (!svg._netClose) { svg._netClose = true; svg.addEventListener('click', () => { if (netSel && svg._select) svg._select(null); }); }
   svg._select = select;
   if (netSel && by.get(netSel)) select(by.get(netSel)); else netCard(null, net, by, E);
@@ -826,9 +868,9 @@ function renderNet(net, st) {
   N.forEach((n, i) => { n.ph = i * 1.37; n.sp = 0.5 + ((i * 7) % 10) / 20; });
   if (still) return;
   const tick = (now) => {
-    if (!svg.isConnected || svg._gen !== gen) return; const t = now / 1000;
-    N.forEach((n) => { if (n.type === 'core') return; const a = n.type === 'evidence' ? 1.2 : 2.6; n.dx = (Math.sin(t * 0.5 * n.sp + n.ph) * 0.6 + Math.sin(t * 0.23 + n.ph * 1.7) * 0.4) * a; n.dy = (Math.sin(t * 0.41 * n.sp + n.ph * 0.6) * 0.6 + Math.sin(t * 0.19 + n.ph * 2.3) * 0.4) * a; put(n); });
-    E.forEach(lineTo);
+    if (!svg.isConnected || svg._gen !== gen) return; const t = now / 1000; starsAt(t); turn = t * 0.025; // one slow turn about every four minutes
+    N.forEach((n) => { if (n.type === 'core') return; const a = n.type === 'evidence' ? 1.2 : 2.6; n.dx = (Math.sin(t * 0.5 * n.sp + n.ph) * 0.6 + Math.sin(t * 0.23 + n.ph * 1.7) * 0.4) * a; n.dy = (Math.sin(t * 0.41 * n.sp + n.ph * 0.6) * 0.6 + Math.sin(t * 0.19 + n.ph * 2.3) * 0.4) * a; });
+    redraw();
     fresh.forEach((f) => { if (f.path.length < 2) return; const u = ((t * 0.12 + f.ph) % 1) * (f.path.length - 1), k = Math.floor(u), w = u - k, [x1, y1] = pos(f.path[k]), [x2, y2] = pos(f.path[Math.min(k + 1, f.path.length - 1)]);
       f.el.setAttribute('cx', (x1 + (x2 - x1) * w).toFixed(1)); f.el.setAttribute('cy', (y1 + (y2 - y1) * w).toFixed(1)); f.el.setAttribute('opacity', (0.85 * Math.sin(Math.min(1, u / (f.path.length - 1)) * Math.PI)).toFixed(2)); });
     requestAnimationFrame(tick);
@@ -837,7 +879,7 @@ function renderNet(net, st) {
 }
 
 function netHint(n) {
-  if (n.type === 'core') return 'Validates what the agents find and turns it into skills. Press for details.';
+  if (n.type === 'core') return 'Validates what the agents find and turns it into skills. Press to read the latest and update the map.';
   if (n.type === 'agent') return `${n.items || 0} piece${n.items === 1 ? '' : 's'} of knowledge brought to CORE`;
   if (n.type === 'domain') return n.items ? `${n.items} known · ${n.validated} validated${n.gap ? ' · ' + n.gap : ''}` : 'Knowledge gap: no evidence yet';
   if (n.type === 'skill') return `${NET_STATUS[n.status] || 'In use'} · ${n.items || 0} piece${n.items === 1 ? '' : 's'} of knowledge feed it`;
@@ -855,12 +897,8 @@ function netCard(n, net, by, E, go) {
   const pill = (s) => s ? `<span class="npill s-${esc(s)}">${esc(NET_STATUS[s] || s)}</span>` : '';
   const pctx = (x) => (x && x.rate != null ? Math.round(x.rate * 100) + '%' : null);
   let kind = '', title = netLabel(n), body = '';
-  if (n.type === 'core') { const m = window._coreMind; kind = 'CENTRAL INTELLIGENCE'; title = 'CORE';
-    body = sec('What CORE does', `<p>Receives what the agents find, checks it against evidence, and turns what proves true into lessons and skills every agent works with.</p>`)
-      + (m ? sec('Works with', `<p>SOUL.md · AGENTS.md · SKILLS.md · MEMORY.md · QUALITY.md · LEARNING.md<br>${m.skills.length} skills · ${m.lessons || 0} lesson${m.lessons === 1 ? '' : 's'} · ${m.models_known || 0} model${m.models_known === 1 ? '' : 's'} known${m.version ? ' · rules ' + esc(m.version) : ''}</p>`) : '')
-      + sec('Knowledge so far', `<p>${net.counts.knowledge} pieces · ${net.counts.validated} validated · ${net.counts.awaiting} awaiting validation · ${net.counts.improved} skills improved by CORE</p>`)
-      + `<button class="btn primary nstudy" type="button" id="netStudy">Study the latest mistakes</button>`; }
-  else if (n.type === 'agent') { kind = 'AGENT · INTELLIGENCE SOURCE'; const w = n.week;
+  if (n.type === 'core') { el.innerHTML = ''; return; }
+  if (n.type === 'agent') { kind = 'AGENT · INTELLIGENCE SOURCE'; const w = n.week;
     const mine = rel.filter((m) => m.type === 'knowledge');
     body = sec('Brought to CORE', `<p>${mine.length} piece${mine.length === 1 ? '' : 's'} of knowledge${w && w.attempts ? ` · ${w.success}% of its work came out right this week (${w.attempts} ${w.attempts === 1 ? 'try' : 'tries'})` : ' · no work recorded this week'}</p>`) + sec('Knowledge', chips(mine)); }
   else if (n.type === 'domain') { kind = 'KNOWLEDGE DOMAIN'; title = n.name;
@@ -882,7 +920,6 @@ function netCard(n, net, by, E, go) {
   else { kind = 'EVIDENCE'; body = sec('Record', `<p>${esc(n.text || '')}</p>`); }
   el.innerHTML = `<div class="ncard"><div class="nchead"><div><b>${esc(title || '')}</b>${pill(n.status && n.status !== 'shipped' ? n.status : n.type === 'skill' ? 'shipped' : '')}</div><small>${esc(kind)}</small></div>${body}</div>`;
   el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go && go(b.dataset.go)));
-  const sb = $('netStudy'); if (sb) sb.onclick = () => learnNow();
 }
 
 // a still force-field behind the map: a dome of hexagon plates, brighter toward its rim like a shield, a few plates faintly filled.
