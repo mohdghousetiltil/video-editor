@@ -122,6 +122,7 @@
   orb.addEventListener('pointerup', drop); orb.addEventListener('pointercancel', drop);
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); } else { wakeOff(); start(); } });
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'insets') setTimeout(orbPlace, 80); }); // the status-bar space makes the header taller
 
   let state = 'off', ctx = null, stream = null, node = null, src = null;
   let floor = 0.01, loud = 0, quiet = 0, rec = null, pre = [], turn = 0, playing = null;

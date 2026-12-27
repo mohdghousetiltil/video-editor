@@ -72,7 +72,7 @@
   .cam .msg2{font-size:13px;color:#ff8f9c}.cam .msg2:empty{display:none}
   .cam [hidden]{display:none!important}
   .swapv{margin-top:10px}
-  .swapv video{display:block;width:100%;max-width:300px;border-radius:8px;background:#000}
+  .swapv video{display:block;width:auto;max-width:min(100%,300px);max-height:min(55vh,480px);max-height:min(55dvh,480px);border-radius:8px;background:#000} /* a tall video fits any phone: at most about half the screen */
   .swapv .st{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
   .swapv .st i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:camSpin .8s linear infinite}
   .swapv a{display:inline-block;margin-top:8px}
