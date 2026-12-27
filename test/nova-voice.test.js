@@ -55,7 +55,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
   assert.match(js, /document\.hidden\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
-  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaRing', '@keyframes novaRingOut']); // no idle motion: only the ring while she turns on or off
+  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaDraw', '@keyframes novaUnwind']); // no idle motion: only the ring while she turns on or off
 });
 
 test("wake word: off until the server has both a Picovoice key and keyword, owner only", async () => {
@@ -356,10 +356,23 @@ test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, t
 test("the orb ring: spins while turning on, winds down when off, glows softly when on, lights up and wobbles with her voice", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.doesNotMatch(nv, /\.nova-orb\{[^}]*overflow:hidden/); // the ring sits outside the orb
-  assert.match(nv, /\.nova-orb\.ring-in::before\{[^']*animation:novaRing/);
-  assert.match(nv, /\.nova-orb\.ring-out::before\{[^']*animation:novaRingOut/);
+  assert.match(nv, /\.nova-orb\.ring-in,\.nova-orb\.ring-out\{animation:novaDraw \.9s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
+  assert.match(nv, /\.nova-orb\.ring-out\{animation:novaUnwind/, "turning off unwinds it back into the dot");
+  assert.match(nv, /@property --sw/); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
+  assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
+  assert.match(nv, /conic-gradient\(rgba\(214,202,255,\.35\) 0,#fff calc\(var\(--sw\) \* 100%\),transparent 0\)/);
+  assert.doesNotMatch(nv, /infinite/, "nothing loops");
   assert.match(nv, /\.nova-orb\.on::before\{opacity:calc\(\.55 \+ var\(--rg,0\) \* \.45\)\}/);
   assert.match(nv, /const talk = state === 'speaking' && !still \? shown : 0/);
   assert.match(nv, /try \{ await start\(\); \} finally \{ setTimeout\(\(\) => orb\.classList\.remove\('ring-in'\)/);
   assert.match(nv, /wakeOff\(\); stop\(\); ringOut\(\);/);
+});
+
+test("the orb jiggles like water when shaken, stays put, and a tap still turns Nova on or off", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /scale\(calc\(var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\),calc\(var\(--lv,1\) \* \(1 \+ var\(--wy,0\)\)\)\)/);
+  assert.match(nv, /Math\.exp\(-age \* 4\.2\)/, "a spring that settles");
+  assert.match(nv, /if \(age > 1\.3 \|\| a < 0\.004\) \{ wob = null;/, "about a second, then still");
+  assert.match(nv, /if \(turns >= 2\) \{ vx = vy = 0; wobble\(/, "a shake does not throw the orb");
+  assert.match(nv, /orb\.addEventListener\('click', \(\) => \{ if \(dragged\) \{ dragged = false; return; \}/, "a shake is a drag, so it never toggles; a tap or a still hold does");
 });
