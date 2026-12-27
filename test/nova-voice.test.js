@@ -356,9 +356,9 @@ test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, t
 test("the orb ring: spins while turning on, winds down when off, glows softly when on, lights up and wobbles with her voice", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.doesNotMatch(nv, /\.nova-orb\{[^}]*overflow:hidden/); // the ring sits outside the orb
-  assert.match(nv, /\.nova-orb\.ring-in,\.nova-orb\.ring-out\{animation:novaDraw \.9s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
+  assert.match(nv, /\.nova-orb\.ring-in,\.nova-orb\.ring-out\{animation:novaDraw 1\.1s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
   assert.match(nv, /\.nova-orb\.ring-out\{animation:novaUnwind/, "turning off unwinds it back into the dot");
-  assert.match(nv, /@property --sw/); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
+  assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /100%\{--dp:0;--sw:0\}/, "and sinks back in when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
   assert.match(nv, /conic-gradient\(rgba\(214,202,255,\.35\) 0,#fff calc\(var\(--sw\) \* 100%\),transparent 0\)/);
   assert.doesNotMatch(nv, /infinite/, "nothing loops");

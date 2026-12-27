@@ -33,17 +33,21 @@
     '.nova-orb::before{background:rgba(214,202,255,.95);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));transform:scale(calc(1 + var(--jx,0)),calc(1 + var(--jy,0)))}' +
     '.nova-orb::after{box-shadow:0 0 calc(6px + var(--rg,0) * 16px) rgba(190,170,255,calc(.35 + var(--rg,0) * .55)),inset 0 0 calc(4px + var(--rg,0) * 8px) rgba(190,170,255,calc(.25 + var(--rg,0) * .45));transform:scale(calc(1 + var(--jx,0)),calc(1 + var(--jy,0)))}' +
     '.nova-orb.on::before{opacity:calc(.55 + var(--rg,0) * .45)}.nova-orb.on::after{opacity:1}' +
-    // turning on: one glowing dot travels round the orb and draws the ring behind it; the ring closes once (0.9 s), then the
-    // dot rests and fades as she goes live. Turning off: the ring unwinds back into the dot, which fades. One value (--sw, 0..1)
-    // drives both the trail and the dot, so they never drift apart
-    '@property --sw{syntax:"<number>";inherits:true;initial-value:0}' +
+    // turning on: a drop of light pulls out of the top of the orb like water (it stretches, a thin neck pinches off, --dp 0..1),
+    // then races round the orb drawing the ring behind it (--sw 0..1); the ring closes once (1.1 s in all) and the drop rests and
+    // fades as she goes live. Turning off reverses it gently: the ring unwinds and the drop sinks back into the orb.
+    // One value drives the trail and the drop, so they never drift apart
+    '@property --sw{syntax:"<number>";inherits:true;initial-value:0}@property --dp{syntax:"<number>";inherits:true;initial-value:1}' +
     '.nova-dot{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transform:rotate(calc(var(--sw,0) * 1turn));transition:opacity .3s ease}' +
-    '.nova-dot::before{content:"";position:absolute;left:50%;top:-2px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px rgba(214,202,255,.95),0 0 16px 4px rgba(170,150,255,.55)}' +
-    '.nova-orb.ring-in,.nova-orb.ring-out{animation:novaDraw .9s cubic-bezier(.45,.05,.25,1) forwards}.nova-orb.ring-out{animation:novaUnwind .6s cubic-bezier(.55,0,.75,.4) forwards}' +
+    '.nova-dot::before{content:"";position:absolute;left:50%;top:-2px;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px rgba(214,202,255,.95),0 0 16px 4px rgba(170,150,255,.55);' +
+    'transform:translateY(calc((1 - var(--dp,1)) * 12px)) scale(calc(.75 + var(--dp,1) * .25),calc(.75 + var(--dp,1) * .25 + var(--dp,1) * (1 - var(--dp,1)) * 1.4))}' +
+    '.nova-dot::after{content:"";position:absolute;left:50%;top:calc(1.5px + (1 - var(--dp,1)) * 12px);width:calc(var(--dp,1) * (1 - var(--dp,1)) * 18px);height:max(0px,calc(7px - (1.5px + (1 - var(--dp,1)) * 12px)));transform:translateX(-50%);border-radius:0 0 40% 40%/0 0 100% 100%;background:linear-gradient(#fff,rgba(255,255,255,.55))}' +
+    '.nova-orb.ring-in,.nova-orb.ring-out{animation:novaDraw 1.1s linear forwards}.nova-orb.ring-out{animation:novaUnwind .8s linear forwards}' +
     '.nova-orb.ring-in .nova-dot,.nova-orb.ring-out .nova-dot{opacity:1}' +
     '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(rgba(214,202,255,.35) 0,#fff calc(var(--sw) * 100%),transparent 0)}.nova-orb.ring-in::after{opacity:.6}' +
     '.nova-orb.ring-out::before{opacity:1;background:conic-gradient(rgba(255,194,202,.35) 0,#FFC2CA calc(var(--sw) * 100%),transparent 0)}' +
-    '@keyframes novaDraw{from{--sw:0}to{--sw:1}}@keyframes novaUnwind{from{--sw:1}to{--sw:0}}' +
+    '@keyframes novaDraw{0%{--dp:0;--sw:0;animation-timing-function:cubic-bezier(.6,0,.4,1.3)}32%{--dp:1;--sw:0;animation-timing-function:cubic-bezier(.5,0,.2,1)}100%{--dp:1;--sw:1}}' +
+    '@keyframes novaUnwind{0%{--dp:1;--sw:1;animation-timing-function:cubic-bezier(.4,0,.2,1)}68%{--dp:1;--sw:0;animation-timing-function:cubic-bezier(.5,0,.75,.3)}100%{--dp:0;--sw:0}}' +
     '@media (prefers-reduced-motion:reduce){.nova-orb.ring-in,.nova-orb.ring-out{animation:none}.nova-dot{display:none}.nova-orb.ring-in::before{background:rgba(214,202,255,.95)}.nova-orb.ring-out::before{opacity:0}}';
 
   const RED = [1, 0.30, 0.39], PURPLE = [0x92 / 255, 0x75 / 255, 1];
@@ -162,10 +166,10 @@
     if (sp > 120) { gliding = true; kick(); } else save(); // a flick glides; a slow drag just stays where it is put
   };
   orb.addEventListener('pointerup', drop); orb.addEventListener('pointercancel', drop);
-  const ringOut = () => { orb.classList.remove('ring-in'); void orb.offsetWidth; orb.classList.add('ring-out'); setTimeout(() => orb.classList.remove('ring-out'), 620); };
-  async function ringStart() { // the dot draws the ring while the microphone starts; the ring always closes (0.9 s) before it rests
+  const ringOut = () => { orb.classList.remove('ring-in'); void orb.offsetWidth; orb.classList.add('ring-out'); setTimeout(() => orb.classList.remove('ring-out'), 820); };
+  async function ringStart() { // the dot draws the ring while the microphone starts; the ring always closes (1.1 s) before it rests
     const t0 = performance.now(); orb.classList.remove('ring-out'); void orb.offsetWidth; orb.classList.add('ring-in');
-    try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 950 - (performance.now() - t0))); }
+    try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 1150 - (performance.now() - t0))); }
   }
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
