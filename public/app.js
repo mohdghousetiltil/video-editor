@@ -240,6 +240,12 @@ loadNormalFont();
   });
   addEventListener('resize', () => isOpen() && setOpen(false));
   addEventListener('pageshow', () => setOpen(false)); // back button shouldn't restore an open menu
+  // pages stay loaded in the app shell: a page left with More open must not show it open when you come back. It closes as
+  // you pick a page from it (or any link), and again, without its animation, when the shell shows this page once more
+  const shut = () => { if (!isOpen()) return; document.body.classList.add('radial-snap'); setOpen(false); setTimeout(() => document.body.classList.remove('radial-snap'), 60); };
+  radial.addEventListener('click', (e) => { if (e.target.closest('a[href]')) setTimeout(shut, 0); });
+  addEventListener('message', (e) => { if (e.origin === location.origin && e.data && (e.data.shell === 'shown' || e.data.shell === 'hidden')) shut(); });
+  addEventListener('pagehide', shut);
 
   // Browsers without speculation rules (Safari, Firefox): start fetching a page as soon as a nav link is
   // touched or hovered, so the tap itself finds it ready.

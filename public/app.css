@@ -856,3 +856,6 @@ html[data-ui-theme="normal"] :is(input,textarea,select,option,p,.meta,.sub,small
 .xp-go>.quick-fold,html body .xp-go>.actions{margin:0}
 .xp-go>.actions{display:flex}.xp-go #xpWrite{min-height:48px}
 @media (min-width:700px){.xp-go{flex-direction:row;align-items:flex-start;gap:12px}.xp-go>.quick-fold{flex:1;min-width:0}.xp-go>.quick-fold>summary{min-height:48px}.xp-go>.quick-fold>summary small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.xp-go>.actions{flex:none}}
+
+/* More closing while the page is off screen or coming back: no closing animation to see */
+body.radial-snap .radial,body.radial-snap .radial *,body.radial-snap .radial-scrim,body.radial-snap .nova-orb{transition:none!important;animation:none!important}
