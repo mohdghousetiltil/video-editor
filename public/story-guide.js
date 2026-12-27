@@ -260,15 +260,11 @@
     await loadScene();
     lastFilm();
   }
-  // the player starts with the last film you made (it waits, paused, for you to press play); every film is also kept in History
+  // the player is kept for the live 3D view: finished films are in History. Only a film still being made when the page closed is waited for here
   async function lastFilm() {
     try {
       const r = await fetch('/api/guide3d/last').then((x) => (x.ok ? x.json() : {}));
       if (r.making && !busy.auto && !busy.film) { resumeFilm(r.making); return; }
-      if (!r.id || $('#g3Final') || busy.auto || busy.film) return;
-      showFilm(r.id, true); const out = $('#g3Out');
-      if (out && !out.innerHTML.trim()) out.innerHTML = '<div class="g3-filmnote"><b>Your last film</b><span class="meta"><a href="/api/guide3d/' + r.id + '/final.mp4?download=1">Download</a> · <a href="#" id="g3Prev2">3D preview</a></span></div>';
-      const pv = $('#g3Prev2'); if (pv) pv.onclick = (e) => { e.preventDefault(); hideFilm(); unblank(); out.innerHTML = ''; };
     } catch (e) { /* no last film to show */ }
   }
 
@@ -391,7 +387,7 @@
   const DUNES_WORDS = /\b(horses?|riders?|gallop\w*|desert|dunes?|sands?|camels?|stallion|mare|pony|steed|canter)\b/i;
   const needsWorld = () => !!idea() && !DUNES_WORDS.test(idea());
   const waiters = {};
-  window.addEventListener('message', (e) => { const f = $('#g3Box'); if (!f || e.source !== f.contentWindow) return; const m = e.data || {}; const keys = m.type === 'error' ? ['ready', 'captured'] : [m.type]; keys.forEach((key) => (waiters[key] || []).splice(0).forEach((fn) => fn(m))); if (m.type === 'tick' && kind === 'world' && m.ended) { /* the loop in this page drives playback */ } if (m.type === 'fx') fxShow(m); });
+  window.addEventListener('message', (e) => { const f = $('#g3Box'); if (!f || e.source !== f.contentWindow) return; const m = e.data || {}; const keys = m.type === 'error' ? ['ready', 'captured'] : [m.type]; keys.forEach((key) => (waiters[key] || []).splice(0).forEach((fn) => fn(m))); if (m.type === 'tick' && kind === 'world' && playing && scene3d) { curFrame = Math.max(0, Math.min(scene3d.FRAMES - 1, Math.floor(m.t * scene3d.FPS))); segs(); if (m.ended) pause(); const st = $('#g3Stage'); if (st) { if (!playing && curFrame >= scene3d.FRAMES - 2) st.setAttribute('data-idle', ''); else st.removeAttribute('data-idle'); } } if (m.type === 'fx') fxShow(m); });
   /* the 12 film passes landing one by one on the 3D render: a small bar on the stage, gone shortly after the last one */
   let fxHide = 0;
   const fxShow = (m) => {
@@ -518,8 +514,8 @@
   async function pickCamera(id) {
     if (busy.auto || busy.film || busy.scene) return; camStyle = id; err('');
     document.querySelectorAll('#g3Cams button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === id)));
-    pause(); if (reviewReady || Object.keys(stills).length) hideReview(); const had = !!recP || !!$('#g3Final'); await stopRec(); hideFilm();
-    try { await loadScene(); await recapture(); if (had) recordClip(); } catch (e) { err(e.message); }
+    pause(); if (reviewReady || Object.keys(stills).length) hideReview(); await stopRec(); hideFilm();
+    try { await loadScene(); await recapture(); } catch (e) { err(e.message); }
   }
   async function useWorld(w) {
     const st = $('#g3Stage'), f = boxFrame(), D = Math.max(4, Math.min(30, Math.round(Number(w.secs) || 10))); pause();
@@ -599,7 +595,7 @@
     let good = false;
     try {
       const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code, secs: world.secs } : { idea: base + '. ' + ask, style: curStyle() };
-      const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' , sky: w.sky || (world && world.sky) || null }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; recordClip(); sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
+      const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' , sky: w.sky || (world && world.sky) || null }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
     busy.scene = false; btn.disabled = false; btn.textContent = label; refresh();
   }
@@ -607,12 +603,12 @@
     let good = false;
     try {
       if (!needsWorld() || (world && world.for === idea())) fillStart(2500);
-      await stopRec(); await loadScene(); if (!scene3d) return; hideFilm(); if (!(await ensureScene())) return; unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; recordClip();
+      await stopRec(); await loadScene(); if (!scene3d) return; hideFilm(); if (!(await ensureScene())) return; unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true;
       const st = $('#g3Stage'); if (st) st.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
     } finally { fillEnd(good); }
   }
-  function play() { if (!scene3d) return; playing = true; { const pb = $('#g3Play'); pb.innerHTML = PAUSE; pb.setAttribute('aria-label', 'Pause'); } const st = $('#g3Stage'); if (st) st.setAttribute('data-playing', ''); const from = curFrame >= scene3d.FRAMES - 1 ? 0 : curFrame; t0 = performance.now() - (from / scene3d.FPS) * 1000; const tick = () => { if (!playing) return; const f = Math.floor(((performance.now() - t0) / 1000) * scene3d.FPS); if (f >= scene3d.FRAMES) { if (looping) { t0 = performance.now(); show(0); raf = requestAnimationFrame(tick); return; } show(scene3d.FRAMES - 1); pause(); return; } show(f); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
-  function pause() { playing = false; cancelAnimationFrame(raf); const st = $('#g3Stage'); if (st) st.removeAttribute('data-playing'); const b = $('#g3Play'); if (b) { b.innerHTML = PLAY; b.setAttribute('aria-label', 'Play'); } }
+  function play() { if (!scene3d) return; playing = true; { const pb = $('#g3Play'); pb.innerHTML = PAUSE; pb.setAttribute('aria-label', 'Pause'); } const st = $('#g3Stage'); if (st) st.setAttribute('data-playing', ''); const from = curFrame >= scene3d.FRAMES - 1 ? 0 : curFrame; if (kind === 'world') { const f = $('#g3Box'); if (f && f.contentWindow) f.contentWindow.postMessage({ cmd: 'play', t: from / scene3d.FPS, loop: looping }, '*'); return; } /* the frame runs its own loop: smooth time, paced for phones */ t0 = performance.now() - (from / scene3d.FPS) * 1000; const tick = () => { if (!playing) return; const f = Math.floor(((performance.now() - t0) / 1000) * scene3d.FPS); if (f >= scene3d.FRAMES) { if (looping) { t0 = performance.now(); show(0); raf = requestAnimationFrame(tick); return; } show(scene3d.FRAMES - 1); pause(); return; } show(f); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
+  function pause() { const wasPlaying = playing; playing = false; cancelAnimationFrame(raf); if (wasPlaying && kind === 'world') { const f = $('#g3Box'); if (f && f.contentWindow) f.contentWindow.postMessage({ cmd: 'pause' }, '*'); } const st = $('#g3Stage'); if (st) st.removeAttribute('data-playing'); const b = $('#g3Play'); if (b) { b.innerHTML = PLAY; b.setAttribute('aria-label', 'Play'); } }
   function stop() { pause(); }
 
   // Cameo: pick one of the saved influencers as the rider. Their face pictures go with every still, and the check compares the result to them.
@@ -800,31 +796,10 @@
     const v = document.createElement('video'); v.id = 'g3Final'; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = '/api/guide3d/' + id + '/final.mp4';
     st.appendChild(v); st.setAttribute('data-film', '1'); if (!quiet) { st.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); v.play().catch(() => {}); }
   }
-  // every render becomes a real MP4 by itself: the page draws the whole scene frame by frame and the server joins it (free, no AI). It then plays in the box with a download link
+  // the live Three.js view stays in the player (no MP4 is made after a render: it took too long). The film pipeline still draws its own guide video when you make a film
   let recP = null, recGen = 0;
   function recSay(html) { const p = $('#g3Rec'); if (!p) return; p.hidden = !html; p.innerHTML = html || ''; }
   function stopRec() { recGen++; const p = recP; recSay(''); return p ? p.catch(() => {}) : Promise.resolve(); }
-  function recordClip() {
-    if (!scene3d) return; const gen = ++recGen, D = Math.round(secsOfScene());
-    recP = (async () => {
-      try {
-        pause(); recSay('Making your ' + D + ' s MP4: starting…');
-        const say = (t) => recSay('Making your ' + D + ' s MP4: ' + esc(String(t).replace(/^Drawing /, '')));
-        say.frame = (u) => { const st = $('#g3Stage'); if (!st || gen !== recGen) return; let im = $('#g3RecPic'); if (!im) { im = document.createElement('img'); im.id = 'g3RecPic'; im.alt = ''; st.appendChild(im); } im.src = u; }; /* the box shows the frames as they are drawn instead of going dark */
-        const g = await makeGuideFile(D, say, false, () => gen === recGen);
-        if (gen !== recGen) return;
-        showClip(g.url); recSay('Your ' + D + ' s MP4 is ready, playing above · <a href="' + g.url + '?download=1">Download</a> · <a href="#" id="g3Live">Live 3D view</a>');
-        const lv = $('#g3Live'); if (lv) lv.onclick = (e) => { e.preventDefault(); hideFilm(); recSay('<a href="' + g.url + '?download=1">Download the MP4</a>'); };
-      } catch (e) { if (gen === recGen && !e.stopped) recSay('The MP4 could not be made (' + esc(e.message || 'error') + '). The live 3D view still plays.'); }
-      finally { const im = $('#g3RecPic'); if (im) im.remove(); if (gen === recGen) recP = null; }
-    })();
-    return recP;
-  }
-  function showClip(url) {
-    const st = $('#g3Stage'); if (!st) return; pause(); hideFilm();
-    const v = document.createElement('video'); v.id = 'g3Final'; v.controls = true; v.playsInline = true; v.loop = true; v.muted = true; v.setAttribute('playsinline', ''); v.src = url;
-    st.appendChild(v); st.setAttribute('data-film', '1'); v.play().catch(() => {});
-  }
   function hideFilm() { const eb = $('#g3Edit'); if (eb) eb.remove(); const v = $('#g3Final'), st = $('#g3Stage'); if (v) { v.pause(); v.remove(); } if (st) st.removeAttribute('data-film'); }
   async function runFilm() {
     err('');

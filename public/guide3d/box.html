@@ -1021,8 +1021,15 @@ function applyLook() {
   canvas.style.filter = gradeCss();
 }
 const gradeCss = () => (look && (look.sat || look.contrast) ? 'saturate(' + (look.sat || 1) + ') contrast(' + (look.contrast || 1) + ')' : 'none');
-function tick() {
+/* phones: a steady 30 frames a second looks smoother than an uneven 40-60, and leaves the phone cool. While playing, a phone that still
+   falls under about 22 frames a second for two seconds draws smaller (down to half size, scaled up); the passes stay on */
+let lastDraw = 0, slowRun = 0;
+function tick(now) {
   if (!playing) return;
+  now = now || performance.now();
+  if (phoneTier !== 'desktop' && lastDraw && now - lastDraw < 30) { raf = requestAnimationFrame(tick); return; }
+  if (phoneTier !== 'desktop' && lastDraw && !fxRun) { slowRun = now - lastDraw > 45 ? slowRun + (now - lastDraw) : 0; if (slowRun > 2000 && drawScale > 0.55) { drawScale = Math.max(0.5, Math.round((drawScale - 0.15) * 100) / 100); applyLook(); slowRun = 0; } }
+  lastDraw = now;
   let t = from + (performance.now() - t0) / 1000;
   if (t >= dur) { if (loop) { from = 0; t0 = performance.now(); t = 0; } else { playing = false; draw(dur); post({ type: 'tick', t: dur, ended: true }); return; } }
   if (!fxFallback) draw(t); post({ type: 'tick', t }); raf = requestAnimationFrame(tick); /* in the picture slideshow nothing is drawn live: the time still runs for the page */
@@ -1073,7 +1080,7 @@ addEventListener('message', async (e) => {
     } else if (m.cmd === 'style') { look = m.look && typeof m.look === 'object' ? m.look : null; if (api) { applyLook(); broken = false; draw(Number(m.t) || 0); } post({ type: 'styled' });
     } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
     } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
-    else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
+    else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; lastDraw = 0; slowRun = 0; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
     else if (m.cmd === 'capture') {
       if (lost) { post({ type: 'error', message: 'The phone paused the 3D view to save memory. It will carry on in a moment.' }); return; } /* said directly, not through fail(): the view is not broken and the page tries again */
