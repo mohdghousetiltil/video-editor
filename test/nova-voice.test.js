@@ -5,12 +5,12 @@ const fs = require("fs");
 const { createVoiceRoutes, speakable, wavSeconds, MODEL_HEAR, MODEL_SAY } = require("../lib/nova-voice");
 
 const wavOf = (secs, rate = 16000) => { const n = Math.round(secs * rate), b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.write("WAVE", 8); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); return b; };
-function harness({ guest = false, room = null, orOk = true } = {}) {
+function harness({ guest = false, room = null, orOk = true, heard = "make a skincare ad (laughs)" } = {}) {
   const calls = [], logged = [], out = {};
   const res = { writeHead: (s, h) => { out.status = s; out.headers = h; }, end: (b) => { out.body = b; } };
   const handle = createVoiceRoutes({
     API: "https://or", orHeaders: () => ({}),
-    orFetch: async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); return { ok: orOk, status: orOk ? 200 : 500, json: async () => (orOk ? { text: "make a skincare ad (laughs)", usage: { cost: 0.0004 } } : { error: { message: "down" } }) }; },
+    orFetch: async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); return { ok: orOk, status: orOk ? 200 : 500, json: async () => (orOk ? { text: heard, usage: { cost: 0.0004 } } : { error: { message: "down" } }) }; },
     tts: async (o) => { calls.push({ tts: o }); return Buffer.from("mp3"); },
     spend: { room: async () => room, log: (...a) => logged.push(a) },
     send: (r, status, body) => { out.status = status; out.json = body; },
@@ -385,4 +385,19 @@ test("the ring's drop fades in and out with no pop, thins into the 2 px line, an
   assert.match(nv, /\.nova-orb\.on\{--sw:1\}/, "it stays on the line while it fades, instead of jumping back to the start");
   assert.match(nv, /uniform vec2 u_slosh;/); assert.match(nv, /drawOrb\(still \? 0 : orbT, col, slosh\)/);
   assert.match(nv, /if \(!wob\) slosh = null;/, "the smoke settles when the jiggle does");
+});
+
+test("hear: English is asked for, so a short or noisy clip is not turned into Japanese; any Japanese, Chinese or Korean that still comes back counts as nothing said", async () => {
+  const h = harness(); await h.run("/api/core/voice/hear", { audio: wavOf(2).toString("base64") });
+  assert.equal(h.calls[0].body.language, "en");
+  for (const odd of ["ご視聴ありがとうございました", "谢谢观看", "감사합니다"]) assert.equal((await harness({ heard: odd }).run("/api/core/voice/hear", { audio: wavOf(1).toString("base64") })).json.text, "", odd);
+  assert.equal((await harness({ heard: "café au lait, please" }).run("/api/core/voice/hear", { audio: wavOf(1).toString("base64") })).json.text, "café au lait, please", "accented English is kept");
+});
+
+test("30 s with nothing said: Nova says one short line that she is going, then switches off (or goes to Hey Nova where it is set up), even if her voice cannot play", () => {
+  const v = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(v, /else if \(state === 'listening' && !rec && Date\.now\(\) - idleAt > IDLE\) \{ idleAt = Infinity; goQuiet\(\); return; \}/);
+  assert.match(v, /const BYES = \[/);
+  assert.match(v, /speak\(BYES\[Math\.floor\(Math\.random\(\) \* BYES\.length\)\], my\);\s*window\.novaAfterSpeech\(finish\);\s*setTimeout\(finish, 9000\);/);
+  assert.match(v, /if \(wakeCfg !== null \|\| onnxOk\) \{ await standby\(\); if \(state === 'standby'\) return; \}\s*wakeOff\(\); stop\(\); ringOut\(\);/);
 });

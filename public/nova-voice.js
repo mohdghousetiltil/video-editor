@@ -219,20 +219,42 @@
   // It turns on by itself once the server has a Picovoice key and keyword; without them nothing changes. Tapping the mic ends it all.
   const PV = 'https://cdn.jsdelivr.net/npm/@picovoice/porcupine-web@4.0.1/+esm', WVP = 'https://cdn.jsdelivr.net/npm/@picovoice/web-voice-processor@4.0.10/+esm',
     PARAMS = 'https://cdn.jsdelivr.net/gh/Picovoice/porcupine@v4.0/lib/common/porcupine_params.pv', IDLE = 30000;
-  let wake = null, wakeCfg, idleAt = 0;
+  // First choice: the owner's own "Hey Nova" model (ONNX, nova-wake.js), used as soon as its files are on the site.
+  let wake = null, wakeCfg, idleAt = 0, onnxOk;
+  const woke = () => { if (state === 'standby') { wakeOff(); start(); } };
   async function wakeOn() {
     if (wake) return true;
+    try {
+      if (onnxOk === undefined) {
+        if (!window.NovaWake) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = '/nova-wake.js'; sc.onload = ok; sc.onerror = bad; document.head.appendChild(sc); });
+        onnxOk = await window.NovaWake.isReady();
+      }
+      if (onnxOk) { const w = await window.NovaWake.listen(woke); wake = { stop: w.stop }; return true; }
+    } catch (e) { console.warn('Hey Nova (own model) is not available:', e && e.message); onnxOk = false; }
     try {
       if (wakeCfg === undefined) { const r = await fetch('/api/core/voice/wake'); const j = await r.json().catch(() => ({})); wakeCfg = r.ok && j.key ? j : null; }
       if (!wakeCfg) return false;
       const [{ PorcupineWorker }, { WebVoiceProcessor }] = await Promise.all([import(PV), import(WVP)]);
-      const w = await PorcupineWorker.create(wakeCfg.key, [{ base64: wakeCfg.keyword, label: 'hey nova' }], () => { if (state === 'standby') { wakeOff(); start(); } }, { publicPath: PARAMS });
+      const w = await PorcupineWorker.create(wakeCfg.key, [{ base64: wakeCfg.keyword, label: 'hey nova' }], woke, { publicPath: PARAMS });
       await WebVoiceProcessor.subscribe(w); wake = { w, WebVoiceProcessor };
       return true;
     } catch (e) { console.warn('Hey Nova is not available:', e && e.message); wakeCfg = null; return false; }
   }
-  async function wakeOff() { const x = wake; wake = null; if (!x) return; try { await x.WebVoiceProcessor.unsubscribe(x.w); await x.w.release(); } catch {} }
+  async function wakeOff() { const x = wake; wake = null; if (!x) return; try { if (x.stop) await x.stop(); else { await x.WebVoiceProcessor.unsubscribe(x.w); await x.w.release(); } } catch {} }
   async function standby() { stop(); if (await wakeOn()) set('standby'); }
+  // 30 s with nothing said: one short line, then she switches off (or waits for "Hey Nova" where that is set up)
+  const BYES = ["I'll go quiet now. Tap me when you need me.", "Nothing more for now? I'll step away. Tap me anytime.", "I'll head off for now. I'm here when you need me."];
+  function goQuiet() {
+    const my = turn; let done = false;
+    const finish = async () => {
+      if (done || turn !== my || state === 'off') return; done = true;
+      if (wakeCfg !== null || onnxOk) { await standby(); if (state === 'standby') return; }
+      wakeOff(); stop(); ringOut();
+    };
+    speak(BYES[Math.floor(Math.random() * BYES.length)], my);
+    window.novaAfterSpeech(finish);
+    setTimeout(finish, 9000); // if her voice can't play, she still goes
+  }
 
   function stop() {
     turn++; hush();
@@ -254,7 +276,7 @@
     const talking = rms > Math.max(state === 'speaking' ? 0.05 : 0.018, floor * (state === 'speaking' ? 5 : 3));
     if (state === 'thinking') { idleAt = Date.now(); return; } // Nova is answering: what you say now is not recorded
     if (state === 'speaking') idleAt = Date.now();
-    else if (state === 'listening' && !rec && Date.now() - idleAt > IDLE && wakeCfg !== null) { idleAt = Infinity; standby(); return; } // quiet for 30 s: back to "Hey Nova"
+    else if (state === 'listening' && !rec && Date.now() - idleAt > IDLE) { idleAt = Infinity; goQuiet(); return; } // quiet for 30 s: she says so and goes
     if (!rec) {
       loud = talking ? loud + ms : 0;
       if (loud >= (state === 'speaking' ? BARGE_MS : START_MS)) {
