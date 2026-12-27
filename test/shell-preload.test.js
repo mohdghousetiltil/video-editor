@@ -20,7 +20,8 @@ test("the logo opening plays at every start for about 1.7 s and never holds the 
   assert.match(shell, /var left = MIN - \(Date\.now\(\) - started\)/);
   assert.match(shell, /'normal' \? 1700 : 1200\), MAX = 2000;/);
   assert.match(shell, /html\[data-ui-theme="normal"\] #intro \.mark\{display:block/, "the logo is shown");
-  assert.match(shell, /haloOnce \.9s[^;]*forwards/, "the halo spreads once, not in a loop");
+  assert.match(shell, /eyeOpen[^;]*\.55s forwards,eyeBlink/, "the eye opens, then blinks once");
+  assert.ok(!/class="word"|haloOnce|class="sheen"|class="ring"/.test(shell), "no text, halo, sweep or border");
   assert.match(shell, /if \(window\.__intro\) window\.__intro\.main\(\)/);
 });
 test("pages kept out of sight stay quiet and do not change the saved Story mode", () => {
