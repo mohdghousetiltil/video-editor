@@ -55,6 +55,24 @@
     const w = W / z, h = H / z, cx = ((face.x1 + face.x2) / 2) * W, cy = ((face.y1 + face.y2) / 2) * H + h * 0.06; // a little headroom
     return { x: Math.max(0, Math.min(W - w, cx - w / 2)), y: Math.max(0, Math.min(H - h, cy - h / 2)), w, h };
   }
+  // Before anything is paid: will this take swap? Free, from the timeline the camera AI kept while recording (the part that
+  // is sent, [a, b]). Each problem says why and how to fix it; any problem blocks Send until the take is recorded again.
+  const SWAP_RULES = { minSecs: 3, faceShare: 0.8, minSize: 0.14, darkLuma: 55, brightLuma: 215, turned: 0.3, turnedShare: 0.4 };
+  function swapReady(line, [a, b] = [0, Infinity], R = SWAP_RULES) {
+    const part = (line || []).filter((x) => x.t >= a && x.t <= b && x.face != null), problems = [];
+    if (b - a < R.minSecs) problems.push({ why: 'The take is shorter than ' + R.minSecs + ' seconds.', fix: 'Record at least ' + R.minSecs + ' seconds.' });
+    if (!part.length) return { measured: false, ok: !problems.length, problems };
+    const med = (v) => { const s = v.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+    const faces = part.filter((x) => x.face), share = faces.length / part.length;
+    if (share < R.faceShare) problems.push({ why: 'Your face is in view for only ' + Math.round(share * 100) + '% of the take.', fix: 'Keep your whole face in the frame the entire time, with nothing in front of it.' });
+    if (faces.length && med(faces.map((x) => x.size)) < R.minSize) problems.push({ why: 'Your face is too small in the frame.', fix: 'Move closer: your face should fill about a fifth of the screen\'s height.' });
+    const light = med(part.map((x) => x.luma));
+    if (light < R.darkLuma) problems.push({ why: 'The take is too dark.', fix: 'Face a window or a lamp, so the light falls on your face.' });
+    else if (light > R.brightLuma) problems.push({ why: 'The take is too bright.', fix: 'Move out of direct sun or away from the bright light behind the camera.' });
+    const turned = faces.filter((x) => x.yaw != null && x.yaw > R.turned).length / Math.max(1, faces.length);
+    if (faces.length && turned > R.turnedShare) problems.push({ why: 'You are turned away from the camera for much of the take.', fix: 'Face the camera, looking near the lens.' });
+    return { measured: true, ok: !problems.length, problems, share: +share.toFixed(2) };
+  }
   // the quiet start and end of a take: [start, end] in seconds, or null when nothing should be cut
   function trimRange(line, dur, { stopAt = null } = {}) {
     if (!line.length || !(dur > 0)) return null;
@@ -106,7 +124,10 @@
       if (S.recording) {
         let rms = null;
         if (S.audio && S.audio.ctx.state === 'running') { const a = S.audio.buf; S.audio.an.getFloatTimeDomainData(a); let q = 0; for (let i = 0; i < a.length; i++) q += a[i] * a[i]; rms = Math.sqrt(q / a.length); }
-        S.line.push({ t: (now - S.t0) / 1000, rms, motion: S.motion, mouth: S.mouth });
+        // the face as the swap will see it: there or not, how big (share of the frame's height), how far turned, and the light
+        const fc = S.face && now - S.face.at < 400 ? S.face : null, fp = fc && fc.pts;
+        const yaw = fp ? Math.abs((fp[1].x - (fp[234].x + fp[454].x) / 2) / Math.max(1e-3, Math.abs(fp[454].x - fp[234].x))) : null;
+        S.line.push({ t: (now - S.t0) / 1000, rms, motion: S.motion, mouth: S.mouth, face: fc ? 1 : 0, size: fc ? +(fc.y2 - fc.y1).toFixed(3) : 0, yaw: yaw == null ? null : +yaw.toFixed(3), luma: Math.round(S.luma || 0) });
       }
     }
     function detect(now) {
@@ -235,5 +256,5 @@
   }
   // warm(): loads and prepares the models ahead of time (Core calls it when the app starts), so the camera opens with the AI ready
   const warm = () => load().then(() => true, () => false);
-  window.CameraAI = { create, supported, trimRange, framing, warm, reset, why };
+  window.CameraAI = { create, supported, trimRange, swapReady, SWAP_RULES, framing, warm, reset, why };
 })();

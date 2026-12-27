@@ -36,20 +36,17 @@ const swapCheck = require("../lib/face/swap-check");
 const FACE_PIC_COST = Number(process.env.SWAP_FACE_PIC_PRICE || 0.07); // the extra picture a face-only swap draws first
 // what Kling is told: the person from the picture in place of the one in the clip, everything else as it was, plus what the user asked for
 function klingPrompt(o = {}) {
-  const keep = ["every movement, head turn, expression and lip movement", "the camera motion, the room and the light"];
+  // Short, and the change first, the way the model's own examples are written: a long list of "keep everything exactly as in
+  // the video" outweighed the one "replace" line, and the swap came back unchanged (27 Dec, the face still matched the owner).
+  const keep = ["the movement, expressions and lip movement", "the camera and the room"];
   if (o.holding && !o.note) keep.push("the " + o.holding + " in the hand");
   if (o.sunglasses) keep.push("the sunglasses");
   const note = String(o.note || "").replace(/\s+/g, " ").trim().slice(0, 200);
-  // the whole person is replaced: face, hair, skin, body and clothes come from the picture, unless the user asks to keep their own clothes
   const ownClothes = /\bkeep\b[^.]{0,20}\b(clothes|outfit|dress|shirt|top)\b/i.test(note), who = o.who || "@Image1";
-  return "Replace the whole person in @Video1 with the person from " + who + ": their exact face, hair, skin tone, body shape and build, " +
-    (ownClothes ? "wearing the same clothes as the person in @Video1" : "wearing the clothes the person in " + who + " wears") + ". Nothing of the original person's face, hair or body may remain. " +
-    "Keep " + keep.join(", ") + " exactly as in @Video1. " +
-    // what makes it look like real footage rather than AI: real skin and hair, the room's own light on them, the phone camera's own look
-    "It must look like real, unedited phone-camera footage of a real person: natural skin with pores and fine texture, no smoothing, no beauty filter, no plastic or waxy look, " +
-    "real individual hair strands that move naturally, the room's light and shadows falling on the face, body and clothes exactly as on the original person, matching colour, grain, sharpness and motion blur, " +
-    "the same face in every frame, natural blinking, teeth and tongue that look real when talking, hands with five natural fingers." +
-    (note ? " The user also asked: \"" + note + "\". Do that, and if something is taken away, show what would naturally be behind it." : "");
+  return "Change the whole person in @Video1 into the person from " + who + ". Replace their face, hair, skin tone and body shape completely with " + who + "'s, " +
+    (ownClothes ? "wearing the same clothes as the person in @Video1" : "wearing the clothes the person in " + who + " wears") + ". The original person's face must not remain in any frame. " +
+    "Keep " + keep.join(", ") + ". It must look like real, unedited phone-camera footage: natural skin texture, no beauty filter." +
+    (note ? " The user also asked: \"" + note + "\"." : "");
 }
 const estimate = (engine, secs) => { const e = ENGINES[engine]; return +(e.flat ? e.flat() : e.perSec() * Math.max(1, Math.ceil(secs))).toFixed(3); };
 
@@ -247,7 +244,12 @@ module.exports = function swapRoutes(ctx) {
     const f = (holding && frames[Math.round(Number(got.holdingFrame)) - 1]) || (hands && frames[Math.round(Number(got.handsFrame)) - 1]) || (best && { no: best.frame }) || frames[eye.frame - 1] || frames[Math.floor(frames.length / 2)];
     // eyesUnsure: no frame shows the eyes open with enough confidence, so the model could only invent them (and often draws them shut)
     const eyesUnsure = !sunglasses && (kf.measured ? kf.eyesUnsure && !eye.confident : !eye.confident);
-    return { keyframe: f.no, sunglasses, eyesUnsure, eyes: { openness: eye.openness, confidence: eye.confidence }, holding, hands,
+    // checked before anything is paid: a swap only works when the face is clearly in the video, so a take where it mostly is not
+    // is stopped here with the reason (measured on the device's frames, free), instead of paying for a swap that comes back unchanged
+    const seen = kf.measured && tr && tr.summary ? tr.summary.found / Math.max(1, tr.summary.sampled) : null;
+    const blocked = seen === null ? null : seen < 0.15 ? "No face was found in this video. Record again facing the camera, in good light, with nothing in front of your face. Nothing was charged."
+      : seen < 0.5 ? "Your face is visible in only " + Math.round(seen * 100) + "% of this video, so the swap would likely come back unchanged. Record again with your face in view the whole time. Nothing was charged." : null;
+    return { keyframe: f.no, sunglasses, eyesUnsure, eyes: { openness: eye.openness, confidence: eye.confidence }, holding, hands, ...(blocked ? { blocked } : {}),
       measured: kf.measured ? { frame: best ? best.frame : null, open: best ? best.open : null, covered: kf.covered, faces: tr.summary.found + " of " + tr.summary.sampled } : null };
   }
 

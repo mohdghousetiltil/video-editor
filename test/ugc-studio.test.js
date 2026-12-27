@@ -402,7 +402,7 @@ test("flow: an action shot gets the one-action direction, and too many steps or 
   assert.match(life.shotPrompt(act, { profile: {} }), /ONE simple action/);
 });
 
-test("a model that refuses the person: the shot moves to another capable model and starts again, once per model", { skip, timeout: 120000 }, async () => {
+test("a model that refuses the person: the shot moves to another capable model, and waits for a tap (nothing paid by itself)", { skip, timeout: 120000 }, async () => {
   const root = tmp();
   try {
     const { studio, picture, deps, calls } = studioIn(root);
@@ -425,8 +425,8 @@ test("a model that refuses the person: the shot moves to another capable model a
     p = await studio.generate(p.id, talk.id, { cost: 99 });
     const sh = p.shots.find((s) => s.id === talk.id);
     assert.equal(sh.model, OTHER.id, "moved to the best other model that speaks and starts from a picture (not the silent one)");
-    assert.equal(calls.generate.at(-1).model, OTHER.id, "and started again by itself");
-    assert.match(JSON.stringify(p.jobs || p.shots), /refused this person|Started again/);
+    assert.equal(calls.generate.at(-1).model, VEO.id, "never started again by itself: the only paid call is the one that was tapped");
+    assert.match(JSON.stringify(p.jobs || p.shots), /refused this person/); assert.match(JSON.stringify(p.jobs || p.shots), /confirm to make it/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

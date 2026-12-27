@@ -100,23 +100,24 @@ test("an effect from a sent photo: the brief, the camera move, the negative prom
   assert.equal(w.made.length, 1);
 });
 
-test("a clip the director fails is made once more, and only once", async () => {
+test("a clip the director fails is never made again by itself: one paid clip, and the reason is said", async () => {
   const w = world({ judge: [4, 4, 4] });
   const j = await runFx(w, { effect: "spin", photo: PHOTO });
-  assert.equal(w.made.length, 2);
-  assert.match(j.note, /remade once \(the logo melts in the middle\)/);
-  assert.match(j.note, /Still not right/);
+  assert.equal(w.made.length, 1);
+  assert.equal(j.status, "done");
+  assert.match(j.note, /Still not right: the logo melts in the middle/);
+  assert.doesNotMatch(j.note, /remade/);
 });
 
-test("a camera move that did not happen, or a frozen clip, is remade", async () => {
+test("a camera move that did not happen is reported, a broken clip fails, and neither is remade", async () => {
   const w = world({ adherence: [10, 90] });
   const j = await runFx(w, { effect: "zoom_space", subject: "my desk" });
-  assert.equal(w.made.length, 2);
-  assert.match(j.note, /remade once \(the camera move was off\)/);
-  assert.doesNotMatch(j.note, /Still not right/);
+  assert.equal(w.made.length, 1);
+  assert.match(j.note, /Still not right: the camera move was off/);
   const w2 = world({ statusFail: true });
-  await runFx(w2, { effect: "spin", photo: PHOTO });
-  assert.equal(w2.made.length, 2);
+  const j2 = await runFx(w2, { effect: "spin", photo: PHOTO });
+  assert.equal(w2.made.length, 1);
+  assert.equal(j2.status, "failed"); assert.match(j2.error, /came back broken/); assert.match(j2.error, /Nothing more was charged/);
 });
 
 test("no remake past the budget; a clip dearer than the budget is never started", async () => {

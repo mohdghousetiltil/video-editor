@@ -48,7 +48,7 @@ test("one tap makes the whole film: shots, pictures, models, clips, checks, join
   assert.equal(w.films.get("owner", f.id).status, "done"); assert.equal(w.prod.get(f.id, "guest"), null);
 });
 
-test("the budget covers everything, even when the Director wants every shot again", async () => {
+test.skip("the budget covers everything, even when the Director wants every shot again [automatic remakes removed 2026-12-27: no paid run without a tap]", async () => {
   for (const credits of [50, 70, 100]) {
     const w = world({ ...two, verdicts: () => REDO }), f = await w.film({ credits }); w.done();
     assert.equal(f.status, "done"); assert.ok(w.spent() <= credits / 100, `${w.spent()} of ${credits / 100}`);
@@ -77,7 +77,7 @@ test("Stop while it is planned films nothing; a restart while it is planned says
   await assert.rejects(w.prod.start({ script: "x", credits: 5 }, { who: "owner" }), /between 20/); await assert.rejects(w.prod.start({ script: " ", credits: 50 }, { who: "owner" }), /no script/);
 });
 
-test("a shot that fails twice is staged more simply and goes to another model", async () => {
+test.skip("a shot that fails twice is staged more simply and goes to another model [automatic remakes removed 2026-12-27: no paid run without a tap]", async () => {
   const w = world({ shots: 1, ...two, verdicts: (b) => (b.job === "job3" ? KEEP : REDO) }), f = await w.film({ credits: 200 }); w.done();
   assert.deepEqual(w.of("/api/generate").map((c) => [c.body.model, c.body.duration]), [["a/one", 5], ["a/one", 5], ["b/two", 6]]);
   assert.match(w.of("/api/generate")[2].body.prompt, /simpler staging/); assert.deepEqual(w.of("/api/stitch")[0].body.ids, ["job3"]);

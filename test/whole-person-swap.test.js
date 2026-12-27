@@ -53,3 +53,35 @@ test("no paid swap runs by itself: no automatic remake, an unchanged result is f
   assert.match(srv, /const STUCK_MS = 3 \* 3600e3/); assert.match(srv, /providers\.cancel\(id, job\)\.catch/);
   assert.match(srv, /if \(known && known\.timedOut\) return send\(res, 200, \{ status: 'failed'/);
 });
+
+test("nothing pays again without a tap: effect remakes and drafts, UGC fallback starts and Director remakes are gone", () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  const fx = read("lib/effects.js"), ugc = read("lib/ugc/service.js"), bg = read("lib/bgrun.js");
+  assert.doesNotMatch(fx, /clip = await make\(1\)/); assert.match(fx, /const plan = \[\] \|\| draftPlan\(/);
+  assert.match(ugc, /const cheap = false;/);
+  assert.match(bg, /if \(true\) return settle\(run, i, "it needs a remake: tap Remake on the shot to make it again"\), false;/);
+});
+
+test("the swap is checked before paying, and Kling is asked short with the change first", () => {
+  const sw = fs.readFileSync(path.join(root, "routes", "faceswap.js"), "utf8"), cam = fs.readFileSync(path.join(root, "public", "core-camera.js"), "utf8");
+  assert.match(sw, /seen < 0\.15 \? "No face was found in this video/); assert.match(sw, /seen < 0\.5 \? "Your face is visible in only/);
+  assert.match(cam, /if \(one\.blocked\) \{ verdict = /);
+  const p = klingPrompt({ who: "@Element1" });
+  assert.match(p, /^Change the whole person in @Video1 into the person from @Element1/); assert.ok(p.length < 600, String(p.length));
+});
+
+test("the phone checks a take before Send: no face, a small face, dark, turned away or too short blocks it, with the fix", () => {
+  const src = fs.readFileSync(path.join(root, "public", "camera-ai.js"), "utf8");
+  const R = new Function(src.match(/const SWAP_RULES = [^\n]+/)[0] + "\n" + src.match(/function swapReady[\s\S]*?\n  \}\n/)[0] + "return { swapReady, SWAP_RULES };")();
+  const take = (n, f) => Array.from({ length: n }, (_, i) => ({ t: i / 10, face: 1, size: 0.3, yaw: 0.05, luma: 120, ...f(i) }));
+  assert.equal(R.swapReady(take(60, () => ({})), [0, 6]).ok, true, "a good take passes");
+  const zero = R.swapReady(take(60, () => ({ face: 0, size: 0, yaw: null })), [0, 6]);
+  assert.equal(zero.ok, false); assert.match(zero.problems[0].why, /0% of the take/); assert.match(zero.problems[0].fix, /whole face in the frame/);
+  assert.equal(R.swapReady(take(60, (i) => ({ face: i % 3 ? 1 : 0 })), [0, 6]).ok, false, "a face in only two thirds of the take is not enough");
+  assert.match(R.swapReady(take(60, () => ({ size: 0.08 })), [0, 6]).problems[0].fix, /Move closer/);
+  assert.match(R.swapReady(take(60, () => ({ luma: 30 })), [0, 6]).problems[0].why, /too dark/);
+  assert.match(R.swapReady(take(60, () => ({ yaw: 0.5 })), [0, 6]).problems[0].why, /turned away/);
+  assert.match(R.swapReady(take(20, () => ({})), [0, 2]).problems[0].why, /shorter than 3 seconds/);
+  const cam = fs.readFileSync(path.join(root, "public", "core-camera.js"), "utf8");
+  assert.match(cam, /q\('\[data-go\]'\)\.disabled = !!bad;/); assert.match(cam, /finally \{ go\.disabled = !!\(verdict && !verdict\.ok\);/);
+});

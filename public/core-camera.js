@@ -81,6 +81,9 @@
   .cam .trim{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.4;color:rgba(255,255,255,.7)}
   .cam .trim span{flex:1}
   .cam .trim:empty{display:none}
+  .cam .chk{display:grid;gap:10px;padding:12px 14px;border-radius:14px;background:rgba(255,69,58,.12);box-shadow:inset 0 0 0 .5px rgba(255,69,58,.4)}
+  .cam .chk b{font:600 14px Outfit,system-ui,sans-serif;color:#fff}
+  .cam .chk div{font-size:13px;line-height:1.45;color:rgba(255,255,255,.82)}.cam .chk div span{display:block;color:rgba(255,255,255,.6)}
   .cam .lbl{font:600 11px Outfit,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:-6px}
   .cam .who{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
   .cam .who::-webkit-scrollbar{display:none}
@@ -144,6 +147,7 @@
     <div class="sheet" data-review hidden>
       <div class="grab" aria-hidden="true"></div>
       <div class="trim" data-trim></div>
+      <div class="chk" data-chk role="alert" hidden></div>
       <div class="lbl">Swap in</div>
       <div class="who" data-who></div>
       <div class="lbl">Voice</div>
@@ -222,7 +226,17 @@
   function popCount(n) { countEl.textContent = n; countEl.classList.remove('pop'); void countEl.offsetWidth; countEl.classList.add('pop'); }
   const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
   // the swap starts the moment the video is sent, so the button says what it will cost
-  const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
+  // Will this take swap? Checked on the phone, free, before Send (camera-ai.js swapReady). A take likely to come back
+  // unchanged blocks Send with the reason and the fix; the server checks again before paying (routes/faceswap.js lookAt).
+  let verdict = null;
+  function judgeTake() {
+    verdict = window.CameraAI && line.length ? CameraAI.swapReady(line, span()) : null;
+    const box = q('[data-chk]'), bad = verdict && !verdict.ok;
+    box.hidden = !bad;
+    box.innerHTML = bad ? '<b>This take won\'t swap well. Record it again:</b>' + verdict.problems.map((p) => `<div>${esc(p.why)}<span>${esc(p.fix)}</span></div>`).join('') : '';
+    q('[data-go]').disabled = !!bad; q('[data-go]').textContent = label();
+  }
+  const label = () => { if (verdict && !verdict.ok) return 'Record again to send'; let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
   // the whole person is swapped, so the model needs the influencer's full body and clothes, not a head-and-shoulders picture.
   // An influencer without an approved full-body profile gets one made first, once, with the existing profile maker.
   const BODY_PIC = 0.07;
@@ -304,7 +318,7 @@
     d.dataset.view = review ? 'review' : 'live'; d.classList.remove('recording');
     q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; stage.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
     meshBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
-    if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
+    if (!review) { verdict = null; q('[data-chk]').hidden = true; q('[data-go]').disabled = false; if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
   }
   async function record() {
     if (micWait) { shut.disabled = true; await micWait; shut.disabled = false; if (!stream || !d.open || rec) return; } // the microphone is a moment behind the camera
@@ -323,7 +337,7 @@
       blob = new Blob(parts, { type: t }); took = Math.min(MAX, (Date.now() - t0) / 1000);
       trim = window.CameraAI ? CameraAI.trimRange(line, took, { stopAt }) : null; keepAll = false;
       q('[data-go]').textContent = label();
-      stopStream(true); mode(true); info.textContent = 'Your take';
+      stopStream(true); mode(true); info.textContent = 'Your take'; judgeTake();
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
       showTrim(); loadWho();
     };
@@ -344,7 +358,7 @@
       : `<span>Trimmed ${cut.toFixed(1)} s of quiet start and end: ${(trim[1] - trim[0]).toFixed(1)} s is sent.</span><button type="button" data-trim-off aria-label="Keep the whole take" title="Keep the whole take"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span>Keep all</span></button>`;
     try { take.currentTime = span()[0]; } catch {}
   }
-  q('[data-trim]').onclick = (e) => { if (e.target.closest('[data-trim-off]')) keepAll = true; else if (e.target.closest('[data-trim-on]')) keepAll = false; else return; showTrim(); q('[data-go]').textContent = label(); };
+  q('[data-trim]').onclick = (e) => { if (e.target.closest('[data-trim-off]')) keepAll = true; else if (e.target.closest('[data-trim-on]')) keepAll = false; else return; showTrim(); judgeTake(); };
   take.addEventListener('timeupdate', () => { const [a, b] = span(); if (take.currentTime > b + 0.05 || take.currentTime < a - 0.3) { try { take.currentTime = a; } catch {} } });
   // straight to the bucket with a presigned link when the server has one; the server then cuts it from there
   async function sendDirect() {
@@ -376,6 +390,7 @@
     err.textContent = '';
     if (!p) return void (err.textContent = 'Pick an influencer first.');
     if (!q('[data-ok]').checked) return void (err.textContent = 'Tick the box above first.');
+    if (verdict && !verdict.ok) return void (err.textContent = 'Record the take again first: ' + verdict.problems[0].fix);
     go.disabled = true; go.textContent = 'Uploading…';
     try {
       const eng = await (await fetch('/api/swap/engines')).json();
@@ -394,6 +409,7 @@
           const c = await fetch('/api/swap/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: src.token }) });
           if (c.ok) Object.assign(one, await c.json());
         } catch {}
+        if (one.blocked) { verdict = { ok: false, problems: [{ why: one.blocked, fix: 'Record it again.' }] }; throw new Error(one.blocked); } // stopped before paying: the take would not swap, and Send stays locked
         parts.push(one);
       }
       let faceDeep = false; // no full-body picture could be made: the swap still runs, from the main picture
@@ -411,7 +427,7 @@
     } catch (x) {
       if (!d.open) d.showModal();
       err.textContent = x.message;
-    } finally { go.disabled = false; go.textContent = label(); }
+    } finally { go.disabled = !!(verdict && !verdict.ok); go.textContent = label(); }
   }
   let starting = false;
   async function start(m, part, said) {
@@ -499,10 +515,11 @@
       if (!secs) return false;
       wantName = String(said || ''); okText(true);
       discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) d.showModal(); stopStream(true);
-      blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = [];
+      blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = []; verdict = secs < 3 ? { ok: false, problems: [{ why: 'The video is shorter than 3 seconds.', fix: 'Use a video of at least 3 seconds.' }] } : null; // its face is checked on the server before anything is paid
       mode(true); info.textContent = secs > MAX ? 'Your video (the first ' + MAX + ' s)' : 'Your video';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
-      q('[data-trim]').innerHTML = ''; q('[data-go]').textContent = label(); loadWho();
+      q('[data-trim]').innerHTML = ''; { const box = q('[data-chk]'), bad = verdict && !verdict.ok; box.hidden = !bad; box.innerHTML = bad ? '<b>This video won\'t swap:</b>' + verdict.problems.map((p) => `<div>${esc(p.why)}<span>${esc(p.fix)}</span></div>`).join('') : ''; q('[data-go]').disabled = !!bad; }
+      q('[data-go]').textContent = label(); loadWho();
       return true;
     },
   };
