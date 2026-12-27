@@ -15,9 +15,12 @@ test("every page is loaded at the start, one frame each, and the camera AI follo
   assert.match(cam, /e\.data\.shell === 'warm-ai'\) warmAI\(\)/); assert.match(cam, /shell: 'ai-ready'/);
   assert.match(cam, /setTimeout\(warmAI, 20000\)/, "never later than 20 s, whatever the shell does");
 });
-test("the entry screen plays at every start and opens the app after 1.5 s at most (the first page is waited for)", () => {
+test("the logo opening plays at every start for about 1.7 s and never holds the app longer than 2 s", () => {
   assert.ok(!/vd0_intro=1\/\.test\(document\.cookie\)\) return el\.remove\(\)/.test(shell), "not only right after the password");
-  assert.match(shell, /var left = 1500 - \(Date\.now\(\) - started\)/);
+  assert.match(shell, /var left = MIN - \(Date\.now\(\) - started\)/);
+  assert.match(shell, /'normal' \? 1700 : 1200\), MAX = 2000;/);
+  assert.match(shell, /html\[data-ui-theme="normal"\] #intro \.mark\{display:block/, "the logo is shown");
+  assert.match(shell, /haloOnce \.9s[^;]*forwards/, "the halo spreads once, not in a loop");
   assert.match(shell, /if \(window\.__intro\) window\.__intro\.main\(\)/);
 });
 test("pages kept out of sight stay quiet and do not change the saved Story mode", () => {
