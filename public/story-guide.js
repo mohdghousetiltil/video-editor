@@ -690,14 +690,14 @@
   // saved ideas: used only when the AI cannot be reached
   const IDEAS = ['A stormy dusk, the rider races to reach the village before the sandstorm','Night under a huge moon, the rider crosses the silver dunes slowly, breath steaming','A rider chases the last light across the desert, dust glowing behind the horse','A steam train crosses a snowy mountain bridge at dawn, smoke curling into the pink sky','A small fishing boat rides huge waves toward a lighthouse in a storm at night','A lone astronaut walks across a red dusty planet while two moons rise','A wolf runs through a misty pine forest at first light, breath steaming in the cold','A tiny robot wanders a neon rainy city street and finds one flower','A sailing ship glides through icebergs under green northern lights','A hot air balloon drifts over a patchwork valley at golden hour','A race car speeds along a cliff road by the sea at sunset','A whale rises from calm water beside a small boat in the morning mist','A knight in armour climbs a long stone stair up to a castle above the clouds','A cyclist rides through a field of sunflowers while a storm builds behind','A cable car crosses a deep glacier valley as the sun comes up','A fox leaps through deep snow in a quiet moonlit forest'];
   let lastIdea = -1, rolling = false; const recentIdeas = [];
-  // the dice: a fresh idea written by the AI each time (a fraction of a cent), steered to a new theme and never like the last few; the saved ideas are only used when the AI cannot be reached
+  // the dice: an idea the AI invented (in batches, a fraction of a cent), never like the ones handed out lately; the saved ideas are only used when the AI cannot be reached
   async function roll() {
     const t = $('#g3Idea'), b = $('#g3Dice'); if (!t || rolling) return; rolling = true; err('');
     if (b && window.dice) window.dice.start(b);
     let text = '';
     try { const r = await Promise.race([api('/idea', { recent: recentIdeas }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 9000))]); text = r && r.idea ? String(r.idea) : ''; } catch (e) { text = ''; }
     if (!text) { let i; do { i = Math.floor(Math.random() * IDEAS.length); } while (i === lastIdea && IDEAS.length > 1); lastIdea = i; text = IDEAS[i]; }
-    recentIdeas.push(text); if (recentIdeas.length > 6) recentIdeas.shift();
+    recentIdeas.push(text); if (recentIdeas.length > 30) recentIdeas.shift();
     written = false; seed = ''; t.value = text; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus();
     clearTimeout(moodTimer); moodTimer = setTimeout(() => applyMood(), 50);
     if (b && window.dice) window.dice.stop(b); rolling = false;

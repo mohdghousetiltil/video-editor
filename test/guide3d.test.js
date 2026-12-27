@@ -413,14 +413,25 @@ test("missingThings: a thing the idea names with a library model, built from sha
 
 test("the dice: a fresh AI idea, steered away from recent ones, and an empty answer (saved ideas) when the AI fails", async () => {
   const g3 = require("../lib/guide3d");
-  const p = g3.ideaPrompt(["A red kite over the dunes at noon"], "the sea");
-  assert.match(p, /the sea/); assert.match(p, /red kite over the dunes/); assert.match(p, /No people's names/);
+  const p = g3.ideaPrompt(["A red kite over the dunes at noon"]);
+  assert.doesNotMatch(p, /set around/); assert.match(p, /Invent 6 completely different/); assert.match(p, /red kite over the dunes/); assert.match(p, /No people's names/);
+  assert.equal(g3.IDEA_THEMES, undefined, "no fixed list of themes");
+  assert.deepEqual(g3.cleanIdeaList('1. "A lone fisherman casts his net at dawn as mist rolls over the glassy lake."\n- A clockwork owl repairs its own wing on a rainy rooftop at midnight in neon light\nshort\n3) A lone fisherman casts his net at dawn as mist rolls over a glassy lake.'),
+    ["A lone fisherman casts his net at dawn as mist rolls over the glassy lake.", "A clockwork owl repairs its own wing on a rainy rooftop at midnight in neon light"]);
   assert.equal(g3.cleanIdeaReply('"A lone fisherman casts his net at dawn as mist rolls over the glassy lake."\nextra'), "A lone fisherman casts his net at dawn as mist rolls over the glassy lake.");
   const ctx = (reply, ok = true) => ({ STORE: require("os").tmpdir(), API: "http://x.invalid", getKey: () => "k", orFetch: async () => ({ ok, json: async () => reply }), orHeaders: () => ({}),
     send: (res, code, body) => { res.code = code; res.body = body; }, readBody: async () => ({ recent: [] }), spend: { capBlock: async () => null, log() {} }, history: null, serveMp4() {}, serveThumb: async () => {} });
   const ask = async (c) => { const res = {}; await require("../routes/guide3d")(c)({ method: "POST" }, res, new URL("http://l/api/guide3d/idea")); return res; };
   const good = await ask(ctx({ choices: [{ message: { content: "A lone fisherman casts his net at dawn as mist rolls over the glassy lake." } }] }));
   assert.equal(good.code, 200); assert.match(good.body.idea, /fisherman/);
+  // one AI call writes a batch; the next rolls are served from it without another call, and never repeat
+  let calls = 0; const batch = ctx({ choices: [{ message: { content: ["A clockwork owl repairs its own wing on a rainy rooftop at midnight in neon light",
+    "Glowing jellyfish drift past a sunken tram in a flooded city street under green afternoon light", "A tortoise carries a tiny lantern across a moss bridge in a foggy dawn forest"].join("\n") } }] });
+  const f0 = batch.orFetch; batch.orFetch = async (...x) => { calls++; return f0(...x); };
+  const route = require("../routes/guide3d")(batch), roll = async () => { const res = {}; await route({ method: "POST" }, res, new URL("http://l/api/guide3d/idea")); return res.body.idea; };
+  const got = [await roll(), await roll(), await roll()];
+  assert.equal(calls, 1); assert.equal(new Set(got).size, 3);
+  await roll(); assert.equal(calls, 2, "an empty queue asks for a new batch");
   const bad = await ask(ctx({}, false));
   assert.equal(bad.code, 200); assert.equal(bad.body.idea, ""); assert.equal(bad.body.saved, true);
 });
@@ -473,7 +484,7 @@ test("the look after the render: faults are read, anything unreadable counts as 
   assert.match(g.reviewEdit(["add wagons"]), /keep everything else exactly as it is: add wagons\./);
   const route = fs.readFileSync(path.join(__dirname, "..", "routes", "guide3d.js"), "utf8"), page = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8");
   assert.match(route, /p === "review"/); assert.match(route, /unchecked: true/);
-  assert.match(page, /await reviewWorld\(/); assert.equal((page.match(/api\('\/world', \{ idea: first\.for/g) || []).length, 1, "exactly one automatic fix call");
+  assert.match(page, /await reviewWorld\(/); assert.equal((page.match(/paid\('\/world', \{ idea: first\.for/g) || []).length, 1, "exactly one automatic fix call");
   assert.match(page, /the fix did not help: the first scene stays/);
 });
 

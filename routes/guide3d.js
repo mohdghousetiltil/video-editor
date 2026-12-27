@@ -68,13 +68,25 @@ module.exports = function guide3dRoutes(ctx) {
   }
 
   // the dice: one fresh idea (a fraction of a cent). If the AI cannot be reached the page uses its own saved ideas.
+  // the dice (lib/guide3d.js ideaPrompt): ideas come in AI-written batches, each roll takes the next one that is unlike anything handed out
+  // lately (this page's recent rolls plus the last 200 the server gave), and an empty queue asks the AI for a fresh batch
+  const ideaQueue = [], ideaSeen = [];
   async function writeIdea(b) {
-    const theme = g3.IDEA_THEMES[Math.floor(Math.random() * g3.IDEA_THEMES.length)];
-    const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 120, temperature: 1, messages: [{ role: "user", content: g3.ideaPrompt(b.recent, theme) }] }) }, { safe: false });
-    const j = await res.json().catch(() => ({}));
-    const idea = g3.cleanIdeaReply(j.choices?.[0]?.message?.content);
-    if (!res.ok || idea.length < 30) return { idea: "", saved: true };
-    spend.log("3D guide idea", Number(j.usage?.cost) || g3.IDEA_COST, g3.CHECK_MODEL);
+    const recent = [...(Array.isArray(b.recent) ? b.recent : []).slice(-30).map((x) => g3.cleanIdea(x, 300)), ...ideaSeen];
+    const fresh = (x) => !recent.some((y) => g3.sameIdea(x, y));
+    let idea = "";
+    while (ideaQueue.length && !idea) { const x = ideaQueue.shift(); if (fresh(x)) idea = x; }
+    if (!idea) {
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 700, temperature: 1.1, messages: [{ role: "user", content: g3.ideaPrompt(recent) }] }) }, { safe: false });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) return { idea: "", saved: true };
+      spend.log("3D guide ideas", Number(j.usage?.cost) || g3.IDEA_COST, g3.CHECK_MODEL);
+      const list = g3.cleanIdeaList(j.choices?.[0]?.message?.content).filter(fresh);
+      for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; }
+      idea = list.shift() || ""; ideaQueue.push(...list);
+    }
+    if (!idea) return { idea: "", saved: true };
+    ideaSeen.push(idea); if (ideaSeen.length > 200) ideaSeen.shift();
     return { idea };
   }
 
