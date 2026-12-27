@@ -797,7 +797,7 @@ function renderNet(net, st) {
     else if (n.type === 'evidence') svgEl('rect', { x: -r, y: -r, width: r * 2, height: r * 2, rx: 0.6, fill: col }, g);
     else if (['dropped', 'rejected', 'deprecated'].includes(n.status)) svgEl('circle', { r, class: 'hollow', style: `stroke:${col}` }, g);
     else svgEl('circle', { r, fill: col, filter: `url(#glow-${n.status === 'validated' || n.status === 'known' || n.type === 'skill' ? 2 : 1})` }, g);
-    if (['core', 'agent', 'domain', 'skill'].includes(n.type)) { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
+    if (n.type === 'domain' && n.items) { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
     n.r = r;
   });
   const put = (n) => { const [x, y] = pos(n), tr = `translate(${x.toFixed(1)} ${y.toFixed(1)})`; n.g.setAttribute('transform', tr); if (n.t) n.t.setAttribute('transform', tr); };
