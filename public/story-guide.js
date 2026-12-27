@@ -147,14 +147,14 @@
   .g3-takebtn{position:absolute;left:10px;top:10px;z-index:4;width:38px;height:38px;display:none;place-items:center;border-radius:10px;border:1px solid rgba(66,214,208,.45);background:rgba(13,20,32,.62);color:#42D6D0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;padding:0;transition:transform .12s}
   .g3-takebtn:active{transform:scale(.94)} .g3-takebtn:disabled{opacity:.5;cursor:default}
   #g3Stage[data-world] .g3-takebtn{display:grid}
-  .g3-takes{margin:10px 0 4px;display:grid;gap:10px}
+  .g3-takes{margin:8px 0 4px;display:grid;gap:6px}
   .g3-takes[hidden]{display:none}
-  .g3-takes h4{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0cc;font-weight:700}
-  .g3-take{display:grid;gap:6px;text-align:left;padding:8px;border-radius:12px;border:1px solid #2C3750;background:#111622;color:#e6ecf7;cursor:pointer;font:inherit}
+  .g3-takes h4{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0cc;font-weight:700}
+  .g3-take{display:grid;grid-template-columns:18px repeat(4,1fr);align-items:center;gap:4px;padding:4px 5px;border-radius:10px;border:1px solid #2C3750;background:#111622;color:#9fb0cc;cursor:pointer;font:inherit;font-size:12px;font-weight:700}
   .g3-take[aria-pressed="true"]{border-color:#42D6D0;box-shadow:0 0 0 1px #42D6D0 inset}
-  .g3-take .g3-tk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-  .g3-take img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:block;background:#0D1420}
-  .g3-take b{font-size:13px} .g3-take small{font-size:11px;line-height:1.35;color:#9fb0cc}
+  .g3-take[aria-pressed="true"]{color:#42D6D0}
+  .g3-take img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block;background:#0D1420}
+  
   #g3Fx{position:absolute;right:10px;top:10px;z-index:4;pointer-events:none;max-width:calc(100% - 20px);font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:6px 10px 7px;transition:opacity .3s}#g3Fx[hidden]{display:block !important;opacity:0}#g3Fx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 60px)}#g3Fx b{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;min-width:120px}#g3Fx b[hidden]{display:none}#g3Fx b i{display:block;height:100%;width:0;background:var(--acc,#42D6D0);transition:width .15s ease-out}@media (max-width:600px){#g3Fx em{display:none}}
   .g3-shotname{pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:6px 12px;min-height:0 !important;min-width:0 !important;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g3-top button{pointer-events:auto;width:44px !important;height:44px !important;border-radius:50%;background:rgba(22,28,42,.6) !important;color:#fff !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);margin:-6px -6px 0 0}.g3-top button:hover{background:rgba(22,28,42,.8) !important}
@@ -599,7 +599,7 @@
         takes.push({ i, urls: c.urls, shots: c.shots || [] });
       }
       g3Say('Back to your take', 1); await recapture(); show(curFrame || 0);
-      pn.innerHTML = '<h4>5 camera takes · tap one to use it</h4>' + takes.map((k) => '<button type="button" class="g3-take" data-take="' + k.i + '" aria-pressed="' + (k.i === takeNow) + '"><span class="g3-tk-row">' + k.urls.map((u, j) => '<img src="' + u + '" alt="' + esc((k.shots[j] || 'Shot ' + (j + 1))) + '">').join('') + '</span><b>Take ' + (k.i + 1) + (k.i === takeNow ? ' · in use' : '') + '</b><small>' + k.shots.map((s, j) => (j + 1) + '. ' + esc(s)).join('<br>') + '</small></button>').join('');
+      pn.innerHTML = '<h4>Pick a take</h4>' + takes.map((k) => '<button type="button" class="g3-take" data-take="' + k.i + '" aria-pressed="' + (k.i === takeNow) + '" aria-label="Take ' + (k.i + 1) + '"><span>' + (k.i + 1) + '</span>' + k.urls.map((u, j) => '<img src="' + u + '" alt="" title="' + esc(k.shots[j] || '') + '">').join('') + '</button>').join(''); /* simple: four small pictures a take and its number; the shot names still go to the AI */
       pn.hidden = false; pn.querySelectorAll('.g3-take').forEach((b) => { b.onclick = () => chooseTake(Number(b.dataset.take)); });
       pn.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' });
     } catch (e) { err(e.message); }
@@ -608,7 +608,7 @@
   async function chooseTake(i) {
     if (busy.scene || busy.auto || busy.film || kind !== 'world') return; takeNow = i; err('');
     pause(); if (reviewReady || Object.keys(stills).length) hideReview(); await stopRec(); hideFilm();
-    document.querySelectorAll('#g3Takes .g3-take').forEach((b) => { const on = Number(b.dataset.take) === i; b.setAttribute('aria-pressed', String(on)); const bb = b.querySelector('b'); if (bb) bb.textContent = 'Take ' + (Number(b.dataset.take) + 1) + (on ? ' · in use' : ''); });
+    document.querySelectorAll('#g3Takes .g3-take').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.take) === i)));
     busy.scene = true; refresh(); g3Say('Drawing take ' + (i + 1)); try { await recapture(); unblank(); show(0); } catch (e) { err(e.message); } busy.scene = false; refresh(); g3Say('');
     const st = $('#g3Stage'); if (st) st.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
   }
