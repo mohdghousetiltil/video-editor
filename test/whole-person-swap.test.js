@@ -85,3 +85,13 @@ test("the phone checks a take before Send: no face, a small face, dark, turned a
   const cam = fs.readFileSync(path.join(root, "public", "core-camera.js"), "utf8");
   assert.match(cam, /q\('\[data-go\]'\)\.disabled = !!bad;/); assert.match(cam, /finally \{ go\.disabled = !!\(verdict && !verdict\.ok\);/);
 });
+
+test("a swap up to 16 s is sent whole (one drawing of the person), and the parts of a longer one are asked for the same way", () => {
+  const cam = fs.readFileSync(path.join(root, "public", "core-camera.js"), "utf8");
+  assert.match(cam, /const ONE = 14\.8, WHOLE_UP_TO = 16;/);
+  assert.match(cam, /const n = dur <= WHOLE_UP_TO \? 1 : Math\.ceil\(dur \/ PART\)/);
+  assert.match(cam, /n > 1 \|\| cut \|\| trimmed \? \['start='/, "the trimmed length is sent, so it stays under Kling's 15 s");
+  assert.match(cam, /parts\.forEach\(\(x\) => Object\.assign\(x, one\)\);/);
+  const n = (dur) => (dur <= 16 ? 1 : Math.ceil(dur / 14.5));
+  assert.equal(n(15.2), 1); assert.equal(n(14), 1); assert.equal(n(20), 2); assert.equal(n(45), 4);
+});

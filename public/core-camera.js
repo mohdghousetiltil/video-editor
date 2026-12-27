@@ -2,6 +2,9 @@
 // The swap itself is the existing face swap (routes/faceswap.js): upload to /api/swap/source, start with /api/swap, follow with /api/jobs/<id>.
 (() => {
   const MAX = 60, PART = 14.5; // under Kling's 15 s limit even after the cut rounds up, so no part falls back to PixVerse
+  // one swap is one drawing of the person: each part is drawn by Kling on its own, so two parts never quite match (hair,
+  // colours). A clip up to 16 s is sent whole, its last moment trimmed to Kling's limit, instead of in two halves
+  const ONE = 14.8, WHOLE_UP_TO = 16;
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool'; btn.id = 'camBtn';
   btn.title = 'Record a video and swap in your influencer'; btn.setAttribute('aria-label', btn.title);
@@ -236,7 +239,7 @@
     box.innerHTML = bad ? '<b>This take won\'t swap well. Record it again:</b>' + verdict.problems.map((p) => `<div>${esc(p.why)}<span>${esc(p.fix)}</span></div>`).join('') : '';
     q('[data-go]').disabled = !!bad; q('[data-go]').textContent = label();
   }
-  const label = () => { if (verdict && !verdict.ok) return 'Record again to send'; let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
+  const label = () => { if (verdict && !verdict.ok) return 'Record again to send'; let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0 <= WHOLE_UP_TO ? Math.min(ONE, b0 - a0) : b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
   // the whole person is swapped, so the model needs the influencer's full body and clothes, not a head-and-shoulders picture.
   // An influencer without an approved full-body profile gets one made first, once, with the existing profile maker.
   const BODY_PIC = 0.07;
@@ -396,11 +399,12 @@
       const eng = await (await fetch('/api/swap/engines')).json();
       if (!eng.ready) throw new Error('Face swap needs FAL_KEY set on the server first.');
       const [a0, b0] = span(), dur = b0 - a0, cut = a0 > 0 || b0 < took;
-      const n = Math.max(1, Math.ceil(dur / PART)), len = n > 1 || cut ? Math.min(PART, dur / n) : PART, parts = [];
+      const n = dur <= WHOLE_UP_TO ? 1 : Math.ceil(dur / PART), len = n === 1 ? Math.min(ONE, dur) : Math.min(PART, dur / n), parts = [];
+      const trimmed = n === 1 && dur > ONE; // sent as one part: the end beyond Kling's limit is left out
       const key = await sendDirect();
       for (let k = 0; k < n; k++) {
         go.textContent = n > 1 ? (key ? 'Preparing part ' : 'Uploading part ') + (k + 1) + ' of ' + n + '…' : key ? 'Preparing…' : 'Uploading…';
-        const qs = [...(key ? ['key=' + encodeURIComponent(key)] : []), ...(n > 1 || cut ? ['start=' + (a0 + k * len).toFixed(3), 'len=' + len.toFixed(3)] : []), ...(key && k === n - 1 ? ['last=1'] : [])].join('&');
+        const qs = [...(key ? ['key=' + encodeURIComponent(key)] : []), ...(n > 1 || cut || trimmed ? ['start=' + (a0 + k * len).toFixed(3), 'len=' + len.toFixed(3)] : []), ...(key && k === n - 1 ? ['last=1'] : [])].join('&');
         const r = await fetch('/api/swap/source' + (qs ? '?' + qs : ''), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: key ? '' : blob });
         const src = await r.json().catch(() => ({})); if (!r.ok) throw new Error(src.error || 'The upload failed.');
         const one = { token: src.token, secs: Math.max(1, Math.ceil(src.duration)) };
@@ -416,7 +420,12 @@
       if (needsBody(p)) faceDeep = !(await makeBody(p, go).catch(() => false));
       const said = String(($('input') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       const ask = { ...parts[0], inf: p.id, name: p.name, voice: q('[data-voice]').value, auto: true, said };
-      if (n > 1) Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) });
+      if (n > 1) { // every part is asked for in exactly the same words, so the person is drawn the same way in each
+        const same = (k) => parts.every((x) => (x[k] || '') === (parts[0][k] || '')) ? parts[0][k] || '' : '';
+        const one = { holding: same('holding'), hands: parts.some((x) => x.hands), sunglasses: parts.some((x) => x.sunglasses), eyesUnsure: parts.some((x) => x.eyesUnsure) };
+        parts.forEach((x) => Object.assign(x, one));
+        Object.assign(ask, { parts, secs: parts.reduce((t, x) => t + x.secs, 0), ...one });
+      }
       d.close(); blob = null;
       msgs.push({ role: 'user', content: 'Swap me in this video with ' + p.name + (said ? '. ' + said : '') });
       if (said && $('input')) { $('input').value = ''; $('input').dispatchEvent(new Event('input')); }
