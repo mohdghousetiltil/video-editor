@@ -3,6 +3,7 @@
 const outcomes = require("../lib/outcomes");
 const registry = require("../lib/intelligence/model-capabilities");
 const router = require("../lib/intelligence/model-router");
+const { buildNetwork } = require("../lib/intelligence/network");
 
 module.exports = function intelligenceRoutes({ routerLog = null, learning = null, mind = null, reports = null, intel, judge, send, readBody, liveModels, isGuest }) {
   return async (req, res, url) => {
@@ -16,6 +17,15 @@ module.exports = function intelligenceRoutes({ routerLog = null, learning = null
       // the Intelligence agent's lessons for every agent (lib/intelligence/agent-learning.js); the owner's only
       // what pressing the brain would do: the repeated mistakes waiting to be studied and the rough price (reading it spends nothing)
       if (learning && req.method === "GET" && p === "learn") return isGuest() ? done(403, { error: "Only the owner can do this.", guest: true }) : done(200, await learning.plan());
+      // CORE's knowledge network: agents, the knowledge they brought, the domains it belongs to, how far CORE trusts it and the skills it became (lib/intelligence/network.js)
+      if (req.method === "GET" && p === "network") {
+        if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
+        let registry = ""; try { registry = require("fs").readFileSync(require("path").join(__dirname, "..", "agent", "SKILLS.md"), "utf8"); } catch { registry = ""; }
+        const safe = (f, d) => { try { return f() || d; } catch { return d; } };
+        return done(200, buildNetwork({ skills: safe(() => mind && mind.skills(), []), registry, lessons: safe(() => learning && learning.lessons(), []), events: safe(() => learning && learning.events(), []),
+          findings: safe(() => reports && reports.findings(), []), devSkills: safe(() => reports && reports.skills(), []), agents: safe(() => learning && learning.stats().agents, []),
+          governed: safe(() => mind && mind.summary().governed, ["nova", "director", "orchestrator"]) }));
+      }
       if (learning && req.method === "GET" && ["agents", "morning", "learning"].includes(p)) {
         if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
         if (p === "morning") return done(200, learning.morning());
