@@ -604,6 +604,7 @@ function setIdeas(open, remember){
 let GUEST=false; try{ GUEST=localStorage.getItem('vd0Guest')==='1'; }catch{}
 const CK=k=>(GUEST?'guest:':'')+k;
 let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem(CK('scriptsChat'))||'[]'); }catch{}
+window.novaLastReply=()=>{ const m=msgs[msgs.length-1]; return m&&m.role==='assistant'?String(m.content||''):''; }; // Nova Voice reads the reply it just got
 // copied text is plain text with normal spaces (no %20, non-breaking or zero-width spaces, no page styling)
 const plain=t=>window.studio.unpercent(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
 // the chat is kept for a month: every message carries the time it was made, and older ones are dropped
@@ -1121,7 +1122,7 @@ async function send(text,genre){
   if($('input').value.trim()===text) fly($('input').value);
   $('send').disabled=true; if(fromBox){ $('input').value=''; fit(); draftSave(''); } failClear(); // Try again and suggestions leave what you are typing alone
   try{
-    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
+    const r=await fetch('/api/scripts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({progressId:pid,async:true,voice:window.novaVoiceTurn===true||undefined,chatId:(typeof chatId==='function'&&!GUEST)?chatId():undefined,messages:msgs.map(({role,content})=>({role,content})),length:+$('len').value,genre,web:webOn,format:$('fmt').value,attachments:sendMedia.map(({kind,name,seconds,width,height,mb,frames})=>({kind,name,seconds,width,height,mb,frames}))})});
     let j=await r.json().catch(()=>({}));
     if(r.status===202) j=await teamAnswer(pid);
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
@@ -1167,18 +1168,15 @@ loadPlan();
 // the Intelligence agent's morning card (owner only, once a day): yesterday's mistakes, what was learnt, what got better, bugs
 var MORNING=null;
 const pct=x=>Math.round((x||0)*100)+'%';
+// simple: one line, the agent who will use each lesson (jobs such as ugc-shots belong to an agent), and each lesson as just its rule
+const MO_AGENT={writer:'Writer',video:'Director',effects:'Director','ugc-shots':'Director',director:'Director',core:'Nova',nova:'Nova',orchestrator:'Orchestrator',researcher:'Researcher',reviewer:'Reviewer'};
+const moWho=a=>MO_AGENT[String(a||'').toLowerCase()]||'the team';
+const moRule=x=>{ const s=String(x||''), i=s.indexOf(': '); return i>0&&i<90?s.slice(i+2):s; }; // "when …: do …" → "do …"
 function morningCard(m){
-  const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
-  const rows=[
-    `${m.failures} mistake${m.failures===1?'':'s'} in ${m.attempts} tries${m.fixed?`, ${m.fixed} fixed`:''}${m.worst&&m.worst.length?'. Most from '+m.worst.map(w=>`${w.agent} (${w.n})`).join(', '):''}.`,
-  ];
-  const parts=[
-    m.lessons&&m.lessons.length?`<div class="mo-h">New lessons</div><ul>${li(m.lessons.slice(0,4).map(l=>l.agent+': '+l.lesson))}</ul>`:'',
-    m.better&&m.better.length?`<div class="mo-h">Got better</div><ul>${li(m.better.map(b=>`${b.lesson} (mistakes ${pct(b.before)} → ${pct(b.after)})`))}</ul>`:'',
-    m.ended&&m.ended.length?`<div class="mo-h">Dropped</div><ul>${li(m.ended.slice(0,3).map(e=>`${e.lesson} (${e.why})`))}</ul>`:'',
-    m.bugs&&m.bugs.length?`<div class="mo-h">Bugs to fix</div><ul>${li(m.bugs.map(b=>`${b.where}: ${b.error} (${b.count} times)`))}</ul>`:'',
-  ].join('');
-  return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What CORE learnt yesterday</b></div><div class="prop-n">${esc(rows.join(' '))}</div>${parts}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
+  const ls=m.lessons||[], who=[...new Set(ls.map(l=>moWho(l.agent)))];
+  const line=[m.attempts?`${m.failures} of ${m.attempts} tries went wrong`:'', ls.length?`${ls.length} new lesson${ls.length===1?'':'s'} for ${who.join(' and ')}`:'', m.better&&m.better.length?`${m.better.length} got better`:'', m.bugs&&m.bugs.length?`${m.bugs.length} bug${m.bugs.length===1?'':'s'} to fix`:''].filter(Boolean).join(' · ');
+  const list=ls.slice(0,3).map(l=>`<li>${esc(moRule(l.lesson))}</li>`).join('')+(ls.length>3?`<li class="meta">and ${ls.length-3} more on the CORE page</li>`:'');
+  return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What CORE learnt yesterday</b></div><div class="prop-n">${esc(line||'A quiet day.')}</div>${list?`<ul>${list}</ul>`:''}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
 }
 $('chat').addEventListener('click',e=>{ if(!e.target.closest('[data-morning]')||!MORNING) return; localStorage.setItem(CK('morning'),MORNING.day); MORNING=null; render(); });
 (async()=>{ if(GUEST) return; try{ const r=await fetch('/api/intel/morning'); if(!r.ok) return; const j=await r.json(); if(j.empty||localStorage.getItem(CK('morning'))===j.day) return; MORNING=j; render(); }catch{} })();
@@ -1486,6 +1484,7 @@ addEventListener('scroll',paintJump,{passive:true}); addEventListener('resize',p
 addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.shell==='shown'){ atEnd=false; requestAnimationFrame(toEnd); } }); // scroll to the newest message when the page is shown, not while it loads hidden
 </script>
 <script src="/core-camera.js"></script>
+<script src="/nova-voice.js"></script>
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 </body>
 </html>

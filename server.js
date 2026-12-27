@@ -782,6 +782,10 @@ function productMemoryLine(text) {
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
 const coreProjects = require("./lib/core-projects").createProjects(DATA); // stage 2: a running record per piece of work
 const coreLearn = require("./lib/core-learn").createLearn(DATA, { brain: coreBrain, chatsFile: path.join(DATA, "core-chats.json") }); // stages 4-5
+// Nova's memory in four layers (docs/NOVA_UPGRADE.md): per message only what it is about; its advice is judged by what actually happened
+const novaMem = require("./lib/nova-memory").createNovaMemory(DATA, { brain: coreBrain, learning });
+{ const rec0 = coreLearn.record; coreLearn.record = (sig) => { const r = rec0(sig); try { if (r && r.ok) novaMem.outcome(sig); } catch (e) { console.error("nova memory:", e.message); } return r; }; }
+const novaVoiceRoutes = require("./lib/nova-voice").createVoiceRoutes({ API, orFetch, orHeaders, tts, spend, send, readBody, isGuest: () => space.isGuest() });
 const coreMemoryRoutes = require("./lib/core-memory-routes").createMemoryRoutes({ brain: coreBrain, projects: coreProjects, learn: coreLearn, chatsFile: path.join(DATA, "core-chats.json"), sections: require("./lib/core-brain").SECTIONS, send, readBody, isGuest: () => space.isGuest() });
 // a finished film's file, measured with ffmpeg (no AI, no cost) before it may be called done or posted
 const checkFinished = async (id, expect) => {
@@ -975,6 +979,7 @@ async function handleRequest(req, res) {
     if (await swapRoutes(req, res, url)) return;
     if (await coreChatRoutes(req, res, url)) return;
     if (await coreMemoryRoutes(req, res, url)) return;
+    if (await novaVoiceRoutes(req, res, url)) return;
     if (await coreSocial.handle(req, res, url)) return;
     if (await coreAuto.handle(req, res, url)) return;
     if (await enhanceRoutes(req, res, url)) return;
@@ -1673,25 +1678,30 @@ async function handleRequest(req, res) {
         const habits = space.isGuest() ? "" : [ownerHabits(), productMemoryLine(msgs[msgs.length - 1].content)].filter(Boolean).join("\n");
         const chatNow = typeof b.chatId === "string" ? b.chatId.slice(0, 40) : null;
         const earlier = space.isGuest() ? "" : [coreProjects.contextText(coreProjects.relevant(msgs[msgs.length - 1].content)), convMemory.contextText(convMemory.relevant(msgs[msgs.length - 1].content, { exclude: chatNow }))].filter(Boolean).join("\n");
-        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (coreBrain.promptText() ? "\n" + coreBrain.promptText() : "") + (habits ? "\n" + habits : "") + (earlier ? "\n" + earlier : "") : "");
+        const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (() => { const m = novaMem.contextText(msgs[msgs.length - 1].content); return m ? "\n" + m : ""; })() + (habits ? "\n" + habits : "") + (earlier ? "\n" + earlier : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
+        const spoken = b.voice === true ? "\nThe owner is TALKING to you (voice) and will hear your reply read aloud: answer like you speak, in one to three short sentences, no lists, no markdown, no links. If they ask for a script or long text, write it in full as usual and start with one short spoken line about it. Treat a spoken request to post, publish, delete or spend as a request to show the card, never as their confirmation." : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
           const chat = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
           const r = team
-            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish, writerSystem: sys, web: webOn, limit: ms })
+            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps;
           if (team && r.found && r.found.length) { try { reports.collect({ by: "core", task: String((messages.filter((x) => x.role === "user").pop() || {}).content || "").slice(0, 200), consulted: r.consulted, unavailable: r.unavailable, found: r.found }); } catch (e) { console.error("core report:", e.message); } }
           return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
-        const system = team ? (mind.constitution("nova") ? mind.constitution("nova") + "\n\n" : "") + sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known : sys;
+        const system = team ? (mind.constitution("nova") ? mind.constitution("nova") + "\n\n" : "") + sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish + spoken : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known + spoken : sys + spoken;
         const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
+        // the model sometimes answers with its own working notes ("bailout ... handled by card_shown tool") instead of a sentence for the owner:
+        // when a card is on screen and the reply reads like that, say plainly what the card is for
+        if (out.reply && extras.social && /\b(bailout|card_shown|tool call|handled by|user requested action)\b/i.test(out.reply)) {
+          const so = extras.social; out.reply = so.post ? `Here's "${so.post.video}" ready for ${so.post.platform === "tiktok" ? "TikTok" : "YouTube"}. Tap Post${so.post.platform === "tiktok" && !so.post.direct ? " and it lands in your TikTok inbox as a draft" : ""}.` : `Tap Connect ${so.connect === "tiktok" ? "TikTok" : "YouTube"} below, then ask me again.`; }
         return out.reply ? answer(200, { ...out, core: mind.version(), secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) {
         // a provider's own words ("Provider returned error", account details) are logged, not shown

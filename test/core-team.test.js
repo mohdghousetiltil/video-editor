@@ -17,7 +17,7 @@ test("every tool belongs to an agent or to Core's memory, and no agent names a t
 test("Core keeps all its own tools and is also offered the team", async () => {
   let offered;
   await runCore({ messages, deps: {}, chat: async (m, tools) => { offered = tools.map((t) => t.function.name).sort(); return { message: { content: "hi" } }; } });
-  assert.deepEqual(offered, ["give_job", ...TOOLS.map((t) => t.function.name).filter((n) => !["ask_orchestrator", "ask_director"].includes(n))].sort());
+  assert.deepEqual(offered, ["give_job", "consult", ...TOOLS.map((t) => t.function.name).filter((n) => !["ask_orchestrator", "ask_director"].includes(n))].sort());
 });
 
 test("a job goes to the agent with its own tools, and the report comes back to Core", async () => {
