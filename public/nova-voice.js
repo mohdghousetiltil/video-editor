@@ -23,10 +23,20 @@
   const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button');
   orb.innerHTML = '<canvas></canvas>'; document.body.appendChild(orb);
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
-  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;overflow:hidden;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
+  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
     'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(var(--lv,1));transition:box-shadow .3s ease,background .3s ease}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+  // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
+  // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
+  css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
+    '.nova-orb::before{background:rgba(214,202,255,.95);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));transform:scale(calc(1 + var(--jx,0)),calc(1 + var(--jy,0)))}' +
+    '.nova-orb::after{box-shadow:0 0 calc(6px + var(--rg,0) * 16px) rgba(190,170,255,calc(.35 + var(--rg,0) * .55)),inset 0 0 calc(4px + var(--rg,0) * 8px) rgba(190,170,255,calc(.25 + var(--rg,0) * .45));transform:scale(calc(1 + var(--jx,0)),calc(1 + var(--jy,0)))}' +
+    '.nova-orb.on::before{opacity:calc(.55 + var(--rg,0) * .45)}.nova-orb.on::after{opacity:1}' +
+    '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(from 0deg,rgba(214,202,255,0) 0 35%,#fff 100%);animation:novaRing .8s linear infinite}.nova-orb.ring-in::after{opacity:.6}' +
+    '.nova-orb.ring-out::before{background:conic-gradient(from 0deg,rgba(255,154,166,0) 0 35%,#FFC2CA 100%);animation:novaRingOut .5s ease-in forwards}' +
+    '@keyframes novaRing{to{transform:rotate(1turn)}}@keyframes novaRingOut{from{opacity:1;transform:rotate(0) scale(1)}to{opacity:0;transform:rotate(-.6turn) scale(.9)}}' +
+    '@media (prefers-reduced-motion:reduce){.nova-orb.ring-in::before{animation:none;background:rgba(214,202,255,.95)}.nova-orb.ring-out::before{animation:none;opacity:0}}';
   const RED = [1, 0.30, 0.39], PURPLE = [0x92 / 255, 0x75 / 255, 1];
   let level = 0, shown = 0, orbRaf = 0, analyser = null, abuf = null, drawOrb = null, orbT = 0, orbLast = 0, col = RED.slice();
   (function () { // the shader, set up once
@@ -87,6 +97,11 @@
     lv = Math.min(1, lv);
     shown += (lv - shown) * (lv > shown ? 0.35 : 0.12); // rises quickly, settles softly: no flicker
     if (!still) orb.style.setProperty('--lv', (1 + shown * 0.14).toFixed(3));
+    const talk = state === 'speaking' && !still ? shown : 0, tt = performance.now() / 1000; // the ring lights up and wobbles with her voice
+    if (talk > 0.01 || orb.style.getPropertyValue('--rg')) {
+      if (talk > 0.01) { orb.style.setProperty('--rg', talk.toFixed(3)); orb.style.setProperty('--jx', (talk * 0.07 * Math.sin(tt * 17)).toFixed(4)); orb.style.setProperty('--jy', (talk * 0.07 * Math.cos(tt * 13)).toFixed(4)); }
+      else ['--rg', '--jx', '--jy'].forEach((k) => orb.style.removeProperty(k));
+    }
     const want = voiceOn() ? PURPLE : RED; let moving = false;
     for (let i = 0; i < 3; i++) { col[i] += (want[i] - col[i]) * Math.min(1, dt * 6); if (Math.abs(want[i] - col[i]) > 0.003) moving = true; }
     if (voiceOn()) orbT += dt * (state === 'thinking' ? 0.5 : 1 + shown * 3); // the liquid stirs with the sound; off, it is still
@@ -121,7 +136,12 @@
     if (sp > 120) { gliding = true; kick(); } else save(); // a flick glides; a slow drag just stays where it is put
   };
   orb.addEventListener('pointerup', drop); orb.addEventListener('pointercancel', drop);
-  orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); } else { wakeOff(); start(); } });
+  const ringOut = () => { orb.classList.remove('ring-in'); orb.classList.add('ring-out'); setTimeout(() => orb.classList.remove('ring-out'), 520); };
+  async function ringStart() { // the spin covers the moment the microphone takes to start, and shows for at least a beat
+    const t0 = performance.now(); orb.classList.remove('ring-out'); orb.classList.add('ring-in');
+    try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 450 - (performance.now() - t0))); }
+  }
+  orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'insets') setTimeout(orbPlace, 80); }); // the status-bar space makes the header taller
 

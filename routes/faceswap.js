@@ -532,25 +532,14 @@ module.exports = function swapRoutes(ctx) {
     const [out, src] = await Promise.all([faceLib.track(vid, c.face ? [c.face] : [], { fps: 6, max: 120 }), c.token && fs.existsSync(file(c.token)) ? sourceTrack(c.token) : null]);
     const r = swapCheck.judge(out, src && !src.error ? src : null);
     c.result = r;
-    let remake = null;
-    if (r.verdict === "remake" && !c.remakeOf && c.video && c.faceUrl && ENGINES[c.engine]) {
-      // one remake only, built on another frame where that helps, and only inside the spending limits
-      const kf = src && !src.error ? swapCheck.keyframes(src) : null, next = kf && c.engine === "pixverse" ? swapCheck.nextKeyframe(kf, c.keyframe) : null;
-      const block = spend.videoBlock(c.estimate, 0);
-      if (block) r.notes.push("Not remade: " + block);
-      else {
-        try {
-          const E = ENGINES[c.engine], keyframe = next ? next.frame : c.keyframe;
-          const o = await providers.submitFalApp(E.app, E.input(c.video, c.faceUrl, { keyframe, holding: c.holding, sunglasses: c.sunglasses, note: c.note, front: c.front, refs: c.refs }));
-          const { faceCheck, voiceTask, voiceDone, voiceError, cropDone, status, videoUrl, ...rest } = job;
-          jobs.set(o.id, { ...rest, ...o.job, startedAt: Date.now(), status: "pending", faceCheck: { ...c, result: null, keyframe, remakeOf: id } });
-          const h = history.get(id) || {};
-          history.put(o.id, { kind: "swap", title: String(h.title || "Face swap").slice(0, 120) + " (remade)", model: E.app, duration: h.duration, status: "pending", provider: "fal", url: `/api/video/${o.id}`, thumb: `/api/video/${o.id}/thumb.jpg`, consent: true, remakeOf: id });
-          remake = o.id;
-          r.notes.push(`Remade once${next ? ` from frame ${keyframe}` : ""}.`);
-        } catch (e) { r.notes.push("The remake could not start: " + String(e.message).slice(0, 120)); }
-      }
-    }
+    // No automatic remake: it was a second paid swap the owner never asked for, run on the same video and pictures, so it
+    // usually failed the same way. When the new face is missing from almost every frame the swap did not take (the video
+    // came back as it was): the job is reported failed with the reason, never as done, and nothing more is paid for.
+    const remake = null;
+    if (r.verdict === "remake" && r.identity && r.identity.low >= 0.8) {
+      job.didNotTake = "The swap did not take: the video came back with your own face (the new face was found on only " + Math.round((1 - r.identity.low) * 100) + "% of the frames). Nothing more was charged. Try a clip where your face is clear, well lit and not covered.";
+      r.notes.push("The swap did not take.");
+    } else if (r.verdict === "remake") r.notes.push("Not remade automatically: record again or retry from History if it looks wrong.");
     try { history.put(id, { faceCheck: { verdict: r.verdict, identity: r.identity, steady: r.steady, changes: r.changes, follows: r.follows, worst: r.worst, notes: r.notes, ...(remake ? { remake } : {}) } }); } catch {}
     if (!remake && c.face) fs.unlink(c.face, () => {}); // a remake still needs the face picture; otherwise it is gone
   }

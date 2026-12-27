@@ -55,7 +55,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
   assert.match(js, /document\.hidden\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
-  assert.doesNotMatch(js, /@keyframes|animation:/); // no idle motion on the button
+  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaRing', '@keyframes novaRingOut']); // no idle motion: only the ring while she turns on or off
 });
 
 test("wake word: off until the server has both a Picovoice key and keyword, owner only", async () => {
@@ -80,7 +80,7 @@ test("the orb is the only voice control: no mic button, red off and purple on, f
   const js = fs.readFileSync("public/nova-voice.js", "utf8");
   assert.doesNotMatch(js, /send\.parentNode\.insertBefore\(btn/);
   assert.match(js, /const RED = \[1, 0\.30, 0\.39\], PURPLE/);
-  assert.match(js, /if \(voiceOn\(\)\) \{ wakeOff\(\); stop\(\); \} else \{ wakeOff\(\); start\(\); \}/);
+  assert.match(js, /if \(voiceOn\(\)\) \{ wakeOff\(\); stop\(\); ringOut\(\); \} else \{ wakeOff\(\); ringStart\(\); \}/);
   assert.match(js, /if \(sp > 120\) \{ gliding = true/);
 });
 
@@ -336,4 +336,30 @@ test("Nova talks like a person: occasional hmm, waits through a mid-thought paus
   assert.match(page, /cut:window\.novaVoiceTurn===true&&cutNow/); assert.match(page, /voice\?200:1200/);
   const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(srv, /const VOICE_MANNER = "\\nHOW YOU TALK:/); assert.match(srv, /They talked over you just now/);
+});
+
+test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, torch), dock (phone video, shutter ring, flip), review sheet", () => {
+  const path = require("path");
+  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
+  assert.match(cam, /ai\.setFrame\(false\); ai\.setMesh\(pref\('mesh'\)\); ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
+  for (const k of ["data-mesh", "data-hands", "data-timer", "data-grid", "data-torch", "data-up", "data-file", "data-seg", "data-vhint"]) assert.ok(cam.includes(k), k);
+  assert.match(cam, /stroke-dashoffset:calc\(232\.5px \* \(1 - var\(--p\)\)\)/); // the shutter ring fills over the minute
+  assert.match(cam, /if \(timerOn\(\)\) countdown\(\); else record\(\);/);
+  assert.match(cam, /torchBtn\.hidden = !c\.torch/); // only when this camera has a torch
+  assert.match(cam, /window\.novaCamera\.openVideo\(f\)/); // a phone video goes to the same review step
+  assert.match(cam, /if \(!d\.open\) d\.showModal\(\)/);
+  assert.match(cam, /d\.dataset\.view = review \? 'review' : 'live'/);
+  assert.match(cam, /@keyframes sheetUp/); assert.match(cam, /prefers-reduced-motion:reduce/);
+  assert.equal((cam.match(/infinite/g) || []).length, 1); assert.match(cam, /animation:camSpin \.8s linear infinite/); // the only loop is the chat's loading spinner, none in the camera
+});
+
+test("the orb ring: spins while turning on, winds down when off, glows softly when on, lights up and wobbles with her voice", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.doesNotMatch(nv, /\.nova-orb\{[^}]*overflow:hidden/); // the ring sits outside the orb
+  assert.match(nv, /\.nova-orb\.ring-in::before\{[^']*animation:novaRing/);
+  assert.match(nv, /\.nova-orb\.ring-out::before\{[^']*animation:novaRingOut/);
+  assert.match(nv, /\.nova-orb\.on::before\{opacity:calc\(\.55 \+ var\(--rg,0\) \* \.45\)\}/);
+  assert.match(nv, /const talk = state === 'speaking' && !still \? shown : 0/);
+  assert.match(nv, /try \{ await start\(\); \} finally \{ setTimeout\(\(\) => orb\.classList\.remove\('ring-in'\)/);
+  assert.match(nv, /wakeOff\(\); stop\(\); ringOut\(\);/);
 });

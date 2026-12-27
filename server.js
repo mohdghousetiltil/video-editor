@@ -628,6 +628,19 @@ async function checkVideoLink(u) {
 
 // video jobs (id -> { startedAt, status, model, feature, error }), kept in data/jobs.json so a restart doesn't lose them
 const jobs = persistentMap(path.join(DATA, "jobs.json"), { max: 400 });
+// A job with no result after 3 hours is closed: the provider is told to stop (free; a finished one cannot be stopped and
+// is never fetched again, so nothing more is spent), and it shows as failed instead of "in progress" for ever.
+const STUCK_MS = 3 * 3600e3;
+function closeStuck(now = Date.now()) {
+  for (const [id, job] of jobs.entries()) {
+    if (!job || !['pending', 'in_progress', 'queued'].includes(job.status) || !(now - (job.startedAt || now) > STUCK_MS)) continue;
+    providers.cancel(id, job).catch(() => {});
+    job.status = 'failed'; job.timedOut = true; job.error = 'Stopped waiting: no result after 3 hours. Nothing more is charged for it.'; jobs.set(id, job);
+    try { if (history.get(id)) history.put(id, { status: 'failed', error: job.error }); } catch {}
+  }
+}
+setTimeout(() => { Promise.resolve(space.run('owner', () => closeStuck())).catch((e) => console.error('stuck jobs:', e.message)); }, 60000).unref();
+setInterval(() => { Promise.resolve(space.run('owner', () => closeStuck())).catch((e) => console.error('stuck jobs:', e.message)); }, 10 * 60000).unref();
 
 const send = (res, code, obj) => {
   res.writeHead(code, { "Content-Type": "application/json" });
@@ -2188,6 +2201,7 @@ async function handleRequest(req, res) {
     if (req.method === "GET" && (m = url.pathname.match(/^\/api\/jobs\/([\w-]+)$/))) {
       const id = m[1];
       const known = jobs.get(id);
+      if (known && known.timedOut) return send(res, 200, { status: 'failed', stage: 'failed', error: known.error, videoUrl: null }); // closed after 3 hours: never fetched again
       let j;
       try {
         if (providers.isExternal(id)) {
@@ -2213,10 +2227,15 @@ async function handleRequest(req, res) {
         if (!job.finishTask) job.finishTask = finishSilent(id, job).catch((e) => { job.finishError = e.message; console.error("silent clip finish:", e.message); }).finally(() => { job.finishDone = true; delete job.finishTask; });
         j = { ...j, status: "in_progress" };
       }
+      // a face swap that came back unchanged (measured by the face check) is a failure, not a finished video. The provider
+      // has already been paid for it, so that cost is still logged (the spending cap must see it), under its own name.
+      let tookNothing = false;
+      if (j.status === "completed" && job.didNotTake) { tookNothing = true; j = { ...j, status: "failed", error: job.didNotTake }; }
       job.status = j.status;
       if (j.videoUrl) job.videoUrl = j.videoUrl;
       if (j.status === "failed") job.error = typeof j.error === "string" ? j.error : j.error?.message || "Generation failed";
-      const cost = j.usage?.cost ?? (j.status === "completed" && job.provider ? (job.swapVideoCost ?? job.estimate) : undefined);
+      const cost = j.usage?.cost ?? ((j.status === "completed" || tookNothing) && job.provider ? (job.swapVideoCost ?? job.estimate) : undefined);
+      if (tookNothing && !job.loggedNothing) { job.loggedNothing = true; logSpend("Face swap (did not take)", cost, job.model, id, job.provider, "video"); }
       if (j.status === "completed") { logSpend(job.feature || "Video clips", cost, job.model, id, job.provider, "video"); await muxDriverSound(id, job); }
       // quality control: "completed" is not "good". Each finished clip is measured once with ffmpeg (free, cached by the
       // clip's content; lib/clipcheck.js). It only reports: nothing is ever remade because of the result.

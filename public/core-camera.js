@@ -10,80 +10,108 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  .cam{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden}
-  .cam[open]{display:flex;flex-direction:column}
-  .cam .stage{flex:1;min-height:0;position:relative;background:#000}
-  .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-  .cam video[data-take]{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+  .cam{--glass:rgba(18,18,22,.46);--hair:rgba(255,255,255,.14);--red:#FF453A;--ease:cubic-bezier(.2,.8,.2,1);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden;font:400 14px Jost,system-ui,sans-serif}
+  .cam[open]{display:flex;flex-direction:column;animation:camIn .24s ease-out}
+  .cam::backdrop{background:#000}
+  .cam .vf{flex:1;min-height:0;position:relative;background:#000}
+  .cam .stage{position:absolute;inset:0;background:#000}
+  .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+  .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
   .cam .stage>video.ai-under{opacity:0}
   .cam .stage>canvas.ai-hud{background:transparent;pointer-events:none}
-  .cam .ai-pills{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px;pointer-events:none}
-  .cam .ai-pill{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(13,20,32,.72);font:500 12px Outfit,system-ui,sans-serif;color:#EEF2F8}
+  .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid */
+  .cam .stage.nogrid::after{opacity:0}
+  .cam .ai-pills{position:absolute;left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px;pointer-events:none}
+  .cam .ai-pill{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);font:500 12px Outfit,system-ui,sans-serif;color:#fff}
   .cam .ai-pill b{position:relative;font-weight:500}
-  .cam .ai-pill::before{content:"";position:relative;width:7px;height:7px;border-radius:50%;background:#F5B544}
+  .cam .ai-pill::before{content:"";position:relative;width:6px;height:6px;border-radius:50%;background:#F5B544}
   .cam .ai-pill.ok::before{background:#3DD68C}
   .cam .ai-pill.hold::before{background:#9B7BFF}
   .cam .ai-pill i{position:absolute;left:0;top:0;bottom:0;background:rgba(155,123,255,.35)}
-  .cam .ai-track{position:absolute;left:14px;top:calc(62px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:999px;background:rgba(13,20,32,.6);font:500 12px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#cfd8e8;pointer-events:none}
+  .cam .ai-track{position:absolute;left:16px;top:calc(66px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:999px;background:var(--glass);font:500 12px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#e6e8ee;pointer-events:none}
   .cam .ai-track:empty{display:none}
-  .cam .count{position:absolute;inset:0;display:grid;place-items:center;font:700 min(34vw,220px)/1 Urbanist,system-ui,sans-serif;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
+  .cam .count{position:absolute;inset:0;display:grid;place-items:center;font:600 min(30vw,180px)/1 Urbanist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 6px 40px rgba(0,0,0,.45);pointer-events:none}
   .cam .count:empty{display:none}
-  .cam .tr{display:flex;gap:8px}
-  .cam .ib{display:grid;place-items:center}
+  .cam .count.pop{animation:countPop .9s var(--ease) both}
+  /* top: close · status · (space) */
+  .cam .top{position:absolute;left:0;right:0;top:0;z-index:3;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 34px;background:linear-gradient(rgba(0,0,0,.42),transparent);pointer-events:none}
+  .cam .top>*{pointer-events:auto}
+  .cam .pill{justify-self:center;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);font:500 13px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:background-color .2s}
+  .cam .pill.rec{background:var(--red);box-shadow:none}
+  .cam .pill.rec::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff}
+  .cam .ib{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);color:#fff;cursor:pointer;transition:background-color .18s,color .18s,transform .12s}
   .cam .ib svg{width:20px;height:20px}
-  .cam .ib.tg{color:#8a96ab}
-  .cam .ib.tg[aria-pressed="true"]{color:#fff;box-shadow:inset 0 0 0 2px #fff}
-  .cam .ib:active{transform:scale(.92)}
-  .cam .trim{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#aab6ca}
-  .cam .trim button{flex:none;height:34px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
-  .cam .trim button:active{transform:scale(.96)}
-  .cam .trim:empty{display:none}
-  .cam .ainote{display:flex;align-items:center;gap:10px;font:400 13px Jost,system-ui,sans-serif;color:#F5B544}
-  .cam .ainote span{flex:1}
-  .cam .ainote button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer}
-  .cam .ainote button svg{width:16px;height:16px}
-  .cam .ainote button:active{transform:scale(.96)}
-  .cam .ainote button:disabled{opacity:.5;cursor:default}
-  @media (max-width:600px){.cam .ainote button span{display:none}.cam .ainote button{width:40px;justify-content:center;padding:0}}
-  .cam .trim button{display:inline-flex;align-items:center;gap:6px}
-  .cam .trim button svg{width:16px;height:16px}
-  @media (max-width:600px){.cam .trim button span{display:none}.cam .trim button{width:40px;justify-content:center;padding:0}}
-  .cam .top{position:absolute;left:0;right:0;top:0;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 28px;background:linear-gradient(rgba(0,0,0,.5),transparent);pointer-events:none}
-  .cam .top>*{pointer-events:auto}.cam .top .tr{justify-self:end}
-  .cam .pill{justify-self:center;padding:6px 12px;border-radius:6px;background:rgba(0,0,0,.45);font:500 13px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-  .cam .pill.rec{background:#e5484d;color:#fff}
-  .cam .pill.rec::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#fff;vertical-align:1px}
-  .cam .ib{width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.42);color:#fff;font-size:20px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-  .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid, like a camera app */
-  .cam .stage>video,.cam .stage>canvas{object-fit:cover}
-  .cam .bot{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}
-  .cam .bot[data-rec]{position:absolute;left:0;right:0;bottom:0;z-index:2;padding-top:40px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
-  .cam .stage .ai-pills{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+  .cam .ib:active{transform:scale(.9)}
+  .cam .ib:focus-visible,.cam .shut:focus-visible,.cam .sheet button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  .cam .ib.tg{color:rgba(255,255,255,.62)}
+  .cam .ib.tg[aria-pressed="true"]{background:#fff;color:#0B0B0F;box-shadow:none}
+  /* the tool rail on the right */
+  .cam .rail{position:absolute;z-index:3;right:12px;top:calc(66px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:10px;transition:opacity .2s,transform .2s var(--ease)}
+  .cam.recording .rail,.cam.recording [data-up]{opacity:0;transform:translateX(8px);pointer-events:none}
+  .cam[data-view="review"] .rail,.cam[data-view="review"] .dock{display:none}
+  /* the dock: upload · shutter · flip */
+  .cam .dock{position:absolute;left:0;right:0;bottom:0;z-index:3;display:grid;gap:12px;padding:44px 20px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.5));animation:fadeIn .2s ease-out}
   .cam .ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
   .cam .ctl .side{display:flex;justify-content:center}
-  .cam .shut{--p:0;position:relative;width:80px;height:80px;border-radius:50%;border:0;padding:7px;cursor:pointer;background:conic-gradient(#e5484d calc(var(--p) * 360deg),rgba(255,255,255,.95) 0)} /* the ring fills red over the 60 s */
-  .cam .shut::before{content:"";position:absolute;inset:4px;border-radius:50%;background:#000}
-  .cam .shut i{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:border-radius .2s,transform .2s}
-  .cam .shut.on i{border-radius:8px;transform:scale(.5)}
+  .cam .ctl .ib{width:48px;height:48px}
+  .cam [data-up]{transition:opacity .2s,transform .2s var(--ease)}
+  .cam .shut{--p:0;position:relative;width:80px;height:80px;border-radius:50%;border:0;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .cam .shut svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  .cam .shut circle{fill:none;stroke-width:4}
+  .cam .shut .trk{stroke:#fff;transition:stroke .2s}
+  .cam .shut .prog{stroke:var(--red);stroke-linecap:round;stroke-dasharray:232.5px;stroke-dashoffset:calc(232.5px * (1 - var(--p)));opacity:0;transition:opacity .2s}
+  .cam .shut.on .trk{stroke:rgba(255,255,255,.3)}
+  .cam .shut.on .prog{opacity:1}
+  .cam .shut i{position:absolute;inset:9px;border-radius:50%;background:#fff;transition:border-radius .22s var(--ease),transform .22s var(--ease),background-color .22s}
+  .cam .shut:active i{transform:scale(.92)}
+  .cam .shut.on i{border-radius:9px;transform:scale(.46);background:var(--red)}
   .cam .shut:disabled{opacity:.4;cursor:default}
-  .cam .bot[data-review]{position:relative;z-index:2;margin-top:-16px;border-radius:16px 16px 0 0;background:#121826;box-shadow:0 -1px 0 rgba(255,255,255,.06)}
-  .cam .who{display:flex;gap:12px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-  .cam .who button{flex:none;width:72px;border:0;border-radius:8px;background:transparent;color:#aab6ca;padding:2px;font:500 12px Outfit,system-ui,sans-serif;cursor:pointer}
+  .cam .ainote{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);font-size:13px;line-height:1.4;color:#F5C873}
+  .cam .ainote span{flex:1}
+  .cam .ainote button,.cam .trim button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;padding:0 12px;font:600 13px Outfit,system-ui,sans-serif;cursor:pointer;transition:transform .12s}
+  .cam .ainote button svg,.cam .trim button svg{width:16px;height:16px}
+  .cam .ainote button:active,.cam .trim button:active{transform:scale(.95)}
+  .cam .ainote button:disabled{opacity:.5;cursor:default}
+  .cam .msg2{font-size:13px;line-height:1.45;color:#ff9a93;text-align:center}.cam .msg2:empty{display:none}
+  .cam .sheet .msg2{text-align:left}
+  /* review: a sheet that slides up under the take */
+  .cam .sheet{position:relative;z-index:3;display:grid;gap:14px;margin-top:-18px;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));border-radius:22px 22px 0 0;background:#111114;box-shadow:0 -0.5px 0 var(--hair);animation:sheetUp .34s var(--ease) both}
+  .cam .grab{justify-self:center;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+  .cam .trim{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.4;color:rgba(255,255,255,.7)}
+  .cam .trim span{flex:1}
+  .cam .trim:empty{display:none}
+  .cam .lbl{font:600 11px Outfit,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:-6px}
+  .cam .who{display:flex;gap:14px;overflow-x:auto;margin:0 -18px;padding:2px 18px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
+  .cam .who::-webkit-scrollbar{display:none}
+  .cam .who button{flex:none;width:64px;border:0;background:transparent;color:rgba(255,255,255,.6);padding:0;font:500 12px Outfit,system-ui,sans-serif;cursor:pointer;scroll-snap-align:start;transition:color .15s}
   .cam .who button.on{color:#fff}
-  .cam .who img{display:block;width:58px;height:58px;margin:0 auto 6px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px transparent;transition:box-shadow .15s}
-  .cam .who button.on img{box-shadow:0 0 0 2px #121826,0 0 0 4px #fff}
+  .cam .who img{display:block;width:56px;height:56px;margin:4px auto 7px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px transparent;transition:box-shadow .18s,transform .18s var(--ease)}
+  .cam .who button:active img{transform:scale(.94)}
+  .cam .who button.on img{box-shadow:0 0 0 2px #111114,0 0 0 4px #fff}
   .cam .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-  .cam select{width:100%;height:44px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:#1A2232;color:#fff;padding:0 12px;font:400 14px Jost,system-ui,sans-serif}
-  .cam label.ok{text-transform:none;letter-spacing:0;font-weight:400;display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;color:#aab6ca}
-  .cam label.ok input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:#fff}
+  .cam .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:12px;background:rgba(255,255,255,.08)}
+  .cam .seg::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:9px;background:#fff;transform:translateX(calc(var(--i,0) * 100%));transition:transform .24s var(--ease)}
+  .cam .seg button{position:relative;height:36px;border:0;background:transparent;color:rgba(255,255,255,.72);font:600 13px Outfit,system-ui,sans-serif;cursor:pointer;transition:color .2s;white-space:nowrap}
+  .cam .seg button[aria-checked="true"]{color:#0B0B0F}
+  .cam .vhint{font-size:12px;color:rgba(255,255,255,.5);margin-top:-6px}
+  .cam label.ok{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.45;color:rgba(255,255,255,.72);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400}
+  .cam label.ok input{flex:none;-webkit-appearance:none;appearance:none;width:20px;height:20px;margin:0;border-radius:6px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5);background:transparent no-repeat center/14px;cursor:pointer;transition:background-color .15s,box-shadow .15s}
+  .cam label.ok input:checked{background-color:#fff;box-shadow:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B0B0F' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
   .cam .acts2{display:flex;gap:10px}
-  .cam .acts2 button{height:50px;border-radius:10px;border:0;cursor:pointer;font:600 15px Outfit,system-ui,sans-serif;background:#232C40;color:#fff;padding:0 18px}
-  .cam .acts2 button.go{flex:1;background:#fff;color:#0D1420}
+  .cam .acts2 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;border:0;cursor:pointer;font:600 15px Outfit,system-ui,sans-serif;background:rgba(255,255,255,.1);color:#fff;padding:0 18px;transition:transform .12s,opacity .2s}
+  .cam .acts2 button svg{width:20px;height:20px}
+  .cam .acts2 button.go{flex:1;background:#fff;color:#0B0B0F}
   .cam .acts2 button:active{transform:scale(.97)}
   .cam .acts2 button:disabled{opacity:.5;cursor:default}
-  .cam .msg2{font-size:13px;color:#ff8f9c}.cam .msg2:empty{display:none}
+  @media (max-width:600px){.cam .ainote button span,.cam .trim button span,.cam .acts2 .again span{display:none}.cam .ainote button,.cam .trim button{width:40px;padding:0}.cam .acts2 .again{width:52px;padding:0}}
+  @media (min-width:900px){.cam .sheet{width:min(560px,100%);justify-self:center;margin:-18px auto 0}}
   .cam [hidden]{display:none!important}
+  @keyframes camIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes countPop{0%{opacity:0;transform:scale(1.35)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.92)}}
+  @media (prefers-reduced-motion:reduce){.cam[open],.cam .sheet,.cam .dock,.cam .count.pop{animation:none}.cam *{transition:none!important}}
   .swapv{margin-top:10px}
   .swapv video{display:block;width:auto;max-width:min(100%,300px);max-height:min(55vh,480px);max-height:min(55dvh,480px);border-radius:8px;background:#000} /* a tall video fits any phone: at most about half the screen */
   .swapv .st{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
@@ -97,28 +125,45 @@
   @keyframes camSpin{to{transform:rotate(360deg)}}`;
   document.head.appendChild(css);
 
+  const SV = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const d = document.createElement('dialog');
-  d.className = 'cam'; d.setAttribute('aria-label', 'Camera');
+  d.className = 'cam'; d.setAttribute('aria-label', 'Camera'); d.dataset.view = 'live';
   d.innerHTML = `
-    <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info>Starting camera…</span><span class="tr"><button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/></svg></button></span></div>
-    <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count></div></div><video data-take playsinline loop controls hidden></video>
-    <div class="bot" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button></span><button type="button" class="shut" data-shut aria-label="Record" disabled><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
-    <div class="bot" data-review hidden>
+    <div class="vf">
+      <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video>
+      <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><span></span></div>
+      <div class="rail">
+        <button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden>${SV('<path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/>')}</button>
+        <button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button>
+        <button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button>
+        <button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button>
+        <button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button>
+      </div>
+      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
+    </div>
+    <div class="sheet" data-review hidden>
+      <div class="grab" aria-hidden="true"></div>
       <div class="trim" data-trim></div>
+      <div class="lbl">Swap in</div>
       <div class="who" data-who></div>
-      <select data-voice aria-label="Voice"><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
+      <div class="lbl">Voice</div>
+      <div class="seg" data-seg role="radiogroup" aria-label="Voice"><button type="button" role="radio" data-v="keep">My voice</button><button type="button" role="radio" data-v="auto">Fitted</button><button type="button" role="radio" data-v="real">Real voice</button></div>
+      <div class="vhint" data-vhint></div>
+      <select data-voice aria-label="Voice" hidden><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
       <label class="ok"><input type="checkbox" data-ok> This is me, or I have permission from everyone in the video and from the person I'm swapping in.</label>
       <div class="msg2" data-err2></div>
-      <div class="acts2"><button type="button" data-again>Retake</button><button type="button" class="go" data-go>Send to Nova</button></div>
+      <div class="acts2"><button type="button" class="again" data-again aria-label="Retake" title="Retake">${SV('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}<span>Retake</span></button><button type="button" class="go" data-go>Send to Nova</button></div>
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
   let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
-  const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]');
+  const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]'), torchBtn = q('[data-torch]'), timerBtn = q('[data-timer]'), gridBtn = q('[data-grid]');
   let ai = null, aiNote = '', counting = 0, trim = null, keepAll = false, line = [], stopAt = null, recStart = 0;
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
   meshBtn.setAttribute('aria-pressed', String(pref('mesh'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
+  const timerOn = () => { try { return localStorage.getItem('vd0-cam-timer') === '1'; } catch { return false; } }; // off unless chosen
+  timerBtn.setAttribute('aria-pressed', String(timerOn())); gridBtn.setAttribute('aria-pressed', String(pref('grid'))); stage.classList.toggle('nogrid', !pref('grid'));
   const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   // the camera AI is loaded when the app starts, so it is ready before the camera opens. Inside the app the shell asks for it
   // once every page has loaded ("warm-ai"); on its own the page starts it a few seconds after it settles. The shell is told
@@ -152,7 +197,7 @@
       if (st.ai === true) aiOn();
       if (st.ai === false) aiOff(st.why, st.detail);
     } });
-    ai.setFrame(false); // no auto face zoom: the whole picture, as the camera sees it ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user');
+    ai.setFrame(false); ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user'); // no auto face zoom: the whole picture, as the camera sees it
     const me = ai;
     if (await me.ready && ai === me && stream && d.open) ai.start();
   }
@@ -165,15 +210,16 @@
     if (!counting) countdown();
   }
   function countdown() {
-    let n = 3; const mine = ++counting; countEl.textContent = n; shut.classList.add('on');
+    let n = 3; const mine = ++counting; popCount(n); shut.classList.add('on');
     const step = () => {
       if (mine !== counting) return;
-      if (--n > 0) { countEl.textContent = n; setTimeout(step, 1000); return; }
+      if (--n > 0) { popCount(n); setTimeout(step, 1000); return; }
       countEl.textContent = ''; counting = 0; shut.classList.remove('on');
       if (stream && d.open && !rec) record();
     };
     setTimeout(step, 1000);
   }
+  function popCount(n) { countEl.textContent = n; countEl.classList.remove('pop'); void countEl.offsetWidth; countEl.classList.add('pop'); }
   const cancelCount = () => { counting = 0; countEl.textContent = ''; shut.classList.remove('on'); };
   // the swap starts the moment the video is sent, so the button says what it will cost
   const label = () => { let secs = 0; try { const [a0, b0] = span(); secs = Math.max(1, Math.ceil(b0 - a0)); } catch {} const v = (q('[data-voice]') || {}).value; return secs ? 'Send to Nova · about $' + (secs * ((secs >= 3 ? 0.126 : 0.05) + (v === 'real' ? 0.005 : 0)) + (needsBody(infs.find((x) => x.id === who)) ? BODY_PIC : 0)).toFixed(2) : 'Send to Nova'; };
@@ -206,7 +252,7 @@
       if (keep && stream.getTracks().every((t) => t.readyState === 'live')) { release(); stream.getAudioTracks().forEach((t) => { t.stop(); stream.removeTrack(t); }); stream.getTracks().forEach((t) => { t.enabled = false; }); parked = { stream, facing: camFacing }; parkTimer = setTimeout(release, 180000); }
       else stream.getTracks().forEach((t) => t.stop());
     }
-    stream = null; live.srcObject = null;
+    stream = null; live.srcObject = null; torchBtn.hidden = true; torchBtn.setAttribute('aria-pressed', 'false');
   };
   let camFacing = 'user';
   // iPhone and iPad ask again unless the site is set to Allow: say where, once, the first time the camera starts there
@@ -244,6 +290,7 @@
       stream = s; camFacing = facing; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
       const v = s.getVideoTracks()[0].getSettings(), p = Math.min(v.width || 0, v.height || 0);
       resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
+      try { const tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}; torchBtn.hidden = !c.torch; } catch { torchBtn.hidden = true; }
       shut.disabled = false;
       if (!reuse) tipOnce();
       if (!allowed) checkAllowed(); // next time: the fast start
@@ -254,6 +301,7 @@
     }
   }
   function mode(review) {
+    d.dataset.view = review ? 'review' : 'live'; d.classList.remove('recording');
     q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; stage.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
     meshBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
     if (!review) { if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
@@ -267,7 +315,7 @@
     if (ai && ai.ai) ai.startTimeline(stream);
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
     rec.onstop = () => {
-      clearInterval(timer); shut.classList.remove('on'); info.classList.remove('rec'); shut.style.removeProperty('--p');
+      clearInterval(timer); shut.classList.remove('on'); info.classList.remove('rec'); shut.style.removeProperty('--p'); d.classList.remove('recording');
       const t = rec.mimeType; rec = null;
       line = ai && ai.ai ? ai.stopTimeline() : [];
       if (src !== stream) src.getVideoTracks().forEach((x) => x.stop()); // the canvas copy, not the camera
@@ -280,7 +328,7 @@
       showTrim(); loadWho();
     };
     rec.start(500);
-    shut.classList.add('on'); info.classList.add('rec'); q('[data-flip]').hidden = true;
+    shut.classList.add('on'); info.classList.add('rec'); q('[data-flip]').hidden = true; d.classList.add('recording');
     const t0 = Date.now();
     const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
     const tick = () => { const s = (Date.now() - t0) / 1000; info.textContent = mmss(Math.min(s, MAX)) + ' / ' + mmss(MAX); shut.style.setProperty('--p', Math.min(1, s / MAX).toFixed(4)); if (s >= MAX && rec && rec.state === 'recording') rec.stop(); };
@@ -450,7 +498,7 @@
       URL.revokeObjectURL(url);
       if (!secs) return false;
       wantName = String(said || ''); okText(true);
-      discard = true; d.showModal(); stopStream(true);
+      discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) d.showModal(); stopStream(true);
       blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = [];
       mode(true); info.textContent = secs > MAX ? 'Your video (the first ' + MAX + ' s)' : 'Your video';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
@@ -461,7 +509,18 @@
   d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(true); take.pause(); if (ai) ai.closeAudio(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
-  shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) record(); };
+  shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) { if (timerOn()) countdown(); else record(); } };
+  timerBtn.onclick = () => { const v = !timerOn(); try { localStorage.setItem('vd0-cam-timer', v ? '1' : '0'); } catch {} timerBtn.setAttribute('aria-pressed', String(v)); if (!v) cancelCount(); };
+  gridBtn.onclick = () => { const v = !pref('grid'); pref('grid', v); gridBtn.setAttribute('aria-pressed', String(v)); stage.classList.toggle('nogrid', !v); };
+  torchBtn.onclick = async () => { const tr = stream && stream.getVideoTracks()[0]; if (!tr) return; const v = torchBtn.getAttribute('aria-pressed') !== 'true'; try { await tr.applyConstraints({ advanced: [{ torch: v }] }); torchBtn.setAttribute('aria-pressed', String(v)); } catch { torchBtn.hidden = true; } };
+  // a video already on the phone goes to the same review step as a recorded take
+  q('[data-up]').onclick = () => { if (!rec) q('[data-file]').click(); };
+  q('[data-file]').onchange = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f && !(await window.novaCamera.openVideo(f))) q('[data-err1]').textContent = 'That video could not be opened. Try an MP4 or MOV.'; };
+  // the voice choice: a three-way switch over the same select, with a line on what each means
+  const HINTS = { keep: 'Your own voice stays.', auto: 'Your voice is changed to fit them. Free.', real: 'A real voice for them, a few cents more.' };
+  const paintSeg = () => { const v = q('[data-voice]').value, bs = [...d.querySelectorAll('[data-seg] button')]; bs.forEach((b, i) => { const on = b.dataset.v === v; b.setAttribute('aria-checked', String(on)); if (on) q('[data-seg]').style.setProperty('--i', i); }); q('[data-vhint]').textContent = HINTS[v] || ''; };
+  q('[data-seg]').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; q('[data-voice]').value = b.dataset.v; paintSeg(); q('[data-voice]').dispatchEvent(new Event('change')); };
+  paintSeg();
   // Retry: a fresh start of the AI (a failed start is never kept for the next try)
   q('[data-airetry]').onclick = () => {
     q('[data-airetry]').disabled = true; q('[data-aiwhy]').textContent = 'Starting the camera AI again…';

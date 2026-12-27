@@ -41,3 +41,15 @@ test("a saved influencer goes to Kling as one element: front face plus body pict
   assert.match(u.prompt, /@Image1/);
   assert.ok(klingPrompt({ who: "@Element1", note: "x".repeat(200), holding: "cup", sunglasses: true }).length < 2500);
 });
+
+test("no paid swap runs by itself: no automatic remake, an unchanged result is failed not done, stuck jobs close after 3 hours", () => {
+  const sw = fs.readFileSync(path.join(__dirname, "..", "routes", "faceswap.js"), "utf8");
+  const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const check = sw.slice(sw.indexOf("async function checkStep"), sw.indexOf("async function voiceStep"));
+  assert.doesNotMatch(check, /submitFalApp/); // the face check never pays for another swap
+  assert.match(check, /r\.identity\.low >= 0\.8/); assert.match(check, /job\.didNotTake = "The swap did not take/);
+  assert.match(srv, /if \(j\.status === "completed" && job\.didNotTake\) \{ tookNothing = true; j = \{ \.\.\.j, status: "failed", error: job\.didNotTake \}; \}/);
+  assert.match(srv, /logSpend\("Face swap \(did not take\)"/); // what was paid is still counted, so the cap sees it
+  assert.match(srv, /const STUCK_MS = 3 \* 3600e3/); assert.match(srv, /providers\.cancel\(id, job\)\.catch/);
+  assert.match(srv, /if \(known && known\.timedOut\) return send\(res, 200, \{ status: 'failed'/);
+});
