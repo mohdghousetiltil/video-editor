@@ -5,6 +5,7 @@
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%}</style></head>
 <body><canvas id="c"></canvas>
 <script type="module">
+const soon = (f) => { let ran = false; const go = () => { if (!ran) { ran = true; f(); } }; requestAnimationFrame(go); setTimeout(go, 120); };
 // Three.js is handed in by the page that holds this frame (this frame has no origin, so it cannot fetch anything itself)
 let THREE = null;
 
@@ -26,15 +27,17 @@ function makeKit(T, lib) {
       const later = [], walk = g.traverse.bind(g); g.traverse = (fn) => { if (!g.userData.loaded && typeof fn === 'function') later.push(fn); return walk(fn); };
       const p = getGltf(String(name)).then((gltf) => {
         const inst = lib.SkeletonUtils.clone(gltf.scene), box = new T.Box3().setFromObject(inst), sz = new T.Vector3(); box.getSize(sz);
-        const base = meta.by === 'height' ? sz.y : Math.max(sz.x, sz.y, sz.z), m1 = Number(mul) > 0 ? Number(mul) : 1, k = meta.natural ? m1 : ((meta.size || 2) * m1) / (base || 1); // library models are already in metres
-        const ctr = new T.Vector3(); box.getCenter(ctr); const wrap = new T.Group(); wrap.add(inst); inst.position.set(-ctr.x, -box.min.y, -ctr.z); wrap.scale.setScalar(k);
+        const base = meta.by === 'height' ? sz.y : Math.max(sz.x, sz.y, sz.z), m1 = Number(mul) > 0 ? Number(mul) : 1, k0 = meta.natural ? m1 : ((meta.size || 2) * m1) / (base || 1); let k = k0; // library models are already in metres
+        let hh = sz.y; try { inst.updateMatrixWorld(true); inst.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); if (o.computeBoundingBox) o.computeBoundingBox(); } }); const pb = new T.Box3().setFromObject(inst, true); if (!pb.isEmpty()) hh = pb.getSize(new T.Vector3()).y; } catch (e) { /* the file's own box */ } /* an animated model is measured as it is posed: its bones can scale it */
+        const fit = realFit(String(name) + ' ' + String(meta.what || meta.name || ''), hh * k); k *= fit; g.userData.realH = hh * k; g.userData.life = LIFE.test(String(name) + ' ' + String(meta.what || '')); /* a fox the size of a sand grain or a person the size of a fly is put back to its real size */
+        const ctr = new T.Vector3(); box.getCenter(ctr); const wrap = new T.Group(); wrap.add(inst); inst.position.set(-ctr.x, -box.min.y, -ctr.z); wrap.scale.setScalar(k); g.userData.wrap = wrap;
         const face = new T.Group(); face.add(wrap); face.rotation.y = Math.PI / 2; // the files face +z; the kit faces them toward +x
         inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(face); g.userData.loaded = true;
         later.forEach((fn) => { try { face.traverse(fn); } catch (e) {} });
         if (gltf.animations && gltf.animations.length) { g.userData.noGround = true; const mix = new T.AnimationMixer(inst); g.userData.mixer = mix; g.userData.clips = gltf.animations; }
       }).catch(() => { const b = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshStandardMaterial({ color: 0x888888 })); b.position.y = 0.5; g.add(b); });
       pending.push(p);
-      g.pose = (clip, t) => { const mix = g.userData.mixer; if (!mix) return; const want = String(clip || '').toLowerCase(), c = g.userData.clips.find((x) => x.name === clip) || g.userData.clips.find((x) => x.name.toLowerCase() === want) || g.userData.clips.find((x) => x.name.toLowerCase().includes(want) && want) || g.userData.clips.find((x) => /idle/i.test(x.name)) || g.userData.clips[0]; mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(Math.max(0, Number(t) || 0)); };
+      g.pose = (clip, t) => { g.userData.posedAt = drawN; const mix = g.userData.mixer; if (!mix) return; const want = String(clip || '').toLowerCase(), c = g.userData.clips.find((x) => x.name === clip) || g.userData.clips.find((x) => x.name.toLowerCase() === want) || g.userData.clips.find((x) => x.name.toLowerCase().includes(want) && want) || g.userData.clips.find((x) => /idle/i.test(x.name)) || g.userData.clips[0]; mix.stopAllAction(); mix.clipAction(c).reset().play(); mix.setTime(Math.max(0, Number(t) || 0)); };
       return g;
     },
     noise,
@@ -301,6 +304,14 @@ function makeKit(T, lib) {
 const W = 1280, H = 720, canvas = document.getElementById('c');
 let dur = 10; /* the scene's length in seconds, from the page */
 let look = null, addons = null, rigCamera = () => null, camStyle = 'auto', last = { x: 1, z: 0 };
+/* the cinematic shot library (rig.js): with the scene's own camera style ("auto") the four shots are picked from it for this scene; take 0 to 4 picks another set */
+let cine = null, cineSeed = '', cineTake = 0, cinePlanNow = null;
+function cinePlanFor() {
+  const T = THREE, sj = api.subject, b = new T.Box3(), a0 = new T.Vector3(), a1 = new T.Vector3(), z = new T.Vector3();
+  api.frame(0); b.setFromObject(sj); b.getCenter(a0); b.getSize(z); api.frame(dur); b.setFromObject(sj); b.getCenter(a1);
+  const moving = a0.distanceTo(a1) > 1, big = Math.max(z.x, z.y, z.z) > 6;
+  cinePlanNow = cine.cinePlan(cineSeed + ':' + cineTake, { moving, big }); return cinePlanNow;
+}
 let renderer = null, scene = null, camera = null, api = null, raf = 0, playing = false, t0 = 0, loop = false, from = 0, broken = false;
 const post = (m) => parent.postMessage(m, '*');
 const fail = (e) => { if (broken) return; broken = true; playing = false; cancelAnimationFrame(raf); const at = String((e && e.stack) || '').split('\n').slice(1, 5).map((l) => { const m = /at\s+(?:new\s+)?([\w.$<>]+)\s*\(?.*?(?::(\d+):\d+)?\)?\s*$/.exec(l.trim()); return m ? m[1] + (m[2] ? ':' + m[2] : '') : ''; }).filter(Boolean).join(' < '); post({ type: 'error', message: (String((e && e.message) || e) + (at ? ' [' + at + ']' : '')).slice(0, 260) }); console.error(e); };
@@ -420,6 +431,74 @@ function fxPrepare(T) {
 // ---- settle: AI scenes place things blind, so after they are built every library model is put on what is below it, boats float at the waterline,
 // overlapping props are pushed apart, and walking characters are kept on the deck or ground every frame. Corrections go on the model's inner group, so the scene's own motion still plays.
 const innerOf = (g) => g.children.find((c) => c.isGroup);
+/* real-world heights in metres [lowest, usual, highest]: a model whose file comes out far from these (a file in centimetres, a wrong multiplier) is put back in
+   range, so a fox, a person, a train and a tree stand next to each other at believable sizes. More exact words first (a child before a person). */
+const REAL = [
+  [/\b(toy|figurine|statue|miniature|sculpture|ornament|plush|plushie|teddy|doll|puppet|lego|gingerbread|cookie|biscuit|cake|candy|chocolate|keychain)\b/, null],
+  [/\b(tracks?|rails?|railway|station|platform|tunnel|bridge|sign|signpost|poster|billboard|kennel|doghouse|birdhouse|treehouse|dog house|bird house|tree house|cat tree|flower ?bed|river ?bed|seabed|cart|trailer|skeleton|skull|head|bust|mask|costume|seat|wheel|tyre|tire|saddle|collar|bowl)\b/, null], /* parts and places named after a thing are not the thing */
+  [/\b(baby|infant|toddler)\b/, [0.5, 0.75, 0.95]], [/\b(child|kid|boy|girl|schoolboy|schoolgirl)\b/, [0.95, 1.3, 1.65]],
+  [/\b(person|man|woman|villager|character|soldier|knight|astronaut|farmer|fisherman|businessman|businesswoman|grandma|grandpa|elderly|officer|police|nurse|doctor|worker|rider|cyclist|human|lady|guy)\b/, [1.5, 1.72, 1.95]],
+  [/\b(giraffe)\b/, [4.2, 5, 5.8]], [/\b(elephant)\b/, [2.4, 3, 3.7]], [/\b(camel)\b/, [1.8, 2.1, 2.4]], [/\b(moose|elk)\b/, [1.6, 1.9, 2.3]],
+  [/\b(pony)\b/, [1, 1.25, 1.45]], [/\b(horse|stallion|mare|zebra|donkey|mule)\b/, [1.2, 1.6, 2]], [/\b(cow|bull|ox|buffalo|bison)\b/, [1.2, 1.5, 1.9]],
+  [/\b(bear)\b/, [0.9, 1.2, 1.7]], [/\b(lion|tiger|leopard|cheetah|jaguar|panther)\b/, [0.8, 1.05, 1.3]], [/\b(deer|stag|reindeer|antelope|gazelle)\b/, [0.8, 1.2, 1.6]],
+  [/\b(wolf|husky)\b/, [0.6, 0.8, 0.95]], [/\b(sheep|goat|ram)\b/, [0.6, 0.85, 1.1]], [/\b(pig|boar)\b/, [0.5, 0.8, 1]],
+  [/\b(fox)\b/, [0.32, 0.45, 0.6]], [/\b(dog|puppy|retriever|labrador|shepherd|terrier|corgi|beagle|bulldog|poodle|dachshund|pug)\b/, [0.25, 0.6, 0.9]],
+  [/\b(cat|kitten)\b/, [0.2, 0.28, 0.38]], [/\b(rabbit|bunny|hare|squirrel)\b/, [0.12, 0.25, 0.4]], [/\b(chicken|hen|rooster|duck|goose|swan|penguin)\b/, [0.25, 0.45, 1.1]],
+  [/\b(eagle|owl|parrot|crow|pigeon|bird|seagull|gull)\b/, [0.15, 0.35, 0.9]],
+  [/\b(wagon|boxcar|flatcar|hopper|tender|carriage|railcar)\b/, [1.2, 3.6, 4.8]], [/\b(locomotive|steam engine)\b|\btrain\b/, [3.6, 4.3, 5]],
+  [/\b(bus|coach bus)\b/, [2.8, 3.2, 4.4]], [/\b(truck|lorry)\b/, [2.4, 3.2, 4.2]], [/\b(suv|jeep|van|pickup)\b/, [1.6, 1.85, 2.3]],
+  [/\b(car|sedan|taxi|hatchback|coupe|convertible|roadster|police car)\b/, [1.2, 1.45, 1.75]], [/\b(motorbike|motorcycle|scooter|moped|vespa)\b/, [0.95, 1.15, 1.45]], [/\b(bicycle|bike)\b/, [0.85, 1.05, 1.25]],
+  [/\b(stump)\b/, [0.2, 0.5, 1]], [/\b(christmas tree|xmas tree)\b/, [1.4, 2.2, 6]], [/\b(bush|shrub|hedge)\b/, [0.4, 1.2, 2.6]], [/\b(fern)\b/, [0.3, 0.7, 1.4]], [/\b(sapling)\b/, [1, 2, 3.5]],
+  [/\b(tree|pine|oak|birch|palm|maple|spruce|fir|willow|cedar|cypress|elm|beech)\b/, [3.5, 10, 25]],
+  [/\b(house|cottage|cabin|villa|farmhouse|barn)\b/, [3.5, 6.5, 12]], [/\b(hut|shed|kiosk|booth)\b/, [2.2, 3, 5]], [/\b(tent)\b/, [1.1, 1.6, 2.6]],
+  [/\b(street ?light|lamp ?post|streetlamp)\b/, [3, 5, 9]], [/\b(bench)\b/, [0.65, 0.85, 1.1]], [/\b(chair|stool)\b/, [0.45, 0.9, 1.2]], [/\b(table|desk)\b/, [0.65, 0.75, 1.1]],
+  [/\b(barrel)\b/, [0.6, 0.9, 1.2]], [/\b(mailbox|postbox)\b/, [0.9, 1.2, 1.6]], [/\b(door)\b/, [1.9, 2.1, 2.6]], [/\b(sofa|couch)\b/, [0.65, 0.85, 1.05]], [/\b(bed)\b/, [0.4, 0.8, 1.4]],
+];
+const LIFE = /\b(person|man|woman|villager|character|child|kid|boy|girl|soldier|knight|astronaut|farmer|human|lady|guy|fox|dog|puppy|cat|kitten|horse|pony|camel|cow|bull|deer|stag|wolf|bear|elephant|rabbit|hare|sheep|goat|pig|lion|tiger|leopard|giraffe|zebra|donkey|mule|moose|elk|chicken|duck|goose|penguin)\b/i;
+function realFit(text, h) {
+  const s = String(text).toLowerCase().replace(/^lib-/, '').replace(/[-_]+/g, ' ').split(/\s\d+(\.\d+)? m\b/)[0]; /* the name, not the measures after it */
+  if (!(h > 0) || !Number.isFinite(h)) return 1;
+  for (const [re, r] of REAL) { if (!re.test(s)) continue; if (!r) return 1; const [lo, typ, hi] = r;
+    if (h >= lo && h <= hi) return 1; /* in range: the file and any multiplier are kept */
+    return (h < lo / 2.5 || h > hi * 2.5 ? typ : h < lo ? lo : hi) / h; } /* far off (a file in centimetres): the usual size; a little off: the nearest believable size */
+  return 1;
+}
+/* walking and running in plain code: how fast each person or animal really travels picks its walk, run or idle clip and the clip's time follows the distance,
+   so feet do not slide; a model with no animation gets a body bob and a slight rock in step instead of gliding */
+let drawN = 0; const gaitMem = new Map();
+function gaitOf(g, t) {
+  const T = THREE, p = g.getWorldPosition(new T.Vector3()); let m = gaitMem.get(g);
+  if (!m) { m = { p: p.clone(), t, v: 0, d: 0 }; gaitMem.set(g, m); }
+  const dt = t - m.t; if (dt > 0 && dt < 0.5) { const v = Math.hypot(p.x - m.p.x, p.z - m.p.z) / dt; m.v = m.v * 0.5 + v * 0.5; m.d += v * dt; } else if (dt !== 0) m.v = 0; /* a jump in time (a seek): found again from the next frames */
+  m.p.copy(p); m.t = t; const h = Math.max(0.2, g.userData.realH || 1.5); m.rel = m.v / h; m.h = h; return m;
+}
+function gaitClips(t) {
+  for (const g of living) { const mix = g.userData.mixer, clips = g.userData.clips; if (!mix || !clips || !clips.length || g.userData.aboard) continue; const m = gaitOf(g, t);
+    if (g.userData.posedAt === drawN) continue; /* the scene posed it itself this frame */
+    const run = m.rel > 1.7, go = m.rel > 0.12, find = (re) => clips.find((c) => re.test(c.name));
+    const c = (run && (find(/gallop|run|sprint|trot/i) || find(/walk/i))) || (go && (find(/walk|trot/i) || find(/run|gallop/i))) || find(/idle|stand|breath/i) || clips[0];
+    const stride = m.h * (run ? 2.2 : 1.3), ct = go ? (m.d / stride) * c.duration : t;
+    if (g.userData.gaitClip !== c) { mix.stopAllAction(); mix.clipAction(c).play(); g.userData.gaitClip = c; } mix.setTime(Math.max(0, ct)); }
+}
+function gaitBob(t) {
+  const list = [...living.filter((g) => !g.userData.mixer || !(g.userData.clips || []).length), ...movers.filter((g) => g.userData.life)];
+  for (const g of list) { const w = g.userData.wrap; if (!w || g.userData.aboard) continue; const m = gaitOf(g, t);
+    if (m.rel < 0.12) { w.position.y = 0; w.rotation.x = 0; w.rotation.z = 0; continue; }
+    const run = m.rel > 1.7, ph = (m.d / (m.h * (run ? 2.2 : 1.3))) * Math.PI * 2, four = !/\b(person|man|woman|villager|character|child|kid|boy|girl|soldier|knight|astronaut|farmer|human|lady|guy|penguin|chicken|duck|goose)\b/i.test(g.userData.model + ' ');
+    w.position.y = Math.abs(Math.sin(ph)) * m.h * (run ? 0.07 : 0.03) / (w.scale.y || 1); /* in the wrap's own units */
+    w.rotation.x = four ? Math.sin(ph * 2) * (run ? 0.07 : 0.03) : 0; w.rotation.z = four ? 0 : Math.sin(ph) * 0.035; }
+}
+/* the scene's own camera is often far away: a subject smaller than about a quarter of the picture (a sixth in the wide first and last shots) is moved closer,
+   straight along the line to it, so the framing and the direction stay the scene's own */
+function closeIn(t) {
+  const sj = api && api.subject; if (!sj) return; const T = THREE, b = new T.Box3().setFromObject(sj); if (b.isEmpty()) return;
+  const c = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3()), s = Math.max(z.y, Math.max(z.x, z.z) * 0.55); if (!(s > 0) || s > 60) return;
+  const k = Math.min(3, Math.floor(t / (dur / 4))), want = k === 0 || k === 3 ? 0.17 : 0.27, half = Math.tan((camera.fov * Math.PI) / 360);
+  const v = camera.position.clone().sub(c), d = v.length(); if (!(d > 0)) return; const frac = s / (2 * d * half); if (frac >= want) return;
+  const d2 = Math.max(s * 0.9, s / (2 * want * half)); camera.position.copy(c).addScaledVector(v.normalize(), d2);
+  const g = settleKit && settleKit.surfaceAt ? settleKit.surfaceAt(camera.position.x, camera.position.z, camera.position.y + 50, true) : null; camera.position.y = Math.max(camera.position.y, (g ? g.y : 0) + 0.3);
+  camera.updateMatrixWorld(true);
+}
 const modelOf = (o) => { for (let p = o; p; p = p.parent) if (p.userData.model) return p; return null; };
 /* the ground under a prop, read at its centre and four points near its corners, so on a dune or hill no corner hangs in the air: on open ground it rests on the
    lowest of them (a little sunk on the uphill side rather than floating), on a table or deck on what is under its middle. tilt: the slope, for small props to lean with it */
@@ -1037,21 +1116,25 @@ function fxStepUp() {
     return k < N;
   };
   /* on screen: a pass about every 9 frames (0.15 s), so the picture visibly gets better; timers are not used, the browser slows them in frames like this one */
-  const later = () => { let n = 0; const f = () => { if (!fxRun) return; if (++n < 9) { requestAnimationFrame(f); return; } if (step()) later(); }; requestAnimationFrame(f); };
+  const later = () => { let n = 0; const f = () => { if (!fxRun) return; if (++n < 9) { soon(f); return; } if (step()) later(); }; soon(f); }; /* soon: the next frame, or a short timer when the page is hidden (another page on screen) so the film look still finishes */
   fxRun = { finish: () => { while (step()); } }; /* a picture is wanted now (thumbnails, guide frames, export): the rest are checked at once */
   later();
 }
 function draw(t) {
   if (!api) return;
   try {
-    t = Math.max(0, Math.min(dur, t)); lastT = t; const tr = t * 10 / dur; /* the camera rig's moves span 10 s: stretched over the scene's length */
-    if (camStyle !== 'auto' && api.subject) { // the page's camera style moves the camera around the main subject, whatever the scene's own camera does
+    t = Math.max(0, Math.min(dur, t)); lastT = t; drawN++; const tr = t * 10 / dur; /* the camera rig's moves span 10 s: stretched over the scene's length */
+    const cineOn = camStyle === 'auto' && cine && api.subject;
+    if ((camStyle !== 'auto' || cineOn) && api.subject) { // the page's camera style, or the shot library, moves the camera around the main subject, whatever the scene's own camera does
+      if (cineOn) { if (!cinePlanNow) cinePlanFor(); faceTravel(t); }
       const box = new THREE.Box3(), c = new THREE.Vector3(), c0 = new THREE.Vector3(), sz = new THREE.Vector3();
       api.frame(Math.max(0, t - 0.15)); box.setFromObject(api.subject); box.getCenter(c0);
       api.frame(t); box.setFromObject(api.subject); box.getCenter(c); box.getSize(sz);
       let dx = c.x - c0.x, dz = c.z - c0.z; const l = Math.hypot(dx, dz); if (l > 0.002) { last = { x: dx / l, z: dz / l }; }
-      const r = Math.min(40, Math.max(1, Math.max(sz.x, sz.y, sz.z))), rc = rigCamera(camStyle, tr, { x: c.x, y: c.y, z: c.z }, last, r);
-      if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); }
+      const r = Math.min(40, Math.max(0.35, Math.max(sz.x, sz.y, sz.z))), rs = Math.min(40, Math.max(0.3, sz.y * 1.15, Math.max(sz.x, sz.z) * 0.45)); /* framing size: a long train is framed by its height and part of its length, not all 40 m */
+      const rc = cineOn ? cine.cineCamera(cinePlanNow, tr, { x: c.x, y: c.y, z: c.z }, last, rs) : rigCamera(camStyle, tr, { x: c.x, y: c.y, z: c.z }, last, r);
+      if (rc) { let gy = 0.3; if (cineOn) { const gr = settleKit && settleKit.surfaceAt ? settleKit.surfaceAt(rc.px, rc.pz, rc.py + 50, true) : null; gy = (gr ? gr.y : 0) + Math.max(0.08, 0.12 * rs); }
+        camera.position.set(rc.px, Math.max(rc.py, gy), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); if (rc.roll) camera.rotateZ(rc.roll); camera.updateProjectionMatrix(); }
     } else { faceTravel(t); api.frame(t);
       /* a scene whose own camera math breaks (NaN from a missing value) would draw black: the chase rig films the subject instead */
       const cp = camera.position, q = camera.quaternion, bad = (v) => !Number.isFinite(v);
@@ -1059,8 +1142,9 @@ function draw(t) {
         const box = new THREE.Box3().setFromObject(api.subject), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
         if ([c.x, c.y, c.z].every(Number.isFinite)) { const r = Math.min(40, Math.max(1, sz.x, sz.y, sz.z)), styles = ['chase', 'orbit', 'crane', 'drone'], rc = rigCamera(styles[Math.min(3, Math.floor(tr / 2.5))], tr, { x: c.x, y: c.y, z: c.z }, last, r);
           if (rc) { camera.position.set(rc.px, Math.max(rc.py, 0.3), rc.pz); camera.quaternion.identity(); camera.fov = rc.fov; camera.lookAt(rc.lx, rc.ly, rc.lz); camera.updateProjectionMatrix(); } }
-      } }
-    settleLiving(); groundProps(); bobFloaters(t); turnToTravel(); holdProps(); try { actPeople(false, t); } catch (e) { /* a pose that cannot be worked out leaves the person as the scene posed them */ } precipStep(t); flyKites(t); lookHeads(); placeBlobs(false); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
+      } else { try { closeIn(t); } catch (e) { /* the scene's camera stays */ } } }
+    try { gaitClips(t); } catch (e) { /* the scene's own poses stay */ }
+    settleLiving(); groundProps(); try { gaitBob(t); } catch (e) { /* no bob */ } bobFloaters(t); turnToTravel(); holdProps(); try { actPeople(false, t); } catch (e) { /* a pose that cannot be worked out leaves the person as the scene posed them */ } precipStep(t); flyKites(t); lookHeads(); placeBlobs(false); (settleKit && settleKit.palms || []).forEach((g, i) => { const c = g.userData.crown; c.rotation.z = Math.sin(t * 1.3 + i * 1.7) * 0.05; c.rotation.x = Math.sin(t * 1.1 + i) * 0.04; }); /* palm crowns sway in the wind */
     clearView(); if (phoneTier === 'low') { const cp = camera.position; propList.forEach((g, i) => { const b = propBoxes[i]; if (!b || !g.visible) return; const z = b.getSize(new THREE.Vector3()); if (Math.max(z.x, z.y, z.z) < 3 && b.distanceToPoint(cp) > 90) g.visible = false; }); } /* low-end phones: small things far away are not drawn */
     camera.updateProjectionMatrix(); if (fx) fx.render(t); else renderer.render(scene, camera);
   } catch (e) { fail(e); }
@@ -1097,7 +1181,7 @@ addEventListener('message', async (e) => {
   const m = e.data || {};
   try {
     if (m.cmd === 'init') {
-      if (m.rig) rigCamera = new Function(String(m.rig).replace(/^export \{[^\n]*$/m, '') + ';return rigCamera;')();
+      if (m.rig) { const R = new Function(String(m.rig).replace(/^export \{[^\n]*$/m, '') + ';return { rigCamera, cinePlan: typeof cinePlan === "function" ? cinePlan : null, cineCamera: typeof cineCamera === "function" ? cineCamera : null };')(); rigCamera = R.rigCamera; cine = R.cinePlan && R.cineCamera ? R : null; }
       const core = URL.createObjectURL(new Blob([String(m.core)], { type: 'text/javascript' }));
       const mod = URL.createObjectURL(new Blob([String(m.three).split('./three.core.js').join(core)], { type: 'text/javascript' }));
       THREE = await import(mod);
@@ -1109,6 +1193,7 @@ addEventListener('message', async (e) => {
       }
       post({ type: 'inited' });
     } else if (m.cmd === 'load') {
+      cineSeed = String(m.code || '').slice(0, 4000); cinePlanNow = null; cineTake = 0;
       dur = Math.max(4, Math.min(30, Number(m.secs) || 10)); if (m.slowTest) fxQuery.slow = Number(m.slowTest) || 0; fxQuery.fallback = !!Number(m.fallbackTest || 0); phoneTier = tierOf(m); drawScale = phoneTier === 'low' ? 0.75 : 1;
       if (!THREE) throw new Error('Three.js is not loaded.');
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -1136,7 +1221,7 @@ addEventListener('message', async (e) => {
       const avg = scene.userData.mood ? 255 : luma(); if (avg < 95) { /* a K.mood scene is already balanced: never brighten it */ renderer.toneMappingExposure = Math.min(3, Math.max(1, 115 / Math.max(avg, 20))); }
       applyLook(); broken = false; fxPhone = phoneTier === 'low' ? FXLOW : phoneTier !== 'desktop' ? FXPHONE : 0; fxFallback = false; if (m.offTest) fxPhone |= Number(m.offTest) & FXALL; /* tests: leave chosen passes out */ fxMask = FXALL & ~fxPhone; setFx(); fxStepUp(); post({ type: 'ready' });
     } else if (m.cmd === 'style') { look = m.look && typeof m.look === 'object' ? m.look : null; if (api) { applyLook(); broken = false; draw(Number(m.t) || 0); } post({ type: 'styled' });
-    } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
+    } else if (m.cmd === 'camera') { camStyle = String(m.style || 'auto'); if (m.take != null) { cineTake = Math.max(0, Math.min(9, Number(m.take) || 0)); cinePlanNow = null; } last = { x: 1, z: 0 }; broken = false; post({ type: 'camset', has: !!(api && api.subject) }); draw(Number(m.t) || 0);
     } else if (m.cmd === 'seek') { playing = false; cancelAnimationFrame(raf); draw(Number(m.t) || 0); }
     else if (m.cmd === 'play') { cancelAnimationFrame(raf); playing = true; lastDraw = 0; slowRun = 0; loop = !!m.loop; from = Number(m.t) || 0; t0 = performance.now(); raf = requestAnimationFrame(tick); }
     else if (m.cmd === 'pause') { playing = false; cancelAnimationFrame(raf); }
@@ -1144,7 +1229,7 @@ addEventListener('message', async (e) => {
       if (lost) { post({ type: 'error', message: 'The phone paused the 3D view to save memory. It will carry on in a moment.' }); return; } /* said directly, not through fail(): the view is not broken and the page tries again */
       if (fxRun) fxRun.finish(); fxAdapt = 1; const keepS = drawScale; if (drawScale !== 1) { drawScale = 1; applyLook(); } /* pictures and exports at full size */ const keep = fxMask; /* pictures and exports: the measured exposure, no eye adaptation, so every frame matches */ fxMask = m.video ? keep : FXALL & ~fxBad & ~fxPhone; setFx(); /* video frames: the playback set, so a phone that dropped heavy passes for speed is never pushed past what it can do */ /* the slow ones too: a still picture has time for them */ /* pictures for the film and the thumbnails always carry every pass this device can draw */
       const urls = [], o = shot || (shot = document.createElement('canvas')); o.width = W; o.height = H; (Array.isArray(m.ts) ? m.ts : []).slice(0, 40).forEach((t) => { draw(Number(t) || 0); { const g = o.getContext('2d'); g.imageSmoothingEnabled = !(look && look.pixel > 1); g.filter = gradeCss(); g.drawImage(canvas, 0, 0, W, H); urls.push(o.toDataURL('image/jpeg', m.video ? 0.88 : 0.92)); } }); /* one picture canvas, reused: no new 1280x720 canvas per frame */
-      fxMask = keep; setFx(); if (keepS !== 1) { drawScale = keepS; applyLook(); } post({ type: 'captured', urls });
+      fxMask = keep; setFx(); if (keepS !== 1) { drawScale = keepS; applyLook(); } post({ type: 'captured', urls, shots: camStyle === 'auto' && cine && api && api.subject && cinePlanNow ? cinePlanNow.map((p) => p.name) : null });
     }
   } catch (err) { fail(err); }
 });

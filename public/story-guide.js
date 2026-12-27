@@ -144,6 +144,17 @@
   .g3-thumbs img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111622}.g3-thumbs span{display:block;padding:3px 5px;font-size:10.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(22,28,42,.8);color:#fff}
   /* story-style player: label and play in the top corners, four shot segments along the bottom */
   .g3-top{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}
+  .g3-takebtn{position:absolute;left:10px;top:10px;z-index:4;width:38px;height:38px;display:none;place-items:center;border-radius:10px;border:1px solid rgba(66,214,208,.45);background:rgba(13,20,32,.62);color:#42D6D0;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;padding:0;transition:transform .12s}
+  .g3-takebtn:active{transform:scale(.94)} .g3-takebtn:disabled{opacity:.5;cursor:default}
+  #g3Stage[data-world] .g3-takebtn{display:grid}
+  .g3-takes{margin:10px 0 4px;display:grid;gap:10px}
+  .g3-takes[hidden]{display:none}
+  .g3-takes h4{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0cc;font-weight:700}
+  .g3-take{display:grid;gap:6px;text-align:left;padding:8px;border-radius:12px;border:1px solid #2C3750;background:#111622;color:#e6ecf7;cursor:pointer;font:inherit}
+  .g3-take[aria-pressed="true"]{border-color:#42D6D0;box-shadow:0 0 0 1px #42D6D0 inset}
+  .g3-take .g3-tk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .g3-take img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;display:block;background:#0D1420}
+  .g3-take b{font-size:13px} .g3-take small{font-size:11px;line-height:1.35;color:#9fb0cc}
   #g3Fx{position:absolute;right:10px;top:10px;z-index:4;pointer-events:none;max-width:calc(100% - 20px);font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:6px 10px 7px;transition:opacity .3s}#g3Fx[hidden]{display:block !important;opacity:0}#g3Fx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 60px)}#g3Fx b{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;min-width:120px}#g3Fx b[hidden]{display:none}#g3Fx b i{display:block;height:100%;width:0;background:var(--acc,#42D6D0);transition:width .15s ease-out}@media (max-width:600px){#g3Fx em{display:none}}
   .g3-shotname{pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:6px 12px;min-height:0 !important;min-width:0 !important;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g3-top button{pointer-events:auto;width:44px !important;height:44px !important;border-radius:50%;background:rgba(22,28,42,.6) !important;color:#fff !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);margin:-6px -6px 0 0}.g3-top button:hover{background:rgba(22,28,42,.8) !important}
@@ -173,6 +184,32 @@
     if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ')');
     return j;
   };
+  // the 3D scene on show and a paid step still running are kept on this device: changing page, a reload, or the phone closing the
+  // tab picks them up again. The server keeps each paid answer for 20 minutes under its id, so it is collected, never paid twice.
+  const KEEP = 'g3Keep';
+  const keepGet = () => { try { return JSON.parse(localStorage.getItem(KEEP) || 'null') || {}; } catch (e) { return {}; } };
+  const keepSet = (o) => { try { localStorage.setItem(KEEP, JSON.stringify(o)); } catch (e) { /* storage full: the scene is still on show */ } };
+  const keepWorld = () => { if (!world || !world.code) return; const k = keepGet(); k.world = world; keepSet(k); };
+  const mkWorld = (w, forIdea, prev) => ({ for: forIdea, code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || (prev && prev.secs) || 10, season: w.season || (prev && prev.season) || '', weather: w.weather || (prev && prev.weather) || '', sky: w.sky || (prev && prev.sky) || null });
+  async function collect(rid) {
+    const until = Date.now() + 10 * 60000; let lost = 0;
+    while (Date.now() < until) {
+      let p = null; try { const r = await fetch('/api/guide3d/result?rid=' + rid, { cache: 'no-store' }); if (r.ok) p = await r.json(); } catch (e) { /* offline for a moment */ }
+      if (p && p.done) { if (p.done.code !== 200) throw new Error((p.done.body && p.done.body.error) || 'The 3D step failed.'); return p.done.body; }
+      if (p && !p.known && ++lost > 6) throw new Error('The server restarted while it worked on the 3D scene. Try again.');
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    throw new Error('The 3D scene took too long. Try again.');
+  }
+  async function paid(path, body, step, extra) {
+    const rid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    { const k = keepGet(); k.pend = { rid, step, at: Date.now(), ...(extra || {}) }; keepSet(k); }
+    try {
+      try { return await api(path, { ...body, rid }); }
+      catch (e) { if (!/fetch|network|load failed|connection/i.test(e.message)) throw e; return await collect(rid); } // the connection dropped: the server still finishes it
+    } finally { const k = keepGet(); if (k.pend && k.pend.rid === rid) { delete k.pend; keepSet(k); } }
+  }
+  async function resumed(p) { try { return await collect(p.rid); } finally { const k = keepGet(); if (k.pend && k.pend.rid === p.rid) { delete k.pend; keepSet(k); } } }
 
   // the "3D guide" card sits in the mode row (Story mode / 2.5D clips / ...), right after AI film; the row is rebuilt on redraws, so it is put back when missing
   const ART = '<defs><linearGradient id="g-g3d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c38b"/><stop offset=".6" stop-color="#c9855a"/><stop offset="1" stop-color="#5a3a2c"/></linearGradient></defs><rect width="160" height="90" fill="url(#g-g3d)"/><circle cx="120" cy="24" r="10" fill="#fff1c9" opacity=".95"/><path d="M0 62C30 40 60 56 92 44S140 52 160 58V90H0Z" fill="#a8643f"/><path d="M0 76C40 60 80 78 124 64S150 70 160 70V90H0Z" fill="#6b3f2b"/><g transform="translate(58 50)" fill="#1a0f0b"><path d="M0 12 8 4 24 4 30 0 34 6 30 8 28 14 26 22 24 14 14 14 12 22 10 14 4 22Z"/><circle cx="16" cy="-3" r="3"/></g><path d="M14 20h18M14 27h26" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/><path d="M120 56l4-4 4 4-4 4z" fill="#00e5ff" opacity=".9"/>';
@@ -258,6 +295,7 @@
       draw();
     }
     await loadScene();
+    await resume3d();
     lastFilm();
   }
   // the player is kept for the live 3D view: finished films are in History. Only a film still being made when the page closed is waited for here
@@ -297,9 +335,10 @@
       <div class="g3-out" id="g3Out" aria-live="polite"></div>
       <div class="g3-strip" id="g3Strip"></div>
       <section class="g3-step"><div class="g3-lab"><i>2</i>The 3D render</div>
-        <div class="g3-stage" id="g3Stage"><canvas id="g3Canvas" width="1280" height="720" aria-label="3D guide animation: ${esc(sc.name)}"></canvas><div id="g3Tap" aria-label="Play or pause"></div><button type="button" class="g3-big" id="g3Big" aria-label="Play the 3D render"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+        <div class="g3-stage" id="g3Stage"><canvas id="g3Canvas" width="1280" height="720" aria-label="3D guide animation: ${esc(sc.name)}"></canvas><div id="g3Tap" aria-label="Play or pause"></div><button type="button" class="g3-takebtn" id="g3TakesBtn" aria-label="Try 5 camera takes" title="Try 5 camera takes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/><path d="M6 4h7"/></svg></button><button type="button" class="g3-big" id="g3Big" aria-label="Play the 3D render"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
           <div class="g3-top"><span class="g3-shotname" id="g3Time">Low side tracking</span><button type="button" id="g3Play" aria-label="Play">${PLAY}</button></div>
           <div class="g3-ctl" id="g3Segs" role="group" aria-label="Camera shots"></div></div>
+        <div class="g3-takes" id="g3Takes" hidden aria-live="polite"></div>
         <p class="meta g3-note" id="g3Rec" hidden aria-live="polite"></p>
         <p class="meta g3-note" id="g3Fail" hidden></p>
         <div class="g3-edit" id="g3SceneEdit"><label for="g3SceneText">Edit the 3D scene</label><textarea id="g3SceneText" maxlength="400" rows="2" placeholder="e.g. make it sunset, add a river"></textarea><button type="button" class="btn" id="g3SceneGo">Change the scene</button><p class="meta">The 3D scene is rewritten with your change. About three cents; drawing it stays free. Your words also go to the AI with the exact render, so the pictures and the film match it.</p></div></section>
@@ -320,6 +359,7 @@
     $('#g3Draw').onclick = drawNow;
     const sn = $('#g3StoryNew'); if (sn) sn.onclick = () => { storyCtx = null; try { sessionStorage.removeItem('g3Next'); } catch (e) { /* no storage */ } const bar = $('#g3StoryBar'); if (bar) bar.remove(); };
     $('#g3SceneGo').onclick = editScene;
+    $('#g3TakesBtn').onclick = makeTakes;
     $('#g3Accept').onclick = acceptFilm; $('#g3Redo').onclick = () => autoAll();
     $('#g3Car').addEventListener('scroll', () => { const c = $('#g3Car'), n = c.children.length; if (!n) return; const i = Math.round(c.scrollLeft / (c.scrollWidth / n)); document.querySelectorAll('#g3CarDots i').forEach((d, j) => d.classList.toggle('on', j === i)); }, { passive: true });
     $('#g3Render').onclick = go;
@@ -429,14 +469,18 @@
   const secsOfScene = () => (scene3d && scene3d.FRAMES ? scene3d.FRAMES / 24 : 10), shotTs = (D = secsOfScene()) => [0.1, 0.35, 0.6, 0.85].map((x) => +(x * D).toFixed(2));
   const CAMF = [24, 84, 144, 204], IDS = ['s1', 's2', 's3', 's4'], camF = () => shotTs().map((x) => Math.round(x * 24));
   const camLabels = () => ((cfg.cameras || []).find((c) => c.id === camStyle) || {}).labels || null;
+  // the cinematic shot library (rig.js) picks the four shots of an AI scene; takes 0 to 4 are five different sets. The take on show is what the pictures and the film follow:
+  // its four shot names go to the server as the camera, so the AI is told each shot's angle, height, distance and move
+  let takeShots = null, takeNow = 0, takes = [];
+  const camOut = () => (kind === 'world' && takeShots && takeShots.length === 4 ? takeShots : camStyle);
   async function recapture() {
     const lab = camLabels();
     if (kind === 'world') {
       const f = $('#g3Box'); if (!f || !world) return;
-      f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, t: curFrame / 24 }, '*');
+      f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, take: takeNow, t: curFrame / 24 }, '*');
       const got = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs() }, '*'); const c = await got;
-      IDS.forEach((id, i) => { guide[id] = c.urls[i]; });
-      window.__g3Shots = IDS.map((id, i) => ({ id, frame: camF()[i], label: lab ? lab[i] : world.labels[i], url: guide[id] })); if (slideMode) slides();
+      IDS.forEach((id, i) => { guide[id] = c.urls[i]; }); takeShots = c.shots || null; const lb = c.shots || lab;
+      window.__g3Shots = IDS.map((id, i) => ({ id, frame: camF()[i], label: lb ? lb[i] : world.labels[i], url: guide[id] })); if (slideMode) slides();
     } else if (dunes3d) {
       dunes3d.setCamera(camStyle); const cv = $('#g3Canvas');
       window.__g3Shots = (window.__g3DunesShots || []).map((sh, i) => { const fr = camStyle === 'auto' ? sh.frame : CAMF[i]; dunes3d.renderFrame(fr); guide[sh.id] = cv.toDataURL('image/jpeg', 0.95); return { ...sh, frame: fr, label: lab ? lab[i] : sh.label, url: guide[sh.id] }; });
@@ -507,7 +551,7 @@
     try {
       pause(); const g = await makeGuideFile(seconds, say);
       say('Sending the guide video…');
-      const r = await api('/video', { ...storyBody(), guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: curStyle() });
+      const r = await api('/video', { ...storyBody(), guide: g.sid, model: filmMode, seconds, idea: ideaText(), style: curStyle(), camera: camOut() });
       film = r.id;
       for (;;) {
         await new Promise((x) => setTimeout(x, 4000));
@@ -537,11 +581,36 @@
     g3Say('Building the scene'); const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models, sky, skyName: w.sky ? w.sky.name : '', secs: D, season: w.season || '', weather: w.weather || '' }, '*'); await ready;
     f.contentWindow.postMessage({ cmd: 'style', look: lookOf(), t: 0 }, '*');
     f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, t: 0 }, '*');
-    g3Say('Drawing the 4 shots'); const shot = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs(D) }, '*'); const c = await shot; const lab = camLabels(); g3Say('');
+    g3Say('Drawing the 4 shots'); const shot = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs(D) }, '*'); const c = await shot; const lab = c.shots || camLabels(); g3Say('');
+    takeShots = c.shots || null; takeNow = 0; takes = []; { const pn = $('#g3Takes'); if (pn) { pn.hidden = true; pn.innerHTML = ''; } }
     ['s1', 's2', 's3', 's4'].forEach((id, i) => { guide[id] = c.urls[i]; });
     window.__g3Shots = ['s1', 's2', 's3', 's4'].map((id, i) => ({ id, frame: Math.round(shotTs(D)[i] * 24), label: lab ? lab[i] : w.labels[i], url: guide[id] }));
     scene3d = { FPS: 24, FRAMES: D * 24, renderFrame: (i) => f.contentWindow.postMessage({ cmd: 'seek', t: i / 24 }, '*'), setMood() {}, moods: [] };
     kind = 'world'; st.setAttribute('data-world', '1'); drawCameos(); show(0);
+  }
+  // "Try 5 camera takes": the scene is drawn five times, each with its own four shots from the library, side by side; the one you tap is the one the film follows. Free, in the browser.
+  async function makeTakes() {
+    if (kind !== 'world' || busy.scene || busy.auto || busy.film) return; const f = boxFrame(), pn = $('#g3Takes'), btn = $('#g3TakesBtn'); if (!f || !pn) return;
+    busy.scene = true; refresh(); btn.disabled = true; err(''); pause(); takes = [];
+    try {
+      for (let i = 0; i < 5; i++) {
+        g3Say('Drawing take ' + (i + 1) + ' of 5', i / 5); f.contentWindow.postMessage({ cmd: 'camera', style: 'auto', take: i, t: 0 }, '*');
+        const got = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs() }, '*'); const c = await got;
+        takes.push({ i, urls: c.urls, shots: c.shots || [] });
+      }
+      g3Say('Back to your take', 1); await recapture(); show(curFrame || 0);
+      pn.innerHTML = '<h4>5 camera takes · tap one to use it</h4>' + takes.map((k) => '<button type="button" class="g3-take" data-take="' + k.i + '" aria-pressed="' + (k.i === takeNow) + '"><span class="g3-tk-row">' + k.urls.map((u, j) => '<img src="' + u + '" alt="' + esc((k.shots[j] || 'Shot ' + (j + 1))) + '">').join('') + '</span><b>Take ' + (k.i + 1) + (k.i === takeNow ? ' · in use' : '') + '</b><small>' + k.shots.map((s, j) => (j + 1) + '. ' + esc(s)).join('<br>') + '</small></button>').join('');
+      pn.hidden = false; pn.querySelectorAll('.g3-take').forEach((b) => { b.onclick = () => chooseTake(Number(b.dataset.take)); });
+      pn.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' });
+    } catch (e) { err(e.message); }
+    busy.scene = false; btn.disabled = false; refresh(); g3Say('');
+  }
+  async function chooseTake(i) {
+    if (busy.scene || busy.auto || busy.film || kind !== 'world') return; takeNow = i; err('');
+    pause(); if (reviewReady || Object.keys(stills).length) hideReview(); await stopRec(); hideFilm();
+    document.querySelectorAll('#g3Takes .g3-take').forEach((b) => { const on = Number(b.dataset.take) === i; b.setAttribute('aria-pressed', String(on)); const bb = b.querySelector('b'); if (bb) bb.textContent = 'Take ' + (Number(b.dataset.take) + 1) + (on ? ' · in use' : ''); });
+    busy.scene = true; refresh(); g3Say('Drawing take ' + (i + 1)); try { await recapture(); unblank(); show(0); } catch (e) { err(e.message); } busy.scene = false; refresh(); g3Say('');
+    const st = $('#g3Stage'); if (st) st.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
   }
   function useDunes() {
     if (kind === 'dunes' || !dunes3d) return;
@@ -563,21 +632,47 @@
   }
   // after the render a vision model looks at the four shots. A clear fault (a train with no wagons, an animal nobody can see) gets ONE automatic fix: the scene writer is told what is wrong
   // and the scene is drawn again; the fixed scene is kept only when a second look finds fewer faults, otherwise the first scene stays. It never blocks and never loops.
-  async function reviewWorld(label) {
-    const look = (w) => api('/review', { idea: w.for, images: ['s1', 's2', 's3', 's4'].map((id) => guide[id]).filter(Boolean), models: w.library || [] });
-    let shown = world;
+  async function reviewWorld(label, from) {
+    // from: a step that was still running when the page was reloaded (look1, fix or look2): its answer is collected and the check goes on from there
+    const look = (w, step, extra) => paid('/review', { idea: w.for, images: ['s1', 's2', 's3', 's4'].map((id) => guide[id]).filter(Boolean), models: w.library || [] }, step, extra);
+    const first = world; let shown = world, step = from ? from.step : '', n1 = from ? from.n1 : 0, next = from ? from.next : null, problems = [];
     try {
-      label('Checking the 3D scene…');
-      const first = world, r1 = await look(first); if (r1.ok || !(r1.problems || []).length) return;
-      label('Fixing the 3D scene…');
-      const w2 = await api('/world', { idea: first.for, style: curStyle(), edit: 'Fix these faults seen in the rendered pictures and keep everything else exactly as it is: ' + r1.problems.join('; ') + '.', code: first.code, secs: first.secs });
-      const next = { for: first.for, code: w2.code, labels: w2.labels, library: w2.library || [], secs: w2.secs || first.secs, season: w2.season || first.season || '', weather: w2.weather || first.weather || '', sky: w2.sky || first.sky || null };
+      if (step !== 'fix' && step !== 'look2') {
+        label('Checking the 3D scene…');
+        const r1 = step === 'look1' ? await resumed(from) : await look(first, 'look1'); if (r1.ok || !(r1.problems || []).length) return;
+        problems = r1.problems; n1 = problems.length; step = '';
+      }
+      if (!next) {
+        label('Fixing the 3D scene…');
+        const w2 = step === 'fix' ? await resumed(from) : await paid('/world', { idea: first.for, style: curStyle(), edit: 'Fix these faults seen in the rendered pictures and keep everything else exactly as it is: ' + problems.join('; ') + '.', code: first.code, secs: first.secs }, 'fix', { n1 });
+        next = mkWorld(w2, first.for, first); if (step === 'fix') step = '';
+      }
       await useWorld(next); shown = next;
       label('Checking the fixed scene…');
-      const r2 = await look(next);
-      if (r2.ok || (r2.problems || []).length < r1.problems.length) { world = next; return; }
+      const r2 = step === 'look2' ? await resumed(from) : await look(next, 'look2', { n1, next });
+      if (r2.ok || (r2.problems || []).length < n1) { world = next; keepWorld(); return; }
       await useWorld(first); shown = first; // the fix did not help: the first scene stays
     } catch (e) { if (shown !== world) { try { await useWorld(world); } catch (x) { /* the scene on show stays */ } } }
+  }
+  const sayStep = (d) => (t) => { if (d) d.lastChild.textContent = t; g3Say(t.replace('Checking the 3D scene', 'Vision check: looking at the 4 shots').replace('Fixing the 3D scene', 'Fixing what the check found').replace('Checking the fixed scene', 'Vision check: the fixed scene')); };
+  // on opening 3D mode: the idea, the scene and any paid step still running come back from this device (free; a running step is collected, not paid again)
+  let resumedOnce = false;
+  async function resume3d() {
+    if (resumedOnce) return; resumedOnce = true;
+    const k = keepGet(); // the idea itself is kept by the shared script box (story-script.js)
+    let p = k.pend || null; if (p && !(Date.now() - p.at < 20 * 60000 && p.rid)) { delete k.pend; keepSet(k); p = null; }
+    if (!p && !(k.world && k.world.code)) return;
+    if (busy.scene || busy.auto || busy.film) return;
+    busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : '', say = sayStep(d);
+    try {
+      if (k.world && k.world.code) world = k.world;
+      if (p && p.step === 'build') { say('Picking up the 3D scene…'); const w = await resumed(p); world = mkWorld(w, p.idea || idea()); await useWorld(world); keepWorld(); await reviewWorld(say); }
+      else if (p && p.step === 'edit') { say('Picking up your scene change…'); const w = await resumed(p); world = mkWorld(w, idea(), world); await useWorld(world); keepWorld(); }
+      else if (p && world) { g3Say('Loading the 3D scene'); await useWorld(world); await reviewWorld(say, p); }
+      else if (world) { g3Say('Loading the 3D scene'); await useWorld(world); }
+      if (kind === 'world') { unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); }
+    } catch (e) { err(e.message); }
+    finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }
   async function ensureScene() {
     if (!needsWorld()) { useDunes(); return true; }
@@ -586,7 +681,7 @@
     if (!ok) return false;
     fillStart(45000);
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…'; g3Say('Writing the 3D scene');
-    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '', sky: w.sky || null }; await useWorld(world); await reviewWorld((t) => { if (d) d.lastChild.textContent = t; g3Say(t.replace('Checking the 3D scene', 'Vision check: looking at the 4 shots').replace('Fixing the 3D scene', 'Fixing what the check found').replace('Checking the fixed scene', 'Vision check: the fixed scene')); }); return true; }
+    try { const w = await paid('/world', { idea: idea(), style: curStyle() }, 'build', { idea: idea() }); world = mkWorld(w, idea()); await useWorld(world); keepWorld(); await reviewWorld(sayStep(d)); return true; }
     catch (e) { err(e.message); return false; }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }
@@ -604,7 +699,7 @@
     let good = false;
     try {
       const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code, secs: world.secs } : { idea: base + '. ' + ask, style: curStyle() };
-      const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' , sky: w.sky || (world && world.sky) || null }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
+      const w = await paid('/world', body, 'edit'); await stopRec(); world = mkWorld(w, idea(), world); hideFilm(); await useWorld(world); keepWorld(); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
     busy.scene = false; btn.disabled = false; btn.textContent = label; refresh(); g3Say('');
   }
@@ -769,7 +864,7 @@
         let fix = '', good = false;
         for (let tryN = 0; tryN < 2 && !good; tryN++) {
           prog[id] = 'work'; say(label + (tryN ? ': making it again…' : ': making a detailed picture…'));
-          const r = await api('/still', { camera: camStyle, style: curStyle(), scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody(), look });
+          const r = await api('/still', { camera: camOut(), style: curStyle(), scene: sceneId(), shot: id, frame: guide[id], subject: subject(), fix, idea: ideaText(), cameo: cameoBody(), look });
           stills[id] = { image: r.image, approved: false };
           say(label + ': checking it…');
           const c = await api('/check', { image: r.image, scene: sceneId(), idea: ideaText(), face: cameo && kind !== 'world' ? cameo.images[0] : undefined, look });
@@ -818,7 +913,7 @@
       const sel = {}; need().forEach((id) => { sel[id] = stills[id].image; });
       // the 3D animation goes along as a video, so the film follows its camera and movement
       pause(); const g = await makeGuideFile(seconds, (t) => { out.innerHTML = '<p class="meta">3D guide: ' + esc(t) + '</p>'; g3Say('3D guide: ' + t); }, true);
-      const r = await api('/video', { ...storyBody(), guide: g.sid, camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
+      const r = await api('/video', { ...storyBody(), guide: g.sid, camera: camOut(), style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
       film = r.id;
       for (;;) {
         await new Promise((s) => setTimeout(s, 4000));

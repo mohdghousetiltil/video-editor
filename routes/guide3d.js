@@ -184,6 +184,17 @@ module.exports = function guide3dRoutes(ctx) {
     }
   }
 
+  // a paid scene step (writing the scene, the vision check) is kept here for 20 minutes under the page's own id, so a page that was
+  // reloaded or closed while it waited collects the answer instead of losing it and paying again
+  const kept = new Map();
+  const keepFor = (rid) => space.current() + ":" + rid;
+  const keepRun = async (rid, work) => {
+    const k = keepFor(rid), e = { at: Date.now() }; kept.set(k, e);
+    for (const [key, v] of kept) if (Date.now() - v.at > 20 * 60000) kept.delete(key);
+    try { e.done = { code: 200, body: await work() }; } catch (err) { e.done = { code: err.status || 500, body: { error: err.message } }; }
+    return e.done;
+  };
+
   return async function handle(req, res, url) {
     if (!url.pathname.startsWith("/api/guide3d")) return false;
     const p = url.pathname.slice("/api/guide3d".length).replace(/^\//, "");
@@ -196,6 +207,10 @@ module.exports = function guide3dRoutes(ctx) {
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.guidePerSecond || x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
           seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, reviewCost: g3.REVIEW_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
         });
+      }
+      if (req.method === "GET" && p === "result") { // the kept answer of a paid scene step (see keepRun)
+        const e = kept.get(keepFor(String(url.searchParams.get("rid") || "").slice(0, 40)));
+        return done(200, { known: !!e, ...(e && e.done ? { done: e.done } : {}) });
       }
       if (req.method === "GET" && p === "last") { // the newest finished film of this person (their History keeps every one)
         const rec = history ? history.list({ kind: "story", status: "completed", limit: 200 }).find((x) => /^guide3d-[a-f0-9]{12}$/.test(x.id || "") && fs.existsSync(path.join(dirOf(x.id.slice(8)), "final.mp4"))) : null;
@@ -228,6 +243,8 @@ module.exports = function guide3dRoutes(ctx) {
       if (blocked) return done(429, { error: blocked, limit: true });
       if (p === "still") return done(200, await still(b));
       if (p === "check") return done(200, await check(b));
+      const rid = typeof b.rid === "string" && /^[a-z0-9]{6,40}$/.test(b.rid) ? b.rid : null;
+      if (rid && (p === "review" || p === "world")) { const r = await keepRun(rid, () => (p === "review" ? review(b) : writeWorld(b))); return done(r.code, r.body); }
       if (p === "review") return done(200, await review(b));
       if (p === "scene") return done(200, await writeScene(b));
       if (p === "idea") return done(200, await writeIdea(b));
@@ -254,7 +271,7 @@ module.exports = function guide3dRoutes(ctx) {
         if ([...jobs.values()].some((j) => j.status === "running")) return done(409, { error: "A 3D guide film is already being made. Wait for it to finish." });
         const id = crypto.randomBytes(6).toString("hex"); fs.mkdirSync(dirOf(id), { recursive: true });
         // with approved pictures: the guide sets the camera and the movement, the pictures set the look
-        const ask = (link) => (b.stills ? g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills, b.idea, b.cameo, b.camera, b.style, link) : g3.guideVideoRequest(b.model, b.seconds, link, b.idea, b.style));
+        const ask = (link) => (b.stills ? g3.videoRequest(b.model, b.scene, b.seconds, b.subject, b.stills, b.idea, b.cameo, b.camera, b.style, link) : g3.guideVideoRequest(b.model, b.seconds, link, b.idea, b.style, b.camera));
         const probe = ask("https://x.invalid/g.mp4"); if (probe.error) return done(400, { error: probe.error });
         const meta = storyOf(b);
         jobs.set(id, { status: "running", step: "Sending the guide video", who: space.current() });

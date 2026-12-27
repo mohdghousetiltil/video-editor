@@ -937,7 +937,7 @@ function typeOut(el, m, pace){
     const step=()=>{
       i=stop?text.length:Math.min(text.length,pace?Math.floor((performance.now()-t0)/pace):i+per);
       body.textContent=text.slice(0,i);
-      if(i<text.length) return requestAnimationFrame(step);
+      if(i<text.length){ let ran=false; const go=()=>{ if(ran) return; ran=true; let off=document.hidden; try{ const sh=parent!==window&&parent.__shell; if(sh&&sh.active&&sh.active()!==window) off=true; }catch{} if(off) stop=true; step(); }; requestAnimationFrame(go); setTimeout(go,150); return; } // on another page the reply is written out at once instead of waiting
       el.classList.remove('typing'); el.onclick=null; tools.hidden=false; finish(); done();
     };
     step();
