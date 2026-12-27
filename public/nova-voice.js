@@ -1,6 +1,6 @@
-// Nova Voice on the chat page: tap the microphone and talk. What you say goes through the normal chat (same conversation, memory and
-// tools); Nova's reply is spoken sentence by sentence while the next one is made. Talk over Nova and it stops at once. Tap again, say
-// "goodbye Nova" or "stop listening", or leave the page, and the microphone is off. Nothing is sent until you have actually spoken.
+// Nova Voice on the chat page: the orb (always on the Nova screen) is the only control. Tap it to talk; tap again to stop. Red is off,
+// purple is on. Flick it and it glides. What you say goes through the normal chat (same conversation, memory and tools); Nova's reply
+// is spoken sentence by sentence while the next one is made. Talk over Nova and it stops at once. Nothing is sent until you have spoken.
 // One controller owns every state: off, listening, hearing, thinking, speaking.
 (() => {
   const send = document.getElementById('send'); if (!send || window.vd0Guest) return;
@@ -8,7 +8,7 @@
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool nova-mic'; btn.id = 'novaMic';
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
-  send.parentNode.insertBefore(btn, send);
+  // no microphone button in the box any more: the orb is the control (btn stays detached, for its labels)
   const css = document.createElement('style');
   css.textContent = '.nova-mic[data-state="listening"],.nova-mic[data-state="hearing"],.nova-mic[data-state="thinking"],.nova-mic[data-state="speaking"]{box-shadow:0 0 0 2px var(--cyan,#22d3ee) inset;color:var(--cyan,#22d3ee)}';
   css.textContent += '.nova-mic[data-state="standby"]{box-shadow:0 0 0 1px var(--cyan,#22d3ee) inset;color:var(--cyan,#22d3ee);opacity:.7}';
@@ -17,16 +17,18 @@
   const input = document.getElementById('input'), err = (t) => { const e = document.getElementById('err'); if (e) e.textContent = t || ''; };
   const holder = input ? input.placeholder : '';
 
-  // the start screen's orb floats over the page while voice is on: it swells with the sound (you, or Nova speaking) and sits still while
-  // Nova thinks. Same liquid shader as public/login.html; no WebGL shows the CSS gradient. Tapping it turns voice off.
-  const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button'); orb.setAttribute('aria-label', 'Nova voice is on. Tap to stop');
+  // The orb is always on the Nova screen: red while voice is off, its usual purple while on. A tap turns voice on or off. While on it swells
+  // with the sound (you, or Nova speaking) and sits still while Nova thinks. Drag it, or flick it and it glides, slowing to a soft stop;
+  // it stays above the message box and where it stops is remembered. Off, it does not move by itself. Same liquid shader as login.html.
+  const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button');
   orb.innerHTML = '<canvas></canvas>'; document.body.appendChild(orb);
-  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;overflow:hidden;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;' +
-    'background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3);opacity:0;pointer-events:none;transform:scale(.6);transition:opacity .25s ease,transform .25s ease}' +
-    '.nova-orb.drag{cursor:grabbing}' +
-    '.nova-orb.on{opacity:1;pointer-events:auto;transform:scale(var(--lv,1))}.nova-orb.on.live{transition:opacity .25s ease}.nova-orb canvas{display:block;width:100%;height:100%}';
-  let level = 0, shown = 0, orbRaf = 0, analyser = null, abuf = null, drawOrb = null, orbT = 0, orbLast = 0;
-  (function () { // the shader, set up once; drawn only while the orb shows
+  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;overflow:hidden;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
+    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(var(--lv,1));transition:box-shadow .3s ease,background .3s ease}' +
+    '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;pointer-events:none}';
+  const RED = [1, 0.30, 0.39], PURPLE = [0x92 / 255, 0x75 / 255, 1];
+  let level = 0, shown = 0, orbRaf = 0, analyser = null, abuf = null, drawOrb = null, orbT = 0, orbLast = 0, col = RED.slice();
+  (function () { // the shader, set up once
     const c = orb.querySelector('canvas'), gl = c.getContext('webgl', { antialias: true, alpha: true }); if (!gl) return;
     const frag = ['precision mediump float;', 'uniform vec2 u_resolution; uniform float u_time; uniform vec3 u_color;',
       'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }',
@@ -45,60 +47,85 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(pr, 'a_pos'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     const px = Math.round(64 * Math.min(window.devicePixelRatio || 1, 2)); c.width = c.height = px; gl.viewport(0, 0, px, px);
-    gl.uniform2f(gl.getUniformLocation(pr, 'u_resolution'), px, px); gl.uniform3f(gl.getUniformLocation(pr, 'u_color'), 0x92 / 255, 0x75 / 255, 1);
-    const time = gl.getUniformLocation(pr, 'u_time');
-    drawOrb = (t) => { gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 6); };
+    gl.uniform2f(gl.getUniformLocation(pr, 'u_resolution'), px, px);
+    const time = gl.getUniformLocation(pr, 'u_time'), color = gl.getUniformLocation(pr, 'u_color');
+    drawOrb = (t, k) => { gl.uniform3f(color, k[0], k[1], k[2]); gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   })();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const voiceOn = () => state !== 'off' && state !== 'standby';
+
+  // position and gliding
+  const SIZE = 64, POS = 'novaOrbPos', FRICTION = 3.2; // a flick loses about 96% of its speed each second: a long, soft slide
+  const box = (() => { let el = input || send; while (el && send && !el.contains(send)) el = el.parentElement; return el && el !== document.body ? el : send; })(); // the whole message box
+  const boxTop = () => { const t = box ? box.getBoundingClientRect().top : innerHeight; return t > 0 ? t : innerHeight; };
+  let px = 0, py = 0, vx = 0, vy = 0, gliding = false;
+  const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
+  const lim = () => { const y0 = headBottom(); return [8, innerWidth - SIZE - 8, y0, Math.max(y0, boxTop() - SIZE - 16)]; };
+  function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; }
+  const save = () => { try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
+  function orbPlace() {
+    let p = null; try { p = JSON.parse(localStorage.getItem(POS)); } catch {}
+    if (p && isFinite(p.fx) && isFinite(p.fy)) orbMove(p.fx * innerWidth, p.fy * innerHeight);
+    else orbMove(innerWidth - SIZE - 20, boxTop() - SIZE - 28); // first time: just above the box, on the right
+  }
+  addEventListener('resize', () => orbPlace());
+
+  // one frame loop, running only while something moves: voice on, a glide, or the colour changing
   function orbLoop(now) {
     const dt = Math.min(now - (orbLast || now), 50) / 1000; orbLast = now;
-    // the sound now: Nova's voice from the player, otherwise your microphone level; nothing while Nova thinks
+    if (gliding) { // momentum with friction; it bounces softly off the edges
+      const [x0, x1, y0, y1] = lim(); let x = px + vx * dt, y = py + vy * dt;
+      if (x < x0 || x > x1) { vx = -vx * 0.45; x = Math.max(x0, Math.min(x1, x)); }
+      if (y < y0 || y > y1) { vy = -vy * 0.45; y = Math.max(y0, Math.min(y1, y)); }
+      orbMove(x, y); const k = Math.exp(-FRICTION * dt); vx *= k; vy *= k;
+      if (Math.hypot(vx, vy) < 12) { gliding = false; save(); }
+    }
     let lv = 0;
     if (state === 'speaking' && analyser) { analyser.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i]; lv = Math.sqrt(s / abuf.length) * 4; }
     else if (state === 'listening' || state === 'hearing') lv = Math.max(0, level - floor * 1.5) * 6;
     lv = Math.min(1, lv);
     shown += (lv - shown) * (lv > shown ? 0.35 : 0.12); // rises quickly, settles softly: no flicker
     if (!still) orb.style.setProperty('--lv', (1 + shown * 0.14).toFixed(3));
-    orbT += dt * (state === 'thinking' ? 0.5 : 1 + shown * 3); // the liquid stirs with the sound and slows while Nova thinks
-    if (drawOrb) drawOrb(still ? 0 : orbT);
-    orbRaf = requestAnimationFrame(orbLoop);
+    const want = voiceOn() ? PURPLE : RED; let moving = false;
+    for (let i = 0; i < 3; i++) { col[i] += (want[i] - col[i]) * Math.min(1, dt * 6); if (Math.abs(want[i] - col[i]) > 0.003) moving = true; }
+    if (voiceOn()) orbT += dt * (state === 'thinking' ? 0.5 : 1 + shown * 3); // the liquid stirs with the sound; off, it is still
+    if (drawOrb) drawOrb(still ? 0 : orbT, col);
+    if (voiceOn() || gliding || moving || shown > 0.005) orbRaf = requestAnimationFrame(orbLoop);
+    else { orbRaf = 0; orb.style.removeProperty('--lv'); }
   }
-  // it can be dragged anywhere above the message box; where you leave it is remembered. A tap (no drag) turns voice off.
-  const SIZE = 64, POS = 'novaOrbPos';
-  const box = (() => { let el = input || send; while (el && send && !el.contains(send)) el = el.parentElement; return el && el !== document.body ? el : send; })(); // the whole message box
-  const boxTop = () => { const t = box ? box.getBoundingClientRect().top : innerHeight; return t > 0 ? t : innerHeight; };
-  function orbMove(x, y) { // x, y: the orb's top-left, kept on screen and above the box
-    x = Math.max(8, Math.min(innerWidth - SIZE - 8, x)); y = Math.max(8, Math.min(boxTop() - SIZE - 16, y));
-    orb.style.left = x + 'px'; orb.style.top = y + 'px'; return [x, y];
+  const kick = () => { if (!orbRaf) { orbLast = 0; orbRaf = requestAnimationFrame(orbLoop); } };
+  function orbState() {
+    const on = voiceOn();
+    orb.classList.toggle('on', on);
+    orb.setAttribute('aria-label', on ? 'Nova voice is on. Tap to turn it off' : state === 'standby' ? 'Say "Hey Nova", or tap to talk' : 'Tap to talk to Nova');
+    kick();
   }
-  function orbPlace() {
-    let p = null; try { p = JSON.parse(localStorage.getItem(POS)); } catch {}
-    if (p && isFinite(p.fx) && isFinite(p.fy)) orbMove(p.fx * innerWidth, p.fy * innerHeight);
-    else orbMove((innerWidth - SIZE) / 2, boxTop() - SIZE - 28); // first time: just above the box, in the middle
-  }
-  addEventListener('resize', () => { if (orbRaf) orbPlace(); });
-  let grab = null, dragged = false;
-  orb.addEventListener('pointerdown', (e) => { const b = orb.getBoundingClientRect(); grab = { dx: e.clientX - b.left, dy: e.clientY - b.top, x0: e.clientX, y0: e.clientY }; dragged = false; orb.setPointerCapture(e.pointerId); });
+
+  // drag, flick, tap
+  let grab = null, dragged = false, trail = [];
+  orb.addEventListener('pointerdown', (e) => { gliding = false; grab = { dx: e.clientX - px, dy: e.clientY - py, x0: e.clientX, y0: e.clientY }; dragged = false; trail = [[e.clientX, e.clientY, performance.now()]]; orb.setPointerCapture(e.pointerId); });
   orb.addEventListener('pointermove', (e) => {
     if (!grab) return;
     if (!dragged && Math.hypot(e.clientX - grab.x0, e.clientY - grab.y0) < 6) return;
     dragged = true; orb.classList.add('drag');
     orbMove(e.clientX - grab.dx, e.clientY - grab.dy); // follows the finger directly: no lag
+    trail.push([e.clientX, e.clientY, performance.now()]); if (trail.length > 6) trail.shift();
   });
-  const drop = () => { if (!grab) return; grab = null; orb.classList.remove('drag');
-    if (dragged) { const b = orb.getBoundingClientRect(); try { localStorage.setItem(POS, JSON.stringify({ fx: b.left / innerWidth, fy: b.top / innerHeight })); } catch {} } };
+  const drop = (e) => {
+    if (!grab) return; grab = null; orb.classList.remove('drag');
+    if (!dragged) return;
+    const t = performance.now(), recent = trail.filter((p) => t - p[2] < 100), a = recent[0], b = recent[recent.length - 1];
+    if (a && b && b[2] - a[2] > 8) { vx = (b[0] - a[0]) / ((b[2] - a[2]) / 1000); vy = (b[1] - a[1]) / ((b[2] - a[2]) / 1000); } else vx = vy = 0;
+    const sp = Math.hypot(vx, vy); if (sp > 3000) { vx *= 3000 / sp; vy *= 3000 / sp; }
+    if (sp > 120) { gliding = true; kick(); } else save(); // a flick glides; a slow drag just stays where it is put
+  };
   orb.addEventListener('pointerup', drop); orb.addEventListener('pointercancel', drop);
-  function orbShow(on) {
-    if (on) orbPlace();
-    orb.classList.toggle('on', on);
-    if (on && !orbRaf) { orbLast = 0; orbRaf = requestAnimationFrame(orbLoop); setTimeout(() => orb.classList.add('live'), 260); }
-    if (!on) { orb.classList.remove('live'); cancelAnimationFrame(orbRaf); orbRaf = 0; shown = 0; orb.style.removeProperty('--lv'); }
-  }
-  orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } stop(); });
+  orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); } else { wakeOff(); start(); } });
+  orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
 
   let state = 'off', ctx = null, stream = null, node = null, src = null;
   let floor = 0.01, loud = 0, quiet = 0, rec = null, pre = [], turn = 0, playing = null, queue = [];
-  const set = (s) => { state = s; orbShow(s !== 'off' && s !== 'standby'); btn.dataset.state = s; btn.setAttribute('aria-label', LABEL[s]); btn.title = LABEL[s]; if (input) input.placeholder = s === 'off' ? holder : LABEL[s] + '…'; };
+  const set = (s) => { state = s; orbState(); btn.dataset.state = s; btn.setAttribute('aria-label', LABEL[s]); btn.title = LABEL[s]; if (input) input.placeholder = s === 'off' ? holder : LABEL[s] + '…'; };
   set('off');
 
   async function start() {

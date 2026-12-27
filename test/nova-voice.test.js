@@ -75,3 +75,11 @@ test("Nova page: what CORE learnt sits behind the i icon, not in the chat; the h
   assert.match(page, /id="moInfo"/);
   assert.match(page, /body \.wrap>\.pagehead\{position:sticky/);
 });
+
+test("the orb is the only voice control: no mic button, red off and purple on, flick to glide", () => {
+  const js = fs.readFileSync("public/nova-voice.js", "utf8");
+  assert.doesNotMatch(js, /send\.parentNode\.insertBefore\(btn/);
+  assert.match(js, /const RED = \[1, 0\.30, 0\.39\], PURPLE/);
+  assert.match(js, /if \(voiceOn\(\)\) \{ wakeOff\(\); stop\(\); \} else \{ wakeOff\(\); start\(\); \}/);
+  assert.match(js, /if \(sp > 120\) \{ gliding = true/);
+});
