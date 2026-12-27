@@ -44,7 +44,7 @@ function makeKit(T, lib) {
       x = Number(x) || 0; z = Number(z) || 0; top = Number(top) || 400; const key = Math.round(x * 10) + ',' + Math.round(z * 10) + ',' + Math.round(top);
       if (cache && self.ready && gcache.has(key)) return gcache.get(key);
       const ok = (o) => { if (!o.visible || o.isSkinnedMesh || o.isPoints || o.isLine || o.isSprite || o.userData.isWater || (o.material && o.material.isShaderMaterial)) return false; for (let p = o; p; p = p.parent) if (p.userData.noGround) return false; return true; };
-      if (!self.meshBoxes) { self.meshBoxes = []; scene.traverse((o) => { if (o.isMesh && ok(o)) { const b = new T.Box3().setFromObject(o); if (!b.isEmpty()) self.meshBoxes.push([o, b.expandByScalar(0.5)]); } }); }
+      if (!self.meshBoxes) { self.meshBoxes = []; scene.traverse((o) => { if (o.isMesh && ok(o)) { const b = new T.Box3().setFromObject(o); if (!b.isEmpty()) self.meshBoxes.push([o, b.expandByScalar(0.5)]); downIndex(o); } }); }
       const near = (px) => self.meshBoxes.filter(([o, b]) => px[0] >= b.min.x && px[0] <= b.max.x && px[1] >= b.min.z && px[1] <= b.max.z && ok(o)).map(([o]) => o);
       const cast = (px, from, far) => { gray.set(new T.Vector3(px[0], from, px[1]), new T.Vector3(0, -1, 0)); gray.far = far; return gray.intersectObjects(near(px), false).filter((h) => ok(h.object) && (!h.face || h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.5)); };
       let res = null; /* three probes a few centimetres apart, so a gap between deck planks never drops a foot through */
@@ -71,7 +71,7 @@ function makeKit(T, lib) {
       const tile = (t0) => { const t = t0.clone(); t.needsUpdate = true; t.repeat.set(w / S.tile, d / S.tile); return t; };
       g.setAttribute('color', new T.BufferAttribute(cs, 3)); g.computeVertexNormals();
       const mt = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: tile(S.map), normalMap: tile(S.normalMap), roughnessMap: tile(S.roughnessMap) }); mt.userData.noRim = true;
-      const m = new T.Mesh(g, mt); m.receiveShadow = true; made.push(m); return m;
+      const m = new T.Mesh(g, mt); m.receiveShadow = true; made.push(m); gridRaycast(m, w, d, seg); m.userData.downFast = true; return m;
     },
     sky(topHex, horizonHex, sun) {
       const s = new T.Vector3(...(sun || [-0.4, 0.35, 0.6])).normalize();
@@ -438,6 +438,64 @@ function restOf(g, b, kit) {
   const held = pts.filter((p) => p && Math.abs(p.y - mid.y) < 1); let shift = null;
   if (held.length && held.length <= 2) { const m = new T.Vector3(); held.forEach((p) => m.add(p)); m.divideScalar(held.length); shift = new T.Vector3(m.x - c.x, 0, m.z - c.z).multiplyScalar(held.length === 1 ? 1.3 : 0.9); }
   return { y, obj: mid.obj, ground, tilt, shift };
+}
+/* a straight-down ray on the terrain grid tests only the two triangles of the cell below it, not all of them: the props that settle on the
+   ground every frame (a train on its tracks) cast hundreds of these, and testing every triangle made a phone draw 4 frames a second */
+function gridRaycast(m, w, d, seg) {
+  const T = THREE, base = m.raycast.bind(m), inv = new T.Matrix4(), o = new T.Vector3(), dir = new T.Vector3(), a = new T.Vector3(), b2 = new T.Vector3(), c = new T.Vector3(), hit = new T.Vector3(), tri = new T.Triangle(), ray = new T.Ray();
+  m.raycast = function (rc, out) {
+    const e = m.matrixWorld.elements; /* only for an unrotated, unscaled terrain and a ray pointing straight down: anything else uses the normal test */
+    if (Math.abs(rc.ray.direction.y + 1) > 1e-6 || Math.abs(e[0] - 1) > 1e-6 || Math.abs(e[5] - 1) > 1e-6 || Math.abs(e[10] - 1) > 1e-6 || Math.abs(e[1]) + Math.abs(e[2]) + Math.abs(e[4]) + Math.abs(e[6]) + Math.abs(e[8]) + Math.abs(e[9]) > 1e-6) return base(rc, out);
+    inv.copy(m.matrixWorld).invert(); o.copy(rc.ray.origin).applyMatrix4(inv); dir.set(0, -1, 0);
+    const fx = (o.x + w / 2) / w * seg, fz = (o.z + d / 2) / d * seg; if (fx < 0 || fz < 0 || fx > seg || fz > seg) return;
+    const ix = Math.min(seg - 1, Math.floor(fx)), iz = Math.min(seg - 1, Math.floor(fz)), p = m.geometry.attributes.position, row = seg + 1;
+    const i00 = iz * row + ix, i10 = i00 + 1, i01 = i00 + row, i11 = i01 + 1; ray.set(o, dir);
+    for (const [i, j, k] of [[i00, i01, i10], [i01, i11, i10]]) {
+      a.fromBufferAttribute(p, i); b2.fromBufferAttribute(p, j); c.fromBufferAttribute(p, k);
+      if (!ray.intersectTriangle(a, b2, c, false, hit)) continue;
+      const wp = hit.clone().applyMatrix4(m.matrixWorld), dist = rc.ray.origin.distanceTo(wp); if (dist < rc.near || dist > rc.far) continue;
+      tri.set(a, b2, c); const n = tri.getNormal(new T.Vector3()); if (n.y < 0) n.negate();
+      out.push({ distance: dist, point: wp, object: m, face: { a: i, b: j, c: k, normal: n, materialIndex: 0 }, faceIndex: null }); return;
+    }
+  };
+}
+/* the same for any still model with many triangles (60 pieces of railway track, a pier): after a few straight-down rays at the same place, its
+   triangles are sorted once into a grid seen from above, and a down-ray then tests only the few under it. A model that moves is re-sorted only
+   when it has stood still again for a few rays, so moving things keep the normal test */
+function downIndex(m) {
+  if (!m || m.userData.downFast || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
+  const T = THREE, pa = m.geometry.attributes.position, ix = m.geometry.index, nTri = Math.floor((ix ? ix.count : pa.count) / 3); if (nTri < 300) return;
+  m.userData.downFast = true; const base = m.raycast.bind(m), mw = new Float32Array(16); let idx = null, same = 0;
+  const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), a = new T.Vector3(), b2 = new T.Vector3(), c = new T.Vector3(), hit = new T.Vector3(), ray = new T.Ray(), down = new T.Vector3(0, -1, 0), tri = new T.Triangle();
+  const vi = (t, k) => (ix ? ix.getX(t * 3 + k) : t * 3 + k);
+  const build = () => {
+    const wp = new Float32Array(pa.count * 3); let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < pa.count; i++) { A.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); wp[i * 3] = A.x; wp[i * 3 + 1] = A.y; wp[i * 3 + 2] = A.z; if (A.x < x0) x0 = A.x; if (A.x > x1) x1 = A.x; if (A.z < z0) z0 = A.z; if (A.z > z1) z1 = A.z; }
+    const N = Math.max(4, Math.min(48, Math.round(Math.sqrt(nTri / 4)))), sx = Math.max(1e-4, (x1 - x0) / N), sz = Math.max(1e-4, (z1 - z0) / N), cells = Array.from({ length: N * N }, () => []);
+    const cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+    for (let t = 0; t < nTri; t++) { let mx = Infinity, Mx = -Infinity, mz = Infinity, Mz = -Infinity; for (let k = 0; k < 3; k++) { const q = vi(t, k) * 3; mx = Math.min(mx, wp[q]); Mx = Math.max(Mx, wp[q]); mz = Math.min(mz, wp[q + 2]); Mz = Math.max(Mz, wp[q + 2]); }
+      const ax = cl(Math.floor((mx - x0) / sx), N), bx = cl(Math.floor((Mx - x0) / sx), N), az = cl(Math.floor((mz - z0) / sz), N), bz = cl(Math.floor((Mz - z0) / sz), N);
+      for (let zz = az; zz <= bz; zz++) for (let xx = ax; xx <= bx; xx++) cells[zz * N + xx].push(t); }
+    idx = { wp, N, x0, z0, sx, sz, cells };
+  };
+  m.raycast = function (rc, out) {
+    if (Math.abs(rc.ray.direction.y + 1) > 1e-6) return base(rc, out);
+    const e = m.matrixWorld.elements; let moved = false; for (let i = 0; i < 16; i++) if (mw[i] !== e[i]) { moved = true; mw[i] = e[i]; }
+    if (moved) { idx = null; same = 0; }
+    if (!idx) { if (++same < 6) return base(rc, out); build(); }
+    const o = rc.ray.origin, cx = Math.floor((o.x - idx.x0) / idx.sx), cz = Math.floor((o.z - idx.z0) / idx.sz);
+    if (cx < 0 || cz < 0 || cx >= idx.N || cz >= idx.N) return; ray.set(o, down); const wp = idx.wp;
+    for (const t of idx.cells[cz * idx.N + cx]) {
+      const i = vi(t, 0), j = vi(t, 1), k = vi(t, 2);
+      A.set(wp[i * 3], wp[i * 3 + 1], wp[i * 3 + 2]); B.set(wp[j * 3], wp[j * 3 + 1], wp[j * 3 + 2]); C.set(wp[k * 3], wp[k * 3 + 1], wp[k * 3 + 2]);
+      if (!ray.intersectTriangle(A, B, C, false, hit)) continue;
+      const dist = o.distanceTo(hit); if (dist < rc.near || dist > rc.far) continue;
+      const side = Array.isArray(m.material) ? T.DoubleSide : m.material.side, up = tri.set(A, B, C).getNormal(new T.Vector3()).y; /* faces the normal test would skip are skipped: a one-sided face seen from behind */
+      if ((side === T.FrontSide && up < 0) || (side === T.BackSide && up > 0)) continue;
+      a.fromBufferAttribute(pa, i); b2.fromBufferAttribute(pa, j); c.fromBufferAttribute(pa, k); const n = tri.set(a, b2, c).getNormal(new T.Vector3()); /* the face normal in the model's own space, as the normal test gives it */
+      out.push({ distance: dist, point: hit.clone(), object: m, face: { a: i, b: j, c: k, normal: n, materialIndex: 0 }, faceIndex: t });
+    }
+  };
 }
 /* water under (x, z): the height of a water surface right below, or null (a pond or the sea, not just the scene's water level) */
 let wray = null; /* made on first use: Three.js is not loaded yet when this file starts */
