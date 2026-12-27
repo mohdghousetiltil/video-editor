@@ -50,7 +50,9 @@ test("lessons, findings and developed skills become a network with meaningful li
   assert.equal(by.get("k:cf1").domain, "execution");
   assert.equal(by.get("s:model-selection").status, "testing");
   const has = (a, b, kind) => net.edges.some((e) => e.a === a && e.b === b && e.kind === kind);
-  assert.ok(has("a:ugc-shots", "k:l1", "learnt"));
+  assert.ok(has("a:director", "k:l1", "learnt")); // UGC clips is a job, not an agent: its lessons belong to the Director who makes them
+  assert.ok(!by.get("a:ugc-shots") && by.get("k:l1").job === "UGC clips");
+  assert.deepEqual([...by.values()].filter((n) => n.type === "agent").map((n) => n.agent).sort(), ["director", "nova", "orchestrator", "researcher", "reviewer", "writer"]); // only the real team
   assert.ok(has("a:nova", "k:cf1", "reported") && has("a:director", "k:cf1", "reported"));
   assert.ok(has("k:l1", "s:ugc-ad-shots", "informs"));
   assert.ok(has("core", "s:model-selection", "improved"));

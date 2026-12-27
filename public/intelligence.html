@@ -572,7 +572,7 @@ document.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = async () =
 // the agents strip: who is idle, thinking, talking or running right now
 // one colour per agent, the same on its card and on its node in the map (the Director's work is the map's Video node)
 const AG_COLOR = { core: '#42D6D0', writer: '#9275FF', director: '#42C995', video: '#42C995', orchestrator: '#FFB454', reviewer: '#FF7185', researcher: '#6EA8FF', effects: '#F29CC4', 'ugc-shots': '#F4E06B' };
-const AG_NODE = { core: ['core'], writer: ['writer'], director: ['video', 'director'] }; // which map node shows each working agent
+const AG_NODE = { core: ['nova'], nova: ['nova'], orchestrator: ['orchestrator'], director: ['director'], writer: ['writer'], researcher: ['researcher'], reviewer: ['reviewer'] }; // which map node shows each working agent
 const agColor = (k, i) => AG_COLOR[String(k).toLowerCase()] || ['#42D6D0', '#9275FF', '#42C995', '#FF7185', '#6EA8FF', '#FFB454'][i % 6];
 const AG_WORD = { idle: 'Idle', thinking: 'Thinking', brainstorming: 'Ideating', talking: 'Talking', working: 'Running', writing: 'Writing', researching: 'Searching' };
 const AG_ALL = ['Nova', 'Orchestrator', 'Director', 'Writer', 'Researcher', 'Reviewer'].map((n) => ({ id: n, name: n, state: 'idle' }));
@@ -712,7 +712,7 @@ async function learnNow() {
 const NET_COL = { core: '#42D6D0', agent: '#9275FF', director: '#42C995', orchestrator: '#6EA8FF', domain: '#C8D2E4', validated: '#FFB454', known: '#FFB454', testing: '#FF7185', open: '#FF7185', owner: '#FF7185', dropped: '#7C89A6', rejected: '#7C89A6', evidence: '#5C6B88' };
 const NET_STATUS = { validated: 'Validated', known: 'Already known', testing: 'Being tested', open: 'Being investigated', owner: 'Waiting for you', dropped: 'Dropped', rejected: 'Rejected', shipped: 'In use', approved: 'Approved', deprecated: 'Dropped' };
 const netName = (a) => (a === 'nova' ? 'Nova' : a === 'owner' ? 'You' : a === 'core' ? 'CORE' : agName(a));
-const netColor = (n) => n.type === 'core' ? NET_COL.core : n.type === 'agent' ? (NET_COL[n.agent] || NET_COL.agent) : n.type === 'domain' ? NET_COL.domain : n.type === 'evidence' ? NET_COL.evidence
+const netColor = (n) => n.type === 'core' ? NET_COL.core : n.type === 'agent' ? NET_COL.agent : n.type === 'domain' ? NET_COL.domain : n.type === 'evidence' ? NET_COL.evidence
   : n.type === 'skill' ? (n.status === 'testing' ? NET_COL.testing : n.status === 'deprecated' ? NET_COL.dropped : NET_COL.validated) : (NET_COL[n.status] || NET_COL.testing);
 const netLabel = (n) => n.type === 'agent' ? netName(n.agent) : n.label;
 const netSize = (n) => n.type === 'core' ? 22 : n.type === 'agent' ? Math.min(15, 7 + 2.6 * Math.sqrt(n.items || 0)) : n.type === 'domain' ? Math.min(17, 9 + 2.4 * Math.sqrt(n.items || 0))
@@ -797,7 +797,7 @@ function renderNet(net, st) {
     else if (n.type === 'evidence') svgEl('rect', { x: -r, y: -r, width: r * 2, height: r * 2, rx: 0.6, fill: col }, g);
     else if (['dropped', 'rejected', 'deprecated'].includes(n.status)) svgEl('circle', { r, class: 'hollow', style: `stroke:${col}` }, g);
     else svgEl('circle', { r, fill: col, filter: `url(#glow-${n.status === 'validated' || n.status === 'known' || n.type === 'skill' ? 2 : 1})` }, g);
-    if (n.type === 'domain' && n.items) { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
+    if ((n.type === 'domain' && n.items) || n.type === 'agent') { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
     n.r = r;
   });
   const put = (n) => { const [x, y] = pos(n), tr = `translate(${x.toFixed(1)} ${y.toFixed(1)})`; n.g.setAttribute('transform', tr); if (n.t) n.t.setAttribute('transform', tr); };
@@ -909,10 +909,10 @@ function netCard(n, net, by, E, go) {
     body = sec('What it does', `<p>${esc(n.description || '')}</p>`) + sec('Used by', `<p>${(n.agents || []).map(netName).map(esc).join(', ') || 'every agent that needs it'}</p>`)
       + sec('Skill impact', `<p>${n.developed ? (n.status === 'testing' ? `CORE ${n.version > 1 ? 'improved' : 'made'} this skill (version ${n.version}); it is being tested on its agents' work.` : n.status === 'approved' ? `CORE's change was approved: its agents' work did not get worse.` : 'CORE dropped its change: it made the work worse.') : 'Ships with VD0. CORE has not changed it yet.'}</p>`)
       + sec('Knowledge that feeds it', chips(rel.filter((m) => m.type === 'knowledge'))); }
-  else if (n.type === 'knowledge') { const dom = by.get('d:' + n.domain); kind = 'KNOWLEDGE · ' + (dom ? dom.name.toUpperCase() : ''); title = n.label;
-    const proof = n.source === 'lesson' ? (n.status === 'validated' && pctx(n.before) && pctx(n.after) ? `Proven on real work: mistakes went from ${pctx(n.before)} to ${pctx(n.after)}.` : n.status === 'dropped' ? 'Dropped' + (n.endWhy ? ': ' + n.endWhy : '.') : n.after && n.after.n ? `Being measured: ${n.after.n} tries so far since it was learnt.` : 'Being measured on the next jobs.')
+  else if (n.type === 'knowledge') { const dom = by.get('d:' + n.domain); kind = (n.source === 'lesson' ? 'LESSON' : 'FINDING') + ' · ' + (dom ? dom.name.toUpperCase() : ''); title = n.source === 'lesson' ? (n.job ? n.job + ' lesson' : 'Lesson') : 'Finding';
+    const proof = n.source === 'lesson' ? (n.status === 'validated' && pctx(n.before) && pctx(n.after) ? `Proven on real work: mistakes went from ${pctx(n.before)} to ${pctx(n.after)}.` : n.status === 'dropped' ? 'Dropped' + (n.endWhy ? ': ' + n.endWhy : '.') : n.after && n.after.n ? `Being tested: every ${n.job || 'matching'} job now follows it, and CORE compares the mistakes before and after. ${n.after.n} ${n.after.n === 1 ? 'try' : 'tries'} so far.` : `Being tested: every ${n.job || 'matching'} job now follows it, and CORE compares the mistakes before and after. Nothing to compare yet.`)
       : ({ validated: 'CORE validated it', known: 'CORE already knew this', rejected: 'CORE rejected it', owner: 'CORE needs your decision', open: 'Not decided yet' }[n.status] + (n.why ? ': ' + n.why : '.'));
-    body = sec('What CORE has learned', `<p>${esc(n.text)}</p>${n.why && n.source === 'lesson' ? `<p class="meta">Why: ${esc(n.why)}</p>` : ''}`)
+    body = sec(n.source === 'lesson' ? 'The rule' : 'What was found', `<p>${esc(n.text)}</p>${n.why && n.source === 'lesson' ? `<p class="meta">Why: ${esc(String(n.why).replace(/^Owner:\s*/i, 'you said '))}</p>` : ''}`)
       + sec('Contributors', `<p>${[...new Set(n.contributors || [])].map(netName).map(esc).join(', ')}${n.seen > 1 ? ` · seen ${n.seen} times` : ''}${n.disagree ? ' · the agents disagreed on how sure they were' : ''}</p>`)
       + sec('Evidence', (n.evidence || []).length ? `<ul>${n.evidence.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${n.evidenceTotal > n.evidence.length ? `<p class="meta">and ${n.evidenceTotal - n.evidence.length} more</p>` : ''}` : '<p class="meta">No evidence recorded.</p>')
       + sec('Validation', `<p>${esc(proof)}</p>`) + sec('Knowledge relationships', chips(rel.filter((m) => m.type !== 'agent')))
