@@ -282,6 +282,7 @@
       const j = await (await fetch('/api/influencers')).json();
       infs = (j.influencers || []).filter((p) => p.image);
     } catch { infs = []; }
+    if (wantName) { const w = wantName.toLowerCase(), hit = infs.find((p) => p.name && w.includes(String(p.name).toLowerCase())); if (hit) who = hit.id; wantName = ''; } // named when Nova was asked
     if (!infs.some((p) => p.id === who)) who = infs.length ? infs[0].id : null;
     box.innerHTML = infs.map((p) => `<button type="button" data-id="${esc(p.id)}" class="${p.id === who ? 'on' : ''}"><img src="${esc(p.image)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
     if (!infs.length) err.textContent = 'You have no influencer with a picture yet. Add one on the Influencers page first.';
@@ -399,6 +400,10 @@
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
     d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
+  // Nova opens the camera when asked ("open the camera", "swap my face with Mia"): the influencer named is picked for you.
+  // The swap itself still starts only on Send, after the consent box, with its price on the button.
+  let wantName = '';
+  window.novaCamera = { open(said) { wantName = String(said || ''); btn.onclick(); return d.open; } };
   d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(true); take.pause(); if (ai) ai.closeAudio(); });
   q('[data-x]').onclick = () => d.close();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };

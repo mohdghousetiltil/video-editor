@@ -124,7 +124,7 @@
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
 
   let state = 'off', ctx = null, stream = null, node = null, src = null;
-  let floor = 0.01, loud = 0, quiet = 0, rec = null, pre = [], turn = 0, playing = null, queue = [];
+  let floor = 0.01, loud = 0, quiet = 0, rec = null, pre = [], turn = 0, playing = null;
   const set = (s) => { state = s; orbState(); btn.dataset.state = s; btn.setAttribute('aria-label', LABEL[s]); btn.title = LABEL[s]; if (input) input.placeholder = s === 'off' ? holder : LABEL[s] + '…'; };
   set('off');
 
@@ -141,7 +141,9 @@
     node.onaudioprocess = (e) => frame(e.inputBuffer.getChannelData(0));
     src.connect(node); node.connect(ctx.destination); // the processor only runs when connected; it writes silence
     floor = 0.01; loud = quiet = 0; rec = null; pre = []; idleAt = Date.now();
+    loadFillers();
     set('listening');
+    greet();
   }
   // "Hey Nova": Porcupine listens on the device (nothing is uploaded) whenever voice is off after a spoken goodbye or 30 s of quiet.
   // It turns on by itself once the server has a Picovoice key and keyword; without them nothing changes. Tapping the mic ends it all.
@@ -193,8 +195,29 @@
     if (quiet >= END_SIL * 1000 || secs >= MAX_SEC) { const r = rec; rec = null; loud = 0; heard(r); }
   }
 
+  // a short "hmm" the moment you stop talking, so Nova never sounds silent while she hears and thinks. Made once with her own
+  // voice (the server keeps it, so it is paid for only the first time, a fraction of a cent) and played from memory after that.
+  const FILLERS = ['Hmm.', 'Mm-hmm.', 'Hmm, okay.'];
+  let fillers = [], fillerPlaying = null, fillerN = 0;
+  function loadFillers() {
+    if (fillers.length) return;
+    fillers = FILLERS.map((t) => fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).catch(() => null));
+  }
+  async function filler(my) {
+    const buf = fillers.length ? await fillers[fillerN++ % fillers.length] : null;
+    if (!buf || my !== turn || !ctx) return;
+    await new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(analyser || ctx.destination); s.onended = done; fillerPlaying = s; s.start(); });
+    fillerPlaying = null;
+  }
+
+  // turning voice on: Nova says hello first. A few fixed lines in turn, each made once with her voice and kept by the server.
+  const HELLOS = ['Hey runner, this is Nova. What shall we play with today?', 'Hey runner, Nova here. What are we making today?', 'Hi runner, it\'s Nova. What shall we play with today?'];
+  function greet() { let n = 0; try { n = +localStorage.getItem('novaHello') || 0; localStorage.setItem('novaHello', String(n + 1)); } catch {} speak(HELLOS[n % HELLOS.length], turn); }
+
   async function heard(chunks) {
     const my = ++turn; set('thinking');
+    const hmm = filler(my); // at once, while the words are still being read
     let text = '';
     try {
       const r = await fetch('/api/core/voice/hear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: wav(chunks, ctx.sampleRate) }) });
@@ -203,39 +226,102 @@
       text = String(j.text || '').trim();
     } catch (e) { err(e.message); if (state !== 'off') set('listening'); return; }
     if (my !== turn || state === 'off') return;
-    if (!text || text.split(/\s+/).length < 1) { set('listening'); return; }
+    // a cough, a breath or only "um" is not a question: nothing is sent, and the "hmm" stops
+    if (!text || /^(?:(?:u+m+|u+h+|h+m+|m+h*m*|a+h+|e+r+m*)[\s,.!?-]*)+$/i.test(text)) { hush(); set('listening'); return; }
     if (/\b(good ?bye|bye),? nova\b|\bstop listening\b/i.test(text)) { standby(); return; } // "Hey Nova" brings it back
+    // Nova and her voice are one: the words go into the chat as your message, and her reply is spoken while it is being written.
+    // The chat hands on each piece as it streams in (novaOnPartial) and the finished reply (novaOnReply); whole sentences are
+    // spoken as soon as they are complete, and the finished reply only adds what was not already said.
+    let spoke = false;
+    sayStart(my, hmm);
+    window.novaOnPartial = (p) => { if (my === turn && state !== 'off' && p && p.text) sayPartial(p); };
+    window.novaOnReply = (reply) => { window.novaOnReply = window.novaOnPartial = null; spoke = true; if (my !== turn || state === 'off') return; sayFinal(reply || ''); };
     window.novaVoiceTurn = true;
-    try { await window.send(text); } finally { window.novaVoiceTurn = false; }
-    if (my !== turn || state === 'off') return;
-    const reply = typeof window.novaLastReply === 'function' ? window.novaLastReply() : '';
-    if (!reply) { set('listening'); return; }
-    speak(reply, my);
+    try { await window.send(text); } finally { window.novaVoiceTurn = false; window.novaOnReply = window.novaOnPartial = null; }
+    if (spoke || my !== turn || state === 'off') return;
+    sayFinal(typeof window.novaLastReply === 'function' ? window.novaLastReply() : ''); // an older chat page: read it once it is done
   }
 
-  // the reply in sentences: the first is asked for at once, the next while one plays
-  function speak(text, my) {
-    let t = String(text).replace(/```[\s\S]*?```/g, ' ').replace(/\s+/g, ' ').trim();
-    const long = t.length > SAY_MAX;
-    if (long) { t = t.slice(0, SAY_MAX); const cut = Math.max(t.lastIndexOf('. '), t.lastIndexOf('? '), t.lastIndexOf('! ')); t = (cut > 80 ? t.slice(0, cut + 1) : t) + ' The rest is on screen.'; }
-    const parts = (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || [t]).map((s) => s.trim()).filter(Boolean);
-    const lines = []; for (const p of parts) { if (lines.length && (lines[lines.length - 1].length < 40 || p.length < 12)) lines[lines.length - 1] += ' ' + p; else lines.push(p); }
-    queue = lines.map((line) => ({ line, audio: null }));
-    set('speaking');
-    const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
-      .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
-    (async () => {
-      for (let i = 0; i < queue.length; i++) {
-        if (my !== turn) return;
-        let buf; try { buf = await fetchOne(queue[i]); if (queue[i + 1]) fetchOne(queue[i + 1]).catch(() => {}); } catch (e) { err(e.message); break; }
-        if (my !== turn) return;
-        await new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(analyser || ctx.destination); s.onended = done; playing = s; s.start(); });
-        playing = null;
-      }
-      if (my === turn && state !== 'off') set('listening');
-    })();
+  // ---- what Nova says, as a queue that can grow while she talks: each line's sound is asked for as soon as it is queued ----
+  let sThen = null, sq = [], sTurn = 0, sFinal = false, sRunning = false, sAfter = null, sSaid = new Set(), sChars = 0, sRound = 0, sTaken = 0, sCapped = false;
+  const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
+  const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
+    .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
+  function sayStart(my, after) { sThen = null; sq = []; sTurn = my; sFinal = false; sRunning = false; sAfter = after || null; sSaid = new Set(); sChars = 0; sRound = 0; sTaken = 0; sCapped = false; }
+  function sayAdd(lines) {
+    for (let line of lines) {
+      if (sCapped || !line || sSaid.has(norm(line))) continue;
+      if (sChars + line.length > SAY_MAX && sChars > 0) { sCapped = true; sq.push({ line: 'The rest is on screen.' }); break; }
+      sSaid.add(norm(line)); sChars += line.length; sq.push({ line });
+    }
+    sq.slice(0, 2).forEach((q) => fetchOne(q).catch(() => {}));
+    if (!sRunning && sq.length) sayRun();
   }
-  function hush() { queue = []; if (playing) { try { playing.onended = null; playing.stop(); } catch {} playing = null; } if (state === 'speaking') set('listening'); }
+  // a piece of the reply as it is written: only sentences that are already finished (followed by more text) are spoken
+  function sayPartial(p) {
+    if (p.round !== sRound) { sRound = p.round; sTaken = 0; } // a new round of hers (after looking something up) starts its own text
+    const t = clean(p.text), m = t.match(/^[\s\S]*[.!?]["')\]]?(?=\s)/);
+    if (!m) return;
+    const done = sentences(m[0]), fresh = done.slice(sTaken);
+    sTaken = done.length; sayAdd(fresh);
+  }
+  function sayFinal(reply) {
+    if (sTurn !== turn) return;
+    const t = clean(reply);
+    if (t) { const all = sentences(t); sayAdd(sCapped ? [] : all); } // what was already said is skipped
+    sFinal = true;
+    if (!sRunning && !sq.length && state !== 'off') { set('listening'); sayDone(); }
+  }
+  function sayDone() { const f = sThen; sThen = null; if (f) setTimeout(f, 150); }
+  async function sayRun() {
+    const my = sTurn; sRunning = true;
+    if (sAfter) { await sAfter; sAfter = null; }
+    while (sq.length && my === turn) {
+      const q = sq.shift(); let buf;
+      try { buf = await fetchOne(q); if (sq[0]) fetchOne(sq[0]).catch(() => {}); } catch (e) { err(e.message); sq = []; break; }
+      if (my !== turn) break;
+      set('speaking');
+      await new Promise((done) => { const s = ctx.createBufferSource(); s.buffer = buf; s.connect(analyser || ctx.destination); s.onended = done; playing = s; s.start(); });
+      playing = null;
+    }
+    sRunning = false;
+    if (my !== turn || state === 'off') return;
+    if (sFinal) { set('listening'); sayDone(); } else set('thinking'); // more of the reply is still being written
+  }
+  // ---- things Nova does at once when asked, by voice or typed: open the camera (also for a face swap) and open any page ----
+  // Only a short, direct request counts ("open the camera", "take me to History"), so a question about a page is still answered.
+  const PAGES = [
+    [/\b(story( mode)?|stories)\b/, '/story', 'Story mode'], [/\b(2\.?5 ?d|two and a half d)\b/, '/story?format=2.5d', 'the 2.5D story'],
+    [/\bugc( studio)?\b/, '/ugc-studio', 'UGC Studio'], [/\binfluencers?\b/, '/influencers', 'Influencers'], [/\bexplainer\b/, '/estudio', 'Explainer Studio'],
+    [/\bsingle( clip)?\b/, '/single', 'Single clip'], [/\b(motion|poses?)\b/, '/motion', 'Poses and motion'], [/\b(clipper|shorts|clips)\b/, '/shorts', 'the Clipper'],
+    [/\bhistory\b/, '/history', 'History'], [/\b(core|intelligence)\b/, '/intelligence', 'CORE'], [/\bsettings?\b/, '/settings', 'Settings'],
+  ];
+  window.novaCommand = (text) => {
+    const t = String(text || '').toLowerCase().replace(/[^a-z0-9.\s']/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(hey |hi |ok |okay )?(nova )?(please |can you |could you |will you )?/, '');
+    if (!t || t.split(' ').length > 10) return null;
+    if (/^(swap|change|replace) (my )?(face|me)\b|^put \w+ in my video|^(make|do) (a )?(face )?swap\b/.test(t))
+      return { reply: 'Opening the camera. Record yourself, then tap Send and I will do the swap.', act: () => camera(text) };
+    if (/^(open|start|turn on|launch|show)( me)? (the |my )?camera\b|^(record|film) (a |me|myself)/.test(t))
+      return { reply: 'Opening the camera.', act: () => camera(text) };
+    const m = t.match(/^(open|go to|take me to|show me|show|switch to|bring up|jump to)( the| my)? (.+?)( page| tab| screen)?$/);
+    if (!m) return null;
+    const hit = PAGES.find(([re]) => re.test(m[3]));
+    if (!hit) return null;
+    return { reply: 'Opening ' + hit[2] + '.', act: () => page(hit[1]) };
+  };
+  function camera(said) { if (state !== 'off') stop(); if (window.novaCamera) window.novaCamera.open(said); } // her microphone is let go first: the camera records you
+  function page(url) {
+    if (state !== 'off') stop(); // she stops listening when you leave her page
+    try { if (window.parent !== window && window.parent.__shell && window.parent.__shell.go(url)) return; } catch {}
+    location.href = url;
+  }
+  window.novaAfterSpeech = (f) => { if (state === 'off' || (!sRunning && !sq.length)) f(); else sThen = f; };
+
+  // a whole text at once (the hello)
+  function speak(text, my, after) { sayStart(my, after); sayFinal(text); }
+  function hush() { sq = []; if (fillerPlaying) { try { fillerPlaying.stop(); } catch {} } if (playing) { try { playing.onended = null; playing.stop(); } catch {} playing = null; } if (state === 'speaking') set('listening'); }
 
   // 16 kHz mono 16-bit WAV, base64
   function wav(chunks, rate) {

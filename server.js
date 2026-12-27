@@ -265,14 +265,43 @@ async function scriptCall(model, messages, ms, extra = {}) {
 }
 // the Scripts agent's model call: like scriptCall, but it may be offered tools and answers the whole message (with any tool calls)
 const cleanScript = (t) => hing.scrub(t || "").replace(/%20/g, " ").replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").trim();
-async function agentCall(model, messages, ms, tools, extra = {}) {
+async function agentCall(model, messages, ms, tools, extra = {}, onText = null) {
   const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(Math.max(1000, ms)),
-    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.8, reasoning: { effort: "low" }, messages, ...(tools ? { tools, tool_choice: "auto" } : {}), ...extra }) });
+    body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.8, reasoning: { effort: "low" }, messages, ...(tools ? { tools, tool_choice: "auto" } : {}), ...extra, ...(onText ? { stream: true, stream_options: { include_usage: true } } : {}) }) });
+  if (onText && r.ok && r.body && /event-stream/i.test(r.headers.get("content-type") || "")) return streamedCall(r, model, onText); // a backup that answered in one piece is read as usual
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error?.message || "The writer failed, try again."), { status: r.status });
   logSpend("Scripts", j.usage?.cost, model);
   const m = j.choices?.[0]?.message || {};
   return { message: { ...m, content: cleanScript(m.content) }, cost: j.usage?.cost || 0 };
+}
+// A spoken turn: the reply comes in as it is written (server-sent events), and each piece is handed on so Nova's voice can start
+// on the first sentence. Tool calls are put back together from their pieces; the result is the same shape as a normal call.
+async function streamedCall(r, model, onText) {
+  const dec = new TextDecoder(), calls = [];
+  let buf = "", content = "", usage = null;
+  for await (const chunk of r.body) {
+    buf += dec.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim(); if (!data || data === "[DONE]") continue;
+      let j; try { j = JSON.parse(data); } catch { continue; }
+      if (j.error) throw Object.assign(new Error(j.error.message || "The writer failed, try again."), { status: j.error.code || 502 });
+      if (j.usage) usage = j.usage;
+      const d = j.choices?.[0]?.delta || {};
+      if (d.content) { content += d.content; try { onText(content); } catch {} }
+      for (const t of d.tool_calls || []) {
+        const c = calls[t.index ?? calls.length] || (calls[t.index ?? calls.length] = { id: "", type: "function", function: { name: "", arguments: "" } });
+        if (t.id) c.id = t.id; if (t.function?.name && t.function.name !== c.function.name) c.function.name += t.function.name; /* some providers repeat the whole name */ if (t.function?.arguments) c.function.arguments += t.function.arguments;
+      }
+    }
+  }
+  logSpend("Scripts", usage?.cost, model);
+  const message = { role: "assistant", content: cleanScript(content) };
+  if (calls.filter(Boolean).length) message.tool_calls = calls.filter(Boolean);
+  return { message, cost: usage?.cost || 0 };
 }
 const prices = createPrices({ API, getKey: () => KEY });
 const history = space.perSpace((who) => {
@@ -1574,7 +1603,7 @@ async function handleRequest(req, res) {
     // what the Agent is doing right now (the chat page asks every second while it waits for the answer)
     if (req.method === "GET" && url.pathname === "/api/scripts/progress") {
       const p = scriptProgress.get(String(url.searchParams.get("id") || "").slice(0, 40));
-      return send(res, 200, { known: !!p, events: p ? p.events : [], ...(p && p.result ? { done: p.result } : {}) }), true;
+      return send(res, 200, { known: !!p, events: p ? p.events : [], ...(p && p.say ? { say: p.say } : {}), ...(p && p.result ? { done: p.result } : {}) }), true;
     }
     if (req.method === "POST" && url.pathname === "/api/scripts") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
@@ -1688,7 +1717,11 @@ async function handleRequest(req, res) {
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
           first = false;
-          const chat = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
+          // a spoken turn streams Nova's own reply into the progress the page reads (track.say), so her voice starts on the first
+          // sentence; each new round of hers starts a new piece. Her team's agents use chat.quiet: their words are never read aloud.
+          let round = 0;
+          const chat = (m, tools) => { const rd = ++round; return agentCall(model, m, Math.min(60000, ms), tools, web, b.voice === true && track ? (t) => { track.say = { round: rd, text: t }; } : null); };
+          chat.quiet = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
           const r = team
             ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });

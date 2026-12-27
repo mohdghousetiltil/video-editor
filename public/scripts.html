@@ -1057,13 +1057,14 @@ function follow(){ if(pinned) toBottom(); }
 function toMsg(el){ const se=document.scrollingElement||document.documentElement; se.scrollTo({top:Math.max(0,Math.min(se.scrollHeight-se.clientHeight,se.scrollTop+el.getBoundingClientRect().top-12)),behavior:'instant'}); }
 // Core's team can work for a minute or more: the answer is collected here instead of holding one request open
 async function teamAnswer(pid){
-  const until=Date.now()+6*60000; let lost=0;
+  const until=Date.now()+6*60000, voice=window.novaVoiceTurn===true; let lost=0;
   while(Date.now()<until){
-    await new Promise(r=>setTimeout(r,1200));
+    await new Promise(r=>setTimeout(r,voice?300:1200)); // a spoken turn checks often: her voice starts on the first sentence written
     let p=null; try{ const r=await fetch('/api/scripts/progress?id='+pid,{cache:'no-store'}); if(r.ok) p=await r.json(); }catch{}
-    if(!p){ if(++lost>40) break; continue; }
-    if(p.known===false){ if(++lost>8) throw new Error('Nova lost track of that reply, try again.'); continue; }
+    if(!p){ if(++lost>(voice?160:40)) break; continue; }
+    if(p.known===false){ if(++lost>(voice?32:8)) throw new Error('Nova lost track of that reply, try again.'); continue; }
     lost=0;
+    if(p.say&&typeof window.novaOnPartial==='function') window.novaOnPartial(p.say);
     if(p.done){ if(p.done.code!==200) throw new Error(p.done.body.error||'Nova could not finish, try again.'); return p.done.body; }
   }
   throw new Error('Nova took too long, try again.');
@@ -1114,6 +1115,10 @@ async function resumePending(){
 async function send(text,genre){
   text=(text||'').trim(); if(!text||$('send').disabled) return; $('err').textContent='';
   if(window.vd0Guest) return guestReply(text);
+  // "open the camera", "take me to History": Nova does it at once, no AI call (nova-voice.js); spoken, she says it first
+  const cmd=typeof window.novaCommand==='function'?window.novaCommand(text):null;
+  if(cmd){ msgs.push({role:'user',content:text},{role:'assistant',content:cmd.reply}); save(); render(); toBottom(); if($('input').value.trim()===text){ $('input').value=''; fit(); draftSave(''); }
+    if(typeof window.novaOnReply==='function'){ window.novaOnReply(cmd.reply); window.novaAfterSpeech(cmd.act); } else cmd.act(); return; }
   if(text.length>9000) $('err').textContent='That is long: Nova reads the first 9,000 characters.';
   // an idea or a rewrite keeps its own genre; typed requests use the Genre box
   genre=genre||$('genre').value;
@@ -1135,11 +1140,12 @@ async function send(text,genre){
     else if(!r.ok) throw new Error(j.error||'The writer failed, try again.');
     clearInterval(poll); pendClear();
     const m=replyMsg(j,genre,t0);; loadPlan(); msgs.push(m); save(); render(true);
+    if(typeof window.novaOnReply==='function') window.novaOnReply(String(m.content||'')); // spoken now, while it types out
     $('meta').textContent=(j.studied?j.studied+' ':'')+'Last reply cost '+(j.cost?'$'+j.cost.toFixed(4):'under a cent')+'.';
     const all=$('chat').querySelectorAll('.msg.assistant'), last=all[all.length-1];
     // a new reply opens at its first line, so you read it from the top; nothing pulls the screen down while it types
     if(last){ toMsg(last); await typeOut(last,m); }
-  }catch(e){ clearInterval(poll); pendClear();
+  }catch(e){ clearInterval(poll); pendClear(); if(typeof window.novaOnReply==='function') window.novaOnReply('');
     if(fromBox&&(att||sendMedia.length)){ msgs.pop(); save(); render(); $('input').value=text; attached=att; media=sendMedia; paintChips(); $('err').textContent=friendlyErr(e.message); }
     else failShow(e.message,text,genre); } // your message stays in the chat, with a button to send it again
   $('send').disabled=false;

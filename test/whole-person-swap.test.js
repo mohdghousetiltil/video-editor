@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..");
 const src = fs.readFileSync(path.join(root, "routes/faceswap.js"), "utf8");
-const klingPrompt = new Function(src.match(/function klingPrompt[\s\S]*?\n}\n/)[0] + "return klingPrompt;")();
+const klingPrompt = new Function(src.match(/function klingPrompt[\s\S]*?\r?\n}\r?\n/)[0] + "return klingPrompt;")();
 
 test("Kling is asked for the whole person, in the influencer's clothes", () => {
   const p = klingPrompt({});
@@ -29,7 +29,7 @@ test("camera: full-body picture first, parts under 15 s", () => {
 });
 
 test("a saved influencer goes to Kling as one element: front face plus body pictures, and a real-footage prompt", () => {
-  const ENGINES = new Function("klingPrompt", "return {" + src.match(/  kling: \{[\s\S]*?\} \},\n/)[0] + "};")(klingPrompt);
+  const ENGINES = new Function("klingPrompt", "return {" + src.match(/  kling: \{[\s\S]*?\} \},\r?\n/)[0] + "};")(klingPrompt);
   const k = ENGINES.kling.input("V", "FULL", { front: "FRONT", refs: ["HALF"] });
   assert.deepStrictEqual(k.elements, [{ frontal_image_url: "FRONT", reference_image_urls: ["FULL", "HALF"] }]);
   assert.strictEqual(k.image_urls, undefined);
