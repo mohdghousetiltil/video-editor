@@ -268,3 +268,13 @@ test("the owner's own shared video: a third option swaps the influencer straight
   const sw = fs.readFileSync(path.join(__dirname, "..", "routes", "faceswap.js"), "utf8");
   assert.match(sw, /const whole = url\.pathname === "\/api\/swap\/link"/); assert.match(sw, /Math\.min\(whole \? 60 : 15/);
 });
+
+test("the face mesh can be hidden while tracking keeps running, and the choice is remembered", () => {
+  const path = require("path");
+  const ai = fs.readFileSync(path.join(__dirname, "..", "public", "camera-ai.js"), "utf8");
+  assert.match(ai, /if \(fresh && S\.mesh !== false\) for \(const \[lines, colour, lw\] of MESH\(\)\)/); // only the drawing is gated
+  assert.match(ai, /setMesh\(v\) \{ S\.mesh = !!v; \}/);
+  assert.doesNotMatch(ai, /S\.mesh[^\n]*detect\(/);
+  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
+  assert.match(cam, /data-mesh aria-pressed="true"/); assert.match(cam, /pref\('mesh', v\)/); assert.match(cam, /ai\.setMesh\(pref\('mesh'\)\)/);
+});

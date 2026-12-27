@@ -166,7 +166,7 @@
       if (!S.crop || !out.width) return;
       const m = mapper(); hx.clearRect(0, 0, hud.width, hud.height);
       const fresh = S.face && now - S.face.at < 400;
-      if (fresh) for (const [lines, colour, lw] of MESH()) {
+      if (fresh && S.mesh !== false) for (const [lines, colour, lw] of MESH()) { // the mesh is only drawn: hiding it leaves the tracking as it is
         hx.strokeStyle = colour; hx.lineWidth = lw * m.dpr; hx.beginPath();
         for (const { start, end } of lines) { const a = m.f(S.face.pts[start]), b = m.f(S.face.pts[end]); hx.moveTo(a[0], a[1]); hx.lineTo(b[0], b[1]); }
         hx.stroke();
@@ -211,7 +211,7 @@
     return {
       ready, out, start, stop,
       get on() { return S.on; }, get ai() { return S.ready; },
-      setFrame(v) { S.frame = !!v; }, setGestures(v) { S.gestures = !!v; S.hands = []; S.palm = { from: 0, last: 0, fired: false, gone: 0 }; }, setMirror(v) { out.classList.toggle('mirror', !!v); hud.classList.toggle('mirror', !!v); },
+      setFrame(v) { S.frame = !!v; }, setMesh(v) { S.mesh = !!v; }, setGestures(v) { S.gestures = !!v; S.hands = []; S.palm = { from: 0, last: 0, fired: false, gone: 0 }; }, setMirror(v) { out.classList.toggle('mirror', !!v); hud.classList.toggle('mirror', !!v); },
       // the stream to record: the framed canvas (with the camera's sound) when auto-framing, else the camera itself
       recordStream(stream) {
         if (!S.on || !S.ready || !S.frame || !out.captureStream) return stream;
