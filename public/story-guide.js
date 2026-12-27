@@ -144,7 +144,7 @@
   .g3-thumbs img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111622}.g3-thumbs span{display:block;padding:3px 5px;font-size:10.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(22,28,42,.8);color:#fff}
   /* story-style player: label and play in the top corners, four shot segments along the bottom */
   .g3-top{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}
-  #g3Fx{position:absolute;left:10px;top:10px;z-index:4;pointer-events:none;max-width:calc(100% - 20px);font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:6px 10px 7px;transition:opacity .3s}#g3Fx[hidden]{display:block !important;opacity:0}#g3Fx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 60px)}#g3Fx b{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;min-width:120px}#g3Fx b i{display:block;height:100%;width:0;background:var(--acc,#42D6D0);transition:width .15s ease-out}@media (max-width:600px){#g3Fx em{display:none}}
+  #g3Fx{position:absolute;right:10px;top:10px;z-index:4;pointer-events:none;max-width:calc(100% - 20px);font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:10px;padding:6px 10px 7px;transition:opacity .3s}#g3Fx[hidden]{display:block !important;opacity:0}#g3Fx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 60px)}#g3Fx b{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden;min-width:120px}#g3Fx b[hidden]{display:none}#g3Fx b i{display:block;height:100%;width:0;background:var(--acc,#42D6D0);transition:width .15s ease-out}@media (max-width:600px){#g3Fx em{display:none}}
   .g3-shotname{pointer-events:none;font-size:12px;font-weight:600;color:#fff;background:rgba(22,28,42,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:999px;padding:6px 12px;min-height:0 !important;min-width:0 !important;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .g3-top button{pointer-events:auto;width:44px !important;height:44px !important;border-radius:50%;background:rgba(22,28,42,.6) !important;color:#fff !important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);margin:-6px -6px 0 0}.g3-top button:hover{background:rgba(22,28,42,.8) !important}
   #g3Stage .g3-ctl{left:10px !important;right:10px !important;bottom:6px !important;padding:0 !important;gap:5px !important;background:none !important;border:0 !important;border-radius:0 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
@@ -390,10 +390,18 @@
   window.addEventListener('message', (e) => { const f = $('#g3Box'); if (!f || e.source !== f.contentWindow) return; const m = e.data || {}; const keys = m.type === 'error' ? ['ready', 'captured'] : [m.type]; keys.forEach((key) => (waiters[key] || []).splice(0).forEach((fn) => fn(m))); if (m.type === 'tick' && kind === 'world' && playing && scene3d) { curFrame = Math.max(0, Math.min(scene3d.FRAMES - 1, Math.floor(m.t * scene3d.FPS))); segs(); if (m.ended) pause(); const st = $('#g3Stage'); if (st) { if (!playing && curFrame >= scene3d.FRAMES - 2) st.setAttribute('data-idle', ''); else st.removeAttribute('data-idle'); } } if (m.type === 'fx') fxShow(m); });
   /* the 12 film passes landing one by one on the 3D render: a small bar on the stage, gone shortly after the last one */
   let fxHide = 0;
+  const fxEl = () => { const st = $('#g3Stage'); if (!st) return null; let el = $('#g3Fx'); if (!el) { el = document.createElement('div'); el.id = 'g3Fx'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); el.innerHTML = '<span></span><b><i></i></b>'; st.appendChild(el); } return el; };
+  /* the live status in the player's corner: what the 3D is doing right now (writing the scene, the vision check, a fix, loading models, drawing the shots, making the film).
+     frac (0 to 1) draws a bar when the step can be measured; an empty text hides the chip a moment later, so one step handing to the next does not flicker */
+  function g3Say(t, frac) {
+    const el = fxEl(); if (!el) return; clearTimeout(fxHide);
+    if (!t) { fxHide = setTimeout(() => { el.hidden = true; }, 700); return; }
+    el.hidden = false; el.querySelector('span').textContent = String(t).replace(/…?$/, '…');
+    const bar = el.querySelector('b'); bar.hidden = !(frac >= 0); if (frac >= 0) el.querySelector('i').style.width = Math.round(Math.min(1, frac) * 100) + '%';
+  }
   const fxShow = (m) => {
-    const st = $('#g3Stage'); if (!st) return; let el = $('#g3Fx');
-    if (!el) { el = document.createElement('div'); el.id = 'g3Fx'; el.setAttribute('role', 'status'); el.innerHTML = '<span></span><b><i></i></b>'; st.appendChild(el); }
-    clearTimeout(fxHide); el.hidden = false; const n = m.n || 12, i = Math.min(n, m.i || 0), off = Array.isArray(m.off) ? m.off : [], slow = Array.isArray(m.slow) ? m.slow : [];
+    const el = fxEl(); if (!el) return;
+    clearTimeout(fxHide); el.hidden = false; el.querySelector('b').hidden = false; const n = m.n || 12, i = Math.min(n, m.i || 0), off = Array.isArray(m.off) ? m.off : [], slow = Array.isArray(m.slow) ? m.slow : [];
     el.querySelector('i').style.width = (i / n * 100) + '%';
     el.querySelector('span').innerHTML = 'Film look ' + (m.done ? i - off.length - slow.length : i) + '/' + n + (m.done ? (off.length ? ' · ' + esc(off.join(', ')) + ' off on this device' : '') + (slow.length ? ' · ' + esc(slow.join(', ')) + ' off for speed' : '') : (m.name ? '<em> · ' + esc(m.name) + (m.ok === false ? ' (off on this device)' : '') + '</em>' : ''));
     if (m.done && m.fallback) el.querySelector('span').innerHTML = 'Pictures shown, this phone is too slow for the live view';
@@ -495,7 +503,7 @@
     const ok = await S.confirmSpend({ title: 'Make the film from the guide video?', total, rows: [['Film', gm.name + ', ' + seconds + ' seconds (about ' + money(total) + ')']], note: gm.note + ' The guide video is sent to the film model; there are no pictures to approve first.' });
     if (!ok) return;
     const log = $('#g3AutoLog'), out = $('#g3Out'); hideReview(); hideFilm(); out.innerHTML = '';
-    busy.film = true; refresh(); let finished = false; const say = (t) => { log.innerHTML = '<p class="meta" role="status">' + esc(t) + '</p>'; };
+    busy.film = true; refresh(); let finished = false; const say = (t) => { log.innerHTML = '<p class="meta" role="status">' + esc(t) + '</p>'; g3Say(t); };
     try {
       pause(); const g = await makeGuideFile(seconds, say);
       say('Sending the guide video…');
@@ -509,13 +517,13 @@
         say((j.step || 'Working') + '…');
       }
     } catch (e) { log.innerHTML = ''; err(e.message); }
-    busy.film = false; refresh(); return finished;
+    busy.film = false; refresh(); g3Say(''); return finished;
   }
   async function pickCamera(id) {
     if (busy.auto || busy.film || busy.scene) return; camStyle = id; err('');
     document.querySelectorAll('#g3Cams button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === id)));
     pause(); if (reviewReady || Object.keys(stills).length) hideReview(); await stopRec(); hideFilm();
-    try { await loadScene(); await recapture(); } catch (e) { err(e.message); }
+    g3Say('Drawing the 4 shots with the new camera'); try { await loadScene(); await recapture(); } catch (e) { err(e.message); } g3Say('');
   }
   async function useWorld(w) {
     const st = $('#g3Stage'), f = boxFrame(), D = Math.max(4, Math.min(30, Math.round(Number(w.secs) || 10))); pause();
@@ -523,12 +531,13 @@
     if (!f.__inited) { const [three, core] = await Promise.all(['/vendor/three/three.module.js', '/vendor/three/three.core.js'].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error('Could not load Three.js.'); return r.text(); }))); if (!rigText) rigText = await fetch('/guide3d/rig.js').then((r) => r.text()); const [gltf, skel, bgu] = await Promise.all(['loaders/GLTFLoader.js', 'utils/SkeletonUtils.js', 'utils/BufferGeometryUtils.js'].map((u) => fetch('/vendor/three/addons/' + u).then((r) => { if (!r.ok) throw new Error('Could not load the model reader.'); return r.text(); }))); const ini = waitFor('inited'); f.contentWindow.postMessage({ cmd: 'init', three, core, rig: rigText, addons: { gltf, skel, bgu } }, '*'); await ini; f.__inited = true; }
     // the ready-made models the scene asks for (K.model('name')) are fetched here and handed to the frame
     const cat = [...(cfg.models3d || []), ...(w.library || [])], names = [...new Set([...String(w.code).matchAll(/K\.model\(\s*["']([\w-]+)["']/g)].map((x) => x[1]))].filter((n) => cat.some((c) => c.name === n)).slice(0, 16), models = {};
-    await Promise.all(names.map(async (n) => { const c = cat.find((x) => x.name === n); try { const r = await fetch(c.url || '/models/' + c.dir + '/' + n + '.glb'); /* library models (lib-...) come from the CC0 asset site */ if (r.ok) models[n] = await r.arrayBuffer(); } catch (e) { /* the frame shows a grey box for a missing model */ } }));
-    let sky = null; if (w.sky && w.sky.url) { try { const r = await fetch(w.sky.url); if (r.ok) sky = await r.arrayBuffer(); } catch (e) { /* the plain gradient light is used */ } } /* a photographed sky (about 1.3 MB) lights the scene: paint and metal reflect a real sky */
-    const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models, sky, skyName: w.sky ? w.sky.name : '', secs: D, season: w.season || '', weather: w.weather || '' }, '*'); await ready;
+    let got = 0; if (names.length) g3Say('Loading ' + names.length + ' models', 0);
+    await Promise.all(names.map(async (n) => { const c = cat.find((x) => x.name === n); try { const r = await fetch(c.url || '/models/' + c.dir + '/' + n + '.glb'); /* library models (lib-...) come from the CC0 asset site */ if (r.ok) models[n] = await r.arrayBuffer(); } catch (e) { /* the frame shows a grey box for a missing model */ } got++; g3Say('Loading models ' + got + '/' + names.length, got / names.length); }));
+    let sky = null; if (w.sky && w.sky.url) { g3Say('Lighting with a real sky'); try { const r = await fetch(w.sky.url); if (r.ok) sky = await r.arrayBuffer(); } catch (e) { /* the plain gradient light is used */ } } /* a photographed sky (about 1.3 MB) lights the scene: paint and metal reflect a real sky */
+    g3Say('Building the scene'); const ready = waitFor('ready', 40000); f.contentWindow.postMessage({ cmd: 'load', code: w.code, catalog: cat, models, sky, skyName: w.sky ? w.sky.name : '', secs: D, season: w.season || '', weather: w.weather || '' }, '*'); await ready;
     f.contentWindow.postMessage({ cmd: 'style', look: lookOf(), t: 0 }, '*');
     f.contentWindow.postMessage({ cmd: 'camera', style: camStyle, t: 0 }, '*');
-    const got = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs(D) }, '*'); const c = await got; const lab = camLabels();
+    g3Say('Drawing the 4 shots'); const shot = waitFor('captured', 30000); f.contentWindow.postMessage({ cmd: 'capture', ts: shotTs(D) }, '*'); const c = await shot; const lab = camLabels(); g3Say('');
     ['s1', 's2', 's3', 's4'].forEach((id, i) => { guide[id] = c.urls[i]; });
     window.__g3Shots = ['s1', 's2', 's3', 's4'].map((id, i) => ({ id, frame: Math.round(shotTs(D)[i] * 24), label: lab ? lab[i] : w.labels[i], url: guide[id] }));
     scene3d = { FPS: 24, FRAMES: D * 24, renderFrame: (i) => f.contentWindow.postMessage({ cmd: 'seek', t: i / 24 }, '*'), setMood() {}, moods: [] };
@@ -576,10 +585,10 @@
     const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: (cfg.worldCost || 0.03) * 2 + (cfg.reviewCost || 0.01) * 2, rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)], ['Check and fix', 'It looks at the four shots and, only if it sees a clear fault (a missing wagon, a hidden animal), rewrites the scene once']], note: 'About four cents when the first look finds nothing, at most about ten cents when it fixes the scene once. You pay only for what it uses. The scene is drawn free in your browser.' });
     if (!ok) return false;
     fillStart(45000);
-    busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…';
-    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '', sky: w.sky || null }; await useWorld(world); await reviewWorld((t) => { if (d) d.lastChild.textContent = t; }); return true; }
+    busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…'; g3Say('Writing the 3D scene');
+    try { const w = await api('/world', { idea: idea(), style: curStyle() }); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '', sky: w.sky || null }; await useWorld(world); await reviewWorld((t) => { if (d) d.lastChild.textContent = t; g3Say(t.replace('Checking the 3D scene', 'Vision check: looking at the 4 shots').replace('Fixing the 3D scene', 'Fixing what the check found').replace('Checking the fixed scene', 'Vision check: the fixed scene')); }); return true; }
     catch (e) { err(e.message); return false; }
-    finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); }
+    finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }
   // "Render the 3D": the Three.js animation for this story plays from the start (free, nothing is sent)
   function unblank() { const st = $('#g3Stage'); if (st) { st.setAttribute('data-shown', ''); st.removeAttribute('data-blank'); } }
@@ -591,13 +600,13 @@
     const have = world && world.code && world.for === idea(), base = idea() || 'a short cinematic scene';
     const ok = await S.confirmSpend({ title: 'Change the 3D scene?', total: cfg.worldCost || 0.03, rows: [['Change', ask.slice(0, 90)]], note: 'An AI rewrites the 3D scene with your change. About three cents.' });
     if (!ok) return;
-    busy.scene = true; refresh(); const btn = $('#g3SceneGo'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Changing the scene…';
+    busy.scene = true; refresh(); const btn = $('#g3SceneGo'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Changing the scene…'; g3Say('Rewriting the scene with your change');
     let good = false;
     try {
       const body = have ? { idea: base, style: curStyle(), edit: ask, code: world.code, secs: world.secs } : { idea: base + '. ' + ask, style: curStyle() };
       const w = await api('/world', body); await stopRec(); world = { for: idea(), code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || 10, season: w.season || '', weather: w.weather || '' , sky: w.sky || (world && world.sky) || null }; hideFilm(); await useWorld(world); unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); good = true; sceneNote = (sceneNote ? sceneNote + '; ' : '') + ask; sceneNote = sceneNote.slice(-380); t.value = '';
     } catch (e) { err(e.message); }
-    busy.scene = false; btn.disabled = false; btn.textContent = label; refresh();
+    busy.scene = false; btn.disabled = false; btn.textContent = label; refresh(); g3Say('');
   }
   async function drawNow() {
     let good = false;
@@ -722,7 +731,7 @@
   const mkSay = (prog, log) => (t) => {
       const ids2 = need(), L = (id) => (shots().find((x) => x.id === id) || {}).label || id;
       const all = ids2.concat('film'), done = all.filter((k) => prog[k] === 'done').length, cur = all.findIndex((k) => prog[k] === 'work'), pct = Math.round((done + (cur >= 0 ? .5 : 0)) / all.length * 100);
-      const head = cur < 0 ? 'Getting ready' : all[cur] === 'film' ? 'Making your film' : 'Picture ' + (cur + 1) + ' of ' + ids2.length + ' · ' + L(all[cur]);
+      const head = cur < 0 ? 'Getting ready' : all[cur] === 'film' ? 'Making your film' : 'Picture ' + (cur + 1) + ' of ' + ids2.length + ' · ' + L(all[cur]); g3Say(head, pct / 100);
       // one card per picture: the 3D frame it is made from, a light passing over it while it is being made, then the finished picture. Cards are updated in place, so nothing flickers
       let box = log.querySelector('.g3-prog');
       if (!box) {
@@ -773,7 +782,7 @@
       reviewReady = true; log.innerHTML = '';
       const rv = $('#g3Review'); if (rv) { rv.hidden = false; const c = $('#g3Car'); if (c) c.scrollLeft = 0; rv.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' }); }
     } catch (e) { err(e.message); log.innerHTML = ''; }
-    busy.auto = false; looping = false; pause(); goBtn.textContent = goTxt; refresh(); ideaUi();
+    busy.auto = false; g3Say(''); looping = false; pause(); goBtn.textContent = goTxt; refresh(); ideaUi();
   }
   // step 2: the accepted pictures go to the film model
   async function acceptFilm() {
@@ -785,7 +794,7 @@
     ids.forEach((id) => { prog[id] = 'done'; }); prog.film = 'work';
     busy.auto = true; refresh(); looping = true; if (scene3d && !playing) play(); { const lg = $('#g3AutoLog'); if (lg) lg.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' }); } say('Sending the pictures and the 3D guide…');
     try { const done = await runFilm(); log.innerHTML = ''; if (done) { const r = $('#g3Review'); if (r) r.hidden = true; } } catch (e) { err(e.message); log.innerHTML = ''; }
-    busy.auto = false; looping = false; if (!$('#g3Final')) pause(); refresh(); ideaUi();
+    busy.auto = false; g3Say(''); looping = false; if (!$('#g3Final')) pause(); refresh(); ideaUi();
   }
 
 
@@ -808,7 +817,7 @@
     try {
       const sel = {}; need().forEach((id) => { sel[id] = stills[id].image; });
       // the 3D animation goes along as a video, so the film follows its camera and movement
-      pause(); const g = await makeGuideFile(seconds, (t) => { out.innerHTML = '<p class="meta">3D guide: ' + esc(t) + '</p>'; }, true);
+      pause(); const g = await makeGuideFile(seconds, (t) => { out.innerHTML = '<p class="meta">3D guide: ' + esc(t) + '</p>'; g3Say('3D guide: ' + t); }, true);
       const r = await api('/video', { ...storyBody(), guide: g.sid, camera: camStyle, style: curStyle(), model, scene: sceneId(), seconds, subject: subject(), stills: sel, idea: ideaText(), cameo: cameo && kind !== 'world' ? { name: cameo.name, desc: cameo.desc } : undefined });
       film = r.id;
       for (;;) {
@@ -816,10 +825,10 @@
         const j = await api('/' + film);
         if (j.status === 'failed') throw new Error(j.error || 'The film failed.');
         if (j.status === 'done') { finished = true; showFilm(film); out.innerHTML = `<div class="g3-filmnote"><b>Your film is ready, playing above</b><span class="meta"><a href="/api/guide3d/${film}/final.mp4?download" download>Download</a>${j.cost ? ' · cost ' + money(j.cost) : ''} · also in your Videos list · <button type="button" class="g3-link" id="g3Prev">3D preview</button></span></div>`; const pv = $('#g3Prev'); if (pv) pv.onclick = () => { hideFilm(); unblank(); }; break; }
-        out.innerHTML = `<p class="meta">${esc(j.step || 'Working')}…</p>`;
+        out.innerHTML = `<p class="meta">${esc(j.step || 'Working')}…</p>`; g3Say(j.step || 'Making your film');
       }
     } catch (e) { out.innerHTML = ''; err(e.message); }
-    busy.film = false; refresh(); return finished;
+    busy.film = false; refresh(); g3Say(''); return finished;
   }
 
   try { if (sessionStorage.getItem('storyMode') === 'guide' && !/[?&]format=/.test(location.search)) { const t = setInterval(() => { if (document.querySelector('#lookBar .xp-looks') || ++n > 40) { clearInterval(t); setMode(true); } }, 150); let n = 0; } } catch (e) {}
