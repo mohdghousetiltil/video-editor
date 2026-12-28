@@ -407,3 +407,11 @@ test("when the orb's last place isn't known, it starts in the bottom-right corne
   assert.match(nv, /else \{ const \[, x1, , y1\] = lim\(\); orbMove\(x1, y1\); \}/);
   assert.match(nv, /const lim = \(\) => \{ const y0 = headBottom\(\); return \[8, innerWidth - SIZE - 8, y0, Math\.max\(y0, boxTop\(\) - SIZE - 16\)\]; \};/, "8 px from the right edge, 16 px above the box");
 });
+
+test("the orb waits in the centre while the chat is empty, and goes to its corner once the chat has messages", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /const chatEmpty = \(\) => \{ const c = document\.getElementById\('chat'\); return !!c && !c\.querySelector\('\.msg'\); \};/);
+  assert.match(nv, /if \(chatEmpty\(\)\) \{ const \[x0, x1, y0, y1\] = lim\(\); orbMove\(\(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2\); return; \}/);
+  assert.match(nv, /const save = \(\) => \{ if \(chatEmpty\(\)\) return;/, "a drag in an empty chat doesn't change its corner");
+  assert.match(nv, /new MutationObserver\(\(\) => \{ const now = chatEmpty\(\); if \(now === was\) return;[^\n]*\.observe\(c, \{ childList: true \}\)/);
+});

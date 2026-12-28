@@ -92,8 +92,10 @@
   const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
   const lim = () => { const y0 = headBottom(); return [8, innerWidth - SIZE - 8, y0, Math.max(y0, boxTop() - SIZE - 16)]; };
   function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; }
-  const save = () => { try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
+  const chatEmpty = () => { const c = document.getElementById('chat'); return !!c && !c.querySelector('.msg'); }; // an empty chat: the orb waits in the middle
+  const save = () => { if (chatEmpty()) return; try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
   function orbPlace() {
+    if (chatEmpty()) { const [x0, x1, y0, y1] = lim(); orbMove((x0 + x1) / 2, (y0 + y1) / 2); return; } // no chat yet: the centre of the screen
     let p = null; try { p = JSON.parse(localStorage.getItem(POS)); } catch {}
     if (p && isFinite(p.fx) && isFinite(p.fy)) orbMove(p.fx * innerWidth, p.fy * innerHeight);
     else { const [, x1, , y1] = lim(); orbMove(x1, y1); } // not known where it was left: the bottom-right corner, just above the message box
@@ -180,6 +182,8 @@
     try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 1150 - (performance.now() - t0))); }
   }
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
+  { const c = document.getElementById('chat'); let was = chatEmpty(); // the chat's first message sends it to its corner; a new chat brings it back to the middle
+    if (c && window.MutationObserver) new MutationObserver(() => { const now = chatEmpty(); if (now === was) return; was = now; if (!gliding) { if (still) { orbPlace(); return; } orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1)'; orbPlace(); setTimeout(() => { orb.style.transition = ''; }, 480); } }).observe(c, { childList: true }); }
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'insets') setTimeout(orbPlace, 80); }); // the status-bar space makes the header taller
 

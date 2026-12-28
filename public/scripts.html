@@ -390,20 +390,23 @@ html[data-ui-theme="normal"] body #starters.tick .idea .ic{width:18px;height:18p
 html[data-ui-theme="normal"] body #starters.tick .idea b{font-size:14px !important;white-space:nowrap}
 html[data-ui-theme="normal"] body #starters.tick .idea small{display:none !important}
 /* Normal theme: history and new chat share one pill */
-#chatpill{position:absolute;top:2px;right:0;z-index:2;display:flex;align-items:center;height:36px;box-sizing:border-box;border-radius:999px;border:1px solid var(--c-line-strong);background:var(--c-panel)}
-#chatpill i{width:1px;height:18px;background:var(--c-line-strong)}
+/* Nova sits in the middle of the header, with the schedule button on its left and past chats and new chat on its right */
+html body .wrap>.pagehead h1,html body .wrap>.pagehead>p{text-align:center;margin-left:auto;margin-right:auto}
+#chatpill,#calpill{position:absolute;top:2px;right:0;z-index:2;display:flex;align-items:center;height:36px;box-sizing:border-box;border-radius:999px;border:1px solid var(--c-line-strong);background:var(--c-panel)}
+#calpill{right:auto;left:0}
+:is(#chatpill,#calpill) i{width:1px;height:18px;background:var(--c-line-strong)}
 #plan{display:none}body.wk-open #plan{display:block}
-#chatpill #calBtn{position:relative}
+#calpill #calBtn{position:relative}
 .prop video{display:block;width:100%;max-height:min(55vh,480px);max-height:min(55dvh,480px);object-fit:contain;margin-top:8px;border-radius:6px;background:#000}
-html[data-ui-theme="normal"] body #chatpill button{width:44px !important;height:44px !important;min-height:44px !important}#chatpill{height:44px}
-#chatpill #calBtn{order:0}#chatpill #calSep{order:1}#chatpill #histBtn{order:2}#chatpill i:not(#calSep){order:3}#chatpill #clear{order:4}
-#chatpill #calBtn.has::after{content:"";position:absolute;top:6px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--c-primary);box-shadow:0 0 0 2px var(--c-panel)}
-html[data-ui-theme="normal"] body #chatpill button{position:static !important;display:grid !important;place-items:center;width:42px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:999px !important;background:none !important;box-shadow:none !important;clip-path:none !important;font-size:0 !important;gap:0 !important;cursor:pointer;color:#a9b9cf !important;transition:background .25s,transform .25s cubic-bezier(.32,.72,0,1)}
-html[data-ui-theme="normal"] body #chatpill #clear{color:var(--c-primary) !important}
-html[data-ui-theme="normal"] body #chatpill button:is(:hover,:active,:focus,:focus-visible){background:none !important;box-shadow:none !important;outline:none !important;-webkit-tap-highlight-color:transparent}
-html[data-ui-theme="normal"] body #chatpill button:is(:hover,:active,:focus-visible){color:var(--c-primary) !important}
-html[data-ui-theme="normal"] body #chatpill button:active{transform:scale(.9)}
-html[data-ui-theme="normal"] body #chatpill button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button{width:44px !important;height:44px !important;min-height:44px !important}:is(#chatpill,#calpill){height:44px}
+#chatpill #histBtn{order:2}#chatpill i{order:3}#chatpill #clear{order:4}
+#calpill #calBtn.has::after{content:"";position:absolute;top:6px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--c-primary);box-shadow:0 0 0 2px var(--c-panel)}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button{position:static !important;display:grid !important;place-items:center;width:42px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;border:0 !important;border-radius:999px !important;background:none !important;box-shadow:none !important;clip-path:none !important;font-size:0 !important;gap:0 !important;cursor:pointer;color:#a9b9cf !important;transition:background .25s,transform .25s cubic-bezier(.32,.72,0,1)}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) #clear{color:var(--c-primary) !important}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button:is(:hover,:active,:focus,:focus-visible){background:none !important;box-shadow:none !important;outline:none !important;-webkit-tap-highlight-color:transparent}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button:is(:hover,:active,:focus-visible){color:var(--c-primary) !important}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button:active{transform:scale(.9)}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #chatsDlg{box-sizing:border-box;width:min(440px,calc(100vw - 20px));max-height:70dvh;padding:14px;border:1px solid var(--c-line-strong);border-radius:10px;background:var(--c-panel);color:var(--c-text)}
 #chatsDlg::backdrop{background:rgba(3,6,10,.65)}
 #memDlg{box-sizing:border-box;width:min(520px,calc(100vw - 20px));max-height:80dvh;padding:14px 16px;border:1px solid var(--c-line-strong);border-radius:var(--r-lg);background:var(--c-panel);color:var(--c-text);box-shadow:var(--e-3)}
@@ -451,26 +454,30 @@ html[data-ui-theme="normal"] body #chatpill button svg{width:18px !important;hei
 #chatsDlg .foot{font-size:12px;color:var(--c-mute);margin:10px 2px 0}
 /* Neon theme: the rounded pill shapes above belong to Normal. In Neon the same parts get the cut-corner shape and cyan edge of the rest of the app */
 html[data-ui-theme="neon"] body{--ncut:8px}
-html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,.plan-t em,#ideasN,#chatpill,#chatpill button,#abil.rot button){border-radius:0 !important;clip-path:polygon(0 0,calc(100% - var(--ncut)) 0,100% var(--ncut),100% 100%,var(--ncut) 100%,0 calc(100% - var(--ncut))) !important}
-html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,#chatpill button){border:1px solid var(--c-line-strong) !important;background:rgba(30,38,55,.9) !important;color:var(--c-text) !important;font-family:var(--font-ui,Rajdhani,sans-serif) !important;text-transform:uppercase;letter-spacing:.06em;box-shadow:none !important}
-html[data-ui-theme="neon"] body :is(.tool,.abil button,.wk-a button,.plan button,#chatpill button):is(:hover,:active,[aria-pressed="true"]){color:var(--cy,var(--c-primary)) !important;border-color:var(--cy,var(--c-primary)) !important;background:rgba(66,214,208,.1) !important}
-html[data-ui-theme="neon"] body #chatpill{border:0 !important;background:none !important}
-html[data-ui-theme="neon"] body #chatpill i{display:none}
-html[data-ui-theme="neon"] body #chatpill{gap:6px}
-html[data-ui-theme="neon"] body #chatpill button{position:static !important;display:grid !important;place-items:center;width:40px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;font-size:0 !important;cursor:pointer}
-html[data-ui-theme="neon"] body #chatpill button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,.plan-t em,#ideasN,:is(#chatpill,#calpill),:is(#chatpill,#calpill) button,#abil.rot button){border-radius:0 !important;clip-path:polygon(0 0,calc(100% - var(--ncut)) 0,100% var(--ncut),100% 100%,var(--ncut) 100%,0 calc(100% - var(--ncut))) !important}
+html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,:is(#chatpill,#calpill) button){border:1px solid var(--c-line-strong) !important;background:rgba(30,38,55,.9) !important;color:var(--c-text) !important;font-family:var(--font-ui,Rajdhani,sans-serif) !important;text-transform:uppercase;letter-spacing:.06em;box-shadow:none !important}
+html[data-ui-theme="neon"] body :is(.tool,.abil button,.wk-a button,.plan button,:is(#chatpill,#calpill) button):is(:hover,:active,[aria-pressed="true"]){color:var(--cy,var(--c-primary)) !important;border-color:var(--cy,var(--c-primary)) !important;background:rgba(66,214,208,.1) !important}
+html[data-ui-theme="neon"] body :is(#chatpill,#calpill){border:0 !important;background:none !important}
+html[data-ui-theme="neon"] body :is(#chatpill,#calpill) i{display:none}
+html[data-ui-theme="neon"] body :is(#chatpill,#calpill){gap:6px}
+html[data-ui-theme="neon"] body :is(#chatpill,#calpill) button{position:static !important;display:grid !important;place-items:center;width:40px !important;height:34px !important;min-height:34px !important;margin:0 !important;padding:0 !important;font-size:0 !important;cursor:pointer}
+html[data-ui-theme="neon"] body :is(#chatpill,#calpill) button svg{width:18px !important;height:18px !important;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 html[data-ui-theme="neon"] body .compose #send{border-radius:0 !important}
 html[data-ui-theme="neon"] body .cbox #send{background:var(--c-primary) !important;color:var(--c-ink) !important}
 html[data-ui-theme="neon"] body .cbox:not(.has) #send{background:rgba(30,38,55,.9) !important;color:var(--c-mute) !important}
 html[data-ui-theme="neon"] body .panel.ideasbar{border-radius:0 !important}
 html[data-ui-theme="neon"] body .cbox{border-radius:0 !important;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px)) !important;border-color:var(--c-line-strong) !important}
 /* finger-sized: every tap target is at least 44px (the round compose buttons keep their look and get a bigger invisible area) */
-html[data-ui-theme="normal"] body #chatpill button{width:44px !important;height:44px !important;min-height:44px !important}
+html[data-ui-theme="normal"] body :is(#chatpill,#calpill) button{width:44px !important;height:44px !important;min-height:44px !important}
 html body .abil button{min-height:44px !important}
 html body #abil.rot button{min-height:44px !important;height:44px !important}
 html body #jump{width:44px !important;height:44px !important}
 .compose #camBtn{position:relative}
 .compose :is(#send,#camBtn,#toolsBtn)::after{content:"";position:absolute;inset:-4px}
+/* the idea chips show only before a chat starts; they fade away as soon as you start typing, and come back if you clear the box */
+html body .compose #starters,html body .compose #ideasNote{transition:opacity .25s ease,visibility 0s linear 0s}
+html body .compose.typing #starters,html body .compose.typing #ideasNote{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
+@media (prefers-reduced-motion:reduce){html body .compose #starters,html body .compose #ideasNote{transition:none}}
 /* the camera and send pair, both 40 px. Camera is a frosted glass circle with a cyan icon; send is a soft cyan tint with a white
    arrow once there is something to send, and a quiet tint until then. Both press in a little on a tap; nothing moves while idle */
 html body .compose .cbox #camBtn{width:40px !important;min-width:40px !important;height:40px !important;min-height:40px !important;margin-right:10px;border:0 !important;background:rgba(255,255,255,.07) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#42D6D0 !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.35) !important;transition:background-color .15s ease,transform .12s ease}
@@ -1239,7 +1246,7 @@ $('abil').hidden=true;
 fetch('/api/agent/notes?status=pending').then(r=>r.ok?r.json():null).then(j=>{ const n=j&&j.notes?j.notes.length:0; if(n){ $('pend').hidden=false; $('pend').textContent=n+' lesson'+(n>1?'s':'')+' the Agent suggested '+(n>1?'are':'is')+' waiting for your approval in CORE →'; } }).catch(()=>{});
 setIdeas(!msgs.length);
 // the box starts as one line and grows with the words, up to about five lines
-const fit=()=>{ const t=$('input'); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()||!!(hintNow&&hintNow())); };
+const fit=()=>{ const t=$('input'); document.querySelector('.compose').classList.toggle('typing',!!t.value.trim()||document.activeElement===t); t.rows=1; t.style.setProperty('min-height','0','important'); t.style.height='24px'; t.style.height=Math.min(Math.max(t.scrollHeight,24),192)+'px'; $('input').closest('.cbox').classList.toggle('has',!!t.value.trim()||!!(hintNow&&hintNow())); };
 $('input').addEventListener('input',fit); fit();
 const HINTS=[['What is going viral right now?',ABIL[0][2]],['How are my competitors doing?',ABIL[1][2]],['How is my channel doing?',ABIL[2][2]],['Plan my week',ABIL[3][2]]];
 let hi=0;
@@ -1312,6 +1319,7 @@ $('chips').onclick=e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; if
 const sendBox=()=>{ const h=hintNow(); if(h) return send(h[1],'mix').finally(paintHint); return Promise.resolve(send($('input').value)).finally(paintHint); };
 $('send').onclick=sendBox;
 $('input').addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) sendBox(); });
+{ const typing=()=>document.querySelector('.compose').classList.toggle('typing',!!$('input').value.trim()||document.activeElement===$('input')); ['input','focus','blur'].forEach(ev=>$('input').addEventListener(ev,typing)); typing(); } // tapping the box (keyboard up) or typing hides the chips
 $('starters').onclick=e=>{ const b=e.target.closest('[data-k]'); if(b&&!$('send').disabled){ const x=cards[b.dataset.k]; setIdeas(false); send(ideaPrompt(x),x.genre); } };
 // past chats (normal theme): New chat puts the open one away for a month instead of deleting it
 const normalUi=document.documentElement.dataset.uiTheme==='normal';
@@ -1550,21 +1558,24 @@ resumePending();
 msgs.forEach((m,i)=>{ const x=m.explainer; if(!x||x.state!=='making') return; if(x.id) expRun(i); else { x.state='ready'; save(); render(); } });
 // an open earlier chat shows its end (the newest message), not its top
 // New chat sits in the page header, top right, and scrolls away with it
-let chatPill=null;
+let chatPill=null, calPill=null;
 if(normalUi){
   chatPill=document.createElement('span'); chatPill.id='chatpill';
-  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>'+(GUEST||window.vd0Guest?'':'<button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button><i id="calSep"></i>');
+  chatPill.innerHTML='<button type="button" id="histBtn" aria-label="Past chats" title="Past chats"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><i></i>';
+  // the schedule button stands alone on the left of the title; past chats and new chat stay on the right
+  calPill=document.createElement('span'); calPill.id='calpill'; calPill.innerHTML=(GUEST||window.vd0Guest?'':'<button type="button" id="calBtn" aria-label="Schedule" aria-expanded="false" title="Schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></button>'); if(!calPill.firstChild) calPill=null;
   chatPill.querySelector('#histBtn').onclick=showChats;
   { const mb=chatPill.querySelector('#memBtn'); if(mb) mb.onclick=showMemory; }
-  { const cb=chatPill.querySelector('#calBtn'); if(cb) cb.onclick=()=>{ wkShow=!wkShow; wkSync(); if(wkShow){ loadPlan(); const pl=$('plan'); if(pl&&pl.scrollIntoView) setTimeout(()=>pl.scrollIntoView({block:'nearest',behavior:'smooth'}),80); } }; wkSync(); }
+  { const cb=calPill&&calPill.querySelector('#calBtn'); if(cb) cb.onclick=()=>{ wkShow=!wkShow; wkSync(); if(wkShow){ loadPlan(); const pl=$('plan'); if(pl&&pl.scrollIntoView) setTimeout(()=>pl.scrollIntoView({block:'nearest',behavior:'smooth'}),80); } }; wkSync(); }
   $('clear').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 3.6a2 2 0 0 1 2.8 2.8L12.5 15 9 16l1-3.5z"/></svg>';
 }
 const homeClear=()=>{ const h=document.querySelector('.pagehead'); if(!h) return;
   if(!chatPill){ if($('clear').parentNode!==h) h.appendChild($('clear')); return; }
   if($('clear').parentNode!==chatPill) chatPill.appendChild($('clear'));
   if(chatPill.parentNode!==h) h.appendChild(chatPill);
+  if(calPill&&calPill.parentNode!==h) h.appendChild(calPill);
   // level with the page title, whatever size it is
-  const t=h.querySelector('h1'); if(t&&t.offsetHeight) chatPill.style.top=Math.round(t.offsetTop+(t.offsetHeight-chatPill.offsetHeight)/2)+'px'; };
+  const t=h.querySelector('h1'); if(t&&t.offsetHeight){ chatPill.style.top=Math.round(t.offsetTop+(t.offsetHeight-chatPill.offsetHeight)/2)+'px'; if(calPill) calPill.style.top=chatPill.style.top; } };
 if(chatPill){ addEventListener('resize',homeClear); if(document.fonts) document.fonts.ready.then(homeClear); }
 homeClear(); addEventListener('load',homeClear); setTimeout(homeClear,300); setTimeout(homeClear,1200);
 // the status-bar space arrives from the app frame after the page loads: the buttons follow the title when the header changes size

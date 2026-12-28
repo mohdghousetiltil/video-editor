@@ -54,3 +54,19 @@ test("Nova page: the idea chips sit just above the message box, and the orb rest
   assert.ok(compose > 0 && compose < chips && chips < box, "inside the compose area, before the message box");
   assert.match(read("public/nova-voice.js"), /const ideas = document\.getElementById\('starters'\), r = ideas && ideas\.offsetParent \? ideas\.getBoundingClientRect\(\) : null;/);
 });
+
+test("Nova page: the idea chips fade away as soon as you type, come back if the box is cleared, and are gone once a chat has messages", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /\.compose\.typing #starters,html body \.compose\.typing #ideasNote\{opacity:0;visibility:hidden;pointer-events:none;transition:opacity \.25s ease/);
+  assert.match(s, /const fit=\(\)=>\{ const t=\$\('input'\); document\.querySelector\('\.compose'\)\.classList\.toggle\('typing',!!t\.value\.trim\(\)\|\|document\.activeElement===t\);/);
+  assert.match(s, /\['input','focus','blur'\]\.forEach\(ev=>\$\('input'\)\.addEventListener\(ev,typing\)\)/, "tapping the box hides them too");
+  assert.match(s, /body:is\(:has\(#chat \.msg\),\.has-wk\) :is\(\.ideas-head,#starters,#ideasNote\)\{display:none !important\}/);
+});
+
+test("Nova header: the title sits in the middle, schedule on its left, past chats and new chat on its right", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /\.wrap>\.pagehead h1,html body \.wrap>\.pagehead>p\{text-align:center;margin-left:auto;margin-right:auto\}/);
+  assert.match(s, /#calpill\{right:auto;left:0\}/);
+  assert.match(s, /calPill=document\.createElement\('span'\); calPill\.id='calpill'; calPill\.innerHTML=\(GUEST\|\|window\.vd0Guest\?'':'<button type="button" id="calBtn"/);
+  assert.doesNotMatch(s, /chatPill\.innerHTML=[^\n]*id="calBtn"/, "schedule is no longer in the right-hand pill");
+});
