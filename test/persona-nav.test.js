@@ -40,3 +40,10 @@ test("the app opens on Nova: /, /index and a bare /shell all start there", () =>
   assert.match(shell, /return !p \|\| p === '\/' \? '\/scripts' : p;/);
   assert.match(read("public/index.html"), /location\.replace\('\/scripts' \+ location\.search/);
 });
+
+test("Nova's message box: the camera is a frosted glass circle with a cyan icon and send is a soft cyan tint with a white arrow; both only move on a tap", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /\.cbox #camBtn\{width:40px !important;[^}]*background:rgba\(255,255,255,\.07\) !important;[^}]*backdrop-filter:blur\(8px\);color:#42D6D0 !important/);
+  assert.match(s, /\.cbox #send\{width:40px !important;height:40px !important;border-radius:50% !important;border:0 !important;background:rgba\(66,214,208,\.16\) !important;color:#fff !important/);
+  assert.match(s, /:is\(#send,#camBtn\):active:not\(:disabled\)\{transform:scale\(\.92\)\}/);
+});

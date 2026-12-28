@@ -360,7 +360,7 @@ test("the orb ring: spins while turning on, shrinks into the orb when off, glows
   assert.match(nv, /\.nova-orb\.ring-out::before,\.nova-orb\.ring-out::after\{opacity:1;transition:none;animation:novaShrink/, "turning off shrinks the whole ring into the orb"); assert.match(nv, /\.nova-orb\.ring-out \.nova-dot\{display:none\}/, "no drop when she turns off");
   assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}70%\{opacity:\.85\}100%\{transform:scale\(\.55\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
-  assert.match(nv, /conic-gradient\(rgba\(214,202,255,\.35\) 0,#fff calc\(var\(--sw\) \* 100%\),transparent 0\)/);
+  assert.match(nv, /conic-gradient\(#fff 0 calc\(var\(--sw\) \* 100%\),transparent 0\)/, "the drawn line is one solid colour from start to end");
   assert.doesNotMatch(nv, /infinite/, "nothing loops");
   assert.match(nv, /\.nova-orb\.on::before\{opacity:calc\(\.55 \+ var\(--rg,0\) \* \.45\)\}/);
   assert.match(nv, /const talk = state === 'speaking' && !still \? shown : 0/);

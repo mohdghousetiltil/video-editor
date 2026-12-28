@@ -46,7 +46,7 @@
     '.nova-orb.ring-in{animation:novaDraw 1.1s linear forwards}.nova-orb.ring-out .nova-dot{display:none}' +
     '.nova-orb.ring-in .nova-dot{opacity:min(1,calc(var(--dp,1) * 2.5));transition:none}' + // it fades in as it leaves the orb and out as it sinks back: no pop
    
-    '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(rgba(214,202,255,.35) 0,#fff calc(var(--sw) * 100%),transparent 0)}.nova-orb.ring-in::after{opacity:.6}' +
+    '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(#fff 0 calc(var(--sw) * 100%),transparent 0)}.nova-orb.ring-in::after{opacity:.6}' +
     '.nova-orb.ring-out::before,.nova-orb.ring-out::after{opacity:1;transition:none;animation:novaShrink .6s cubic-bezier(.55,0,.8,.4) forwards}.nova-orb.ring-out::before{background:rgba(214,202,255,.95)}' +
     '@keyframes novaDraw{0%{--dp:0;--sw:0;animation-timing-function:cubic-bezier(.6,0,.4,1.3)}32%{--dp:1;--sw:0;animation-timing-function:cubic-bezier(.5,0,.2,1)}100%{--dp:1;--sw:1}}' +
     '@keyframes novaShrink{0%{transform:scale(1);opacity:1}70%{opacity:.85}100%{transform:scale(.55);opacity:0}}' +

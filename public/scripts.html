@@ -471,6 +471,17 @@ html body #abil.rot button{min-height:44px !important;height:44px !important}
 html body #jump{width:44px !important;height:44px !important}
 .compose #camBtn{position:relative}
 .compose :is(#send,#camBtn,#toolsBtn)::after{content:"";position:absolute;inset:-4px}
+/* the camera and send pair, both 40 px. Camera is a frosted glass circle with a cyan icon; send is a soft cyan tint with a white
+   arrow once there is something to send, and a quiet tint until then. Both press in a little on a tap; nothing moves while idle */
+html body .compose .cbox #camBtn{width:40px !important;min-width:40px !important;height:40px !important;min-height:40px !important;margin-right:10px;border:0 !important;background:rgba(255,255,255,.07) !important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#42D6D0 !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.35) !important;transition:background-color .15s ease,transform .12s ease}
+html body .compose .cbox #camBtn svg{width:19px;height:19px;stroke-width:2}
+html body .compose .cbox #camBtn:hover{background:rgba(255,255,255,.12) !important}
+html body .compose .cbox #send{width:40px !important;height:40px !important;border-radius:50% !important;border:0 !important;background:rgba(66,214,208,.16) !important;color:#fff !important;box-shadow:inset 0 0 0 1px rgba(66,214,208,.3) !important;filter:none !important;opacity:1 !important;transition:background-color .15s ease,color .15s ease,transform .12s ease}
+html body .compose .cbox #send svg{width:20px;height:20px;stroke-width:2.5}
+html body .compose .cbox #send:hover:not(:disabled){background:rgba(66,214,208,.26) !important}
+html body .compose .cbox:not(.has) #send,html body .compose .cbox #send:disabled{background:rgba(66,214,208,.1) !important;color:rgba(255,255,255,.45) !important;box-shadow:inset 0 0 0 1px rgba(66,214,208,.2) !important}
+html body .compose .cbox :is(#send,#camBtn):active:not(:disabled){transform:scale(.92)}
+@media (prefers-reduced-motion:reduce){html body .compose .cbox :is(#send,#camBtn){transition:none}html body .compose .cbox :is(#send,#camBtn):active{transform:none}}
 </style>
 </head>
 <body data-title="Nova" data-sub="What are we making?">
