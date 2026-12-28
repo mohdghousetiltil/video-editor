@@ -382,7 +382,7 @@ html[data-ui-theme="normal"] #abil.rot button:nth-child(3n+2){transition-delay:.
 html[data-ui-theme="normal"] #abil.rot button:nth-child(3n){transition-delay:.12s}
 html[data-ui-theme="normal"] #abil.rot button.gone{opacity:0;transform:translateY(6px);filter:blur(3px);pointer-events:none}
 @media(prefers-reduced-motion:reduce){html[data-ui-theme="normal"] #abil.rot button{transition:none !important}}
-/* Normal theme: no card around the ideas; two rows edge to edge that drift on their own and can be swiped */
+/* Normal theme: no card around the ideas; one row edge to edge that drift on their own and can be swiped */
 html[data-ui-theme="normal"] body .panel.ideasbar{border:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important;padding:0 !important;clip-path:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 html[data-ui-theme="normal"] body .panel.ideasbar::before,html[data-ui-theme="normal"] body .panel.ideasbar::after{display:none !important}
 html[data-ui-theme="normal"] body #starters.tick:not([hidden]){display:grid !important;grid-template-columns:minmax(0,1fr);gap:8px;width:100vw;margin:0 0 12px calc(50% - 50vw) !important}
@@ -551,9 +551,9 @@ function drawIdeas(list){
   const box=$('starters'), tick=document.documentElement.dataset.uiTheme==='normal'&&list.length>1;
   box.classList.toggle('tick',tick);
   if(!tick){ box.innerHTML=list.map((x,p)=>card(x,p)).join(''); return; }
-  // each row holds its ideas enough times to fill the screen, then all of that again so the loop has no seam
-  box.innerHTML=[0,1].map(r=>{
-    const ks=list.map((_,p)=>p).filter(p=>p%2===r);
+  // one row with every idea, enough times to fill the screen, then all of that again so the loop has no seam
+  box.innerHTML=[0].map(r=>{
+    const ks=list.map((_,p)=>p);
     const times=Math.ceil(Math.max(6,Math.ceil(innerWidth/130))/ks.length);
     let h=''; for(let t=0;t<times*2;t++) h+=ks.map(p=>card(list[p],p,t>0)).join('');
     return `<div class="trow"><div class="ttrack">${h}</div></div>`;
