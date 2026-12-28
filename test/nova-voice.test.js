@@ -361,7 +361,7 @@ test("the orb ring: spins while turning on, shrinks into the orb when off, glows
   assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}70%\{opacity:\.85\}100%\{transform:scale\(\.55\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
   assert.match(nv, /conic-gradient\(#fff 0 calc\(var\(--sw\) \* 100%\),transparent 0\)/, "the drawn line is one solid colour from start to end");
-  assert.deepStrictEqual(nv.match(/[^;{]*infinite[^;}]*/g), ["animation:novaBlob 7s ease-in-out infinite,novaGlow 3.5s ease-in-out infinite alternate"], "nothing else loops: only the centred liquid ball");
+  assert.deepStrictEqual(nv.match(/[^;{]*infinite[^;}]*/g), ["animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate"], "nothing else loops: only the centred liquid ball");
   assert.match(nv, /\.nova-orb\.on::before\{opacity:calc\(\.55 \+ var\(--rg,0\) \* \.45\)\}/);
   assert.match(nv, /const talk = state === 'speaking' && !still \? shown : 0/);
   assert.match(nv, /try \{ await start\(\); \} finally \{ setTimeout\(\(\) => orb\.classList\.remove\('ring-in'\)/);
@@ -427,8 +427,9 @@ test("when the keyboard lifts the message box, the orb moves up to clear it and 
 
 test("'Ask Nova anything' sits under the orb on an empty chat only, and fades away with the keyboard, typing, voice or messages", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>NOVA<\/b><span>\\u2019s listening\. Go ahead\.<\/span>';/);
-  assert.match(nv, /\.nova-hint b\{font-family:Urbanist[^}]*\}\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:400\}/, "NOVA in Urbanist bold, the rest in plain Jost");
+  assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>NOVA<\/b><span> is listening\. Go ahead\.<\/span>';/);
+  assert.match(nv, /\.nova-hint b\{font-family:Urbanist,var\(--font-ui,sans-serif\);font-weight:800;font-size:21px;letter-spacing:\.16em;[^}]*background-clip:text;[^}]*drop-shadow/, "NOVA stands out: heavy, wide, in the orb's colours, glowing");
+  assert.match(nv, /\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:300;font-size:17px/);
   assert.match(nv, /font-size:19px;line-height:1\.2;/);
   assert.match(nv, /hint\.classList\.toggle\('show', orb\.classList\.contains\('centred'\) && chatEmpty\(\) && !\(c && c\.classList\.contains\('typing'\)\) && !voiceOn\(\)/);
   assert.match(nv, /hint\.style\.top = \(py \+ SIZE \+ 22\) \+ 'px'/, "just under the orb, and it follows it");
@@ -445,7 +446,8 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /const nearCentre = \(\) => \{ const \[x0, x1, y0, y1\] = lim\(\); return chatEmpty\(\) && Math\.hypot\(px - \(x0 \+ x1\) \/ 2, py - \(y0 \+ y1\) \/ 2\) < 120; \};/);
   assert.match(nv, /else \{ save\(\); if \(nearCentre\(\)\) glideHome\(\); \}/);
   assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\);/);
-  assert.match(nv, /\.nova-orb\.centred\{scale:1\.25;animation:novaBlob 7s ease-in-out infinite,novaGlow 3\.5s ease-in-out infinite alternate\}/);
+  assert.match(nv, /\.nova-orb\.centred\{scale:1\.25;animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
+  assert.match(nv, /20%\{border-radius:38% 62% 36% 64%\/64% 38% 62% 36%;rotate:9deg\}/, "a wobble you can see");
   assert.match(nv, /@media \(prefers-reduced-motion:reduce\)\{\.nova-orb\.centred\{animation:none\}\}/);
   assert.match(nv, /transform:scale\(calc\(var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
 });
