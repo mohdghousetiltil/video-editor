@@ -85,3 +85,15 @@ test("Nova chat: the scroll-down button rises and fades in when there is chat be
   assert.match(s, /\.jump\.on\{opacity:1;transform:none;visibility:visible;transition:opacity \.25s ease-out/);
   assert.match(s, /jumpBtn\.classList\.toggle\('on',show\); jumpBtn\.classList\.toggle\('off',!show\);/);
 });
+
+test("Nova idea chips: none in guest mode; signed in, one cheap AI list a day for everyone, with the built-in ideas as the fallback", () => {
+  const s = read("public/scripts.html"), srv = read("server.js");
+  assert.match(s, /html:is\(\.no-ideas,\.is-guest\) body #starters#starters,html:is\(\.no-ideas,\.is-guest\) body #ideasNote#ideasNote\{display:none !important\}/);
+  assert.match(s, /if\(ideasGuest\(\)\) document\.documentElement\.classList\.add\('no-ideas'\);/);
+  assert.match(s, /if\(!Array\.isArray\(j\.ideas\)\|\|j\.ideas\.length<6\|\|msgs\.length\) return; drawIdeas\(j\.ideas\.slice\(0,12\)\);/, "too few or none: the built-in ideas stay");
+  assert.match(srv, /const DAILY_IDEAS_MODEL = process\.env\.DAILY_IDEAS_MODEL \|\| "nvidia\/nemotron-3\.5-lightning";/);
+  assert.match(srv, /url\.pathname === "\/api\/scripts\/daily-ideas"/);
+  assert.match(srv, /if \(dailyIdeas\.list && dailyIdeas\.list\.day === day\) return send\(res, 200, \{ day, ideas: dailyIdeas\.list\.ideas \}\);/, "made once a day, then served from the saved list");
+  assert.match(srv, /if \(!KEY\) return send\(res, 200, \{ day, ideas: \[\] \}\);/);
+  assert.match(srv, /if \(dailyIdeas\.making\.failed\) return send\(res, 200, \{ day, ideas: \[\] \}\);/, "a failure is not retried on every visit");
+});

@@ -255,6 +255,8 @@ const pendingVideoCost = () => { let s = 0; for (const j of jobs.values()) if (j
 let videoReserved = 0; // being submitted right now (a few seconds), so two quick requests cannot both slip under the limit
 const logSpend = spend.log;
 // one writer call for the Scripts page: the reply as plain text, and what it cost
+const DAILY_IDEAS_MODEL = process.env.DAILY_IDEAS_MODEL || "nvidia/nemotron-3.5-lightning"; // $0.05 / $0.16 per million tokens
+const dailyIdeas = { list: null, making: null };
 async function scriptCall(model, messages, ms, extra = {}) {
   const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(Math.max(1000, ms)),
     body: JSON.stringify({ model, max_tokens: 4000, temperature: 0.9, reasoning: { effort: "low" }, messages, ...extra }) });
@@ -1776,6 +1778,28 @@ async function handleRequest(req, res) {
       try { return serveMp4(req, res, await musicSample(mood), false, "audio/mp4"); } catch (e) { console.error("music preview:", e.message); return send(res, 500, { error: "Could not make the sample." }); }
     }
     // new story ideas from the writer, each with a character, a want, an obstacle and a turn
+    // Nova's idea chips for signed-in people: one fresh list a day, shared by everyone, from the cheapest Nemotron (well under a
+    // tenth of a cent a day). Any failure, or no key, sends back nothing and the page keeps its own built-in ideas.
+    if (req.method === "GET" && url.pathname === "/api/scripts/daily-ideas") {
+      const day = new Date().toISOString().slice(0, 10), file = path.join(STORE, "daily-ideas.json");
+      if (!dailyIdeas.list) { try { dailyIdeas.list = JSON.parse(fs.readFileSync(file, "utf8")); } catch {} }
+      if (dailyIdeas.list && dailyIdeas.list.day === day) return send(res, 200, { day, ideas: dailyIdeas.list.ideas });
+      if (!KEY) return send(res, 200, { day, ideas: [] });
+      if (!dailyIdeas.making || dailyIdeas.making.day !== day) {
+        const job = (async () => {
+          const q = scriptWriter.ideasRequest({ secs: 30, count: 12 });
+          const r = await scriptCall(DAILY_IDEAS_MODEL, [{ role: "system", content: q.system }, { role: "user", content: q.user }], 45000, { max_tokens: 3000, response_format: { type: "json_object" } });
+          const ideas = scriptWriter.cleanIdeas(r.text, {});
+          if (ideas.length < 6) throw new Error("too few ideas");
+          dailyIdeas.list = { day, ideas }; try { fs.writeFileSync(file, JSON.stringify(dailyIdeas.list)); } catch {}
+          return ideas;
+        })();
+        dailyIdeas.making = { day, job };
+        job.catch(() => { if (dailyIdeas.making && dailyIdeas.making.job === job) dailyIdeas.making = { day, job, failed: true }; });
+      }
+      if (dailyIdeas.making.failed) return send(res, 200, { day, ideas: [] }); // one try a day: a failure is not retried on every visit
+      try { return send(res, 200, { day, ideas: await dailyIdeas.making.job }); } catch { return send(res, 200, { day, ideas: [] }); }
+    }
     if (req.method === "POST" && url.pathname === "/api/scripts/ideas") {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);

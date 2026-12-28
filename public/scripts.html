@@ -479,6 +479,7 @@ html body #jump{width:44px !important;height:44px !important}
 .compose #camBtn{position:relative}
 .compose :is(#send,#camBtn,#toolsBtn)::after{content:"";position:absolute;inset:-4px}
 /* the idea chips show only before a chat starts; they fade away as soon as you start typing, and come back if you clear the box */
+html:is(.no-ideas,.is-guest) body #starters#starters,html:is(.no-ideas,.is-guest) body #ideasNote#ideasNote{display:none !important} /* guest mode: no idea chips */
 html body .compose #starters,html body .compose #ideasNote{transition:opacity .25s ease,visibility 0s linear 0s}
 html body .compose.typing #starters,html body .compose.typing #ideasNote{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
 @media (prefers-reduced-motion:reduce){html body .compose #starters,html body .compose #ideasNote{transition:none}}
@@ -648,6 +649,12 @@ function setIdeas(open, remember){
 let GUEST=false; try{ GUEST=localStorage.getItem('vd0Guest')==='1'; }catch{}
 const CK=k=>(GUEST?'guest:':'')+k;
 let msgs=[]; try{ msgs=JSON.parse(localStorage.getItem(CK('scriptsChat'))||'[]'); }catch{}
+// idea chips: none at all in guest mode; signed in, the day's fresh list (one cheap AI call a day for everyone), or the built-in ideas if that fails
+const ideasGuest=()=>GUEST||window.vd0Guest===true;
+if(ideasGuest()) document.documentElement.classList.add('no-ideas');
+(async()=>{ if(ideasGuest()) return; try{ const r=await fetch('/api/scripts/daily-ideas',{cache:'no-store'}); if(!r.ok) return; const j=await r.json();
+  if(ideasGuest()){ document.documentElement.classList.add('no-ideas'); return; }
+  if(!Array.isArray(j.ideas)||j.ideas.length<6||msgs.length) return; drawIdeas(j.ideas.slice(0,12)); }catch{} })();
 window.novaLastReply=()=>{ const m=msgs[msgs.length-1]; return m&&m.role==='assistant'?String(m.content||''):''; }; // Nova Voice reads the reply it just got
 // copied text is plain text with normal spaces (no %20, non-breaking or zero-width spaces, no page styling)
 const plain=t=>window.studio.unpercent(t).replace(/%20/g,' ').replace(/[  -   　]/g,' ').replace(/[​-‍⁠﻿]/g,'');
