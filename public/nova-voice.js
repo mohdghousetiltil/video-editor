@@ -86,7 +86,7 @@
   const boxTop = () => { // the message box, or the idea chips just above it while they show, so the orb never covers either
     let t = box ? box.getBoundingClientRect().top : innerHeight;
     const ideas = document.getElementById('starters'), r = ideas && ideas.offsetParent ? ideas.getBoundingClientRect() : null;
-    if (r && r.height > 0 && r.top > 0) t = Math.min(t, r.top);
+    if (r && r.height > 0 && r.top > 0 && getComputedStyle(ideas).visibility !== 'hidden') t = Math.min(t, r.top); // not while they're faded out (keyboard up)
     return t > 0 ? t : innerHeight; };
   let px = 0, py = 0, vx = 0, vy = 0, gliding = false;
   const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
@@ -182,8 +182,16 @@
     try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 1150 - (performance.now() - t0))); }
   }
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
+  function glideHome() { // to where it belongs now, with a short glide; never while it is held or flying
+    if (gliding || grab) return;
+    if (still) { orbPlace(); return; }
+    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1)'; orbPlace();
+    clearTimeout(glideHome.t); glideHome.t = setTimeout(() => { orb.style.transition = ''; }, 480);
+  }
   { const c = document.getElementById('chat'); let was = chatEmpty(); // the chat's first message sends it to its corner; a new chat brings it back to the middle
-    if (c && window.MutationObserver) new MutationObserver(() => { const now = chatEmpty(); if (now === was) return; was = now; if (!gliding) { if (still) { orbPlace(); return; } orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1)'; orbPlace(); setTimeout(() => { orb.style.transition = ''; }, 480); } }).observe(c, { childList: true }); }
+    if (c && window.MutationObserver) new MutationObserver(() => { const now = chatEmpty(); if (now === was) return; was = now; glideHome(); }).observe(c, { childList: true }); }
+  // the keyboard lifts the message box: the orb moves up just enough to clear it, and settles back when the keyboard closes
+  addEventListener('vd0-boxlift', () => glideHome());
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'insets') setTimeout(orbPlace, 80); }); // the status-bar space makes the header taller
 

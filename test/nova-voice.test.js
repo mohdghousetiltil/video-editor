@@ -415,3 +415,12 @@ test("the orb waits in the centre while the chat is empty, and goes to its corne
   assert.match(nv, /const save = \(\) => \{ if \(chatEmpty\(\)\) return;/, "a drag in an empty chat doesn't change its corner");
   assert.match(nv, /new MutationObserver\(\(\) => \{ const now = chatEmpty\(\); if \(now === was\) return;[^\n]*\.observe\(c, \{ childList: true \}\)/);
 });
+
+test("when the keyboard lifts the message box, the orb moves up to clear it and settles back when it closes", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const sc = fs.readFileSync(require("path").join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(sc, /box\.style\.zIndex=lift\?'30':''; dispatchEvent\(new Event\('vd0-boxlift'\)\);/);
+  assert.match(nv, /addEventListener\('vd0-boxlift', \(\) => glideHome\(\)\);/);
+  assert.match(nv, /function glideHome\(\) \{[^\n]*\n    if \(gliding \|\| grab\) return;/);
+  assert.match(nv, /getComputedStyle\(ideas\)\.visibility !== 'hidden'/, "faded-out chips don't hold it up");
+});
