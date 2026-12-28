@@ -1790,12 +1790,12 @@ async function handleRequest(req, res) {
           const q = scriptWriter.ideasRequest({ secs: 30, count: 12 });
           const r = await scriptCall(DAILY_IDEAS_MODEL, [{ role: "system", content: q.system }, { role: "user", content: q.user }], 45000, { max_tokens: 3000, response_format: { type: "json_object" } });
           const ideas = scriptWriter.cleanIdeas(r.text, {});
-          if (ideas.length < 6) throw new Error("too few ideas");
+          if (ideas.length < 6) { console.warn("[daily-ideas] only " + ideas.length + " usable ideas from " + DAILY_IDEAS_MODEL + "; reply starts: " + JSON.stringify(String(r.text).slice(0, 200))); throw new Error("too few ideas"); }
           dailyIdeas.list = { day, ideas }; try { fs.writeFileSync(file, JSON.stringify(dailyIdeas.list)); } catch {}
           return ideas;
         })();
         dailyIdeas.making = { day, job };
-        job.catch(() => { if (dailyIdeas.making && dailyIdeas.making.job === job) dailyIdeas.making = { day, job, failed: true }; });
+        job.catch((e) => { if (e && e.message !== "too few ideas") console.warn("[daily-ideas] failed: " + e.message); if (dailyIdeas.making && dailyIdeas.making.job === job) dailyIdeas.making = { day, job, failed: true }; });
       }
       if (dailyIdeas.making.failed) return send(res, 200, { day, ideas: [] }); // one try a day: a failure is not retried on every visit
       try { return send(res, 200, { day, ideas: await dailyIdeas.making.job }); } catch { return send(res, 200, { day, ideas: [] }); }

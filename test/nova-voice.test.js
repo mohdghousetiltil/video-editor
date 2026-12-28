@@ -55,7 +55,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
   assert.match(js, /document\.hidden\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
-  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaDraw', '@keyframes novaShrink']); // no idle motion: only the ring while she turns on or off
+  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaBlob', '@keyframes novaGlow', '@keyframes novaDraw', '@keyframes novaShrink']); // only the ring while she turns on or off, and the liquid ball the user asked for when centred on an empty chat
 });
 
 test("wake word: off until the server has both a Picovoice key and keyword, owner only", async () => {
@@ -361,7 +361,7 @@ test("the orb ring: spins while turning on, shrinks into the orb when off, glows
   assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}70%\{opacity:\.85\}100%\{transform:scale\(\.55\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
   assert.match(nv, /conic-gradient\(#fff 0 calc\(var\(--sw\) \* 100%\),transparent 0\)/, "the drawn line is one solid colour from start to end");
-  assert.doesNotMatch(nv, /infinite/, "nothing loops");
+  assert.deepStrictEqual(nv.match(/[^;{]*infinite[^;}]*/g), ["animation:novaBlob 7s ease-in-out infinite,novaGlow 3.5s ease-in-out infinite alternate"], "nothing else loops: only the centred liquid ball");
   assert.match(nv, /\.nova-orb\.on::before\{opacity:calc\(\.55 \+ var\(--rg,0\) \* \.45\)\}/);
   assert.match(nv, /const talk = state === 'speaking' && !still \? shown : 0/);
   assert.match(nv, /try \{ await start\(\); \} finally \{ setTimeout\(\(\) => orb\.classList\.remove\('ring-in'\)/);
@@ -427,14 +427,25 @@ test("when the keyboard lifts the message box, the orb moves up to clear it and 
 
 test("'Ask Nova anything' sits under the orb on an empty chat only, and fades away with the keyboard, typing, voice or messages", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>Ask Nova<\/b> <span>anything<\/span>';/);
-  assert.match(nv, /\.nova-hint b\{font-family:Urbanist[^}]*\}\.nova-hint span\{font-family:Jost/, "two fonts: Urbanist and Jost");
-  assert.match(nv, /hint\.classList\.toggle\('show', chatEmpty\(\) && !\(c && c\.classList\.contains\('typing'\)\) && !voiceOn\(\)/);
-  assert.match(nv, /hint\.style\.top = \(py \+ SIZE \+ 12\) \+ 'px'/, "just under the orb, and it follows it");
+  assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>NOVA<\/b><span>\\u2019s listening\. Go ahead\.<\/span>';/);
+  assert.match(nv, /\.nova-hint b\{font-family:Urbanist[^}]*\}\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:400\}/, "NOVA in Urbanist bold, the rest in plain Jost");
+  assert.match(nv, /font-size:19px;line-height:1\.2;/);
+  assert.match(nv, /hint\.classList\.toggle\('show', orb\.classList\.contains\('centred'\) && chatEmpty\(\) && !\(c && c\.classList\.contains\('typing'\)\) && !voiceOn\(\)/);
+  assert.match(nv, /hint\.style\.top = \(py \+ SIZE \+ 22\) \+ 'px'/, "just under the orb, and it follows it");
 });
 
 test("the orb glides clear when something moves the message box under it, and back down once that is gone", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(nv, /new ResizeObserver\(/);
   assert.match(nv, /\[box, document\.querySelector\('\.compose'\), document\.getElementById\('err'\)\]\.forEach/);
+});
+
+test("on an empty chat the orb snaps to the exact centre when dropped near it, and there it grows and turns into a slow liquid ball", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /const nearCentre = \(\) => \{ const \[x0, x1, y0, y1\] = lim\(\); return chatEmpty\(\) && Math\.hypot\(px - \(x0 \+ x1\) \/ 2, py - \(y0 \+ y1\) \/ 2\) < 120; \};/);
+  assert.match(nv, /else \{ save\(\); if \(nearCentre\(\)\) glideHome\(\); \}/);
+  assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\);/);
+  assert.match(nv, /\.nova-orb\.centred\{scale:1\.25;animation:novaBlob 7s ease-in-out infinite,novaGlow 3\.5s ease-in-out infinite alternate\}/);
+  assert.match(nv, /@media \(prefers-reduced-motion:reduce\)\{\.nova-orb\.centred\{animation:none\}\}/);
+  assert.match(nv, /transform:scale\(calc\(var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
 });

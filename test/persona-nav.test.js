@@ -71,12 +71,12 @@ test("Nova header: the title sits in the middle, schedule on its left, past chat
   assert.doesNotMatch(s, /chatPill\.innerHTML=[^\n]*id="calBtn"/, "schedule is no longer in the right-hand pill");
 });
 
-test("Nova page: connected accounts aren't in the chat any more; they sit behind the small i beside the subtitle, with a way to Settings", () => {
+test("Nova page: connected accounts aren't in the chat any more; they sit behind the info button in the header, with a way to Settings", () => {
   const s = read("public/scripts.html");
   assert.match(s, /el\.hidden=true; ACCTS=on\.map/);
   assert.match(s, /<b>Connected accounts<\/b><\/div><ul class="acc-list">[\s\S]*?<a class="btn" href="\/settings">Manage in Settings<\/a>/);
   assert.match(s, /p\.innerHTML=acctCard\(\)\+\(MORNING\?morningCard\(MORNING\):''\);/);
-  assert.match(s, /function moIcon\(\)\{ const head=document\.querySelector\('\.pagehead p'\); if\(!head\|\|!\(MORNING\|\|ACCTS\.length\)/);
+  assert.match(s, /function moIcon\(\)\{ const head=\$\('calpill'\)\|\|\$\('chatpill'\); if\(!head\|\|!\(MORNING\|\|ACCTS\.length\)/);
 });
 
 test("Nova chat: the scroll-down button rises and fades in when there is chat below, and sinks and fades out at the newest message", () => {
@@ -96,4 +96,11 @@ test("Nova idea chips: none in guest mode; signed in, one cheap AI list a day fo
   assert.match(srv, /if \(dailyIdeas\.list && dailyIdeas\.list\.day === day\) return send\(res, 200, \{ day, ideas: dailyIdeas\.list\.ideas \}\);/, "made once a day, then served from the saved list");
   assert.match(srv, /if \(!KEY\) return send\(res, 200, \{ day, ideas: \[\] \}\);/);
   assert.match(srv, /if \(dailyIdeas\.making\.failed\) return send\(res, 200, \{ day, ideas: \[\] \}\);/, "a failure is not retried on every visit");
+});
+
+test("Nova header: no subtitle; the info button sits in the left pill beside schedule", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /<body data-title="Nova" data-sub="">/);
+  assert.match(s, /\.wrap>\.pagehead>p:empty\{display:none\}/);
+  assert.match(s, /function moIcon\(\)\{ const head=\$\('calpill'\)\|\|\$\('chatpill'\);/);
 });

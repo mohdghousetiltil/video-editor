@@ -396,6 +396,7 @@ html[data-ui-theme="normal"] body #starters.tick .idea small{display:none !impor
 /* Normal theme: history and new chat share one pill */
 /* Nova sits in the middle of the header, with the schedule button on its left and past chats and new chat on its right */
 html body .wrap>.pagehead h1,html body .wrap>.pagehead>p{text-align:center;margin-left:auto;margin-right:auto}
+html body .wrap>.pagehead>p:empty{display:none} /* no subtitle under Nova: the info button sits in the header's left pill, beside schedule */
 #chatpill,#calpill{position:absolute;top:2px;right:0;z-index:2;display:flex;align-items:center;height:36px;box-sizing:border-box;border-radius:999px;border:1px solid var(--c-line-strong);background:var(--c-panel)}
 #calpill{right:auto;left:0}
 :is(#chatpill,#calpill) i{width:1px;height:18px;background:var(--c-line-strong)}
@@ -496,7 +497,7 @@ html body .compose .cbox :is(#send,#camBtn):active:not(:disabled){transform:scal
 @media (prefers-reduced-motion:reduce){html body .compose .cbox :is(#send,#camBtn){transition:none}html body .compose .cbox :is(#send,#camBtn):active{transform:none}}
 </style>
 </head>
-<body data-title="Nova" data-sub="What are we making?">
+<body data-title="Nova" data-sub="">
 <div class="wrap">
   <div class="panel ideasbar">
     <div class="opts" hidden>
@@ -823,13 +824,13 @@ function lifeCard(l,i){
     <div class="prop-a"><button type="button" class="btn primary" data-life="${i}">${opened?'Open again':'Open in UGC Studio'}</button></div>
     <div class="prop-n">Nothing is made or charged yet. In UGC Studio you pick a script and see the price of every shot before you approve it.</div></div>`;
 }
-// which accounts Core can use right now: not in the chat, but behind the small i beside "What are we making?" (with a way to Settings)
+// which accounts Core can use right now: not in the chat, but behind the info button in the header, beside schedule (with a way to Settings)
 let ACCTS=[];
 async function accLine(){
   try{ const r=await fetch('/api/connect/status',{cache:'no-store'}); if(!r.ok) return;
     const s=await r.json(), on=[['youtube','YouTube'],['tiktok','TikTok']].filter(([k])=>s[k]&&s[k].connected), el=$('accline');
     el.hidden=true; ACCTS=on.map(([k,n])=>n+(s[k].name?' · '+s[k].name:''));
-    for(let i=0;i<40&&!document.querySelector('.pagehead p');i++) await new Promise(ok=>setTimeout(ok,100)); moIcon();
+    for(let i=0;i<40&&!($('calpill')||$('chatpill'));i++) await new Promise(ok=>setTimeout(ok,100)); moIcon();
   }catch{}
 }
 if(document.documentElement.dataset.uiTheme==='normal'){ accLine(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) accLine(); }); }
@@ -1242,18 +1243,18 @@ function morningCard(m){
   const list=ls.slice(0,3).map(l=>`<li>${esc(moRule(l.lesson))}</li>`).join('')+(ls.length>3?`<li class="meta">and ${ls.length-3} more on the CORE page</li>`:'');
   return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What CORE learnt yesterday</b></div><div class="prop-n">${esc(line||'A quiet day.')}</div>${list?`<ul>${list}</ul>`:''}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
 }
-// what CORE learnt yesterday sits behind a small i beside "What are we making?", not in the chat; Got it closes it
+// what CORE learnt yesterday sits behind the info button in the header, not in the chat; Got it closes it
 const acctCard=()=>ACCTS.length?`<div class="msg assistant mo"><div class="prop"><div class="prop-h"><b>Connected accounts</b></div><ul class="acc-list">${ACCTS.map(a=>`<li><i></i>${esc(a)}</li>`).join('')}</ul><div class="prop-a"><a class="btn" href="/settings">Manage in Settings</a></div></div></div>`:'';
 function moPop(open){ let p=$('moPop'); if(!open){ if(p) p.remove(); return; } if(p||!(MORNING||ACCTS.length)) return;
-  const head=document.querySelector('.pagehead p'); p=document.createElement('div'); p.id='moPop'; p.className='mo-pop'; p.innerHTML=acctCard()+(MORNING?morningCard(MORNING):'');
+  const head=document.querySelector('.pagehead'); p=document.createElement('div'); p.id='moPop'; p.className='mo-pop'; p.innerHTML=acctCard()+(MORNING?morningCard(MORNING):'');
   const b=(head||document.body).getBoundingClientRect(); p.style.top=(b.bottom+8)+'px'; document.body.appendChild(p); }
-function moIcon(){ const head=document.querySelector('.pagehead p'); if(!head||!(MORNING||ACCTS.length)||$('moInfo')) return;
-  head.insertAdjacentHTML('beforeend',' <button type="button" class="mo-info" id="moInfo" aria-label="Connected accounts and what CORE learnt" title="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>'); }
+function moIcon(){ const head=$('calpill')||$('chatpill'); if(!head||!(MORNING||ACCTS.length)||$('moInfo')) return;
+  head.insertAdjacentHTML(head.id==='calpill'?'beforeend':'afterbegin',(head.id==='calpill'?'<i id="moSep"></i>':'')+'<button type="button" class="mo-info" id="moInfo" aria-label="Connected accounts and what CORE learnt" title="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>'); }
 document.addEventListener('click',e=>{ if(e.target.closest('#moInfo')){ moPop(!$('moPop')); return; }
   if(e.target.closest('[data-morning]')&&MORNING){ localStorage.setItem(CK('morning'),MORNING.day); moPop(false); return; }
   if($('moPop')&&!e.target.closest('#moPop')) moPop(false); });
 (async()=>{ if(GUEST) return; try{ const r=await fetch('/api/intel/morning'); if(!r.ok) return; const j=await r.json(); if(j.empty) return; MORNING=j;
-  for(let i=0;i<40&&!document.querySelector('.pagehead p');i++) await new Promise(ok=>setTimeout(ok,100)); moIcon(); }catch{} })();
+  for(let i=0;i<40&&!($('calpill')||$('chatpill'));i++) await new Promise(ok=>setTimeout(ok,100)); moIcon(); }catch{} })();
 // no ability buttons: on a new chat the box itself suggests them, one at a time, 6 seconds each; send with the box empty sends the one shown
 $('abil').hidden=true;
 // suggestions the Agent made for Intelligence that wait for a yes or no

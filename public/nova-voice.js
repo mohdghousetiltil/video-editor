@@ -23,13 +23,19 @@
   const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button');
   orb.innerHTML = '<canvas></canvas><i class="nova-dot"></i>'; document.body.appendChild(orb);
   // a short line under the orb, only on an empty chat; it fades away while the keyboard is up, while typing, with voice on, and once the chat has messages
-  const hint = document.createElement('div'); hint.className = 'nova-hint'; hint.innerHTML = '<b>Ask Nova</b> <span>anything</span>'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
-  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:17px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:Urbanist,var(--font-ui,sans-serif);font-weight:700;color:var(--c-text,#E6ECF5);letter-spacing:.01em}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400;font-style:italic}';
+  const hint = document.createElement('div'); hint.className = 'nova-hint'; hint.innerHTML = '<b>NOVA</b><span>\u2019s listening. Go ahead.</span>'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
+  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:19px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:Urbanist,var(--font-ui,sans-serif);font-weight:700;color:var(--c-text,#E6ECF5);letter-spacing:.01em}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400}';
+  // centred on an empty chat it grows a little and turns into a glowing liquid ball: its edge slowly flows out of round and back,
+  // and the glow breathes with it. Slow, no flashing; the voice ring and waves still play over it when she is on
+  css.textContent += '.nova-orb.on{--glow:170,150,255}.nova-orb.centred{scale:1.25;animation:novaBlob 7s ease-in-out infinite,novaGlow 3.5s ease-in-out infinite alternate}.nova-orb.centred canvas{border-radius:inherit}' +
+    '@keyframes novaBlob{0%,100%{border-radius:50% 50% 50% 50%/50% 50% 50% 50%}25%{border-radius:47% 53% 45% 55%/55% 46% 54% 45%}50%{border-radius:54% 46% 52% 48%/46% 54% 47% 53%}75%{border-radius:46% 54% 55% 45%/52% 48% 46% 54%}}' +
+    '@keyframes novaGlow{from{box-shadow:0 0 18px 4px rgba(var(--glow),.5),0 0 44px 10px rgba(var(--glow),.25)}to{box-shadow:0 0 28px 8px rgba(var(--glow),.62),0 0 70px 20px rgba(var(--glow),.32)}}' +
+    '@media (prefers-reduced-motion:reduce){.nova-orb.centred{animation:none}}';
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
-    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--lv,1) * (1 + var(--wx,0))),calc(var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease}' +
+    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--lv,1) * (1 + var(--wx,0))),calc(var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease,scale .45s cubic-bezier(.2,.8,.2,1);--glow:255,110,130}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,scale .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
   // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
   // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
   css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
@@ -94,10 +100,13 @@
   let px = 0, py = 0, vx = 0, vy = 0, gliding = false;
   const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
   const lim = () => { const y0 = headBottom(); return [8, innerWidth - SIZE - 8, y0, Math.max(y0, boxTop() - SIZE - 16)]; };
-  function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; hintPlace(); }
+  function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; hintPlace(); orb.classList.toggle('centred', isCentred()); }
+  function isCentred() { if (!chatEmpty()) return false; const [x0, x1, y0, y1] = lim(); return Math.abs(px - (x0 + x1) / 2) < 2 && Math.abs(py - (y0 + y1) / 2) < 2; }
+  // dropped anywhere near the middle of an empty chat, it settles exactly in the centre
+  const nearCentre = () => { const [x0, x1, y0, y1] = lim(); return chatEmpty() && Math.hypot(px - (x0 + x1) / 2, py - (y0 + y1) / 2) < 120; };
   const chatEmpty = () => { const c = document.getElementById('chat'); return !!c && !c.querySelector('.msg'); }; // an empty chat: the orb waits in the middle
-  const hintPlace = () => { hint.style.left = (px + SIZE / 2) + 'px'; hint.style.top = (py + SIZE + 12) + 'px'; };
-  const hintSync = () => { const c = document.querySelector('.compose'); hint.classList.toggle('show', chatEmpty() && !(c && c.classList.contains('typing')) && !voiceOn() && !orb.classList.contains('drag') && !gliding); };
+  const hintPlace = () => { hint.style.left = (px + SIZE / 2) + 'px'; hint.style.top = (py + SIZE + 22) + 'px'; }; // under the orb at its centred, slightly bigger size
+  const hintSync = () => { const c = document.querySelector('.compose'); hint.classList.toggle('show', orb.classList.contains('centred') && chatEmpty() && !(c && c.classList.contains('typing')) && !voiceOn() && !orb.classList.contains('drag') && !gliding); };
   const save = () => { if (chatEmpty()) return; try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
   function orbPlace() {
     if (chatEmpty()) { const [x0, x1, y0, y1] = lim(); orbMove((x0 + x1) / 2, (y0 + y1) / 2); return; } // no chat yet: the centre of the screen
@@ -115,7 +124,7 @@
       if (x < x0 || x > x1) { vx = -vx * 0.45; x = Math.max(x0, Math.min(x1, x)); }
       if (y < y0 || y > y1) { vy = -vy * 0.45; y = Math.max(y0, Math.min(y1, y)); }
       orbMove(x, y); const k = Math.exp(-FRICTION * dt); vx *= k; vy *= k;
-      if (Math.hypot(vx, vy) < 12) { gliding = false; save(); hintSync(); }
+      if (Math.hypot(vx, vy) < 12) { gliding = false; save(); hintSync(); if (nearCentre()) setTimeout(glideHome, 0); }
     }
     let lv = 0;
     if (state === 'speaking' && analyser) { analyser.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i]; lv = Math.sqrt(s / abuf.length) * 4; }
@@ -174,11 +183,11 @@
   const drop = (e) => {
     if (!grab) return; grab = null; orb.classList.remove('drag');
     if (!dragged) return;
-    if (turns >= 2) { vx = vy = 0; wobble(wob ? wob.ax : 1); save(); return; } // shaken, not thrown: it jiggles where it is
+    if (turns >= 2) { vx = vy = 0; wobble(wob ? wob.ax : 1); save(); if (nearCentre()) setTimeout(glideHome, 0); return; } // shaken, not thrown: it jiggles where it is
     const t = performance.now(), recent = trail.filter((p) => t - p[2] < 100), a = recent[0], b = recent[recent.length - 1];
     if (a && b && b[2] - a[2] > 8) { vx = (b[0] - a[0]) / ((b[2] - a[2]) / 1000); vy = (b[1] - a[1]) / ((b[2] - a[2]) / 1000); } else vx = vy = 0;
     const sp = Math.hypot(vx, vy); if (sp > 3000) { vx *= 3000 / sp; vy *= 3000 / sp; }
-    if (sp > 120) { gliding = true; kick(); } else save(); // a flick glides; a slow drag just stays where it is put
+    if (sp > 120) { gliding = true; kick(); } else { save(); if (nearCentre()) glideHome(); } // a flick glides; a slow drag just stays where it is put
   };
   orb.addEventListener('pointerup', drop); orb.addEventListener('pointercancel', drop);
   const ringOut = () => { orb.classList.remove('ring-in'); void orb.offsetWidth; orb.classList.add('ring-out'); setTimeout(() => orb.classList.remove('ring-out'), 620); };
