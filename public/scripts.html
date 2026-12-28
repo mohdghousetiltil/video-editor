@@ -1628,5 +1628,35 @@ addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.sh
 if(window.AddPersona){ const apUpd=()=>{ save(); render(); }; AddPersona.bind($('chat'),k=>(msgs.find(m=>m.addp&&m.addp.key===k)||{}).addp,apUpd); AddPersona.follow(()=>msgs.filter(m=>m.addp).map(m=>m.addp),apUpd); }</script>
 <script src="/nova-voice.js"></script>
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
+<script>
+// three quick taps (or clicks) on the message box show a glassy Clear over it. Counted by hand from pointer presses,
+// because phones (iPhone Safari above all) do not report a third click for taps the way a mouse does.
+(()=>{
+  const box=document.getElementById('input'); if(!box) return;
+  const css=document.createElement('style');
+  css.textContent='.vd-clear{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:inherit;background:rgba(22,28,42,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:vdClearIn .15s ease-out}.vd-clear-btn{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#EEF2F8;font:600 13px/1 Outfit,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}.vd-clear-btn svg{width:14px;height:14px}.vd-clear-btn::after{content:"";position:absolute;inset:-8px}.vd-clear-btn:active{transform:scale(.96)}.vd-clear-btn:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}@keyframes vdClearIn{from{opacity:0}}@media (prefers-reduced-motion:reduce){.vd-clear{animation:none}}';
+  document.head.append(css);
+  let veil=null, taps=[];
+  const shut=()=>{ if(veil){ veil.remove(); veil=null; } };
+  const open=()=>{
+    if(!box.value || box.disabled || box.readOnly) return;
+    shut(); const host=box.closest('.cbox')||box.parentElement;
+    veil=document.createElement('div'); veil.className='vd-clear';
+    veil.innerHTML='<button type="button" class="vd-clear-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Clear</button>';
+    veil.querySelector('button').onclick=(ev)=>{ ev.stopPropagation(); shut(); box.value=''; box.dispatchEvent(new Event('input',{bubbles:true})); box.focus(); };
+    host.append(veil); veil.querySelector('button').focus({preventScroll:true});
+  };
+  document.addEventListener('pointerdown',(e)=>{
+    if(veil && !veil.contains(e.target)) shut();
+    if(e.target!==box || (e.pointerType==='mouse' && e.button!==0)){ taps=[]; return; }
+    const now=Date.now(), last=taps[taps.length-1];
+    // a tap belongs to the run when it comes within half a second of the last one and near the same spot
+    if(last && (now-last.t>500 || Math.hypot(e.clientX-last.x,e.clientY-last.y)>60)) taps=[];
+    taps.push({t:now,x:e.clientX,y:e.clientY});
+    if(taps.length>=3){ taps=[]; setTimeout(open,0); }
+  },true);
+  document.addEventListener('keydown',(e)=>{ if(veil && e.key==='Escape') shut(); });
+})();
+</script>
 </body>
 </html>

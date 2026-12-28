@@ -42,8 +42,18 @@
     document.head.append(css);
     let veil = null;
     const shut = () => { if (veil) { veil.remove(); veil = null; } };
-    document.addEventListener('click', (e) => {
-      const b = e.target; if (e.detail !== 3 || !b || !/^(g3Idea|xpIdeaText|stIdeaText|brief)$/.test(b.id) || !b.value || b.disabled || b.readOnly) return;
+    // three quick presses counted by hand: phones (iPhone Safari above all) do not report a third click for taps
+    let taps = [];
+    const tripleClear = (e) => {
+      const b = e.target;
+      if (!b || !/^(g3Idea|xpIdeaText|stIdeaText|brief)$/.test(b.id || '') || (e.pointerType === 'mouse' && e.button !== 0)) { taps = []; return; }
+      const now = Date.now(), last = taps[taps.length - 1];
+      if (last && (last.b !== b || now - last.t > 500 || Math.hypot(e.clientX - last.x, e.clientY - last.y) > 60)) taps = [];
+      taps.push({ b, t: now, x: e.clientX, y: e.clientY });
+      if (taps.length >= 3) { taps = []; setTimeout(() => openClear({ target: b }), 0); }
+    };
+    const openClear = (e) => {
+      const b = e.target; if (!b || !/^(g3Idea|xpIdeaText|stIdeaText|brief)$/.test(b.id) || !b.value || b.disabled || b.readOnly) return;
       shut();
       const host = b.closest('.xp-idea, .g3-ideabox, label') || b.parentElement;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -55,7 +65,8 @@
         store.set(KEY, JSON.stringify({ t: '', at: Date.now() })); take(); b.focus();
       };
       host.append(veil); veil.querySelector('button').focus();
-    });
+    };
+    document.addEventListener('pointerdown', (e) => { if (!veil || !veil.contains(e.target)) tripleClear(e); }, true);
     document.addEventListener('pointerdown', (e) => { if (veil && !veil.contains(e.target)) shut(); }, true);
     document.addEventListener('keydown', (e) => { if (veil && e.key === 'Escape') shut(); });
     [1500, 3500].forEach((ms) => setTimeout(take, ms));

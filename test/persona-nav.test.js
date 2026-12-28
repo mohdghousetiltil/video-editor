@@ -106,3 +106,17 @@ test("Nova header: titled VD0, no subtitle, no info button", () => {
   assert.match(s, /\.wrap>\.pagehead>p:empty\{display:none\}/);
   assert.match(s, /function moIcon\(\)\{ return;/);
 });
+
+test("three quick taps clear the Nova box and the Story script boxes on phones too (counted by hand, not by click detail)", () => {
+  const s = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(s, /const box=document\.getElementById\('input'\)/);
+  assert.match(s, /document\.addEventListener\('pointerdown',\(e\)=>\{/);
+  assert.match(s, /now-last\.t>500/, "taps within half a second");
+  assert.match(s, /if\(taps\.length>=3\)\{ taps=\[\]; setTimeout\(open,0\); \}/);
+  assert.match(s, /if\(!box\.value \|\| box\.disabled \|\| box\.readOnly\) return;/, "nothing to clear, no button");
+  assert.match(s, /box\.value=''; box\.dispatchEvent\(new Event\('input',\{bubbles:true\}\)\)/);
+  const st = fs.readFileSync(path.join(__dirname, "..", "public", "story-script.js"), "utf8");
+  assert.doesNotMatch(st, /e\.detail !== 3/, "phones never report a third click");
+  assert.match(st, /if \(taps\.length >= 3\) \{ taps = \[\]; setTimeout\(\(\) => openClear\(\{ target: b \}\), 0\); \}/);
+  assert.match(st, /document\.addEventListener\('pointerdown', \(e\) => \{ if \(!veil \|\| !veil\.contains\(e\.target\)\) tripleClear\(e\); \}, true\);/);
+});
