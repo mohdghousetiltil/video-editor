@@ -83,7 +83,11 @@
   // position and gliding
   const SIZE = 64, POS = 'novaOrbPos', FRICTION = 3.2; // a flick loses about 96% of its speed each second: a long, soft slide
   const box = (() => { let el = input || send; while (el && send && !el.contains(send)) el = el.parentElement; return el && el !== document.body ? el : send; })(); // the whole message box
-  const boxTop = () => { const t = box ? box.getBoundingClientRect().top : innerHeight; return t > 0 ? t : innerHeight; };
+  const boxTop = () => { // the message box, or the idea chips just above it while they show, so the orb never covers either
+    let t = box ? box.getBoundingClientRect().top : innerHeight;
+    const ideas = document.getElementById('starters'), r = ideas && ideas.offsetParent ? ideas.getBoundingClientRect() : null;
+    if (r && r.height > 0 && r.top > 0) t = Math.min(t, r.top);
+    return t > 0 ? t : innerHeight; };
   let px = 0, py = 0, vx = 0, vy = 0, gliding = false;
   const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
   const lim = () => { const y0 = headBottom(); return [8, innerWidth - SIZE - 8, y0, Math.max(y0, boxTop() - SIZE - 16)]; };

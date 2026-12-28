@@ -491,12 +491,13 @@ html body .compose .cbox :is(#send,#camBtn):active:not(:disabled){transform:scal
       <select id="genre" hidden aria-hidden="true"><option value="mix">Mix</option></select><select id="len" hidden aria-hidden="true"><option value="60" selected>60 s</option></select><select id="fmt" hidden aria-hidden="true"><option value="narrated">Narrated story</option></select>
       <span class="fits" id="fits" hidden></span>
     </div>
-    <div class="ideas" id="starters" aria-label="Ideas to start"></div>
-    <div class="ideas-note" id="ideasNote" role="status"></div>
   </div>
   <div class="agentbar" id="agentbar"><a class="pend" id="pend" href="/intelligence#agent" hidden></a><a class="accline" id="accline" href="/settings" hidden></a><div class="abil" id="abil" role="group" aria-label="Ask the Agent"></div><div id="plan"></div></div>
   <div class="chat" id="chat" aria-live="polite"></div>
   <div class="compose">
+    <!-- the idea chips sit just above the message box -->
+    <div class="ideas" id="starters" aria-label="Ideas to start"></div>
+    <div class="ideas-note" id="ideasNote" role="status"></div>
     <button type="button" class="jump" id="jump" aria-label="Scroll to the newest message" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
     <div class="cbox">
     <textarea id="input" aria-label="Your message" placeholder="Ask for a story"></textarea>

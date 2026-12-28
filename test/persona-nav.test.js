@@ -47,3 +47,10 @@ test("Nova's message box: the camera is a frosted glass circle with a cyan icon 
   assert.match(s, /\.cbox #send\{width:40px !important;height:40px !important;border-radius:50% !important;border:0 !important;background:rgba\(66,214,208,\.16\) !important;color:#fff !important/);
   assert.match(s, /:is\(#send,#camBtn\):active:not\(:disabled\)\{transform:scale\(\.92\)\}/);
 });
+
+test("Nova page: the idea chips sit just above the message box, and the orb rests above them while they show", () => {
+  const s = read("public/scripts.html");
+  const compose = s.indexOf('<div class="compose">'), chips = s.indexOf('<div class="ideas" id="starters"'), box = s.indexOf('<div class="cbox">');
+  assert.ok(compose > 0 && compose < chips && chips < box, "inside the compose area, before the message box");
+  assert.match(read("public/nova-voice.js"), /const ideas = document\.getElementById\('starters'\), r = ideas && ideas\.offsetParent \? ideas\.getBoundingClientRect\(\) : null;/);
+});
