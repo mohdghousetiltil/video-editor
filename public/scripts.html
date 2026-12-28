@@ -229,7 +229,7 @@
   .chat .msg.assistant.thinking{background:none !important;border:0 !important;padding:2px 4px !important}
   .chat .msg.user{align-self:flex-end !important;max-width:min(84%,560px) !important;background:rgba(66,214,208,.12) !important;border-color:rgba(66,214,208,.35) !important;border-radius:8px 4px 8px 8px !important;text-align:left}
   .chat .msg.assistant:has(.script),.chat .msg.assistant:has(.prop){max-width:100% !important}
-  .compose{padding:8px 8px 8px !important;border-top:0 !important;box-shadow:none !important}
+  .compose{padding:8px max(5px,env(safe-area-inset-right)) 8px max(5px,env(safe-area-inset-left)) !important;border-top:0 !important;box-shadow:none !important} /* the message box reaches a little closer to the screen's sides */
   .compose .cbox{border-radius:10px !important}
   #clear{right:10px}
   .compose{position:sticky;bottom:calc(64px + var(--sab,0px));z-index:5;margin:0 -16px;background:var(--c-bg);border-top:1px solid var(--c-line);box-shadow:0 -10px 18px -8px var(--c-bg)}
