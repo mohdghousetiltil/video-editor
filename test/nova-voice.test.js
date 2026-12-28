@@ -401,3 +401,9 @@ test("30 s with nothing said: Nova says one short line that she is going, then s
   assert.match(v, /speak\(BYES\[Math\.floor\(Math\.random\(\) \* BYES\.length\)\], my\);\s*window\.novaAfterSpeech\(finish\);\s*setTimeout\(finish, 9000\);/);
   assert.match(v, /if \(wakeCfg !== null \|\| onnxOk\) \{ await standby\(\); if \(state === 'standby'\) return; \}\s*wakeOff\(\); stop\(\); ringOut\(\);/);
 });
+
+test("when the orb's last place isn't known, it starts in the bottom-right corner just above the message box", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /else \{ const \[, x1, , y1\] = lim\(\); orbMove\(x1, y1\); \}/);
+  assert.match(nv, /const lim = \(\) => \{ const y0 = headBottom\(\); return \[8, innerWidth - SIZE - 8, y0, Math\.max\(y0, boxTop\(\) - SIZE - 16\)\]; \};/, "8 px from the right edge, 16 px above the box");
+});

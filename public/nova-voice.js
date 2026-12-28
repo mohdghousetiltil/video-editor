@@ -92,7 +92,7 @@
   function orbPlace() {
     let p = null; try { p = JSON.parse(localStorage.getItem(POS)); } catch {}
     if (p && isFinite(p.fx) && isFinite(p.fy)) orbMove(p.fx * innerWidth, p.fy * innerHeight);
-    else orbMove(innerWidth - SIZE - 20, boxTop() - SIZE - 28); // first time: just above the box, on the right
+    else { const [, x1, , y1] = lim(); orbMove(x1, y1); } // not known where it was left: the bottom-right corner, just above the message box
   }
   addEventListener('resize', () => orbPlace());
 
