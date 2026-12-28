@@ -70,3 +70,18 @@ test("Nova header: the title sits in the middle, schedule on its left, past chat
   assert.match(s, /calPill=document\.createElement\('span'\); calPill\.id='calpill'; calPill\.innerHTML=\(GUEST\|\|window\.vd0Guest\?'':'<button type="button" id="calBtn"/);
   assert.doesNotMatch(s, /chatPill\.innerHTML=[^\n]*id="calBtn"/, "schedule is no longer in the right-hand pill");
 });
+
+test("Nova page: connected accounts aren't in the chat any more; they sit behind the small i beside the subtitle, with a way to Settings", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /el\.hidden=true; ACCTS=on\.map/);
+  assert.match(s, /<b>Connected accounts<\/b><\/div><ul class="acc-list">[\s\S]*?<a class="btn" href="\/settings">Manage in Settings<\/a>/);
+  assert.match(s, /p\.innerHTML=acctCard\(\)\+\(MORNING\?morningCard\(MORNING\):''\);/);
+  assert.match(s, /function moIcon\(\)\{ const head=document\.querySelector\('\.pagehead p'\); if\(!head\|\|!\(MORNING\|\|ACCTS\.length\)/);
+});
+
+test("Nova chat: the scroll-down button rises and fades in when there is chat below, and sinks and fades out at the newest message", () => {
+  const s = read("public/scripts.html");
+  assert.match(s, /\.jump\.off\{opacity:0;transform:translateY\(10px\) scale\(\.85\);pointer-events:none;visibility:hidden;/);
+  assert.match(s, /\.jump\.on\{opacity:1;transform:none;visibility:visible;transition:opacity \.25s ease-out/);
+  assert.match(s, /jumpBtn\.classList\.toggle\('on',show\); jumpBtn\.classList\.toggle\('off',!show\);/);
+});

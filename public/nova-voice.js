@@ -22,6 +22,9 @@
   // it stays above the message box and where it stops is remembered. Off, it does not move by itself. Same liquid shader as login.html.
   const orb = document.createElement('div'); orb.className = 'nova-orb'; orb.setAttribute('role', 'button');
   orb.innerHTML = '<canvas></canvas><i class="nova-dot"></i>'; document.body.appendChild(orb);
+  // a short line under the orb, only on an empty chat; it fades away while the keyboard is up, while typing, with voice on, and once the chat has messages
+  const hint = document.createElement('div'); hint.className = 'nova-hint'; hint.innerHTML = '<b>Ask Nova</b> <span>anything</span>'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
+  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:17px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:Urbanist,var(--font-ui,sans-serif);font-weight:700;color:var(--c-text,#E6ECF5);letter-spacing:.01em}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400;font-style:italic}';
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
     'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--lv,1) * (1 + var(--wx,0))),calc(var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease}' +
@@ -91,8 +94,10 @@
   let px = 0, py = 0, vx = 0, vy = 0, gliding = false;
   const headBottom = () => { const h = document.querySelector('.pagehead'); return h ? Math.max(8, h.getBoundingClientRect().bottom + 8) : 8; }; // never over the title or its buttons
   const lim = () => { const y0 = headBottom(); return [8, innerWidth - SIZE - 8, y0, Math.max(y0, boxTop() - SIZE - 16)]; };
-  function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; }
+  function orbMove(x, y) { const [x0, x1, y0, y1] = lim(); px = Math.max(x0, Math.min(x1, x)); py = Math.max(y0, Math.min(y1, y)); orb.style.left = px + 'px'; orb.style.top = py + 'px'; hintPlace(); }
   const chatEmpty = () => { const c = document.getElementById('chat'); return !!c && !c.querySelector('.msg'); }; // an empty chat: the orb waits in the middle
+  const hintPlace = () => { hint.style.left = (px + SIZE / 2) + 'px'; hint.style.top = (py + SIZE + 12) + 'px'; };
+  const hintSync = () => { const c = document.querySelector('.compose'); hint.classList.toggle('show', chatEmpty() && !(c && c.classList.contains('typing')) && !voiceOn() && !orb.classList.contains('drag') && !gliding); };
   const save = () => { if (chatEmpty()) return; try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
   function orbPlace() {
     if (chatEmpty()) { const [x0, x1, y0, y1] = lim(); orbMove((x0 + x1) / 2, (y0 + y1) / 2); return; } // no chat yet: the centre of the screen
@@ -110,7 +115,7 @@
       if (x < x0 || x > x1) { vx = -vx * 0.45; x = Math.max(x0, Math.min(x1, x)); }
       if (y < y0 || y > y1) { vy = -vy * 0.45; y = Math.max(y0, Math.min(y1, y)); }
       orbMove(x, y); const k = Math.exp(-FRICTION * dt); vx *= k; vy *= k;
-      if (Math.hypot(vx, vy) < 12) { gliding = false; save(); }
+      if (Math.hypot(vx, vy) < 12) { gliding = false; save(); hintSync(); }
     }
     let lv = 0;
     if (state === 'speaking' && analyser) { analyser.getFloatTimeDomainData(abuf); let s = 0; for (let i = 0; i < abuf.length; i++) s += abuf[i] * abuf[i]; lv = Math.sqrt(s / abuf.length) * 4; }
@@ -192,6 +197,11 @@
     if (c && window.MutationObserver) new MutationObserver(() => { const now = chatEmpty(); if (now === was) return; was = now; glideHome(); }).observe(c, { childList: true }); }
   // the keyboard lifts the message box: the orb moves up just enough to clear it, and settles back when the keyboard closes
   addEventListener('vd0-boxlift', () => glideHome());
+  // anything that moves the box under it (a notice appearing below the box, the chips): it glides to clear it, and back down once that is gone
+  if (window.ResizeObserver) { let t = 0; const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (gliding || grab) return; const ox = px, oy = py; orbPlace(); if (Math.hypot(px - ox, py - oy) < 2) return; const nx = px, ny = py; px = ox; py = oy; orb.style.left = ox + 'px'; orb.style.top = oy + 'px'; hintPlace(); void orb.offsetWidth; px = nx; py = ny; glideHome(); }, 60); }); ro.observe(document.body); [box, document.querySelector('.compose'), document.getElementById('err')].forEach((el) => { if (el) ro.observe(el); }); }
+  { const c = document.querySelector('.compose'), ch = document.getElementById('chat'); // the hint follows the box, the chat and the orb's own state
+    if (window.MutationObserver) { const mo = new MutationObserver(hintSync); if (c) mo.observe(c, { attributes: true, attributeFilter: ['class'] }); if (ch) mo.observe(ch, { childList: true }); mo.observe(orb, { attributes: true, attributeFilter: ['class'] }); }
+    setTimeout(hintSync, 0); } // once the voice state below is set up
   orbPlace(); addEventListener('load', orbPlace); setTimeout(orbPlace, 1500); // again once the header is built, so it never starts over it
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'insets') setTimeout(orbPlace, 80); }); // the status-bar space makes the header taller
 

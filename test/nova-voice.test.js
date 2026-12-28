@@ -424,3 +424,17 @@ test("when the keyboard lifts the message box, the orb moves up to clear it and 
   assert.match(nv, /function glideHome\(\) \{[^\n]*\n    if \(gliding \|\| grab\) return;/);
   assert.match(nv, /getComputedStyle\(ideas\)\.visibility !== 'hidden'/, "faded-out chips don't hold it up");
 });
+
+test("'Ask Nova anything' sits under the orb on an empty chat only, and fades away with the keyboard, typing, voice or messages", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>Ask Nova<\/b> <span>anything<\/span>';/);
+  assert.match(nv, /\.nova-hint b\{font-family:Urbanist[^}]*\}\.nova-hint span\{font-family:Jost/, "two fonts: Urbanist and Jost");
+  assert.match(nv, /hint\.classList\.toggle\('show', chatEmpty\(\) && !\(c && c\.classList\.contains\('typing'\)\) && !voiceOn\(\)/);
+  assert.match(nv, /hint\.style\.top = \(py \+ SIZE \+ 12\) \+ 'px'/, "just under the orb, and it follows it");
+});
+
+test("the orb glides clear when something moves the message box under it, and back down once that is gone", () => {
+  const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(nv, /new ResizeObserver\(/);
+  assert.match(nv, /\[box, document\.querySelector\('\.compose'\), document\.getElementById\('err'\)\]\.forEach/);
+});

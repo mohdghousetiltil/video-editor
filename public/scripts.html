@@ -193,6 +193,10 @@
   .compose{background:var(--c-bg);padding-top:6px}
   .jump{position:absolute;right:14px;top:-48px;width:38px;height:38px;border-radius:50%;border:1px solid var(--c-line);background:var(--c-panel);color:var(--c-text);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:0;transition:opacity .2s,transform .2s}
   .jump[hidden]{display:none}
+  /* it rises and fades in when there is chat below, and sinks and fades out once you are back at the newest message */
+  .jump.off{opacity:0;transform:translateY(10px) scale(.85);pointer-events:none;visibility:hidden;transition:opacity .2s ease-in,transform .2s ease-in,visibility 0s linear .2s}
+  .jump.on{opacity:1;transform:none;visibility:visible;transition:opacity .25s ease-out,transform .25s cubic-bezier(.2,.9,.3,1.2),visibility 0s}
+  @media (prefers-reduced-motion:reduce){.jump.on,.jump.off{transition:none;transform:none}}
   .jump svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .jump:active{transform:scale(.94)}
   .compose .row{display:flex;gap:8px;align-items:center;margin-top:8px}
@@ -291,7 +295,7 @@
   .script h4{margin-top:16px}
   @media(min-width:640px){.script .story p{flex-direction:row;gap:12px}.script .when{flex:0 0 56px;padding-top:4px}}
 .mo-info{display:inline-flex;vertical-align:middle;width:22px;height:22px;padding:3px;margin-left:4px;border:0;border-radius:50%;background:none;color:var(--cyan,#22d3ee);cursor:pointer;opacity:.85}
-.mo-info svg{width:16px;height:16px}.mo-info:active{transform:scale(.92)}
+.mo-info svg{width:16px;height:16px}.mo-pop .msg+.msg{margin-top:8px}.acc-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:14px}.acc-list i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c-primary);margin-right:8px;vertical-align:middle}.mo-info:active{transform:scale(.92)}
 .mo-pop{position:fixed;left:12px;right:12px;max-width:520px;z-index:70}.mo-pop .msg{margin:0;box-shadow:0 18px 50px -18px rgba(0,0,0,.7)}
 /* Nova, "What are we making?" and the schedule and history buttons stay on screen; the chat scrolls behind them, softly blurred */
 body .wrap>.pagehead{position:sticky;top:0;z-index:40;margin:calc(-16px - var(--sat,0px)) -16px 14px;padding:calc(16px + var(--sat,0px)) 16px 10px;background:none} /* it reaches up under the status bar, so the title is never hidden behind it */
@@ -812,11 +816,13 @@ function lifeCard(l,i){
     <div class="prop-a"><button type="button" class="btn primary" data-life="${i}">${opened?'Open again':'Open in UGC Studio'}</button></div>
     <div class="prop-n">Nothing is made or charged yet. In UGC Studio you pick a script and see the price of every shot before you approve it.</div></div>`;
 }
-// which accounts Core can use right now; tapping it opens Settings. Nothing is shown until one is connected.
+// which accounts Core can use right now: not in the chat, but behind the small i beside "What are we making?" (with a way to Settings)
+let ACCTS=[];
 async function accLine(){
   try{ const r=await fetch('/api/connect/status',{cache:'no-store'}); if(!r.ok) return;
     const s=await r.json(), on=[['youtube','YouTube'],['tiktok','TikTok']].filter(([k])=>s[k]&&s[k].connected), el=$('accline');
-    el.hidden=!on.length; el.innerHTML=on.map(([k,n])=>`<span><i></i>${n}${s[k].name?' · '+esc(s[k].name):''}</span>`).join('');
+    el.hidden=true; ACCTS=on.map(([k,n])=>n+(s[k].name?' · '+s[k].name:''));
+    for(let i=0;i<40&&!document.querySelector('.pagehead p');i++) await new Promise(ok=>setTimeout(ok,100)); moIcon();
   }catch{}
 }
 if(document.documentElement.dataset.uiTheme==='normal'){ accLine(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) accLine(); }); }
@@ -1230,11 +1236,12 @@ function morningCard(m){
   return `<div class="msg assistant mo"><div class="prop"><div class="prop-h">${ic('sparkles')}<b>What CORE learnt yesterday</b></div><div class="prop-n">${esc(line||'A quiet day.')}</div>${list?`<ul>${list}</ul>`:''}<div class="prop-a"><button type="button" class="btn primary" data-morning>Got it</button></div></div></div>`;
 }
 // what CORE learnt yesterday sits behind a small i beside "What are we making?", not in the chat; Got it closes it
-function moPop(open){ let p=$('moPop'); if(!open){ if(p) p.remove(); return; } if(p||!MORNING) return;
-  const head=document.querySelector('.pagehead p'); p=document.createElement('div'); p.id='moPop'; p.className='mo-pop'; p.innerHTML=morningCard(MORNING);
+const acctCard=()=>ACCTS.length?`<div class="msg assistant mo"><div class="prop"><div class="prop-h"><b>Connected accounts</b></div><ul class="acc-list">${ACCTS.map(a=>`<li><i></i>${esc(a)}</li>`).join('')}</ul><div class="prop-a"><a class="btn" href="/settings">Manage in Settings</a></div></div></div>`:'';
+function moPop(open){ let p=$('moPop'); if(!open){ if(p) p.remove(); return; } if(p||!(MORNING||ACCTS.length)) return;
+  const head=document.querySelector('.pagehead p'); p=document.createElement('div'); p.id='moPop'; p.className='mo-pop'; p.innerHTML=acctCard()+(MORNING?morningCard(MORNING):'');
   const b=(head||document.body).getBoundingClientRect(); p.style.top=(b.bottom+8)+'px'; document.body.appendChild(p); }
-function moIcon(){ const head=document.querySelector('.pagehead p'); if(!head||!MORNING||$('moInfo')) return;
-  head.insertAdjacentHTML('beforeend',' <button type="button" class="mo-info" id="moInfo" aria-label="What CORE learnt yesterday" title="What CORE learnt yesterday"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>'); }
+function moIcon(){ const head=document.querySelector('.pagehead p'); if(!head||!(MORNING||ACCTS.length)||$('moInfo')) return;
+  head.insertAdjacentHTML('beforeend',' <button type="button" class="mo-info" id="moInfo" aria-label="Connected accounts and what CORE learnt" title="Info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>'); }
 document.addEventListener('click',e=>{ if(e.target.closest('#moInfo')){ moPop(!$('moPop')); return; }
   if(e.target.closest('[data-morning]')&&MORNING){ localStorage.setItem(CK('morning'),MORNING.day); moPop(false); return; }
   if($('moPop')&&!e.target.closest('#moPop')) moPop(false); });
@@ -1588,7 +1595,7 @@ const toEnd=()=>{ if(!msgs.length||atEnd) return; const se=document.scrollingEle
 const jumpBtn=$('jump'), seEl=()=>document.scrollingElement||document.documentElement;
 const JUMP_ARROW=jumpBtn.innerHTML, JUMP_DOTS='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>';
 // while Nova is working the button shows … (still, no blinking); tapping it goes to the newest message either way
-const paintJump=()=>{ const se=seEl(), busy=!!$('thinking'); jumpBtn.hidden=!(msgs.length&&se.scrollHeight-se.clientHeight-se.scrollTop>160);
+const paintJump=()=>{ const se=seEl(), busy=!!$('thinking'), show=!!(msgs.length&&se.scrollHeight-se.clientHeight-se.scrollTop>160); jumpBtn.hidden=false; jumpBtn.classList.toggle('on',show); jumpBtn.classList.toggle('off',!show); jumpBtn.tabIndex=show?0:-1; jumpBtn.setAttribute('aria-hidden',String(!show));
   if(jumpBtn.dataset.busy!==String(busy)){ jumpBtn.dataset.busy=busy; jumpBtn.innerHTML=busy?JUMP_DOTS:JUMP_ARROW; jumpBtn.setAttribute('aria-label',busy?'Nova is working. Go to the newest message':'Scroll to the newest message'); } };
 new MutationObserver(paintJump).observe($('chat'),{childList:true}); // the thinking line comes and goes
 // one exact, instant move to the very end (a smooth scroll past the end moved the fixed tab bar on phones and left a blank screen)
