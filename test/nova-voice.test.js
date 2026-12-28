@@ -357,8 +357,8 @@ test("the orb ring: spins while turning on, shrinks into the orb when off, glows
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.doesNotMatch(nv, /\.nova-orb\{[^}]*overflow:hidden/); // the ring sits outside the orb
   assert.match(nv, /\.nova-orb\.ring-in\{animation:novaDraw 1\.1s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
-  assert.match(nv, /\.nova-orb\.ring-out::before,\.nova-orb\.ring-out::after\{opacity:1;transition:none;animation:novaShrink/, "turning off shrinks the whole ring into the orb"); assert.match(nv, /\.nova-orb\.ring-out \.nova-dot\{display:none\}/, "no drop when she turns off");
-  assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}70%\{opacity:\.85\}100%\{transform:scale\(\.55\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
+  assert.match(nv, /\.nova-orb\.ring-out::before,\.nova-orb\.ring-out::after\{z-index:-1;opacity:1;transition:none;animation:novaShrink/, "turning off, the ring closes onto the orb behind its face: it never crosses it"); assert.match(nv, /\.nova-orb\.ring-out \.nova-dot\{display:none\}/, "no drop when she turns off");
+  assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}75%\{transform:scale\(\.86\);opacity:\.7\}100%\{transform:scale\(\.8\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
   assert.match(nv, /conic-gradient\(#fff 0 calc\(var\(--sw\) \* 100%\),transparent 0\)/, "the drawn line is one solid colour from start to end");
   assert.deepStrictEqual(nv.match(/[^;{]*infinite[^;}]*/g), ["animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate"], "nothing else loops: only the centred liquid ball");
@@ -370,7 +370,7 @@ test("the orb ring: spins while turning on, shrinks into the orb when off, glows
 
 test("the orb jiggles like water when shaken, stays put, and a tap still turns Nova on or off", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(nv, /scale\(calc\(var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\),calc\(var\(--lv,1\) \* \(1 \+ var\(--wy,0\)\)\)\)/);
+  assert.match(nv, /scale\(calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\),calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wy,0\)\)\)\)/);
   assert.match(nv, /Math\.exp\(-age \* 4\.2\)/, "a spring that settles");
   assert.match(nv, /if \(age > 1\.3 \|\| a < 0\.004\) \{ wob = null;/, "about a second, then still");
   assert.match(nv, /if \(turns >= 2\) \{ vx = vy = 0; wobble\(/, "a shake does not throw the orb");
@@ -428,8 +428,9 @@ test("when the keyboard lifts the message box, the orb moves up to clear it and 
 test("'Ask Nova anything' sits under the orb on an empty chat only, and fades away with the keyboard, typing, voice or messages", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>NOVA<\/b><span> is listening\. Go ahead\.<\/span>';/);
-  assert.match(nv, /\.nova-hint b\{font-family:Urbanist,var\(--font-ui,sans-serif\);font-weight:800;font-size:21px;letter-spacing:\.16em;[^}]*background-clip:text;[^}]*drop-shadow/, "NOVA stands out: heavy, wide, in the orb's colours, glowing");
-  assert.match(nv, /\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:300;font-size:17px/);
+  assert.match(nv, /\.nova-hint b\{font-family:Urbanist,var\(--font-ui,sans-serif\);font-weight:800;font-size:21px;letter-spacing:\.16em;[^}]*color:#fff;-webkit-text-fill-color:#fff;/, "NOVA: heavy, wide and plain white");
+  assert.match(nv, /\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:400;font-size:17px;letter-spacing:\.07em;background:linear-gradient\([^}]*background-clip:text/, "the rest in a soft gradient");
+  assert.match(nv, /body\.radial-open \.nova-hint\{z-index:54;opacity:0;visibility:hidden\}/, "never shows through the More menu");
   assert.match(nv, /font-size:19px;line-height:1\.2;/);
   assert.match(nv, /hint\.classList\.toggle\('show', orb\.classList\.contains\('centred'\) && chatEmpty\(\) && !\(c && c\.classList\.contains\('typing'\)\) && !voiceOn\(\)/);
   assert.match(nv, /hint\.style\.top = \(py \+ SIZE \+ 22\) \+ 'px'/, "just under the orb, and it follows it");
@@ -446,8 +447,10 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /const nearCentre = \(\) => \{ const \[x0, x1, y0, y1\] = lim\(\); return chatEmpty\(\) && Math\.hypot\(px - \(x0 \+ x1\) \/ 2, py - \(y0 \+ y1\) \/ 2\) < 120; \};/);
   assert.match(nv, /else \{ save\(\); if \(nearCentre\(\)\) glideHome\(\); \}/);
   assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\);/);
-  assert.match(nv, /\.nova-orb\.centred\{scale:1\.25;animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
+  assert.match(nv, /\.nova-orb\.centred\{--cz:1\.25;animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
   assert.match(nv, /20%\{border-radius:38% 62% 36% 64%\/64% 38% 62% 36%;rotate:9deg\}/, "a wobble you can see");
   assert.match(nv, /@media \(prefers-reduced-motion:reduce\)\{\.nova-orb\.centred\{animation:none\}\}/);
-  assert.match(nv, /transform:scale\(calc\(var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
+  assert.match(nv, /transform:scale\(calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
+  assert.ok(!/scale:1\.25|[,;]scale \.45s/.test(nv), "the size is one number in the orb's own transform: away from the centre it is always back to normal");
+  assert.match(nv, /@property --cz\{syntax:"<number>";inherits:false;initial-value:1\}/); assert.match(nv, /top \.45s cubic-bezier\(\.2,\.8,\.2,1\),--cz \.45s/, "it shrinks back as it glides away");
 });

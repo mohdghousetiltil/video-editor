@@ -24,18 +24,18 @@
   orb.innerHTML = '<canvas></canvas><i class="nova-dot"></i>'; document.body.appendChild(orb);
   // a short line under the orb, only on an empty chat; it fades away while the keyboard is up, while typing, with voice on, and once the chat has messages
   const hint = document.createElement('div'); hint.className = 'nova-hint'; hint.innerHTML = '<b>NOVA</b><span> is listening. Go ahead.</span>'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
-  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:19px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:Urbanist,var(--font-ui,sans-serif);font-weight:800;font-size:21px;letter-spacing:.16em;margin-right:.12em;background:linear-gradient(100deg,#fff6f6 0%,#FF9AA6 45%,#FF4D63 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 10px rgba(255,90,115,.55))}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:300;font-size:17px;letter-spacing:.02em;color:rgba(230,236,245,.72)}';
+  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:19px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:Urbanist,var(--font-ui,sans-serif);font-weight:800;font-size:21px;letter-spacing:.16em;margin-right:.12em;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 0 14px rgba(255,255,255,.35)}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400;font-size:17px;letter-spacing:.07em;background:linear-gradient(90deg,#FFE3E7 0%,#FF9AA6 48%,#C8B6FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 8px rgba(255,140,160,.28))}body.radial-open .nova-hint{z-index:54;opacity:0;visibility:hidden}';
   // centred on an empty chat it grows a little and turns into a glowing liquid ball: its edge slowly flows out of round and back,
   // and the glow breathes with it. Slow, no flashing; the voice ring and waves still play over it when she is on
-  css.textContent += '.nova-orb.on{--glow:170,150,255}.nova-orb.centred{scale:1.25;animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate}.nova-orb.centred canvas{border-radius:inherit}' +
+  css.textContent += '.nova-orb.on{--glow:170,150,255}.nova-orb.centred{--cz:1.25;animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate}.nova-orb.centred canvas{border-radius:inherit}' +
     '@keyframes novaBlob{0%,100%{border-radius:50% 50% 50% 50%/50% 50% 50% 50%;rotate:0deg}20%{border-radius:38% 62% 36% 64%/64% 38% 62% 36%;rotate:9deg}40%{border-radius:62% 38% 58% 42%/40% 62% 38% 60%;rotate:-7deg}60%{border-radius:40% 60% 64% 36%/60% 40% 58% 42%;rotate:6deg}80%{border-radius:60% 40% 42% 58%/38% 60% 42% 62%;rotate:-5deg}}' +
     '@keyframes novaGlow{from{box-shadow:0 0 18px 4px rgba(var(--glow),.5),0 0 44px 10px rgba(var(--glow),.25)}to{box-shadow:0 0 28px 8px rgba(var(--glow),.62),0 0 70px 20px rgba(var(--glow),.32)}}' +
     '@media (prefers-reduced-motion:reduce){.nova-orb.centred{animation:none}}';
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
-    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--lv,1) * (1 + var(--wx,0))),calc(var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease,scale .45s cubic-bezier(.2,.8,.2,1);--glow:255,110,130}' +
+    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--cz,1) * var(--lv,1) * (1 + var(--wx,0))),calc(var(--cz,1) * var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease,--cz .45s cubic-bezier(.2,.8,.2,1);--glow:255,110,130}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,scale .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,--cz .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
   // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
   // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
   css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
@@ -46,7 +46,7 @@
     // then races round the orb drawing the ring behind it (--sw 0..1); the ring closes once (1.1 s in all) and the drop rests and
     // fades as she goes live. Turning off: the whole ring shrinks inward into the orb and fades as it goes in (no drop).
     // One value drives the trail and the drop, so they never drift apart
-    '@property --sw{syntax:"<number>";inherits:true;initial-value:0}@property --dp{syntax:"<number>";inherits:true;initial-value:1}' +
+    '@property --cz{syntax:"<number>";inherits:false;initial-value:1}@property --sw{syntax:"<number>";inherits:true;initial-value:0}@property --dp{syntax:"<number>";inherits:true;initial-value:1}' +
     '.nova-dot{position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transform:rotate(calc(var(--sw,0) * 1turn));transition:opacity .35s ease}.nova-orb.on{--sw:1}.nova-orb:not(.on) .nova-dot{transition:none}' +
     '.nova-dot::before{content:"";position:absolute;left:50%;top:-1.5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px rgba(214,202,255,.9),0 0 12px 3px rgba(170,150,255,.45);' +
     // it pulls out of the orb, then, as it circles, thins down to the ring's 2 px line and becomes the line itself
@@ -56,9 +56,9 @@
     '.nova-orb.ring-in .nova-dot{opacity:min(1,calc(var(--dp,1) * 2.5));transition:none}' + // it fades in as it leaves the orb and out as it sinks back: no pop
    
     '.nova-orb.ring-in::before{opacity:1;background:conic-gradient(#fff 0 calc(var(--sw) * 100%),transparent 0)}.nova-orb.ring-in::after{opacity:.6}' +
-    '.nova-orb.ring-out::before,.nova-orb.ring-out::after{opacity:1;transition:none;animation:novaShrink .6s cubic-bezier(.55,0,.8,.4) forwards}.nova-orb.ring-out::before{background:rgba(214,202,255,.95)}' +
+    '.nova-orb.ring-out::before,.nova-orb.ring-out::after{z-index:-1;opacity:1;transition:none;animation:novaShrink .6s cubic-bezier(.4,0,.6,1) forwards}.nova-orb.ring-out::before{background:rgba(214,202,255,.95)}' +
     '@keyframes novaDraw{0%{--dp:0;--sw:0;animation-timing-function:cubic-bezier(.6,0,.4,1.3)}32%{--dp:1;--sw:0;animation-timing-function:cubic-bezier(.5,0,.2,1)}100%{--dp:1;--sw:1}}' +
-    '@keyframes novaShrink{0%{transform:scale(1);opacity:1}70%{opacity:.85}100%{transform:scale(.55);opacity:0}}' +
+    '@keyframes novaShrink{0%{transform:scale(1);opacity:1}75%{transform:scale(.86);opacity:.7}100%{transform:scale(.8);opacity:0}}' +
     '@media (prefers-reduced-motion:reduce){.nova-orb.ring-in,.nova-orb.ring-out{animation:none}.nova-dot{display:none}.nova-orb.ring-in::before{background:rgba(214,202,255,.95)}.nova-orb.ring-out::before,.nova-orb.ring-out::after{animation:none;opacity:0}}';
 
   const RED = [1, 0.30, 0.39], PURPLE = [0x92 / 255, 0x75 / 255, 1];
@@ -199,7 +199,7 @@
   function glideHome() { // to where it belongs now, with a short glide; never while it is held or flying
     if (gliding || grab) return;
     if (still) { orbPlace(); return; }
-    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1)'; orbPlace();
+    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),--cz .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease'; orbPlace();
     clearTimeout(glideHome.t); glideHome.t = setTimeout(() => { orb.style.transition = ''; }, 480);
   }
   { const c = document.getElementById('chat'); let was = chatEmpty(); // the chat's first message sends it to its corner; a new chat brings it back to the middle
