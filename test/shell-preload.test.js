@@ -57,14 +57,14 @@ function boot() {
 }
 test("switching tab shows the page already loaded, with no reload; other settings or a reload open it fresh", () => {
   const { sh, frame, made } = boot();
-  assert.equal(frame.srcSet, "/story", "the app opens on Story");
+  assert.equal(frame.srcSet, "/scripts", "the app opens on Nova");
   assert.ok(made.length >= 11, "every other page has its own frame, loading");
   made.forEach((f) => f.fire()); frame.fire();
-  const core = made.find((f) => f.srcSet === "/scripts"), loads = core.loads;
-  assert.equal(sh.go("/scripts", { nav: true }), true);
-  assert.equal(sh.active(), core.contentWindow, "Core is on screen"); assert.equal(core.loads, loads, "and was not loaded again");
-  assert.equal(core.style.display, "block");
-  sh.go("/story"); assert.equal(sh.active(), frame.contentWindow); assert.equal(frame.loads, 1, "Story is shown again, not reloaded");
+  const story = made.find((f) => f.srcSet === "/story"), loads = story.loads;
+  assert.equal(sh.go("/story"), true);
+  assert.equal(sh.active(), story.contentWindow, "Story is on screen"); assert.equal(story.loads, loads, "and was not loaded again");
+  assert.equal(story.style.display, "block");
+  sh.go("/scripts", { nav: true }); assert.equal(sh.active(), frame.contentWindow); assert.equal(frame.loads, 1, "Nova is shown again, not reloaded");
   sh.go("/ugc-studio?project=p1&stage=director", { reload: true });
   const fresh = made.filter((f) => f.srcSet && f.srcSet.startsWith("/ugc-studio?project=p1"));
   assert.equal(fresh.length, 1, "a page asked with other settings is opened fresh in a new frame");

@@ -100,7 +100,7 @@ test("Core lists influencers by the bio kept in Identity", async () => {
     const out = await tools.run("my_influencers", { gender: "male" }, deps);
     assert.equal(out.shown, 1); assert.deepEqual(out.influencers.map((x) => x.name), ["Ben"]);
     assert.equal(out.no_gender_saved, 1); assert.match(out.note, /no gender saved/);
-    assert.equal(deps.extras.ad.kind, "people"); assert.equal(deps.extras.ad.list[0].image, "/i/2"); assert.match(deps.extras.ad.title, /male influencers/);
+    assert.equal(deps.extras.ad.kind, "people"); assert.equal(deps.extras.ad.list[0].image, "/i/2"); assert.match(deps.extras.ad.title, /male personas/);
     const all = await tools.run("my_influencers", {}, { extras: {}, base: "http://x" }); assert.equal(all.shown, 3);
     const q = await tools.run("my_influencers", { query: "brown hair" }, { extras: {}, base: "http://x" }); assert.deepEqual(q.influencers.map((x) => x.name), ["Ana"]);
   } finally { global.fetch = realFetch; }

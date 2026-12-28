@@ -191,7 +191,7 @@ test("with no influencer to film, it stops before any video is paid", async () =
   const w = world({ creators: [{ id: "x", name: "No Pic", hasImage: false }] });
   const { job } = await runAd(w);
   assert.equal(job.status, "failed");
-  assert.match(job.error, /no influencer with a picture/);
+  assert.match(job.error, /no persona with a picture/);
   assert.ok(!w.calls.some((c) => /holding|generate/.test(c)));
 });
 

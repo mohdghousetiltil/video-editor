@@ -180,5 +180,5 @@ test("every Core tool has a progress label, and the one-line summary never reads
   const names = [...sa.TOOLS.map((t) => t.function.name), sa.WEB_TOOL.function.name];
   assert.deepEqual(names.filter((n) => !sa.LABEL[n]), [], "a tool without a label shows its raw name while it runs");
   for (const n of names) assert.doesNotMatch(sa.summary([{ tool: n, found: null }]), /Looked at \./, n);
-  assert.match(sa.summary([{ tool: "my_influencers" }]), /your influencers/);
+  assert.match(sa.summary([{ tool: "my_influencers" }]), /your personas/);
 });

@@ -149,7 +149,7 @@ test("people effects start from the owner's own influencer, and refuse when ther
   const w2 = world({ creators: [] });
   const j2 = await runFx(w2, { effect: "walk_in" });
   assert.equal(j2.status, "failed");
-  assert.match(j2.error, /needs one of your influencers/);
+  assert.match(j2.error, /needs one of your personas/);
 });
 
 test("start refuses odd budgets, unknown effects and private links; the same tap twice is one effect", async () => {
