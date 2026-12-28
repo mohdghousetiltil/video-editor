@@ -219,8 +219,23 @@
       ${p.formatProblem ? `<div class="flag fail">${esc(p.formatProblem)}</div>` : ''}
       <div class="row life-go"><button class="btn primary" type="button" data-act="write" data-busy="Writing">${ic('sparkles')} ${w ? 'Write again' : 'Write hooks and 3 scripts'}</button></div></div>`;
     h += scriptBlocks(w);
+    h += addPanel();
     if (p.plan) h += planView();
     return h;
+  }
+  // Add Persona (public/add-persona.js): the creator put INTO a video the owner already has, beside the people in it.
+  // Its state is kept in this browser per project; the card itself runs every step on the server.
+  const apKey = () => 'ugcAdd:' + (p && p.id);
+  const apState = () => { try { return JSON.parse(localStorage.getItem(apKey()) || 'null'); } catch { return null; } };
+  const apSave = (st) => { try { st ? localStorage.setItem(apKey(), JSON.stringify(st)) : localStorage.removeItem(apKey()); } catch {} };
+  function addPanel() {
+    if (!window.AddPersona) return '';
+    const c = creators.find((x) => x.id === p.creatorId), st = apState();
+    const head = `<div class="panel"><h2>Add ${c ? esc(c.name) : 'your creator'} to your own video</h2>`;
+    if (!c) return head + '<p class="meta">Choose a creator first. Then upload a video you have, and they are added into it beside the people already there.</p></div>';
+    if (!st) return head + `<p class="meta">Upload a video you may use (3 to 15 seconds). Say what ${esc(c.name)} should do in it, approve a few preview frames, and the video is made with them in the scene.</p>
+      <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-video"></use></svg><b>Click or drop your video</b><small>MP4 or MOV, up to 15 s is used</small></span><input type="file" accept="video/*" data-change="apVideo"></label></div>`;
+    return head + AddPersona.card(st) + `<div class="row"><button class="btn small" type="button" data-act="addReset">Use another video</button></div></div>`;
   }
   // the clip whose movement a shot can copy (Life only)
   function motionPanel() {
@@ -478,6 +493,7 @@
       const nextPlaces = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k].slice(-6);
       await api('projects/' + p.id, { brief: { places: nextPlaces } }); set(await api('projects/' + p.id));
     },
+    addReset: async () => { apSave(null); paint(); },
     removeMotion: async () => { await api(`projects/${p.id}/motion`, null, 'DELETE'); set(await api('projects/' + p.id)); },
     new: async () => { const v = await api('projects', { name: 'New campaign', production: 'campaign' }); await loadList(); stage = 'creator'; await open(v.id); },
     designProduct: async () => {
@@ -692,6 +708,12 @@
     hookPick: async (el) => { $('hookText').value = el.value; },
     perform: async (el) => { if (el.value) await post('shot/' + shotId(el), { perform: el.value }); },
     allModel: async (el) => { if (el.value) await post('all', { model: el.value }); },
+    apVideo: async (el) => {
+      const f = el.files && el.files[0]; if (!f) return;
+      const c = creators.find((x) => x.id === p.creatorId); if (!c) throw new Error('Choose a creator first.');
+      const src = await AddPersona.upload(f), costs = await AddPersona.costs(src.duration).catch(() => null);
+      apSave({ key: 'ugc-' + p.id, token: src.token, secs: src.duration, who: { id: c.id, name: c.name, image: c.image || '' }, costs, n: costs && costs.previewCount }); paint();
+    },
     uploadMotion: async (el) => { await api(`projects/${p.id}/motion`, el.files[0]); set(await api('projects/' + p.id)); },
     uploadClip: async (el) => { await api(`projects/${p.id}/shot/${shotId(el)}/upload`, el.files[0]); set(await api('projects/' + p.id)); },
   };
@@ -715,5 +737,10 @@
     if (el.name === 'preset') act(savePost);
   });
 
+  if (window.AddPersona) { // the Add card: its clicks and typing, and its running plan or video followed, also after a reload
+    const upd = (st) => { apSave(st); paint(); };
+    AddPersona.bind($('main'), () => apState(), upd);
+    AddPersona.follow(() => { const st = p && apState(); return st ? [st] : []; }, upd);
+  }
   start().catch((e) => { $('main').innerHTML = ''; say(e.message); });
 })();

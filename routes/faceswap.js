@@ -299,6 +299,188 @@ module.exports = function swapRoutes(ctx) {
     return `data:${d.media_type || "image/png"};base64,${d.b64_json}`;
   }
 
+  // ---------- Add Persona ----------
+  const addLib = require("../lib/add-persona");
+  const addFile = (id) => path.join(DIR, id + ".add.json");
+  const addRead = (id) => { try { return /^[a-f0-9]{16}$/.test(id) ? JSON.parse(fs.readFileSync(addFile(id), "utf8")) : null; } catch { return null; } };
+  const addSave = (r) => { r.updatedAt = Date.now(); fs.writeFileSync(addFile(r.id), JSON.stringify(r)); return r; };
+  const addRunning = new Set();
+  // what the page is shown: never the prompts or the model names (the owner sees what happens, not how it is asked)
+  const addPublic = (r) => ({ id: r.id, token: r.token, influencerId: r.influencerId, name: r.name, action: r.action, secs: r.secs, stage: r.stage, previewsDone: r.previewsDone || 0,
+    previewCount: r.n, W: r.W || null, H: r.H || null, error: r.error || null, plan: r.plan || null, rev: r.rev || 0, costs: { plan: addLib.planCost(r.secs), previews: addLib.previewsCost(r.secs), video: addLib.videoCost(r.secs) },
+    storyboard: (r.board || []).map((f, k) => ({ at: f.at, moment: f.moment, persona: f.persona, frame: `/api/swap/add/${r.id}/frame/${k}.jpg?v=${r.rev || 0}`, preview: f.preview ? `/api/swap/add/${r.id}/preview/${k}.jpg?v=${r.rev || 0}` : null })),
+    jobId: r.jobId || null, approvedAt: r.approvedAt || null, trimmed: (r.fullSecs || r.secs) > 15, check: r.check || null });
+  const grab = (token, at, out, width) => run(["-y", "-ss", Math.max(0, at).toFixed(3), "-i", file(token), "-frames:v", "1", "-update", "1", ...(width ? ["-vf", `scale=${width}:-2`] : []), "-q:v", width ? "5" : "3", out], DIR);
+  async function addPersonaPics(id) { // the persona's own pictures: the front face and the full body (the body tells the scene agent their size and build)
+    const pics = [viewFile && viewFile(id, "front"), viewFile && viewFile(id, "full"), imgFile(id)].filter((f, i, a) => f && fs.existsSync(f) && a.indexOf(f) === i).slice(0, 2);
+    return Promise.all(pics.map((f) => frameToJpeg(dataUrlOf(f))));
+  }
+  // the vision model's answer, from the same API the rest of the app uses
+  async function addAsk(messages, label) {
+    const model = process.env.ADD_PLAN_MODEL || (ctx.settings && ctx.settings.get().directorModel) || "google/gemini-3.5-flash";
+    const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 4000, reasoning: { effort: "medium" }, messages }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error?.message || "the scene model answered " + r.status);
+    spend.log("Add persona", j.usage?.cost, label);
+    return String(j.choices?.[0]?.message?.content || "");
+  }
+  // one storyboard picture: the real frame with the persona drawn in (the first one drawn is shown to the others, so all look like one person)
+  async function addDraw(r, k, frameUrl, pics, first) {
+    const model = process.env.FACE_PIC_MODEL || "google/gemini-3.1-flash-image";
+    const refs = [frameUrl, pics[pics.length - 1] || pics[0], ...(first ? [first] : [])];
+    const prompt = addLib.previewPrompt(r.plan, r.board[k], { name: r.name }) + (first ? " Image 3 shows the same person in another moment of this scene: keep them identical to it." : "");
+    const res = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: r.W > r.H ? "16:9" : "9:16", input_references: refs.map((url) => ({ type: "image_url", image_url: { url } })) }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error?.message || "the picture model answered " + res.status);
+    spend.log("Add persona", j.usage?.cost, "storyboard");
+    const d = j.data?.[0];
+    if (!d?.b64_json) throw new Error("the picture model returned no picture");
+    const out = path.join(DIR, `${r.id}.prev-${k}.jpg`);
+    fs.writeFileSync(out, Buffer.from(d.b64_json, "base64"));
+    return out;
+  }
+  async function addPreviews(r) {
+    r.stage = "previews"; r.previewsDone = 0; r.board.forEach((f) => { delete f.preview; }); addSave(r);
+    const pics = await addPersonaPics(r.influencerId), urls = r.board.map((f, k) => dataUrlOf(path.join(DIR, `${r.id}.orig-${k}.jpg`)));
+    const key = Math.min(r.board.length - 1, 1); // the main moment is drawn first; the others follow it
+    r.board[key].preview = await addDraw(r, key, urls[key], pics, null); r.previewsDone = 1; addSave(r);
+    const first = dataUrlOf(r.board[key].preview);
+    await Promise.all(r.board.map(async (f, k) => { if (k === key) return; f.preview = await addDraw(r, k, urls[k], pics, first); r.previewsDone++; addSave(r); }));
+    r.rev = (r.rev || 0) + 1; r.stage = "ready"; addSave(r);
+  }
+  // the whole plan, in its real order; each stage is saved as it starts, so the page shows what is actually happening
+  async function addPlan(r) {
+    if (addRunning.has(r.id)) return; addRunning.add(r.id);
+    try {
+      r.error = null; r.stage = "frames"; r.plan = null; r.board = []; addSave(r);
+      const times = addLib.sampleTimes(r.secs), frames = [], files = [];
+      for (const at of times) { const f = path.join(DIR, `${r.id}.look-${frames.length}.jpg`); await grab(r.token, at, f, 448); files.push(f); frames.push({ at, url: dataUrlOf(f) }); }
+      r.stage = "people"; addSave(r);
+      const pics = await addPersonaPics(r.influencerId);
+      if (!pics.length) throw new Error("this persona has no picture yet");
+      let faces = null; // how many faces in each sampled frame (free; skipped when face matching is not set up here)
+      try { const tmp = path.join(DIR, `${r.id}.ref.jpg`); fs.writeFileSync(tmp, Buffer.from(pics[0].split(",")[1], "base64")); const sc = await faceLib.score([tmp], files, { any: true }); fs.unlink(tmp, () => {}); if (sc.some((x) => !x.error || /No face/.test(x.error))) faces = sc.map((x) => x.faces || 0); } catch {}
+      r.faces = faces;
+      r.stage = "scene"; addSave(r);
+      const inf = readInf().find((x) => x.id === r.influencerId) || {}, bioLine = (() => { try { return require("../lib/influencer-bio").line(inf.bio || {}); } catch { return ""; } })();
+      const answer = await addAsk(addLib.agentMessages({ secs: r.secs, frames, persona: { name: r.name, bio: bioLine, pictures: pics }, action: r.action, faces, n: r.n, W: r.W, H: r.H }), "scene plan");
+      files.forEach((f) => fs.unlink(f, () => {}));
+      r.plan = addLib.readPlan(answer, r.secs, r.n);
+      r.board = r.plan.storyboard.map((f) => ({ ...f }));
+      for (let k = 0; k < r.board.length; k++) await grab(r.token, r.board[k].at, path.join(DIR, `${r.id}.orig-${k}.jpg`));
+      if (!r.plan.feasible) { r.rev = (r.rev || 0) + 1; r.stage = "ready"; addSave(r); return; } // the problem and a realistic alternative are shown; nothing is drawn
+      await addPreviews(r);
+    } catch (e) { r.stage = "failed"; r.error = String(e.message || e).slice(0, 300); addSave(r); console.error("add persona:", e.message); }
+    finally { addRunning.delete(r.id); }
+  }
+  async function addRoutes(req, res, url) {
+    const m = url.pathname.match(/^\/api\/swap\/add(?:\/([a-f0-9]{16}))?(?:\/(edit|previews|approve|frame|preview)(?:\/(\d)\.jpg)?)?$/);
+    if (!m) return send(res, 404, { error: "Not found." });
+    const [, id, act, k] = m;
+    // the prices for a clip of this length, before anything is planned (the same numbers the steps charge against)
+    if (req.method === "GET" && !id && !act) { const secs = Math.min(15, Math.max(3, Number(url.searchParams.get("secs")) || 10)); return send(res, 200, { plan: addLib.planCost(secs), previews: addLib.previewsCost(secs), video: addLib.videoCost(secs), previewCount: addLib.previewCount(secs) }); }
+    if (req.method === "POST" && !id) {
+      const b = await readBody(req);
+      if (b.consent !== true) return send(res, 400, { error: "Confirm first that you may use this video and that the persona is yours." });
+      if (!/^[a-f0-9]{24}$/.test(b.token || "") || !fs.existsSync(file(b.token))) return send(res, 400, { error: "Upload the video first." });
+      const inf = /^[\w-]+$/.test(b.influencer_id || "") && readInf().find((x) => x.id === b.influencer_id);
+      if (!inf || !imgFile(inf.id)) return send(res, 400, { error: "Choose one of your personas with a picture." });
+      const action = String(b.action || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (action.length < 4) return send(res, 400, { error: "Say what the persona should do in the video." });
+      const secs = await mediaDuration(file(b.token)), dims = await videoDims(file(b.token));
+      if (!(secs >= 3)) return send(res, 400, { error: "That video is too short: it needs at least 3 seconds." });
+      const lim = spend.videoBlock(addLib.planCost(Math.min(15, secs)), 0);
+      if (lim) return send(res, 429, { error: lim, limit: true });
+      const r = addSave({ id: crypto.randomBytes(8).toString("hex"), token: b.token, influencerId: inf.id, name: String(inf.name || "your persona").slice(0, 60), action, secs: +Math.min(15, secs).toFixed(2), fullSecs: +secs.toFixed(2), W: dims && dims.W, H: dims && dims.H, n: addLib.previewCount(Math.min(15, secs)), consent: true, createdAt: Date.now(), stage: "queued" });
+      addPlan(r);
+      return send(res, 202, addPublic(r));
+    }
+    const r = id && addRead(id);
+    if (!r) return send(res, 404, { error: "That plan is no longer on the server. Start again." });
+    if (req.method === "GET" && !act) return send(res, 200, addPublic(r));
+    if (req.method === "GET" && (act === "frame" || act === "preview") && k != null) {
+      const f = act === "frame" ? path.join(DIR, `${r.id}.orig-${k}.jpg`) : r.board?.[k]?.preview;
+      if (!f || !fs.existsSync(f)) return send(res, 404, { error: "Not found." });
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" }); return fs.createReadStream(f).pipe(res);
+    }
+    if (req.method !== "POST") return send(res, 405, { error: "Not allowed." });
+    if (addRunning.has(r.id)) return send(res, 409, { error: "Still working on the last step." });
+    if (r.jobId && act !== "approve") { r.jobId = null; r.approvedAt = null; } // changing an approved plan unlocks it; the made video stays in History
+    if (act === "edit") {
+      const b = await readBody(req), action = String(b.action || "").replace(/\s+/g, " ").trim().slice(0, 600);
+      if (action.length < 4) return send(res, 400, { error: "Say what the persona should do in the video." });
+      const lim = spend.videoBlock(addLib.planCost(r.secs), 0); if (lim) return send(res, 429, { error: lim, limit: true });
+      r.action = action; addSave(r); addPlan(r); return send(res, 202, addPublic(r));
+    }
+    if (act === "previews") {
+      if (!r.plan || !r.plan.feasible) return send(res, 400, { error: "Make a plan that works first." });
+      const lim = spend.videoBlock(addLib.previewsCost(r.secs), 0); if (lim) return send(res, 429, { error: lim, limit: true });
+      addRunning.add(r.id);
+      addPreviews(r).catch((e) => { r.stage = "failed"; r.error = String(e.message || e).slice(0, 300); addSave(r); }).finally(() => addRunning.delete(r.id));
+      return send(res, 202, addPublic(r));
+    }
+    // approve: the plan is locked as it is and the video is made from it
+    if (r.stage !== "ready" || !r.plan || !r.plan.feasible || !(r.board || []).every((f) => f.preview)) return send(res, 400, { error: "Wait for the storyboard first." });
+    const ab = await readBody(req).catch(() => ({}));
+    if (r.jobId && !(ab && ab.again === true)) return send(res, 200, addPublic(r)); // already approved: the same job, never a second one unless asked
+    if (!providers.configured().fal) return send(res, 400, { error: "Making the video runs on fal.ai: add FAL_KEY on the server first." });
+    const secs = Math.min(15, r.secs), est = addLib.videoCost(secs);
+    const lim = spend.videoBlock(est, 0); if (lim) return send(res, 429, { error: lim, limit: true });
+    // the persona's own picture, checked before anything is uploaded or paid (a persona deleted since the plan was made stops here)
+    const fr = (viewFile && viewFile(r.influencerId, "front")) || imgFile(r.influencerId);
+    if (!fr || !fs.existsSync(fr)) return send(res, 400, { error: r.name + " no longer has a picture, so the video can't be made. Pick the persona again. Nothing was charged." });
+    let sendFile = file(r.token);
+    try {
+      // Kling takes 3 to 15 s of at least 720 px: a longer clip is its first 15 s (the plan covers only those), a smaller one is scaled up (free, ffmpeg)
+      const small = r.W && r.H && Math.min(r.W, r.H) < 720;
+      if (small || (r.fullSecs || r.secs) > 15) {
+        sendFile = path.join(DIR, r.id + ".send.mp4");
+        const vf = small ? (r.W < r.H ? "scale=720:-2:flags=lanczos" : "scale=-2:720:flags=lanczos") : "null";
+        await run(["-y", "-i", file(r.token), "-vf", vf, "-t", secs.toFixed(3), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-movflags", "+faststart", sendFile], DIR);
+      }
+      const up = async (f) => { const j = await frameToJpeg(dataUrlOf(f)); return providers.falUpload(Buffer.from(j.split(",")[1], "base64"), "image/jpeg", "ref.jpg"); };
+      const more = ["full", "half"].map((v) => viewFile && viewFile(r.influencerId, v)).filter((f) => f && fs.existsSync(f));
+      const [video, front, ...refs] = await Promise.all([providers.falUpload(fs.readFileSync(sendFile), "video/mp4", "source.mp4"), up(fr), ...more.slice(0, 2).map(up)]);
+      const prompt = addLib.videoPrompt(r.plan, r.action, { name: r.name });
+      // the same input Kling O3 Edit takes for a swap with a saved persona (ENGINES.kling): the clip, the persona as @Element1, the sound kept
+      const out = await providers.submitFalApp(ENGINES.kling.app, { video_url: video, elements: [{ frontal_image_url: front, reference_image_urls: [front, ...refs].slice(0, 3) }], keep_audio: true, prompt });
+      const hasSound = await hasAudio(file(r.token)).catch(() => false);
+      const faceRef = path.join(DIR, r.id + ".qcref.jpg"); try { fs.copyFileSync(fr, faceRef); } catch {}
+      jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: ENGINES.kling.app, feature: "Add persona", ...out.job, ...(hasSound ? { voicePlan: { mode: "restore", source: file(r.token), seconds: secs } } : {}),
+        addCheck: { plan: r.id, token: r.token, face: faceRef, at: r.board.map((f) => f.at).filter((t) => t < secs), secs, sound: hasSound }, estimate: est });
+      history.put(out.id, { kind: "swap", mode: "add", title: ("Add " + r.name + ": " + r.action).slice(0, 140), model: ENGINES.kling.app, duration: Math.round(secs), status: "pending", provider: "fal", url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
+      try { ctx.intel && ctx.intel.record({ id: out.id, jobId: out.id, kind: "swap", task: "add-persona", feature: "Add persona", provider: "fal", model: ENGINES.kling.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est, characterRefs: [r.influencerId], refVideos: 1, refImages: 1 + refs.length, settings: { previews: r.board.length, feasible: true, confidence: r.plan.confidence } }); } catch (e) { console.error("intelligence record:", e.message); }
+      r.jobId = out.id; r.approvedAt = Date.now(); r.approvedRev = r.rev; addSave(r);
+      return send(res, 202, addPublic(r));
+    } catch (e) { return send(res, e.status || 502, { error: "The video could not be started: " + String(e.message).slice(0, 200) + ". Nothing was charged for the video." }); }
+    finally { if (sendFile !== file(r.token)) fs.unlink(sendFile, () => {}); }
+  }
+  // after the video is made: measured, never judged by eye (lib/add-persona.js judge). Nothing is remade without the owner asking.
+  async function addCheckStep(id, job) {
+    const c = job.addCheck, vid = await ensureVideo(id), tmp = [];
+    try {
+      const at = c.at.length ? c.at : [c.secs / 2], outs = [], origs = [];
+      for (const [i, t] of at.entries()) {
+        const o = path.join(DIR, `${id.replace(/[^\w-]/g, "").slice(-20)}.qc-o-${i}.jpg`), s0 = path.join(DIR, `${id.replace(/[^\w-]/g, "").slice(-20)}.qc-s-${i}.jpg`);
+        tmp.push(o, s0);
+        await run(["-y", "-ss", t.toFixed(3), "-i", vid, "-frames:v", "1", "-update", "1", "-q:v", "3", o], DIR); outs.push(o);
+        await run(["-y", "-ss", t.toFixed(3), "-i", file(c.token), "-frames:v", "1", "-update", "1", "-q:v", "3", s0], DIR); origs.push(s0);
+      }
+      const [now, was] = await Promise.all([faceLib.score([c.face], outs, { any: true }), faceLib.score([c.face], origs, { any: true })]);
+      const frames = at.map((t, i) => ({ at: t, identity: now[i] && !now[i].error ? now[i].identity : null, faces: (now[i] && now[i].faces) || 0, was: (was[i] && was[i].faces) || 0 }));
+      // how alike the two videos are overall (ffmpeg's SSIM on small copies): adding one person should leave most of the picture as it was
+      let ssim = null;
+      try {
+        const log = await new Promise((resolve) => { const pr = spawn(FFMPEG, ["-hide_banner", "-i", vid, "-i", file(c.token), "-t", String(c.secs), "-lavfi", "[0:v]scale=320:-2,setsar=1[a];[1:v]scale=320:-2,setsar=1[b];[a][b]scale2ref[a2][b2];[a2][b2]ssim", "-f", "null", "-"]); let e = ""; pr.stderr.on("data", (d) => (e += d)); pr.on("close", () => resolve(e)); pr.on("error", () => resolve("")); });
+        const mm = log.match(/All:([\d.]+)/); if (mm) ssim = Number(mm[1]);
+      } catch {}
+      const result = addLib.judge({ frames, ssim, secs: c.secs, outSecs: await mediaDuration(vid).catch(() => 0), sound: c.sound, outSound: await hasAudio(vid).catch(() => false) });
+      c.result = result;
+      try { history.put(id, { addCheck: result }); } catch {}
+      const r = addRead(c.plan); if (r) { r.check = { job: id, ...result }; addSave(r); }
+    } finally { for (const f of tmp) fs.unlink(f, () => {}); }
+  }
+
   const handle = async function handle(req, res, url) {
     let m;
     // info for the page: which engines exist, what they cost, whether fal.ai is set up
@@ -396,6 +578,14 @@ module.exports = function swapRoutes(ctx) {
     }
     if (req.method === "GET" && (m = url.pathname.match(/^\/api\/swap\/joined\/([a-f0-9]{24})\.mp4$/))) return serveMp4(req, res, path.join(DIR, "joined-" + m[1] + ".mp4")), true;
 
+    // ---------- Add Persona: bring a persona INTO the video (lib/add-persona.js has the steps and why) ----------
+    // POST /api/swap/add                 {token, influencer_id, action, consent}  starts the plan: frames, people, scene, 2-4 previews
+    // GET  /api/swap/add/<id>            where it is, and the plan and storyboard once ready
+    // POST /api/swap/add/<id>/edit       {action}  new instructions: the plan and previews are made again
+    // POST /api/swap/add/<id>/previews   new previews for the same plan
+    // POST /api/swap/add/<id>/approve    the owner approved: the video is made (nothing is made before this)
+    // GET  /api/swap/add/<id>/frame/<k>.jpg and /preview/<k>.jpg   the storyboard's real frame and its preview
+    if (url.pathname === "/api/swap/add" || url.pathname.startsWith("/api/swap/add/")) return (await addRoutes(req, res, url)), true;
     if (req.method === "POST" && url.pathname === "/api/swap") {
       const b = await readBody(req);
       if (!providers.configured().fal) return send(res, 400, { error: "Face swap runs on fal.ai: add FAL_KEY on the server first." }), true;
@@ -528,6 +718,8 @@ module.exports = function swapRoutes(ctx) {
     if (p && fs.existsSync(p.source)) await voiceStep(id, job, p);
     // 3. the new face measured in every frame, and one remake when it fails on many frames
     if (job.faceCheck && !job.faceCheck.result) await checkStep(id, job).catch((e) => { job.faceCheck.result = { verdict: "unmeasured", notes: [String(e.message).slice(0, 160)] }; });
+    // Add persona: is the persona there at the planned moments, are the original people still there (measured, free)
+    if (job.addCheck && !job.addCheck.result) await addCheckStep(id, job).catch((e) => { job.addCheck.result = { verdict: "unmeasured", notes: [String(e.message).slice(0, 160)] }; });
   };
   async function checkStep(id, job) {
     const c = job.faceCheck, vid = await ensureVideo(id);

@@ -468,7 +468,7 @@ async function planMotion(req, res, b, p, page) {
   const plan = motions.parsePlan(j.choices?.[0]?.message?.content, secs);
   return plan ? send(res, 200, { ...plan, seconds: secs, cost: Number(j.usage?.cost) || 0 }) : send(res, 502, { error: "The plan came back unreadable. Try again." });
 }
-const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|swap\/check|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|film\/(check|rewrite|run)|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
+const PAID = /^\/api\/(explainer\/(script|plan|ref|frame)|generate|swap|swap\/gender|swap\/check|swap\/add(\/[a-f0-9]{16}\/(edit|previews|approve))?|plan|cast|keyframe|tts|stitch|lookframe|startframe|productsize|motionplan|describe|portraits|caption|enhance|still|film\/(check|rewrite|run)|director|scripts(\/ideas)?|shorts(\/upload|\/pictures)?|shorts\/\w+\/retry|influencers\/[\w-]+\/(check|profiles|analyse|motionplan))$/;
 
 const MODELS = modelsLib.VIDEO; // capabilities per model; lib/models.js
 // ---- Motion page: share uploaded driving clips with the video provider (it needs a public HTTPS link) ----
@@ -2241,7 +2241,7 @@ async function handleRequest(req, res) {
       } catch (e) { return send(res, e.status === 404 ? 404 : 502, { error: e.status === 404 ? "No job with that ID." : "Couldn't check the job: " + e.message }); }
       const job = known || { startedAt: j.created_at ? Date.parse(j.created_at) || Date.now() : Date.now(), status: "pending" };
       // Face swap: the clip is ready, but it still gets the right voice first; until then the job reports "in progress"
-      if (j.status === "completed" && (job.voicePlan || job.crop || job.faceCheck) && !job.voiceDone) { // voice, paste-back and the measured face check
+      if (j.status === "completed" && (job.voicePlan || job.crop || job.faceCheck || job.addCheck) && !job.voiceDone) { // voice, paste-back and the measured face check
         if (j.videoUrl) job.videoUrl = j.videoUrl; // the finishing step downloads the clip from here
         if (!job.voiceTask) job.voiceTask = swapRoutes.finish(id, job).catch((e) => { job.voiceError = e.message; console.error("face swap voice:", e.message); }).finally(() => { job.voiceDone = true; });
         j = { ...j, status: "in_progress" };
