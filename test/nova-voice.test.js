@@ -72,7 +72,7 @@ test("wake word: off until the server has both a Picovoice key and keyword, owne
 test("Nova page: what CORE learnt sits behind the i icon, not in the chat; the header stays on screen", () => {
   const page = fs.readFileSync("public/scripts.html", "utf8");
   assert.doesNotMatch(page, /\$\('chat'\)\.innerHTML=\(MORNING/);
-  assert.match(page, /id="moInfo"/);
+  assert.match(page, /function moIcon\(\)\{ return;/, "no info button in the header");
   assert.match(page, /body \.wrap>\.pagehead\{position:sticky/);
 });
 

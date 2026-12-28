@@ -41,10 +41,10 @@ test("the app opens on Nova: /, /index and a bare /shell all start there", () =>
   assert.match(read("public/index.html"), /location\.replace\('\/scripts' \+ location\.search/);
 });
 
-test("Nova's message box: the camera is a frosted glass circle with a cyan icon and send is a soft cyan tint with a white arrow; both only move on a tap", () => {
+test("Nova's message box: camera and send are the same frosted glass circle with a white icon; both only move on a tap", () => {
   const s = read("public/scripts.html");
-  assert.match(s, /\.cbox #camBtn\{width:40px !important;[^}]*background:rgba\(255,255,255,\.07\) !important;[^}]*backdrop-filter:blur\(8px\);color:#42D6D0 !important/);
-  assert.match(s, /\.cbox #send\{width:40px !important;height:40px !important;border-radius:50% !important;border:0 !important;background:rgba\(66,214,208,\.16\) !important;color:#fff !important/);
+  assert.match(s, /\.cbox #camBtn\{width:40px !important;[^}]*background:rgba\(255,255,255,\.07\) !important;[^}]*backdrop-filter:blur\(8px\);color:#fff !important/);
+  assert.match(s, /\.cbox #send\{width:40px !important;height:40px !important;border-radius:50% !important;border:0 !important;background:rgba\(255,255,255,\.07\) !important;-webkit-backdrop-filter:blur\(8px\);backdrop-filter:blur\(8px\);color:#fff !important/, "send looks just like the camera");
   assert.match(s, /:is\(#send,#camBtn\):active:not\(:disabled\)\{transform:scale\(\.92\)\}/);
 });
 
@@ -71,12 +71,12 @@ test("Nova header: the title sits in the middle, schedule on its left, past chat
   assert.doesNotMatch(s, /chatPill\.innerHTML=[^\n]*id="calBtn"/, "schedule is no longer in the right-hand pill");
 });
 
-test("Nova page: connected accounts aren't in the chat any more; they sit behind the info button in the header, with a way to Settings", () => {
+test("Nova page: connected accounts aren't in the chat any more; and the info button that showed them is gone from the header", () => {
   const s = read("public/scripts.html");
   assert.match(s, /el\.hidden=true; ACCTS=on\.map/);
   assert.match(s, /<b>Connected accounts<\/b><\/div><ul class="acc-list">[\s\S]*?<a class="btn" href="\/settings">Manage in Settings<\/a>/);
   assert.match(s, /p\.innerHTML=acctCard\(\)\+\(MORNING\?morningCard\(MORNING\):''\);/);
-  assert.match(s, /function moIcon\(\)\{ const head=\$\('calpill'\)\|\|\$\('chatpill'\); if\(!head\|\|!\(MORNING\|\|ACCTS\.length\)/);
+  assert.match(s, /function moIcon\(\)\{ return;/, "no info button");
 });
 
 test("Nova chat: the scroll-down button rises and fades in when there is chat below, and sinks and fades out at the newest message", () => {
@@ -98,9 +98,11 @@ test("Nova idea chips: none in guest mode; signed in, one cheap AI list a day fo
   assert.match(srv, /if \(dailyIdeas\.making\.failed\) return send\(res, 200, \{ day, ideas: \[\] \}\);/, "a failure is not retried on every visit");
 });
 
-test("Nova header: no subtitle; the info button sits in the left pill beside schedule", () => {
+test("Nova header: titled VD0, no subtitle, no info button", () => {
   const s = read("public/scripts.html");
-  assert.match(s, /<body data-title="Nova" data-sub="">/);
+  assert.match(s, /<body data-title="VD0" data-sub="">/);
+  assert.match(s, /h\.insertAdjacentHTML\('beforeend','<span class="tdot" aria-hidden="true">\.<\/span>'\)/, "VD0. with its full stop");
+  assert.match(s, /@keyframes tdot\{from\{opacity:1\}to\{opacity:\.15\}\}@media \(prefers-reduced-motion:reduce\)/, "a soft blink, still for reduced motion");
   assert.match(s, /\.wrap>\.pagehead>p:empty\{display:none\}/);
-  assert.match(s, /function moIcon\(\)\{ const head=\$\('calpill'\)\|\|\$\('chatpill'\);/);
+  assert.match(s, /function moIcon\(\)\{ return;/);
 });
