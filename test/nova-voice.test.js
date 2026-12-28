@@ -428,7 +428,7 @@ test("when the keyboard lifts the message box, the orb moves up to clear it and 
 test("'Ask Nova anything' sits under the orb on an empty chat only, and fades away with the keyboard, typing, voice or messages", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(nv, /hint\.className = 'nova-hint'; hint\.innerHTML = '<b>Nova<\/b><span> is listening\. Go ahead\.<\/span>';/);
-  assert.match(nv, /\.nova-hint b\{font-family:"Great Vibes",cursive;[^}]*color:#fff;-webkit-text-fill-color:#fff;/, "Nova in a white cursive script");
+  assert.match(nv, /\.nova-hint b\{font-family:"Playfair Display",Georgia,serif;font-style:italic;[^}]*color:#fff;-webkit-text-fill-color:#fff;/, "Nova in a white, elegant italic serif");
   assert.match(nv, /\.nova-hint span\{font-family:Jost,var\(--font-body,sans-serif\);font-weight:400;font-size:17px;letter-spacing:\.02em;color:rgba\(230,236,245,\.82\)\}/, "the rest in plain, readable text");
   assert.match(nv, /body\.radial-open \.nova-hint\{z-index:54;opacity:0;visibility:hidden\}/, "never shows through the More menu");
   assert.match(nv, /font-size:19px;line-height:1\.2;/);
