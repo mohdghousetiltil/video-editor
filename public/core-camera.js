@@ -7,7 +7,7 @@
   const ONE = 14.8, WHOLE_UP_TO = 16;
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool'; btn.id = 'camBtn';
-  btn.title = 'Record a video and swap in your influencer'; btn.setAttribute('aria-label', btn.title);
+  btn.title = 'Record a video and swap in your persona'; btn.setAttribute('aria-label', btn.title);
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></svg>';
   $('send').before(btn); // beside the send button, not inside the + menu
 
@@ -383,7 +383,7 @@
     if (wantName) { const w = wantName.toLowerCase(), hit = infs.find((p) => p.name && w.includes(String(p.name).toLowerCase())); if (hit) who = hit.id; wantName = ''; } // named when Nova was asked
     if (!infs.some((p) => p.id === who)) who = infs.length ? infs[0].id : null;
     box.innerHTML = infs.map((p) => `<button type="button" data-id="${esc(p.id)}" class="${p.id === who ? 'on' : ''}"><img src="${esc(p.image)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
-    if (!infs.length) err.textContent = 'You have no influencer with a picture yet. Add one on the Influencers page first.';
+    if (!infs.length) err.textContent = 'You have no persona with a picture yet. Add one on the Personas page first.';
     q('[data-go]').textContent = label();
   }
   const money = (n) => '$' + n.toFixed(2);
@@ -391,7 +391,7 @@
   async function make() {
     const err = q('[data-err2]'), go = q('[data-go]'), p = infs.find((x) => x.id === who);
     err.textContent = '';
-    if (!p) return void (err.textContent = 'Pick an influencer first.');
+    if (!p) return void (err.textContent = 'Pick a persona first.');
     if (!q('[data-ok]').checked) return void (err.textContent = 'Tick the box above first.');
     if (verdict && !verdict.ok) return void (err.textContent = 'Record the take again first: ' + verdict.problems[0].fix);
     go.disabled = true; go.textContent = 'Uploading…';

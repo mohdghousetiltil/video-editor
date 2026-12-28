@@ -112,7 +112,7 @@
       <details class="newcreator" ${!creators.length || window.__ncOpen ? 'open' : ''} ontoggle="window.__ncOpen=this.open"><summary><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3></summary><div data-form="newCreator">
         <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>Click or drop a clear photo of the person</b><small>Face visible, good light, no sunglasses</small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
         <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Maya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
-        <p class="meta">or <a href="/influencers">generate one in Influencers</a></p></details></div>`;
+        <p class="meta">or <a href="/influencers">generate one in Personas</a></p></details></div>`;
     if (!c) return h;
     const state = { approved: '<span class="st Completed">Approved</span>', unapproved: '<span class="st Waiting">Waiting for approval</span>', changed: '<span class="st Requires">Picture changed since approval</span>', 'no-picture': '<span class="st Requires">No picture</span>' }[c.state];
     const face = c.references[0]?.image;
@@ -120,7 +120,7 @@
     h += `<div class="panel"><div class="chead">${face ? `<img src="${face}" alt="">` : ''}<div class="cinfo"><h2>${esc(c.name)}</h2>${state}
       ${faceLine(c)}${c.state !== 'approved' && c.hasImage ? '<button class="btn primary" type="button" data-act="approveCreator">Approve</button>' : ''}</div></div>
       <h3>Reference pictures</h3><div class="tiles">${c.references.map((r) => `<div class="tile"><img src="${r.image}" alt="${esc(meta.slots[r.slot])}" loading="lazy"><span>${esc(meta.slots[r.slot])}</span>${r.id.startsWith('studio:') ? `<button type="button" class="x" data-act="dropRef" data-id="${r.id.slice(7)}" aria-label="Remove picture">×</button>` : ''}</div>`).join('')}</div>
-      ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => MAKEABLE[s] && c.hasImage ? `<button type="button" class="mk" data-act="makeView" data-slot="${s}" title="Make this picture from the main one (about ${money(VIEW_PRICE)}). It is saved in the Influencers library.">+ ${esc(meta.slots[s])}</button>` : `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Tap a view to make it. It is saved on the Influencer too. Product and place pictures are added elsewhere.</p>` : ''}`;
+      ${c.missing.length ? `<div class="miss"><b>Not covered yet</b>${c.missing.map((s) => MAKEABLE[s] && c.hasImage ? `<button type="button" class="mk" data-act="makeView" data-slot="${s}" title="Make this picture from the main one (about ${money(VIEW_PRICE)}). It is saved in the Personas library.">+ ${esc(meta.slots[s])}</button>` : `<span>${esc(meta.slots[s])}</span>`).join('')}</div><p class="meta">Tap a view to make it. It is saved on the Persona too. Product and place pictures are added elsewhere.</p>` : ''}`;
     if (adv()) {
       const pr = c.profile, v = pr.voice;
       h += `<div class="grid" data-form="newRef">${pick('Shows', 'slot', meta.slots, 'holding_product')}<label>Add a reference photo<input type="file" name="file" accept="image/*" data-change="addRef"></label></div>
@@ -358,7 +358,7 @@
           ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
       <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
         ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div>${pr ? aiPicturesRow(pr, true) : ''}</div>`;
-    const who = `<div class="panel"><h2>2 · Influencer</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No influencers yet.</p>'}</div></div>`;
+    const who = `<div class="panel"><h2>2 · Persona</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No personas yet.</p>'}</div></div>`;
     return prod + who + quickStage();
   }
   function quickStage() {
@@ -550,7 +550,7 @@
     },
     makeView: async (el) => {
       const slot = el.dataset.slot, view = MAKEABLE[slot], c = p.creator; if (!view || !c) return;
-      if (!await window.studio.confirmSpend({ title: `Make the ${meta.slots[slot].toLowerCase()} picture?`, total: VIEW_PRICE, rows: [['Picture', 'one image of the same person, made from the main picture']], note: 'It is saved on this influencer, so every project can use it.' })) return;
+      if (!await window.studio.confirmSpend({ title: `Make the ${meta.slots[slot].toLowerCase()} picture?`, total: VIEW_PRICE, rows: [['Picture', 'one image of the same person, made from the main picture']], note: 'It is saved on this persona, so every project can use it.' })) return;
       const r = await fetch(`/api/influencers/${c.id}/profiles`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: [view] }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `Could not start (${r.status}).`);
       el.textContent = 'Making…';

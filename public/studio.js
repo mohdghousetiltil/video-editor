@@ -84,17 +84,17 @@
     'The details behind each tool, in one place.': 'Har tool ki details, ek hi jagah.',
     'Everything you made.': 'Jo bhi tumne banaya, sab yahin.',
     'One prompt, one video.': 'Ek prompt, ek video.',
-    'Your AI influencers.': 'Tumhare AI influencers.',
+    'Your AI personas.': 'Tumhare AI personas.',
     'Poses for TikTok, or copy any motion.': 'TikTok ke liye poses, ya koi bhi motion copy karo.',
     'Rom-com, comedy, kids and new-gen stories.': 'Rom-com, comedy, kids aur new-gen kahaniyan.',
     'Models, spending cap and storage.': 'Models, spending cap aur storage.',
     'A video or a few pictures in, ready-to-post Short out.': 'Video ya kuch pictures daalo, post-ready Short nikalo.',
     'Paste a story, get one finished video.': 'Story paste karo, ek ready video le jao.',
-    'Your influencer reviews your product.': 'Tumhara influencer tumhare product ka review karega.',
+    'Your persona reviews your product.': 'Tumhara persona tumhare product ka review karega.',
     'The Director picks the best model for your budget': 'Director tumhare budget ke hisaab se best model chun leta hai',
     'Clips are silent; narration and music are added when stitching.': 'Clips silent hain; narration aur music stitching ke time add hote hain.',
     'Tap an idea or describe your own below.': 'Koi idea tap karo ya neeche apna idea likho.',
-    'Pick an influencer and poses, then generate. One short clip per pose.': 'Influencer aur poses chuno, phir generate karo. Har pose ka ek chhota clip.',
+    'Pick a persona and poses, then generate. One short clip per pose.': 'Persona aur poses chuno, phir generate karo. Har pose ka ek chhota clip.',
     'Add a description, or the video comes back unchanged.': 'Ek description daalo, warna video waisa hi wapas aayega.',
     'Video models block real photos, so this makes a new AI character with your look.': 'Video models real photos block karte hain, isliye ye tumhare look ka naya AI character banata hai.',
     'Hook, story voiceover and music.': 'Hook, story voiceover aur music.',
@@ -495,7 +495,7 @@
   S.TEMPLATES = [
     { id: 'passport', name: 'Passport photo story', pages: ['clip'], prompt: 'A traveller rushes into a small photo studio the night before a flight, sits for a passport photo, blinks at the flash, gets the photo strip and laughs at it, then runs out to catch a taxi. Warm evening light, handheld feel.' },
     { id: 'unboxing', name: 'Product unboxing', pages: ['clip', 'ugc'], prompt: 'Close-up of hands opening a sleek matte box on a wooden desk, lifting the product out slowly, turning it in soft window light, then a satisfied smile at the camera. Clean, bright, smartphone-style footage.' },
-    { id: 'poses', name: 'Influencer pose pack', pages: ['clip'], prompt: 'A confident creator in a sunny street does three quick poses for the camera: a hand-on-hip look over the shoulder, a laugh while fixing sunglasses, and a slow spin. Golden hour, shallow depth of field.' },
+    { id: 'poses', name: 'Persona pose pack', pages: ['clip'], prompt: 'A confident creator in a sunny street does three quick poses for the camera: a hand-on-hip look over the shoulder, a laugh while fixing sunglasses, and a slow spin. Golden hour, shallow depth of field.' },
     { id: 'beforeafter', name: 'Before and after', pages: ['clip'], prompt: 'A messy cluttered room transforms into a clean bright minimalist space: the camera pushes in slowly as items disappear and the light warms up. One continuous shot, satisfying reveal at the end.' },
     { id: 'testimonial', name: 'Testimonial', pages: ['ugc', 'clip'], prompt: 'A friendly person sits on a sofa holding the product, looks into the phone camera and says how it fixed their problem in one week, nodding and smiling. Natural daylight, authentic selfie video.' },
   ];
@@ -513,7 +513,7 @@
       <h3>Before anything is charged</h3><p>Every paid button shows the model, length, resolution and total first. Nothing is charged until you press Confirm.</p>
       <h3>Saving money</h3><ul><li>Draft on cheap models (marked Draft), keep Hero models for the one shot that matters.</li><li>720p looks the same as 1080p on a phone.</li><li>Short clips (2–4 s) stitched together drift less than one long clip.</li><li>Make a picture first, then animate it: pictures cost about 1–3 cents.</li></ul>`],
     about: ['About', '<p>VD0 makes AI clips, stories, UGC reviews, poses and Shorts with your OpenRouter key. It runs on your own server; only you (behind the site password) can use it.</p><p>Fonts: Anton (SIL Open Font License). Video, picture and voice models are provided through OpenRouter and, if you add their keys, fal.ai and BytePlus.</p>'],
-    privacy: ['Privacy', '<p>This is a single-user app. What it stores, and where:</p><ul><li><b>On your server</b> (DATA_DIR): your settings, influencer pictures, story drafts, the history list, the spend log and finished videos (deleted after the days set in Settings → Storage).</li><li><b>In this browser</b>: unsent form fields, the last model you picked and dismissed tips.</li><li><b>Sent to AI providers</b>: your prompts, pictures and videos you choose to use, only when you press Confirm.</li></ul><p>Nothing is shared with anyone else, and there are no trackers.</p>'],
+    privacy: ['Privacy', '<p>This is a single-user app. What it stores, and where:</p><ul><li><b>On your server</b> (DATA_DIR): your settings, persona pictures, story drafts, the history list, the spend log and finished videos (deleted after the days set in Settings → Storage).</li><li><b>In this browser</b>: unsent form fields, the last model you picked and dismissed tips.</li><li><b>Sent to AI providers</b>: your prompts, pictures and videos you choose to use, only when you press Confirm.</li></ul><p>Nothing is shared with anyone else, and there are no trackers.</p>'],
     refunds: ['Spend & refunds', '<p>All charges are made by <b>OpenRouter</b> (or fal.ai / BytePlus if you added their keys) to your own account. This app cannot refund them.</p><ul><li>If a generation failed but you were charged, contact the provider\'s support with the job ID from History.</li><li>The monthly cap (Settings) stops this app from starting paid work once this month\'s spend reaches it.</li><li>For a hard limit, also set a spending limit on the key at openrouter.ai.</li></ul>'],
   };
   S.openInfo = (k) => {

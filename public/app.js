@@ -41,13 +41,13 @@ loadNormalFont();
   // pages that live inside another page (a mode of it): they are not in the menu, and their parent shows as the current page
   const FOLD = { '/ugc': '/ugc-studio', '/estudio': '/story' }, FOLD_OF = (p) => FOLD[p] || p;
   const items = [
-    ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
+    ['/scripts', 'Nova', ICON.agent, 'Researches what is viral, writes your story (chat)'],
     ['/story', 'Story mode', ICON.story, 'Scenes, narration, stitch'],
-    ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Product, influencer, one finished clip'],
+    ['/ugc-studio', 'UGC Studio', ICON.ugc, 'Product, persona, one finished clip'],
+    ['/influencers', 'Persona', ICON.people, 'Your AI persona library'],
+    ['/single', 'Single clip', ICON.single, 'One prompt, one video'],
     ['/motion', 'Poses & motion', ICON.motion, 'Poses for TikTok, copy motion'],
     ['/estudio', 'Explainer Studio', ICON.story, 'Charts, maps, diagrams drawn in code, free'],
-    ['/scripts', 'Nova', ICON.agent, 'Researches what is viral, writes your story (chat)'],
-    ['/influencers', 'Influencers', ICON.people, 'Your AI influencer library'],
     ['/shorts', 'Clipper', ICON.shorts, 'Long video → ready-to-post clips'],
     ['/intelligence', 'CORE', ICON.core, 'What the app has learnt'],
     ['/history', 'History', ICON.history, 'Everything you made, search, retry'],
@@ -60,16 +60,16 @@ loadNormalFont();
   const side = document.createElement('aside');
   side.className = 'sb';
   side.innerHTML =
-    '<a class="sb-brand" href="/story"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
+    '<a class="sb-brand" href="/scripts"><span class="sb-logo">'+ICON.clip+'</span><span>VD<em>0</em></span></a>' +
     '<div class="sb-nav">' +
     items.filter((i) => !FOLD[i[0]]).map((i) => `<a href="${i[0]}" class="${i[0] === navHere ? 'on' : ''}" title="${i[1]}: ${i[3]}"${i[0] === navHere ? ' aria-current="page"' : ''}><span class="ic">${i[2]}</span><span class="tx"><b>${i[1]}</b><small>${i[3]}</small></span></a>`).join('') +
     '</div><a class="sb-queue" id="sbQueue" href="/history?status=running" hidden><span class="dot ok"></span><span id="sbQueueTxt"></span></a>' +
     '<div class="sb-foot"><span class="dot" id="sbDot"></span><span id="sbTxt">LINKING…</span><button type="button" class="sb-help" id="sbHelp" aria-label="Help">?</button></div>';
   document.body.prepend(side);
 
-  // Mobile tab bar: 4 main tabs (Story, Shorts | + | Poses, Influencers) + a centre "more" orb that fans the remaining
+  // Mobile tab bar: 4 main tabs (Nova, Story | + | UGC, Persona) + a centre "more" orb that fans the remaining
   // pages out on an arc (Single clip lives there for now). The order of PRIMARY is the order on the bar.
-  const PRIMARY = ['/story', '/ugc-studio', '/influencers', '/scripts'];
+  const PRIMARY = ['/scripts', '/story', '/ugc-studio', '/influencers']; // Nova, Story, UGC, Persona
   const prim = PRIMARY.map((p) => items.find((i) => i[0] === p));
   const more = items.filter((i) => !PRIMARY.includes(i[0]) && !FOLD[i[0]]);
   const inMore = more.find((i) => i[0] === navHere);

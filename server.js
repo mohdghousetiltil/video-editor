@@ -94,9 +94,9 @@ const lookFile = (id, l) => /^[a-f0-9]{8}$/.test(l) ? ["jpg", "png", "webp"].map
 const pageFeature = (req) => {
   let p = "";
   try { p = new URL(req.headers.referer || "").pathname.replace(/\.html$/, ""); } catch {}
-  return ({ "/story": "Story", "/ugc": "UGC", "/ugc-studio": "UGC", "/motion": "Poses & motion", "/influencers": "Influencers" })[p] || "Single clips";
+  return ({ "/story": "Story", "/ugc": "UGC", "/ugc-studio": "UGC", "/motion": "Poses & motion", "/influencers": "Personas" })[p] || "Single clips";
 };
-const FEATURE_KIND = { "Story": "scene", "UGC": "ugc", "Poses & motion": "motion", "Face swap": "swap", "Influencers": "influencer", "Single clips": "clip" };
+const FEATURE_KIND = { "Story": "scene", "UGC": "ugc", "Poses & motion": "motion", "Face swap": "swap", "Personas": "influencer", "Influencers": "influencer", "Single clips": "clip" };
 // the request as it can be sent again from History: large pictures are dropped (a saved influencer id still works)
 const retryBody = (b) => Object.fromEntries(Object.entries(b).filter(([k, v]) => !(typeof v === "string" && v.length > 4000) && !(Array.isArray(v) && JSON.stringify(v).length > 4000)));
 // ---- ffmpeg helpers for Story mode (stitch clips from different models into one MP4) ----
@@ -435,8 +435,8 @@ async function influencerProfile(id) {
         body: JSON.stringify({ model: process.env.DESCRIBE_MODEL || "nvidia/nemotron-3.5-super-vl", max_tokens: 600, reasoning: { enabled: false },
           messages: [{ role: "user", content: [{ type: "text", text: DESCRIBE_PROMPT }, { type: "image_url", image_url: { url: img } }] }] }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok) { logSpend("Influencers", j.usage?.cost, "describe"); const text = String(j.choices?.[0]?.message?.content || "").trim(); if (text) { p.desc = text.slice(0, 1500); writeInf(all); } }
-    } catch (e) { console.error("influencer describe:", e.message); }
+      if (r.ok) { logSpend("Personas", j.usage?.cost, "describe"); const text = String(j.choices?.[0]?.message?.content || "").trim(); if (text) { p.desc = text.slice(0, 1500); writeInf(all); } }
+    } catch (e) { console.error("persona describe:", e.message); }
   }
   return { id: p.id, name: p.name || "the main character", desc: String(p.desc || "").trim() };
 }
@@ -660,8 +660,8 @@ const orHeaders = () => ({ Authorization: `Bearer ${KEY}`, "Content-Type": "appl
 // Used by the Identity page's Analyse button, and on its own when a picture is saved.
 async function analyseInfluencer(id) {
   if (!KEY) return { status: 500, body: { error: "OPENROUTER_API_KEY missing." } };
-  const p = readInf().find((x) => x.id === id); if (!p) return { status: 404, body: { error: "No such influencer." } };
-  if (!imgFile(id)) return { status: 400, body: { error: "Save a main picture for this influencer first." } };
+  const p = readInf().find((x) => x.id === id); if (!p) return { status: 404, body: { error: "No such persona." } };
+  if (!imgFile(id)) return { status: 400, body: { error: "Save a main picture for this persona first." } };
   // only real photos are analysed: never the generated views
   const files = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
   const bytes = files.map((f) => fs.readFileSync(f)), hash = identity.hashOf(bytes);
@@ -672,10 +672,10 @@ async function analyseInfluencer(id) {
     messages: [{ role: "user", content: [{ type: "text", text: identity.ANALYSIS_PROMPT }, ...files.map((f, i) => ({ type: "image_url", image_url: { url: `data:${mimeOf(f)};base64,` + bytes[i].toString("base64") } }))] }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return { status: r.status, body: { error: j.error?.message || "Analysis failed" } };
-  logSpend("Influencers", j.usage?.cost, "identity analysis");
+  logSpend("Personas", j.usage?.cost, "identity analysis");
   const content = j.choices?.[0]?.message?.content, data = identity.parseAnalysis(content);
   if (!data) return { status: 502, body: { error: "The analysis came back unreadable. Try again." } };
-  const latest = readInf(), me = latest.find((x) => x.id === id); if (!me) return { status: 404, body: { error: "No such influencer." } };
+  const latest = readInf(), me = latest.find((x) => x.id === id); if (!me) return { status: 404, body: { error: "No such persona." } };
   me.analysis = { hash, model, data, cost: Number(j.usage?.cost) || 0, t: Date.now() };
   me.bioAuto = influencerBio.fromVision(content); // the bio read from the pictures; what the owner typed in Identity still wins
   writeInf(latest); return { status: 200, body: { ...pub(me), cost: me.analysis.cost } };
@@ -1196,7 +1196,7 @@ async function handleRequest(req, res) {
       // A start frame composed on the UGC page (influencer + product)
       if (typeof b.frame_image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.frame_image) && !body.frame_images) {
         body.frame_images = [{ type: "image_url", image_url: { url: b.frame_image }, frame_type: "first_frame" }];
-        note = typeof b.frame_note === "string" ? b.frame_note.slice(0, 200) : "Started from your start frame (influencer holding the product).";
+        note = typeof b.frame_note === "string" ? b.frame_note.slice(0, 200) : "Started from your start frame (persona holding the product).";
       }
       // Saved influencer picture as the first frame (keeps the same face)
       if (b.influencer_id && b.use_frame && /^[\w-]+$/.test(b.influencer_id) && !body.frame_images) {
@@ -1206,7 +1206,7 @@ async function handleRequest(req, res) {
         if (f) {
           const mime = "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
           body.frame_images = [{ type: "image_url", image_url: { url: `data:${mime};base64,` + fs.readFileSync(f).toString("base64") }, frame_type: "first_frame" }];
-          note = "Started from the saved influencer picture.";
+          note = "Started from the saved persona picture.";
           const lock = house.videoLock(); // keep it the same person for the whole clip (skipped when the prompt is already very long)
           if (String(body.prompt).length - moving.length + lock.length < 2400) body.prompt += " " + lock;
         }
@@ -1363,7 +1363,7 @@ async function handleRequest(req, res) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
       const f = /^[\w-]+$/.test(b.influencer_id || "") && imgFile(b.influencer_id);
-      if (!f) return send(res, 400, { error: "That influencer has no saved picture." });
+      if (!f) return send(res, 400, { error: "That persona has no saved picture." });
       const outfit = String(b.outfit || "").trim().slice(0, 300), makeup = String(b.makeup || "").trim().slice(0, 300);
       const outfitImg = typeof b.outfit_image === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.outfit_image) ? b.outfit_image : null;
       if (!outfit && !makeup && !outfitImg) return send(res, 400, { error: "Choose an outfit or makeup first." });
@@ -1442,7 +1442,7 @@ async function handleRequest(req, res) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
       const f = /^[\w-]+$/.test(b.influencer_id || "") && imgFile(b.influencer_id);
-      if (!f) return send(res, 400, { error: "That influencer has no saved picture." });
+      if (!f) return send(res, 400, { error: "That persona has no saved picture." });
       if (typeof b.product !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(b.product)) return send(res, 400, { error: "Add the product photo first." });
       const FRAME_MODELS = ["google/gemini-3.1-flash-image", "openai/gpt-image-2", "bytedance-seed/seedream-5-0-lite"];
       const model = FRAME_MODELS.includes(b.model) ? b.model : FRAME_MODELS[0];
@@ -1510,7 +1510,7 @@ async function handleRequest(req, res) {
         const f = imgFile(b.influencer_id);
         if (f) img = `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
       }
-      if (!img) return send(res, 400, { error: "That influencer has no picture to describe." });
+      if (!img) return send(res, 400, { error: "That persona has no picture to describe." });
       const prompt = DESCRIBE_PROMPT;
       const r = await orFetch(`${API}/chat/completions`, {
         method: "POST", headers: orHeaders(),
@@ -1519,7 +1519,7 @@ async function handleRequest(req, res) {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return send(res, r.status, { error: j.error?.message || "Describe failed" });
-      logSpend("Influencers", j.usage?.cost, "describe");
+      logSpend("Personas", j.usage?.cost, "describe");
       const text = j.choices?.[0]?.message?.content?.trim();
       return text ? send(res, 200, { description: text }) : send(res, 502, { error: "The model returned no description. Try again." });
     }
@@ -1548,7 +1548,7 @@ async function handleRequest(req, res) {
       const REF_STYLE = {
         // real = true to the photo: the same face, nothing beautified (it used to idealise the face; the polished look is now "glam")
         real: "a true-to-life photograph of THE SAME person as in the photo: keep their exact face, facial structure, nose, eyes, lips, jawline, skin tone, skin texture with pores, freckles, moles, blemishes and wrinkles, natural asymmetry, hairline, body shape and age exactly as they are. Do NOT beautify, retouch, slim, smooth the skin, enlarge the eyes, whiten the teeth, add make-up or make them look younger or more attractive. No beauty filter, no plastic AI look. A normal candid phone-camera photo in natural daylight",
-        glam: "a glamorous, polished photorealistic AI influencer inspired by the photo: same hair colour and style, skin tone, eye colour, age range and overall look, but an idealised, beautified face with flawless make-up and smooth retouched skin, soft flattering beauty lighting",
+        glam: "a glamorous, polished photorealistic AI persona inspired by the photo: same hair colour and style, skin tone, eye colour, age range and overall look, but an idealised, beautified face with flawless make-up and smooth retouched skin, soft flattering beauty lighting",
         cinematic: "a photorealistic cinematic film still of the person in the photo: the same face, hair, skin tone and age, shot on 35mm anamorphic with a moody teal-and-amber colour grade, shallow depth of field and soft film grain, not retouched",
         editorial: "a high-fashion magazine editorial photograph of the person in the photo: the same face, hair, skin tone and age, a styled fashionable outfit in the colours of their clothes, confident pose, crisp studio strobe lighting",
         clay: "a handmade stop-motion claymation figure: plasticine textures with faint fingerprints, rounded simplified features, miniature set lighting, keeping the photo's hair colour and style, skin tone, eye colour, outfit colours and accessories",
@@ -1578,9 +1578,9 @@ async function handleRequest(req, res) {
         const t0 = Date.now(), r = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify(asked) }, { safe: false });
         const j = await r.json().catch(() => ({}));
         const made = { style: b.style || null, fromPhoto: !!ref };
-        if (!r.ok) { intelStill("Influencer pictures", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0, settings: made }); throw new Error(j.error?.message || "Image generation failed (" + r.status + ")"); }
+        if (!r.ok) { intelStill("Persona pictures", asked, { status: "failed", error: j.error?.message || String(r.status), latencyMs: Date.now() - t0, settings: made }); throw new Error(j.error?.message || "Image generation failed (" + r.status + ")"); }
         const got = (j.data || []).filter(picOf).length;
-        intelStill("Influencer pictures", asked, { ...(got ? {} : { status: "failed", error: "No picture came back." }), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { ...made, picturesMade: got } });
+        intelStill("Persona pictures", asked, { ...(got ? {} : { status: "failed", error: "No picture came back." }), cost: j.usage?.cost, latencyMs: Date.now() - t0, settings: { ...made, picturesMade: got } });
         return j;
       };
       // a picture comes back as base64 data or as a link: both work; anything else is skipped rather than shown broken
@@ -1596,7 +1596,7 @@ async function handleRequest(req, res) {
         try { parts = [await call(n)]; } catch (e) { if (n === 1) throw e; parts = (await Promise.allSettled(Array.from({ length: n }, () => call(1)))).map((x) => x.status === "fulfilled" ? x.value : { error: x.reason }); }
         const images = parts.flatMap((j) => (j.data || []).map(picOf).filter(Boolean));
         const cost = parts.reduce((a, j) => a + (j.usage?.cost || 0), 0);
-        if (cost) logSpend("Influencers", cost, model);
+        if (cost) logSpend("Personas", cost, model);
         if (!images.length) {
           const why = parts.map((j) => j.error?.message || j.error).find(Boolean);
           throw new Error(why ? "No picture came back: " + String(why).slice(0, 200) : "The model sent no picture back (it may have refused this photo). Try another look or picture model.");
@@ -1710,7 +1710,7 @@ async function handleRequest(req, res) {
       const visionWatch = async (frames, facts) => { // a video the owner shared from social media: what it is and why it works
         const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(50000),
           body: JSON.stringify({ model, max_tokens: 600, temperature: 0.4, messages: [
-            { role: "system", content: "You watch a short social media video from six frames in time order plus a few facts. Plain words, no markdown, no lists of more than 4 items. Say: what happens in it and the format (talking head, skit, tutorial, trend, product demo...); the hook in the first seconds; why it works or not (idea, pacing, face, emotion, text on screen); and whether a similar video made with an AI influencer for a short-video channel is likely to do well, with the one thing that would make or break it. Do not name or guess who the real person in it is." },
+            { role: "system", content: "You watch a short social media video from six frames in time order plus a few facts. Plain words, no markdown, no lists of more than 4 items. Say: what happens in it and the format (talking head, skit, tutorial, trend, product demo...); the hook in the first seconds; why it works or not (idea, pacing, face, emotion, text on screen); and whether a similar video made with an AI persona for a short-video channel is likely to do well, with the one thing that would make or break it. Do not name or guess who the real person in it is." },
             { role: "user", content: [{ type: "text", text: "Facts: " + JSON.stringify(facts) }, ...frames.map((f) => ({ type: "image_url", image_url: { url: f } }))] }] }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(String(j.error?.message || "Watching the video failed.").slice(0, 160));
@@ -1869,7 +1869,7 @@ async function handleRequest(req, res) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const b = await readBody(req);
       const p = readInf().find((x) => x.id === pm[1]), f = p && imgFile(p.id);
-      if (!f) return send(res, 400, { error: "Save a main picture for this influencer first." });
+      if (!f) return send(res, 400, { error: "Save a main picture for this persona first." });
       const want = (Array.isArray(b.views) ? b.views : INF_VIEWS).filter((v) => INF_VIEWS.includes(v));
       if (!want.length) return send(res, 400, { error: "Choose which profiles to make." });
       const FRAME_MODELS = ["google/gemini-3.1-flash-image", "openai/gpt-image-2", "bytedance-seed/seedream-5-0-lite"];
@@ -1921,7 +1921,7 @@ async function handleRequest(req, res) {
         const results = await Promise.allSettled(want.map((v) => Promise.race([one(v),
           new Promise((_, rej) => setTimeout(() => rej(new Error("timed out after 3 minutes")), 180000))])));
         const cost = results.reduce((a, r) => a + (r.status === "fulfilled" ? r.value : 0), 0);
-        if (cost) logSpend("Influencers", cost, model);
+        if (cost) logSpend("Personas", cost, model);
         const failed = want.map((v, i) => results[i].status === "rejected" ? { view: v, error: String(results[i].reason?.message || results[i].reason).slice(0, 200) } : null).filter(Boolean);
         Object.assign(task, { running: false, cost, failed, error: failed.length === want.length ? "No profile could be made: " + failed[0].error : null });
       })().catch((e) => Object.assign(task, { running: false, cost: 0, failed: [], error: String(e.message || e).slice(0, 200) }));
@@ -1943,7 +1943,7 @@ async function handleRequest(req, res) {
     if (req.method === "DELETE" && (vm = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/view\/(\w+)$/))) {
       if (!INF_VIEWS.includes(vm[2])) return send(res, 400, { error: "Unknown pose." });
       const p = readInf().find((x) => x.id === vm[1]);
-      if (!p) return send(res, 404, { error: "No such influencer." });
+      if (!p) return send(res, 404, { error: "No such persona." });
       if (profileTasks.get(p.id)?.running) return send(res, 409, { error: "Poses are being made right now. Try again when they finish." });
       const f = viewFile(p.id, vm[2]);
       if (f) fs.unlinkSync(f);
@@ -1954,7 +1954,7 @@ async function handleRequest(req, res) {
     if (req.method === "POST" && (cm = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/check$/))) {
       if (!KEY) return send(res, 500, { error: "OPENROUTER_API_KEY missing." });
       const all = readInf(), p = all.find((x) => x.id === cm[1]), f = p && imgFile(p.id);
-      if (!f) return send(res, 400, { error: "This influencer has no picture to test." });
+      if (!f) return send(res, 400, { error: "This persona has no picture to test." });
       const dataUrl = `data:image/${path.extname(f).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(f).toString("base64");
       const r = await orFetch(`${API}/videos`, { method: "POST", headers: orHeaders(), body: JSON.stringify({
         model: "bytedance/seedance-2.0-mini", prompt: "The person smiles and waves at the camera, natural handheld selfie video.",
@@ -1966,14 +1966,14 @@ async function handleRequest(req, res) {
         return send(res, r.status, { error: j.error?.message || JSON.stringify(j).slice(0, 200) });
       }
       p.seedance = "ok"; writeInf(all);
-      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model: "bytedance/seedance-2.0-mini", feature: "Influencers" });
+      jobs.set(j.id, { startedAt: Date.now(), status: j.status || "pending", polling_url: j.polling_url, model: "bytedance/seedance-2.0-mini", feature: "Personas" });
       return send(res, 200, { result: "ok", id: j.id });
     }
     // Meet: the clip made with Animate is kept on the influencer, so the card can play it (job id of a finished video)
     let mv;
     if (req.method === "POST" && (mv = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/video$/))) {
       const b = await readBody(req), all = readInf(), p = all.find((x) => x.id === mv[1]);
-      if (!p) return send(res, 404, { error: "No such influencer." });
+      if (!p) return send(res, 404, { error: "No such persona." });
       if (b.job === null) { delete p.video; p.noVideo = true; } // removed on purpose: don't link it again from History
       else if (/^[\w-]+$/.test(String(b.job || "")) && jobs.get(b.job)?.status === "completed") { p.video = b.job; delete p.noVideo; }
       else return send(res, 400, { error: "That clip isn't finished yet." });
@@ -1987,14 +1987,14 @@ async function handleRequest(req, res) {
     if ((ident = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/(identity|analyse|bio|approve|refs|motionplan|facecheck)(?:\/([a-f0-9]{8}))?$/))) {
       const [, id, what, rid] = ident;
       let all = readInf(), p = all.find((x) => x.id === id);
-      if (!p) return send(res, 404, { error: "No such influencer." });
+      if (!p) return send(res, 404, { error: "No such persona." });
       const mimeOf = (f) => "image/" + path.extname(f).slice(1).replace("jpg", "jpeg");
       if (what === "identity" && req.method === "GET") return send(res, 200, identity.identityPackage(p, { views: INF_VIEWS.filter((v) => viewFile(id, v)) }));
       // free: scores every saved profile against the real pictures (no picture is made)
       if (what === "facecheck" && req.method === "POST") {
         if (!faceMatch.available()) return send(res, 501, { error: "Face matching is not set up on this server." });
         const real = [imgFile(id), ...(p.refs || []).map((r) => refFile(id, r.id))].filter(Boolean);
-        if (!real.length) return send(res, 400, { error: "Save a main picture for this influencer first." });
+        if (!real.length) return send(res, 400, { error: "Save a main picture for this persona first." });
         const vs = ["front", "half", "full"].filter((v) => viewFile(id, v)), scores = await faceMatch.score(real, vs.map((v) => viewFile(id, v)));
         p.face = Object.fromEntries(vs.map((v, i) => [v, scores[i] && !scores[i].error ? { identity: scores[i].identity, structure: scores[i].structure, tries: p.face?.[v]?.tries || 1, t: Date.now() } : null]).filter(([, m]) => m));
         writeInf(all); return send(res, 200, pub(p));
@@ -2029,7 +2029,7 @@ async function handleRequest(req, res) {
         if (b.status === "unreviewed") delete p.approval[b.view];
         writeInf(all); return send(res, 200, pub(p));
       }
-      if (what === "motionplan") return planMotion(req, res, b, p, "Influencers");
+      if (what === "motionplan") return planMotion(req, res, b, p, "Personas");
       if (what === "analyse") { const out = await analyseInfluencer(id); return send(res, out.status, out.body); }
       // the owner's own edits to the bio, kept in Identity. A field left empty goes back to what the pictures show.
       if (what === "bio" && req.method === "POST") {
@@ -2041,7 +2041,7 @@ async function handleRequest(req, res) {
     let wear;
     if ((wear = url.pathname.match(/^\/api\/influencers\/([\w-]+)\/look$/)) && req.method === "POST") { // wear a saved look (null = original)
       const b = await readBody(req), all = readInf(), p = all.find((x) => x.id === wear[1]);
-      if (!p) return send(res, 404, { error: "No such influencer." });
+      if (!p) return send(res, 404, { error: "No such persona." });
       if (b.look === null) delete p.look;
       else if ((p.looks || []).some((l) => l.id === b.look)) p.look = b.look;
       else return send(res, 400, { error: "No such look." });
@@ -2060,14 +2060,14 @@ async function handleRequest(req, res) {
       if (req.method === "POST" || req.method === "DELETE") {
         const b = req.method === "POST" ? await readBody(req) : {};
         const all = readInf(), p = all.find((x) => x.id === id);
-        if (!p) return send(res, 404, { error: "No such influencer." });
+        if (!p) return send(res, 404, { error: "No such persona." });
         if (look && req.method === "DELETE") {
           const f = lookFile(id, look); if (f) fs.unlinkSync(f);
           p.looks = (p.looks || []).filter((l) => l.id !== look);
         } else if (!look && req.method === "POST") {
           const m = typeof b.image === "string" && b.image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
           if (!m) return send(res, 400, { error: "No picture to save." });
-          if ((p.looks || []).length >= MAX_LOOKS) return send(res, 400, { error: `${p.name} already has ${MAX_LOOKS} looks. Delete one on the Influencers page.` });
+          if ((p.looks || []).length >= MAX_LOOKS) return send(res, 400, { error: `${p.name} already has ${MAX_LOOKS} looks. Delete one on the Personas page.` });
           const lid = crypto.randomBytes(4).toString("hex");
           fs.mkdirSync(lookDir(id), { recursive: true });
           fs.writeFileSync(path.join(lookDir(id), `${lid}.${m[1] === "jpeg" ? "jpg" : m[1]}`), Buffer.from(m[2], "base64"));

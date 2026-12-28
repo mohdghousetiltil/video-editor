@@ -734,7 +734,7 @@
     const p = infs.find((x) => x.id === id); if (!p) return;
     const urls = [p.image, p.views && p.views.front, p.views && p.views.half, p.views && p.views.left].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i).slice(0, 3);
     const row = $('#g3Cameo'); if (row) row.style.opacity = '.5';
-    try { cameo = { id: p.id, name: p.name, desc: p.desc || '', images: await Promise.all(urls.map(toData)) }; } catch (e) { cameo = null; err('Could not load that influencer\'s pictures.'); }
+    try { cameo = { id: p.id, name: p.name, desc: p.desc || '', images: await Promise.all(urls.map(toData)) }; } catch (e) { cameo = null; err('Could not load that persona\'s pictures.'); }
     if (row) row.style.opacity = ''; drawCameos();
   }
   async function loadCameos() { try { const j = await (await fetch('/api/influencers')).json(); infs = (j.influencers || []).filter((p) => p.image); } catch (e) { infs = []; } drawCameos(); }

@@ -276,14 +276,14 @@
     } catch (e) {}
     return t;
   }
-  // the app starts on Story mode: "/" (and /index) are Story; Single clip lives at /single
+  // the app starts on Nova: "/" (and /index) open Nova; Story is at /story, Single clip at /single
   var startTo = (function () {
-    var t = new URLSearchParams(location.search).get('to') || (/^\/shell/.test(location.pathname) ? '/story' : location.pathname + location.search + location.hash);
-    if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/story' + t.replace(/^\/(index(\.html)?)?/, '');
+    var t = new URLSearchParams(location.search).get('to') || (/^\/shell/.test(location.pathname) ? '/scripts' : location.pathname + location.search + location.hash);
+    if (/^\/(index(\.html)?)?(\?|#|$)/.test(t)) t = '/scripts' + t.replace(/^\/(index(\.html)?)?/, '');
     if (/^\/story(\.html)?$/.test(t)) t = lastMode(t);
-    return /^\/(?![\/\\])/.test(t) ? t : '/story'; // inside this site only
+    return /^\/(?![\/\\])/.test(t) ? t : '/scripts'; // inside this site only
   })();
-  var pathOf = function (p) { p = String(p || '').replace(/\.html$/, '').replace(/^\/index$/, '/'); return !p || p === '/' ? '/story' : p; };
+  var pathOf = function (p) { p = String(p || '').replace(/\.html$/, '').replace(/^\/index$/, '/'); return !p || p === '/' ? '/scripts' : p; };
   // one frame per page; the 2.5D Story look is its own page (/story?format=2.5d)
   var keyOf = function (url) { var u = new URL(url, location.href), p = pathOf(u.pathname); return p === '/story' && u.searchParams.get('format') ? p + '?' + u.searchParams.get('format') : p; };
   var frames = {}, stageEl = document.getElementById('stage'), calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };

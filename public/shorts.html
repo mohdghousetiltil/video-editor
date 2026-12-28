@@ -233,11 +233,11 @@
       <input type="file" id="picFile" accept="image/*" multiple class="hidden">
       <div class="pics" id="picList"></div>
       <div class="grid cameo">
-        <label>Influencer cameo (optional)<select id="cameoInf"><option value="">None</option></select></label>
+        <label>Persona cameo (optional)<select id="cameoInf"><option value="">None</option></select></label>
         <label id="cameoCountWrap" class="hidden">Appears in<select id="cameoCount"><option value="1">1 picture</option><option value="2" selected>2 pictures</option><option value="3">3 pictures</option></select></label>
         <img id="cameoPic" class="hidden" alt="">
       </div>
-      <div class="note" id="cameoNote"><a href="/influencers">Manage influencers</a></div>
+      <div class="note" id="cameoNote"><a href="/influencers">Manage personas</a></div>
     </div>
     <div id="srcVid">
       <div class="rs-add">
@@ -606,9 +606,9 @@ function syncCameo() {
   $('voice').disabled = !!own;
   const vName = own ? ($('voice').selectedOptions[0]?.textContent || p.voice) : '';
   $('cameoNote').innerHTML = (!p
-    ? (INFS.length ? 'Pick a saved influencer to have them explain your pictures on camera.' : 'Save an influencer with a picture to use a cameo.')
+    ? (INFS.length ? 'Pick a saved persona to have them explain your pictures on camera.' : 'Save a persona with a picture to use a cameo.')
     : `${esc(p.name)} presents your pictures like a creator: green-screen style, talking to camera, every expression and gesture timed to the words, then your original is shown. About ${S.money(cameoEach(), 2)} a cameo (picture + ~${CAMEO_SECS} s clip). ` +
-      (own ? `Spoken in ${esc(p.name)}'s voice (${esc(vName)}).` : `${esc(p.name)} has no voice yet, so the narrator below speaks. Set one on the Influencers page.`)) + ' <a href="/influencers">Manage influencers</a>';
+      (own ? `Spoken in ${esc(p.name)}'s voice (${esc(vName)}).` : `${esc(p.name)} has no voice yet, so the narrator below speaks. Set one on the Personas page.`)) + ' <a href="/influencers">Manage personas</a>';
   if (mode === 'pics') $('estCost').textContent = '≈ ' + S.money(picCost(), 3);
 }
 fetch('/api/influencers').then((r) => r.json()).then((j) => {

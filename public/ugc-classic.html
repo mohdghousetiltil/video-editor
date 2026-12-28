@@ -85,7 +85,7 @@
 <script src="/theme.js"></script>
 <script>document.documentElement.dataset.uiTheme='normal'</script>
 </head>
-<body data-title="UGC review studio" data-sub="Your influencer reviews your product.">
+<body data-title="UGC review studio" data-sub="Your persona reviews your product.">
 <div class="wrap">
   <div class="layout">
     <div>
@@ -106,10 +106,10 @@
         </div>
         <label style="margin-bottom:16px">Key benefits / what to say (optional)<textarea id="notes" style="min-height:70px" placeholder="Lightweight, absorbs fast, smells amazing…"></textarea></label>
 
-        <h2>2 · Influencer</h2>
-        <div class="infs" id="infRow" role="group" aria-label="Choose an influencer"></div>
+        <h2>2 · Persona</h2>
+        <div class="infs" id="infRow" role="group" aria-label="Choose a persona"></div>
         <!-- state the script reads; the influencer is picked from the row above and edited on the Influencers page -->
-        <select id="mode" hidden><option value="persona">AI influencer</option></select><select id="persona" hidden></select>
+        <select id="mode" hidden><option value="persona">AI persona</option></select><select id="persona" hidden></select>
         <textarea id="pdesc" hidden></textarea><input type="checkbox" id="usePic" checked hidden>
         <div id="sfBox" style="display:none;margin-bottom:12px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)">
           <div class="meta" style="margin-bottom:8px;color:var(--text)">First a picture of them with your product. Check it matches, then generate the video.</div>
@@ -154,7 +154,7 @@
     <div>
       <div class="panel">
         <h2>Result</h2>
-        <div class="stage" id="stage"><div class="empty"><div class="big"><svg class=ic aria-hidden=true><use href=#i-film></use></svg></div>Add your product, pick an influencer and generate.</div></div>
+        <div class="stage" id="stage"><div class="empty"><div class="big"><svg class=ic aria-hidden=true><use href=#i-film></use></svg></div>Add your product, pick a persona and generate.</div></div>
         <div class="actions" id="actions"></div>
         <div class="meta" id="note" style="margin-top:8px"></div>
       </div>
@@ -184,7 +184,7 @@ async function loadInfs(sel){
 const escA=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 function infTiles(){
   const cur=$('persona').value;
-  $('infRow').innerHTML=infs.map(p=>`<button type="button" data-inf="${p.id}" class="${p.id===cur?'sel':''}" aria-pressed="${p.id===cur}" ${p.image||p.desc?'':'disabled title="Add a picture on the Influencers page"'}>${p.image?`<img src="${p.image}" alt="">`:''}<span>${escA(p.name)}</span></button>`).join('')+'<a href="/influencers"><b>+</b>Add new</a>';
+  $('infRow').innerHTML=infs.map(p=>`<button type="button" data-inf="${p.id}" class="${p.id===cur?'sel':''}" aria-pressed="${p.id===cur}" ${p.image||p.desc?'':'disabled title="Add a picture on the Personas page"'}>${p.image?`<img src="${p.image}" alt="">`:''}<span>${escA(p.name)}</span></button>`).join('')+'<a href="/influencers"><b>+</b>Add new</a>';
 }
 $('infRow').onclick=e=>{ const b=e.target.closest('[data-inf]'); if(!b) return; $('persona').value=b.dataset.inf; pickInf(); };
 function pickInf(){
@@ -219,7 +219,7 @@ $('mkFrame').onclick=async()=>{
   try{
     const r=await fetch('/api/startframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:fm.id,product:imgs.d2,place:$('psize').value,angles})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
-    const made=await shrinkSrc(j.image,1536); if(imgs.d2!==forProduct||$('psize').value!==forSize||$('persona').value!==fm.id) throw new Error('The product or influencer changed. Create the picture again.');
+    const made=await shrinkSrc(j.image,1536); if(imgs.d2!==forProduct||$('psize').value!==forSize||$('persona').value!==fm.id) throw new Error('The product or persona changed. Create the picture again.');
     startFrameData=made; placed=j.size?.place||''; placedFor=forProduct; showSF();
     const where={one_hand:'in one hand',two_hands:'in both hands',table:'on a table',floor:'on the floor',vehicle:'parked beside them'}[placed]||'';
     $('sfMsg').textContent=(forSize?'':'AI: '+(j.size?.height?'about '+j.size.height+' cm tall, ':'')+where+'. Wrong? Set the size above. ')+'Check size, shape and label. Cost $'+(j.cost||0).toFixed(2);
@@ -269,10 +269,10 @@ function ugcRules(){
   else if(d<=8) beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${d}s ${act} and ends on a genuine reaction.`;
   else beats=`TIMED BEATS (${d}s total): 0-${hook}s hook line to camera; ${hook}-${show}s ${put?'points out the product beside them':'brings the product slightly closer to the lens, label facing camera'}; ${show}-${use}s ${act}; ${use}-${d}s reaction plus a soft call to action.`;
   const intro = frameMode()
-   ? 'This is a UGC product review video that STARTS from a supplied first-frame image that already shows the influencer with the product at its true size. The product keeps that size and place; never shrink it or put something large into the hand. Do NOT describe the face, hair, skin tone, age or clothing of the influencer, and do NOT describe the look of the product: keep the person, outfit, setting AND the product exactly as in the first frame throughout, with the product label facing the camera. Only describe actions, camera and speech. '
+   ? 'This is a UGC product review video that STARTS from a supplied first-frame image that already shows the persona with the product at its true size. The product keeps that size and place; never shrink it or put something large into the hand. Do NOT describe the face, hair, skin tone, age or clothing of the persona, and do NOT describe the look of the product: keep the person, outfit, setting AND the product exactly as in the first frame throughout, with the product label facing the camera. Only describe actions, camera and speech. '
    : mode()==='persona'
-   ? 'This is a UGC product review. ONE reference image is supplied: the product (keep its shape, size, colors, label and packaging exactly the same); refer to it as "the product from the reference image" and do NOT describe its look. The influencer is a fixed character with NO reference image, so begin the prompt by describing them with EXACTLY this description, copied word for word: "'+$('pdesc').value.trim()+'". Never change their looks or clothing. '
-   : 'This is a UGC product review. Two reference images are supplied: the FIRST is the influencer (keep face, hair, skin tone and outfit exactly the same), the SECOND is the product (keep shape, size, colors, label and packaging exactly the same). Refer to them as "the person from the first reference image" and "the product from the second reference image". IMPORTANT: do NOT describe the face of the person, hair, skin tone, age, ethnicity, body or clothing, and do NOT describe the look of the product, label or colors. The reference images define all of that; only describe actions, setting, camera and speech. ';
+   ? 'This is a UGC product review. ONE reference image is supplied: the product (keep its shape, size, colors, label and packaging exactly the same); refer to it as "the product from the reference image" and do NOT describe its look. The persona is a fixed character with NO reference image, so begin the prompt by describing them with EXACTLY this description, copied word for word: "'+$('pdesc').value.trim()+'". Never change their looks or clothing. '
+   : 'This is a UGC product review. Two reference images are supplied: the FIRST is the persona (keep face, hair, skin tone and outfit exactly the same), the SECOND is the product (keep shape, size, colors, label and packaging exactly the same). Refer to them as "the person from the first reference image" and "the product from the second reference image". IMPORTANT: do NOT describe the face of the person, hair, skin tone, age, ethnicity, body or clothing, and do NOT describe the look of the product, label or colors. The reference images define all of that; only describe actions, setting, camera and speech. ';
   const size=where==='vehicle'?'THE PRODUCT IS A VEHICLE: full size, parked, with the person standing beside it, filmed by a friend a few steps back (not a selfie). '
     :put?'THE PRODUCT IS LARGE: it stays where it stands and the person is beside it; nobody holds, lifts or unboxes it. ':'';
   const moves=$('moBeh').value?`The person's movement style is "${$('moBeh').selectedOptions[0].text}", ${$('moInt').value} intensity, ${$('moCam').value} camera; write actions that fit it. `+($('moBeh').value==='custom'&&$('moCustom').value.trim()?`The movement they asked for: ${$('moCustom').value.trim().slice(0,300)}. `:''):'';
@@ -412,8 +412,8 @@ $('go').onclick=async()=>{
   // a chosen saved influencer is enough: with no description, their picture is used as the start frame
   const chosen=persona&&infs.find(x=>x.id===$('persona').value);
   if(persona&&!$('pdesc').value.trim()){
-    if(!chosen) return $('err').textContent='Pick an influencer.';
-    if(!chosen.image) return $('err').textContent='This influencer has no picture or description yet. Add one on the Influencers page.';
+    if(!chosen) return $('err').textContent='Pick a persona.';
+    if(!chosen.image) return $('err').textContent='This persona has no picture or description yet. Add one on the Personas page.';
     if(!$('usePic').checked){ $('usePic').checked=true; updFrame(); }
   }
   const fm=frameMode();
@@ -422,7 +422,7 @@ $('go').onclick=async()=>{
     if(await window.studio.confirmSpend({title:'First, picture them with your product',total:0.07,rows:[['Why','the video copies the product from this picture'],['Next','check it, then press Generate again']]})){ $('sfBox').scrollIntoView({block:'center'}); $('mkFrame').click(); }
     return;
   }
-  if(!fm&&(!imgs.d2||(!persona&&!imgs.d1))) return $('err').textContent=persona?'Add the product photo.':'Add both photos (influencer and product).';
+  if(!fm&&(!imgs.d2||(!persona&&!imgs.d1))) return $('err').textContent=persona?'Add the product photo.':'Add both photos (persona and product).';
   if(!$('prompt').value.trim()) return $('err').textContent='Write or generate a prompt first.';
   // Auto: the Director's approved plan sets model, length and resolution and replaces the confirmation below
   const auto=await window.studio.autoSelect($('model'),{page:'ugc',prompt:$('prompt').value,aspect:$('aspect').value,startPicture:!!fm,durSel:$('duration'),resSel:$('res'),audioSel:$('audio'),title:'Director’s plan for this UGC video'});

@@ -283,7 +283,7 @@
     const pool = same.length ? same : cands;
     const [a, b] = pool;
     const who = gender === "female" ? "woman" : gender === "male" ? "man" : "person";
-    const reason = same.length ? `The main ${who} in the video (your influencer is a ${who}).` : gender ? `No ${who} in the video, so the main person.` : "The main person in the video.";
+    const reason = same.length ? `The main ${who} in the video (your persona is a ${who}).` : gender ? `No ${who} in the video, so the main person.` : "The main person in the video.";
     return { pick: a, reason, ambiguous: !!b && b.score >= 0.85 * a.score };
   }
 

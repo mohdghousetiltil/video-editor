@@ -437,6 +437,18 @@ html[data-ui-theme="normal"] body #chatpill button svg{width:18px !important;hei
 #chatsDlg .row .open b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chatsDlg .row .open small{font-size:12px;color:var(--c-mute)}
 #chatsDlg .none{font-size:13px;color:var(--c-mute);padding:10px 2px 6px}
+#chatsDlg{display:none;flex-direction:column;overflow:hidden}
+#chatsDlg[open]{display:flex}
+#chatsDlg .q{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;margin:0 0 4px;font:inherit;font-size:16px;color:var(--c-text);background:var(--c-bg,transparent);border:1px solid var(--c-line-strong);border-radius:8px}
+#chatsDlg .list{overflow-y:auto;flex:1;min-height:0;margin:0 -4px;padding:0 4px}
+#chatsDlg h3{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--c-mute);margin:14px 2px 2px}
+#chatsDlg h3:first-child{margin-top:6px}
+#chatsDlg .row{border:1px solid var(--c-line,rgba(255,255,255,.08));margin-top:6px}
+#chatsDlg .row .open .top{display:flex;align-items:baseline;gap:10px;min-width:0}
+#chatsDlg .row .open .top b{flex:1;min-width:0}
+#chatsDlg .row .open time{flex:none;font-size:12px;color:var(--c-mute)}
+#chatsDlg .row .open .sn{font-size:13px;color:var(--c-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatsDlg .foot{font-size:12px;color:var(--c-mute);margin:10px 2px 0}
 /* Neon theme: the rounded pill shapes above belong to Normal. In Neon the same parts get the cut-corner shape and cyan edge of the rest of the app */
 html[data-ui-theme="neon"] body{--ncut:8px}
 html[data-ui-theme="neon"] body :is(.tool,.chip,#clear,.abil button,.wk-a button,.plan button,.plan-t em,#ideasN,#chatpill,#chatpill button,#abil.rot button){border-radius:0 !important;clip-path:polygon(0 0,calc(100% - var(--ncut)) 0,100% var(--ncut),100% 100%,var(--ncut) 100%,0 calc(100% - var(--ncut))) !important}
@@ -726,7 +738,7 @@ function chooseCard(a,i){
   return `<div class="prop"><div class="prop-h">${ic('film')}<b>Who should be in your ad?</b></div>
     ${a.product?`<div class="prop-r"><span>Product</span><b>${esc(a.product)}</b></div>`:''}
     <div class="prop-r"><span>Suits</span><b>${esc(FOR_SAY[a.audience]||FOR_SAY.any)}</b></div>
-    ${a.noneFit?'<div class="prop-n" role="alert">None of your influencers is the usual fit for this product. Make one on the Influencers page, or pick one below.</div>':''}
+    ${a.noneFit?'<div class="prop-n" role="alert">None of your personas is the usual fit for this product. Make one on the Personas page, or pick one below.</div>':''}
     <div class="pick-l" role="radiogroup" aria-label="Influencer">${a.candidates.map(c=>`<button type="button" class="pick${c.id===pick?' on':''}" role="radio" aria-checked="${c.id===pick}" data-pinf="${i}:${esc(c.id)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small><small>${esc(c.reason)}</small></span></button>`).join('')}</div>
     <div class="pick-s" role="radiogroup" aria-label="Ad style">${a.styles.map(x=>`<button type="button" class="chip${x.id===a.style?' on':''}" role="radio" aria-checked="${x.id===a.style}" data-pstyle="${i}:${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
     <div class="prop-a"><button type="button" class="btn primary" data-pgo="${i}">Continue</button><button type="button" class="btn" data-noad="${i}">Not yet</button></div>
@@ -735,8 +747,8 @@ function chooseCard(a,i){
 // a finished video plays right in the chat (only files this app serves)
 function vidTag(u){ return /^\/api\/[\w\/.-]+$/.test(String(u||''))?`<video class="chatvid" controls playsinline preload="metadata" src="${esc(u)}"></video>`:''; }
 function peopleCard(a){
-  return `<div class="prop"${a.remake?' data-remake="1"':''}${a.remake&&a.own?' data-own="1"':''}${a.remake&&a.own&&a.link?` data-link="${esc(a.link)}"`:''}><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your influencers')}</b></div>
-    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></button>`).join('')}</div>`:'<div class="prop-n">No influencer matches that.</div>'}</div>`;
+  return `<div class="prop"${a.remake?' data-remake="1"':''}${a.remake&&a.own?' data-own="1"':''}${a.remake&&a.own&&a.link?` data-link="${esc(a.link)}"`:''}><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your personas')}</b></div>
+    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></button>`).join('')}</div>`:'<div class="prop-n">No persona matches that.</div>'}</div>`;
 }
 function adCard(a,i){
   if(a.kind==='people') return peopleCard(a);
@@ -745,7 +757,7 @@ function adCard(a,i){
   return `<div class="prop${a.status==='done'?' sent':''}"><div class="prop-h">${ic(FX(a)?'sparkles':'film')}<b>${AD_SAY(a)}</b></div>
     ${a.title?`<div class="prop-r"><span>Product</span><b>${esc(a.title)}</b></div>`:host?`<div class="prop-r"><span>From</span><b>${esc(host)}</b></div>`:''}
     ${FX(a)&&!a.status&&a.model?`<div class="prop-r"><span>Model</span><b>${esc(a.model)}</b></div>`:''}
-    ${!FX(a)&&!a.status&&(a.creatorName||a.creator)?`<div class="prop-r"><span>Influencer</span><b>${esc(a.creatorName||a.creator)}</b></div>`:''}${!FX(a)&&!a.status&&a.style&&a.style!=='hybrid'?`<div class="prop-r"><span>Style</span><b>${esc(({first_impressions:'First impressions',demo:'Demonstration',problem_solution:'Problem and solution'})[a.style]||a.style)}</b></div>`:''}
+    ${!FX(a)&&!a.status&&(a.creatorName||a.creator)?`<div class="prop-r"><span>Persona</span><b>${esc(a.creatorName||a.creator)}</b></div>`:''}${!FX(a)&&!a.status&&a.style&&a.style!=='hybrid'?`<div class="prop-r"><span>Style</span><b>${esc(({first_impressions:'First impressions',demo:'Demonstration',problem_solution:'Problem and solution'})[a.style]||a.style)}</b></div>`:''}
     ${a.status?'':`<div class="prop-r"><span>Length</span><b>${a.seconds} s</b></div><div class="prop-r"><span>Planned price</span><b>about ${Number(a.estimate).toLocaleString()} credits</b></div><div class="prop-r"><span>Your cap</span><b>${Number(a.cap).toLocaleString()} credits</b></div>`}
     ${a.url?`<video src="${esc(a.url)}" controls playsinline preload="metadata"></video>`:''}
     ${live?`<div class="prop-n" style="color:inherit" data-adstep="${i}" role="status">${esc(a.step||'Starting')}</div>`:''}
@@ -795,7 +807,7 @@ const postHead=(p,title)=>`<div class="post-h"><i class="${p.platform==='youtube
 // Guest mode: Core answers every question with the sign-up message and the plans. Nothing is sent to the server.
 window.vd0GuestCore=true;
 // placeholder plans and prices: edit freely. There is no checkout yet.
-const PLANS=[['Starter','A$9',['900 credits a month','Nova and scripts','AI films up to 30 s']],['Creator','A$29',['3,000 credits a month','Influencers and camera swap','Posting and analytics'],'Popular'],['Studio','A$79',['9,000 credits a month','Everything in Creator','Longer films, best models']]];
+const PLANS=[['Starter','A$9',['900 credits a month','Nova and scripts','AI films up to 30 s']],['Creator','A$29',['3,000 credits a month','Personas and camera swap','Posting and analytics'],'Popular'],['Studio','A$79',['9,000 credits a month','Everything in Creator','Longer films, best models']]];
 function plansCard(){
   return `<div class="plans-row">${PLANS.map(([n,p,f,tag])=>`<div class="plan${tag?' best':''}"><div class="plan-t"><b>${n}</b>${tag?`<em>${tag}</em>`:''}</div><div class="plan-p" data-keep>${p}<span> /month</span></div><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><button type="button" data-plan="${n}">Choose ${n}</button></div>`).join('')}</div><div class="plan-dots" aria-hidden="true">${PLANS.map((_,k)=>`<u${k?'':' class="on"'}></u>`).join('')}</div>`;
 }
@@ -1354,6 +1366,18 @@ $('clear').onclick=()=>{
     else if(!confirm('Start a new chat? This one will be cleared.')) return;
   }
   msgs=[]; save(); render(); $('err').textContent=''; setIdeas(true,true); dealIdeas(); };
+// after 3 hours with nothing said, the next visit opens a new chat; the old one is kept in Past chats
+const IDLE_NEW=3*3600e3;
+function idleNew(){
+  const l=msgs[msgs.length-1];
+  if(!l||!l.at||Date.now()-l.at<IDLE_NEW||$('send').disabled) return;
+  if(window.novaVoice&&window.novaVoice.state&&window.novaVoice.state!=='off') return;
+  if(!putAway()) return;
+  msgs=[]; save(); render(); $('err').textContent=''; setIdeas(true,true); dealIdeas();
+}
+idleNew();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) idleNew(); });
+setInterval(idleNew,60000);
 // ---- what Core learns from: approvals, stops and posts (stages 4-5; turned into lasting memory on the server) ----
 function coreSignal(sig){ if(GUEST||window.vd0Guest) return; fetch('/api/core/memory/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sig)}).catch(()=>{}); }
 function coreSig(b){ try{
@@ -1414,10 +1438,25 @@ function showChats(){
       if(window.swapFollow) window.swapFollow();
     });
   }
-  const paint=()=>{ const list=pastChats();
-    d.innerHTML='<header><b>Past chats</b><button type="button" class="x" data-close aria-label="Close">×</button></header>'+
-      (list.length?list.map(c=>`<div class="row"><button type="button" class="open" data-open="${esc(c.id)}"><b>${esc(c.title)}</b><small>${esc(new Date(c.at).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></button><button type="button" class="x" data-del="${esc(c.id)}" aria-label="Delete this chat">×</button></div>`).join(''):'<div class="none">No past chats yet. When you start a new chat, the current one is saved here for a month.</div>'); };
-  d._paint=paint; paint(); d.showModal();
+  const day0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return +x; };
+  const group=t=>{ const n=(day0(Date.now())-day0(t))/864e5; return n<1?'Today':n<2?'Yesterday':n<7?'This week':n<31?'This month':'Older'; };
+  const when=t=>{ const x=new Date(t); return group(t)==='Today'||group(t)==='Yesterday'?x.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):group(t)==='This week'?x.toLocaleDateString(undefined,{weekday:'short'})+' '+x.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):x.toLocaleDateString(undefined,{day:'numeric',month:'short'}); };
+  const last=c=>{ const m=[...c.msgs].reverse().find(x=>x.role==='assistant'&&x.content); return m?String(m.content).replace(/[*_#>`]+/g,'').replace(/\s+/g,' ').trim().slice(0,90):''; };
+  const paint=()=>{
+    const q=(d._q||'').toLowerCase().trim();
+    const list=pastChats().sort((a,b)=>b.at-a.at).filter(c=>!q||(c.title+' '+c.msgs.map(m=>m.content).join(' ')).toLowerCase().includes(q));
+    const all=pastChats().length; let g='';
+    const rows=list.map(c=>{ const h=group(c.at), head=h!==g?`<h3>${h}</h3>`:''; g=h; const n=c.msgs.filter(m=>m.role==='user').length;
+      return head+`<div class="row"><button type="button" class="open" data-open="${esc(c.id)}"><span class="top"><b>${esc(c.title)}</b><time>${esc(when(c.at))}</time></span>${last(c)?`<span class="sn">${esc(last(c))}</span>`:''}<small>${n} message${n===1?'':'s'}</small></button><button type="button" class="x" data-del="${esc(c.id)}" aria-label="Delete this chat">×</button></div>`; }).join('');
+    const box=d.querySelector('.list');
+    if(!box){
+      d.innerHTML='<header><b>Past chats</b><button type="button" class="x" data-close aria-label="Close">×</button></header>'+
+        (all>4?'<input type="search" class="q" placeholder="Search your chats" aria-label="Search your chats">':'')+'<div class="list"></div><p class="foot">Kept for a month. A chat quiet for 3 hours starts fresh next time and is saved here.</p>';
+      const inp=d.querySelector('.q'); if(inp){ inp.value=d._q||''; inp.oninput=()=>{ d._q=inp.value; paint(); }; }
+    }
+    d.querySelector('.list').innerHTML=rows||(q?'<div class="none">No chat matches that.</div>':'<div class="none">No past chats yet. When you start a new chat, the current one is saved here for a month.</div>');
+  };
+  d._paint=paint; d._q=''; d.innerHTML=''; paint(); d.showModal();
 }
 $('chat').onclick=async e=>{
   const b=e.target.closest('button'); if(!b) return;

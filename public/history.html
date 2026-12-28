@@ -119,7 +119,7 @@
     <h2><button type="button" id="findBtn" aria-expanded="false" aria-controls="filters">Find <span class="n" id="findN"></span><svg class=ic aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="filters" id="filters">
       <label>Search<input id="q" type="search" placeholder="Title, model or job ID"></label>
-      <label>Kind<select id="kind"><option value="">All</option><option value="clip">Single clips</option><option value="scene">Story scenes</option><option value="story">Stories</option><option value="short">Shorts</option><option value="ugc">UGC</option><option value="motion">Poses &amp; motion</option><option value="influencer">Influencers</option></select></label>
+      <label>Kind<select id="kind"><option value="">All</option><option value="clip">Single clips</option><option value="scene">Story scenes</option><option value="story">Stories</option><option value="short">Shorts</option><option value="ugc">UGC</option><option value="motion">Poses &amp; motion</option><option value="influencer">Personas</option></select></label>
       <label>Status<select id="status"><option value="">All</option><option value="running">Running</option><option value="completed">Done</option><option value="failed">Failed</option></select></label>
       <label>From<input id="from" type="date"></label>
       <label>To<input id="to" type="date"></label>
@@ -144,7 +144,7 @@
 </div>
 <script>
 const $=id=>document.getElementById(id), S=window.studio;
-const KIND={clip:'Single clip',scene:'Story scene',story:'Story',short:'Short',ugc:'UGC',motion:'Pose / motion',influencer:'Influencer'};
+const KIND={clip:'Single clip',scene:'Story scene',story:'Story',short:'Short',ugc:'UGC',motion:'Pose / motion',influencer:'Persona'};
 const p=new URLSearchParams(location.search);
 ['q','kind','status','from','to'].forEach(k=>{ if(p.get(k)) $(k).value=p.get(k); });
 // Find starts folded; it stays as you left it (in this browser), and the header says how many filters are on

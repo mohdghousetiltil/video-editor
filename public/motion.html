@@ -154,8 +154,8 @@
   <div id="poseSec" class="layout">
     <div>
       <div class="panel">
-        <h2>1 · Influencer</h2>
-        <div class="who"><img id="pImg" alt=""><label style="margin:0;flex:1">Saved influencer (must have a picture)<select id="pInf"></select></label></div>
+        <h2>1 · Persona</h2>
+        <div class="who"><img id="pImg" alt=""><label style="margin:0;flex:1">Saved persona (must have a picture)<select id="pInf"></select></label></div>
         <div class="meta" id="pInfNote"></div>
 
         <h2 style="margin-top:14px">2 · Look (optional)</h2>
@@ -200,7 +200,7 @@
     <div>
       <div class="panel">
         <h2>Your clips</h2>
-        <div id="pResults" class="results"><div class="meta">Pick an influencer and poses, then generate. One short clip per pose.</div></div>
+        <div id="pResults" class="results"><div class="meta">Pick a persona and poses, then generate. One short clip per pose.</div></div>
         <div class="row" style="margin-top:14px"><button class="btn hidden" id="pStitch" type="button"><svg class=ic aria-hidden=true><use href=#i-film></use></svg> Join all into one reel</button></div>
         <div id="pReel" style="margin-top:12px"></div>
       </div>
@@ -220,8 +220,8 @@
         <label style="margin-top:10px">…or paste a link: Instagram, X, TikTok, YouTube or a direct MP4<span class="row" style="gap:8px;flex-wrap:nowrap"><input type="text" id="swUrl" placeholder="https://…" style="flex:1;min-width:0"><button class="btn" id="swGet" type="button">Get video</button></span></label>
 
         <h2 style="margin-top:14px">2 · Face</h2>
-        <div class="row" style="margin-bottom:10px"><button class="btn sel" id="swFromInf" type="button">Saved influencer</button><button class="btn" id="swFromPic" type="button">Upload a picture</button></div>
-        <div id="swInfBox"><div class="who"><img id="swImg" alt=""><label style="margin:0;flex:1">Saved influencer (must have a picture)<select id="swInf"></select></label></div></div>
+        <div class="row" style="margin-bottom:10px"><button class="btn sel" id="swFromInf" type="button">Saved persona</button><button class="btn" id="swFromPic" type="button">Upload a picture</button></div>
+        <div id="swInfBox"><div class="who"><img id="swImg" alt=""><label style="margin:0;flex:1">Saved persona (must have a picture)<select id="swInf"></select></label></div></div>
         <div id="swPicBox" class="hidden">
           <label class="drop" id="swFaceDrop" style="padding:14px"><span id="swFaceTxt"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Click or drop a clear picture of the face<br><small>front facing, good light, no sunglasses</small></span><input type="file" accept="image/*" id="swFaceFile"></label>
           <img id="swFaceImg" class="hidden" alt="Face" style="width:90px;aspect-ratio:3/4;object-fit:cover;border-radius:6px;border:1px solid var(--acc);margin-bottom:10px">
@@ -232,7 +232,7 @@
           <div class="m sel" data-e="pixverse"><b>PixVerse Swap</b><span>About $0.05 a second (a 5 s clip is about $0.25). Keeps the original sound. Cheapest.</span></div>
           <div class="m" data-e="wan"><b>Wan Animate Replace</b><span>About $0.08 a second. Silent result. Follows hard motion better.</span></div>
         </div>
-        <label>Sound<select id="swVoice"><option value="keep" selected>Original sound from your video (default)</option><option value="real">Real voice: a real woman's or man's voice to match the character, always the same one for the same influencer (about 0.3 credits a minute)</option><option value="auto">Free: the same voice with its pitch moved (sounds less natural)</option><option value="female">Always higher (a woman's range)</option><option value="male">Always lower (a man's range)</option></select></label>
+        <label>Sound<select id="swVoice"><option value="keep" selected>Original sound from your video (default)</option><option value="real">Real voice: a real woman's or man's voice to match the character, always the same one for the same persona (about 0.3 credits a minute)</option><option value="auto">Free: the same voice with its pitch moved (sounds less natural)</option><option value="female">Always higher (a woman's range)</option><option value="male">Always lower (a man's range)</option></select></label>
         <div class="meta" style="margin:-6px 0 12px">Either way the words, timing and lip sync stay the same: the real voice is converted from your clip's speech, nothing new is written or generated.</div>
         <div class="meta" style="margin-bottom:12px">Both models replace the whole person (face, hair and body) with the person in your picture and keep the movement of the video. When the video has more than one person, only the chosen person's part of the video is sent, and the result is put back into the original, so everyone else stays as they were.</div>
 
@@ -265,27 +265,27 @@
         <div class="meta" id="drvInfo"></div>
         <label style="margin-top:10px">…or paste a link: Instagram, X, TikTok, YouTube or a direct MP4<input type="text" id="drvUrl" placeholder="https://www.instagram.com/reel/…  or  https://x.com/…  (the app fetches the video for you)"></label>
 
-        <h2 style="margin-top:6px">2 · Influencer</h2>
-        <div class="who"><img id="mImg" alt=""><label style="margin:0;flex:1">Saved influencer<select id="mInf"></select></label></div>
+        <h2 style="margin-top:6px">2 · Persona</h2>
+        <div class="who"><img id="mImg" alt=""><label style="margin:0;flex:1">Saved persona<select id="mInf"></select></label></div>
 
         <h2>3 · Outfit (optional)</h2>
         <div id="oSec">
-          <label class="drop" id="oDrop" style="padding:14px"><span id="oTxt"><svg class=ic aria-hidden=true><use href=#i-shirt></use></svg> Click or drop an outfit picture<br><small>your influencer will wear it, and that photo is used for the copied video</small></span><input type="file" accept="image/*" id="oFile"></label>
+          <label class="drop" id="oDrop" style="padding:14px"><span id="oTxt"><svg class=ic aria-hidden=true><use href=#i-shirt></use></svg> Click or drop an outfit picture<br><small>your persona will wear it, and that photo is used for the copied video</small></span><input type="file" accept="image/*" id="oFile"></label>
           <div class="row" style="margin-bottom:12px;align-items:flex-start;gap:12px">
             <img id="oImg" class="hidden" alt="Outfit" style="width:90px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;border:1px solid var(--line)">
-            <img id="oLook" class="hidden" alt="Influencer wearing the outfit" style="width:90px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;border:1px solid var(--acc)">
+            <img id="oLook" class="hidden" alt="Persona wearing the outfit" style="width:90px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;border:1px solid var(--acc)">
             <div><button class="btn hidden" id="oMk" type="button"><svg class=ic aria-hidden=true><use href=#i-image></use></svg> Preview with outfit</button> <button class="btn hidden" id="oClear" type="button">Remove</button><div class="meta" id="oMsg" style="margin-top:6px;max-width:260px"></div></div>
           </div>
         </div>
 
         <h2>4 · Method</h2>
         <div class="methods">
-          <div class="m sel" data-m="seedance"><b>Reference video (Wan 3.0 / Seedance)</b><span>Follows your clip's motion with your influencer.</span></div>
+          <div class="m sel" data-m="seedance"><b>Reference video (Wan 3.0 / Seedance)</b><span>Follows your clip's motion with your persona.</span></div>
           <div class="m" data-m="flux"><b>FLUX Video Edit</b><span>Swaps the person in your video. Cheapest; face only similar.</span></div>
         </div>
-        <div class="link hidden" id="seedWarn" style="border-color:rgba(255,113,133,.5)"><b style="color:var(--err)"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Seedance blocks this influencer's picture.</b><div class="meta" style="margin-top:6px">The video will use your text only. Use a 3D or anime influencer instead.</div></div>
+        <div class="link hidden" id="seedWarn" style="border-color:rgba(255,113,133,.5)"><b style="color:var(--err)"><svg class=ic aria-hidden=true><use href=#i-x></use></svg> Seedance blocks this persona's picture.</b><div class="meta" style="margin-top:6px">The video will use your text only. Use a 3D or anime persona instead.</div></div>
         <div class="link hidden" id="descWarn" style="border-color:rgba(255,180,84,.5)">
-          <b style="color:var(--warn)"><svg class=ic aria-hidden=true><use href=#i-alert></use></svg> This influencer has no description.</b>
+          <b style="color:var(--warn)"><svg class=ic aria-hidden=true><use href=#i-alert></use></svg> This persona has no description.</b>
           <div class="meta" style="margin:6px 0 10px">Add a description, or the video comes back unchanged.</div>
           <button class="btn" id="descBtn" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Describe from picture</button> <span class="meta" id="descMsg"></span>
         </div>
@@ -356,7 +356,7 @@ vmTrack.onkeydown=e=>{ if(/^Arrow/.test(e.key)){ e.preventDefault(); tab(vidMode
 async function loadInfs(){
   try{infs=(await (await fetch('/api/influencers')).json()).influencers||[];}catch{infs=[];}
   const withPic=infs.filter(i=>i.image);
-  const opts=(list)=>list.length?list.map(i=>`<option value="${i.id}">${i.name.replace(/</g,'&lt;')}${i.seedance==='ok'?'  <svg class=ic aria-hidden=true><use href=#i-check></use></svg> Seedance':i.seedance==='blocked'?'  <svg class=ic aria-hidden=true><use href=#i-x></use></svg> Seedance blocks':''}</option>`).join(''):'<option value="">No influencers with a picture yet</option>';
+  const opts=(list)=>list.length?list.map(i=>`<option value="${i.id}">${i.name.replace(/</g,'&lt;')}${i.seedance==='ok'?'  <svg class=ic aria-hidden=true><use href=#i-check></use></svg> Seedance':i.seedance==='blocked'?'  <svg class=ic aria-hidden=true><use href=#i-x></use></svg> Seedance blocks':''}</option>`).join(''):'<option value="">No personas with a picture yet</option>';
   $('pInf').innerHTML=opts(withPic); $('mInf').innerHTML=opts(infs.length?infs:[]);
   const want=new URLSearchParams(location.search).get('inf'); if(want&&infs.some(i=>i.id===want)){ $('pInf').value=want; $('mInf').value=want; }
   showInf(); autoPrompt(); wearDefault();
@@ -364,7 +364,7 @@ async function loadInfs(){
 function inf(id){return infs.find(i=>i.id===id)}
 function showInf(){
   const p=inf($('pInf').value); $('pImg').src=p&&p.image?p.image:''; $('pImg').style.visibility=p&&p.image?'visible':'hidden';
-  $('pInfNote').innerHTML=(p?'':'Create an influencer with a picture on the <a href="/influencers" style="color:var(--acc2)">Influencers</a> page first.');
+  $('pInfNote').innerHTML=(p?'':'Create a persona with a picture on the <a href="/influencers" style="color:var(--acc2)">Personas</a> page first.');
   const m=inf($('mInf').value); $('mImg').src=m&&m.image?m.image:''; $('mImg').style.visibility=m&&m.image?'visible':'hidden';
 }
 $('pInf').onchange=showInf; $('mInf').onchange=()=>{showInf();autoPrompt();};
@@ -435,7 +435,7 @@ $('saveLook').onclick=async()=>{
   b.disabled=false;
 };
 $('mkLook').onclick=async()=>{
-  $('pErr').textContent=''; if(!inf($('pInf').value)?.image) return $('pErr').textContent='Choose an influencer with a saved picture first.';
+  $('pErr').textContent=''; if(!inf($('pInf').value)?.image) return $('pErr').textContent='Choose a persona with a saved picture first.';
   if(!needsLook()) return;
   const b=$('mkLook'), tile=$('savedLooks').querySelector('[data-new]'); b.disabled=true; b.textContent='Creating…'; if(tile){ tile.disabled=true; tile.textContent='Creating…'; }
   $('lookMsg').textContent='About 15-40 seconds…';
@@ -498,7 +498,7 @@ function cardHtml(c){
 $('pGo').onclick=async()=>{
   $('pErr').textContent='';
   const id=$('pInf').value, p=inf(id);
-  if(!p||!p.image) return $('pErr').textContent='Choose an influencer that has a saved picture.';
+  if(!p||!p.image) return $('pErr').textContent='Choose a persona that has a saved picture.';
   const all=[...POSES,...custom.map(t=>['<svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> '+t.slice(0,22),t])];
   const chosen=[...sel].sort((a,b)=>a-b).map(i=>all[i]); if(!chosen.length) return $('pErr').textContent='Pick at least one pose.';
   const per=(PP[$('pModel').value]||{})[$('pRes').value]||0;
@@ -560,7 +560,7 @@ function seedCheck(){
 function checkDesc(){
   seedCheck();
   const p=inf($('mInf').value); $('descWarn').classList.toggle('hidden',!(p&&!(p.desc||'').trim()));
-  $('descBtn').disabled=!(p&&p.image); $('descMsg').textContent=p&&!p.image?'No picture saved for this influencer, so write a description on the Influencers page.':'';
+  $('descBtn').disabled=!(p&&p.image); $('descMsg').textContent=p&&!p.image?'No picture saved for this persona, so write a description on the Personas page.':'';
 }
 $('descBtn').onclick=async()=>{
   const p=inf($('mInf').value); if(!p) return;
@@ -570,7 +570,7 @@ $('descBtn').onclick=async()=>{
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     const s=await fetch('/api/influencers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,name:p.name,desc:j.description})});
     if(!s.ok) throw new Error('Could not save the description');
-    const keep=$('mInf').value; await loadInfs(); $('mInf').value=keep; showInf(); autoPrompt(); $('descMsg').textContent='Saved to this influencer.';
+    const keep=$('mInf').value; await loadInfs(); $('mInf').value=keep; showInf(); autoPrompt(); $('descMsg').textContent='Saved to this persona.';
   }catch(e){ $('descMsg').innerHTML='<svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
   $('descBtn').disabled=false;
 };
@@ -628,7 +628,7 @@ async function oLoad(file){
   }catch(e){ $('mErr').textContent=e.message; }
 }
 async function oMake(){
-  const p=inf($('mInf').value); if(!p||!p.image) throw new Error('Choose an influencer with a saved picture first.');
+  const p=inf($('mInf').value); if(!p||!p.image) throw new Error('Choose a persona with a saved picture first.');
   const r=await fetch('/api/lookframe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({influencer_id:p.id,outfit_image:outfitPic})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
   outfitLook=await shrinkImg(j.image); outfitSig=oKey(); $('oLook').src=outfitLook; oUi();
@@ -640,7 +640,7 @@ $('oFile').onchange=e=>oLoad(e.target.files[0]);
 $('oDrop').addEventListener('drop',ev=>oLoad(ev.dataTransfer.files[0]));
 $('oMk').onclick=async()=>{ $('mErr').textContent=''; const b=$('oMk'); b.disabled=true; b.textContent='Creating…'; $('oMsg').textContent='About 15-40 seconds…';
   try{ await oMake(); }catch(e){ $('mErr').textContent=e.message; $('oMsg').textContent=''; } b.disabled=false; b.innerHTML='<svg class=ic aria-hidden=true><use href=#i-image></use></svg> Preview with outfit'; };
-$('oClear').onclick=()=>{ outfitPic=outfitLook=null; $('oFile').value=''; $('oTxt').innerHTML='<svg class=ic aria-hidden=true><use href=#i-shirt></use></svg> Click or drop an outfit picture<br><small>your influencer will wear it, and that photo is used for the copied video</small>'; oUi(); };
+$('oClear').onclick=()=>{ outfitPic=outfitLook=null; $('oFile').value=''; $('oTxt').innerHTML='<svg class=ic aria-hidden=true><use href=#i-shirt></use></svg> Click or drop an outfit picture<br><small>your persona will wear it, and that photo is used for the copied video</small>'; oUi(); };
 $('mInf').addEventListener('change',oUi);
 
 /* secure link */
@@ -675,14 +675,14 @@ $('mGo').onclick=async()=>{
   if(!driver&&!/^https:\/\//.test(url)) return $('mErr').textContent='Upload a driving video or paste a public https:// link.';
   if(driver&&!url){ const t=await (await fetch('/api/tunnel')).json(); if(t.status!=='ready') return $('mErr').textContent='Start the secure link first (right side), then try again.'; }
   const p=inf($('mInf').value);
-  if(method==='flux'&&!(p&&(p.desc||'').trim())) return $('mErr').textContent='This method needs a description of the influencer to swap in. Click "Describe from picture" above (or write one on the Influencers page).';
+  if(method==='flux'&&!(p&&(p.desc||'').trim())) return $('mErr').textContent='This method needs a description of the persona to swap in. Click "Describe from picture" above (or write one on the Personas page).';
   if(method==='flux'&&/with: a person\./.test($('mPrompt').value)) return $('mErr').textContent='The prompt has no description of who to swap in. Add one before generating.';
   const auto=method==='flux'?{ok:true,plan:null}:await S.autoSelect($('mModel'),{page:'motion',prompt:$('mPrompt').value,aspect:'9:16',durSel:$('mDur'),resSel:$('mRes'),title:'Director’s plan for copying this motion'});
   if(!auto.ok) return;
   const mt=mcost(), outfitExtra=outfitPic&&method!=='flux'&&(!outfitLook||outfitSig!==oKey())?0.07:0;
   if(!auto.plan&&!(await S.confirmSpend({title:'Copy this motion?',total:mt+outfitExtra,rows:[['Method',method==='flux'?'FLUX Video Edit':'Reference video'],['Model',method==='flux'?'FLUX Video Edit':(MM[$('mModel').value]?.name||$('mModel').value)],['Length',method==='flux'?Math.round(driver?driver.duration:8)+' s':$('mDur').value+' s'],['Resolution',method==='flux'?'source':$('mRes').value],['Outfit picture',outfitExtra?'$0.07 (estimate)':'none']]}))) return;
   $('mGo').disabled=true;
-  if(outfitPic&&method!=='flux'&&(!outfitLook||outfitSig!==oKey())){ mshow(0,'Dressing the influencer in your outfit…'); try{ await oMake(); }catch(e){ $('mErr').textContent=e.message; $('mStage').innerHTML='<div class="meta" style="padding:30px">Failed.</div>'; $('mGo').disabled=false; return; } }
+  if(outfitPic&&method!=='flux'&&(!outfitLook||outfitSig!==oKey())){ mshow(0,'Dressing the persona in your outfit…'); try{ await oMake(); }catch(e){ $('mErr').textContent=e.message; $('mStage').innerHTML='<div class="meta" style="padding:30px">Failed.</div>'; $('mGo').disabled=false; return; } }
   mshow(0,'Submitting…');
   const body= method==='flux'
     ? {model:'black-forest-labs/flux-video-edit',prompt:$('mPrompt').value}
@@ -796,7 +796,7 @@ $('swGo').onclick=async()=>{
   $('swErr').textContent=''; $('swNote').textContent=''; $('swActions').innerHTML='';
   if(!swSrc) return $('swErr').textContent='Upload a video first.';
   const p=inf($('swInf').value);
-  if(swFaceFrom==='inf'&&!(p&&p.image)) return $('swErr').textContent='Choose a saved influencer with a picture, or upload a face picture.';
+  if(swFaceFrom==='inf'&&!(p&&p.image)) return $('swErr').textContent='Choose a saved persona with a picture, or upload a face picture.';
   if(swFaceFrom==='pic'&&!swFace) return $('swErr').textContent='Upload a clear face picture first.';
   if(!$('swOk').checked) return $('swErr').textContent='Tick the confirmation first: the face has to be yours or used with permission.';
   const cost=swCost(), crop=swScan&&swPick?people.cropBox(swPick,swPeopleList.filter(p=>p.thumb),swScan.width,swScan.height):null;

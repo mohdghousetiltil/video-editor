@@ -409,7 +409,7 @@ module.exports = function swapRoutes(ctx) {
       // that body and its clothes onto the video's person and leaves the original face, which is the wrong half of the swap.
       if (/^[\w-]+$/.test(b.influencer_id || "") && imgFile(b.influencer_id)) face = dataUrlOf((viewFile && viewFile(b.influencer_id, b.part === "face" ? "front" : "full")) || imgFile(b.influencer_id));
       else if (typeof b.face === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(b.face) && b.face.length < 12e6) face = b.face;
-      if (!face) return send(res, 400, { error: "Choose a saved influencer with a picture, or upload a clear face picture." }), true;
+      if (!face) return send(res, 400, { error: "Choose a saved persona with a picture, or upload a clear face picture." }), true;
       const secs = await mediaDuration(file(b.token));
       if (E.minSecs) { // a clip Kling cannot take (too short, too small) is swapped on PixVerse instead
         const dims = await videoDims(file(b.token));
@@ -469,7 +469,7 @@ module.exports = function swapRoutes(ctx) {
         try {
           ctx.intel && ctx.intel.record({ id, jobId: id, kind: "swap", task: "swap", feature: "Face swap", provider: "fal", model: E.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est,
             characterRefs: voiceKey.startsWith("inf:") ? [b.influencer_id] : [], refVideos: 1, refImages: 1,
-            settings: { engine, engineName: E.name, seconds: +secs.toFixed(2), faceFrom: voiceKey.startsWith("inf:") ? "saved influencer" : "uploaded picture", voiceAsked: voiceMode, voiceApplied: voicePlan ? voicePlan.mode : "none",
+            settings: { engine, engineName: E.name, seconds: +secs.toFixed(2), faceFrom: voiceKey.startsWith("inf:") ? "saved persona" : "uploaded picture", voiceAsked: voiceMode, voiceApplied: voicePlan ? voicePlan.mode : "none",
               voiceGender: voicePlan?.gender || null, voiceName: voicePlan?.voice || null, voiceCost, keyframe: engine === "pixverse" ? keyframeUsed : null, cropped: !!crop, coveredAreas: crop?.hide?.length || 0, keepsSound: E.keepsSound, safetyChecker: true }, ...more });
         } catch (e) { console.error("intelligence record:", e.message); }
       };

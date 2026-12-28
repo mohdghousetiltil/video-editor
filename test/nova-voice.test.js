@@ -55,7 +55,7 @@ test("the chat page loads the voice controller and sends spoken turns as voice",
   assert.match(page, /window\.novaLastReply=/);
   assert.match(js, /echoCancellation: \{ ideal: true \}/); assert.match(js, /turn\+\+; hush\(\)/); // talking over Nova stops it and drops late sentences
   assert.match(js, /document\.hidden\) \{ wakeOff\(\); stop\(\)/); // never listens in the background
-  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaDraw', '@keyframes novaUnwind']); // no idle motion: only the ring while she turns on or off
+  assert.deepStrictEqual(js.match(/@keyframes \w+/g), ['@keyframes novaDraw', '@keyframes novaShrink']); // no idle motion: only the ring while she turns on or off
 });
 
 test("wake word: off until the server has both a Picovoice key and keyword, owner only", async () => {
@@ -174,7 +174,7 @@ test("Nova's commands work on meaning: many ways of asking, and questions or 'tu
     assert.equal(cmd(s) && cmd(s).reply, "Opening the camera.", s);
   for (const s of ["face swap", "Put Mia in my video", "make me look like Mia", "turn me into Emma", "I want to be Mia"])
     assert.match(cmd(s).reply, /tap Send/, s);
-  for (const [s, r] of [["history", "Opening History."], ["pull up settings", "Opening Settings."], ["switch to the clipper", "Opening the Clipper."], ["let me see my influencers", "Opening Influencers."], ["take me back to story", "Opening Story mode."]])
+  for (const [s, r] of [["history", "Opening History."], ["pull up settings", "Opening Settings."], ["switch to the clipper", "Opening the Clipper."], ["let me see my personas", "Opening Personas."], ["let me see my influencers", "Opening Personas."], ["take me back to story", "Opening Story mode."]])
     assert.equal(cmd(s).reply, r, s);
   for (const s of ["turn off the camera", "close the camera", "don't open the camera", "write a story about a dragon", "What does the camera do?", "Why is my history empty", "create a script for my history channel", "tell me about the clipper", "thanks"])
     assert.equal(cmd(s), null, s);
@@ -353,12 +353,12 @@ test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, t
   assert.equal((cam.match(/infinite/g) || []).length, 1); assert.match(cam, /animation:camSpin \.8s linear infinite/); // the only loop is the chat's loading spinner, none in the camera
 });
 
-test("the orb ring: spins while turning on, winds down when off, glows softly when on, lights up and wobbles with her voice", () => {
+test("the orb ring: spins while turning on, shrinks into the orb when off, glows softly when on, lights up and wobbles with her voice", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.doesNotMatch(nv, /\.nova-orb\{[^}]*overflow:hidden/); // the ring sits outside the orb
-  assert.match(nv, /\.nova-orb\.ring-in,\.nova-orb\.ring-out\{animation:novaDraw 1\.1s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
-  assert.match(nv, /\.nova-orb\.ring-out\{animation:novaUnwind/, "turning off unwinds it back into the dot");
-  assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /100%\{--dp:0;--sw:0\}/, "and sinks back in when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
+  assert.match(nv, /\.nova-orb\.ring-in\{animation:novaDraw 1\.1s[^']*forwards\}/, "the dot draws the ring once, then rests (no loop)");
+  assert.match(nv, /\.nova-orb\.ring-out::before,\.nova-orb\.ring-out::after\{opacity:1;transition:none;animation:novaShrink/, "turning off shrinks the whole ring into the orb"); assert.match(nv, /\.nova-orb\.ring-out \.nova-dot\{display:none\}/, "no drop when she turns off");
+  assert.match(nv, /@property --sw/); assert.match(nv, /@property --dp/); assert.match(nv, /0%\{--dp:0;--sw:0;/, "the drop starts inside the orb"); assert.match(nv, /@keyframes novaShrink\{0%\{transform:scale\(1\);opacity:1\}70%\{opacity:\.85\}100%\{transform:scale\(\.55\);opacity:0\}\}/, "and the ring shrinks into the orb when she turns off"); assert.match(nv, /<i class=\\?"nova-dot\\?"><\/i>/);
   assert.match(nv, /\.nova-dot\{[^']*transform:rotate\(calc\(var\(--sw,0\) \* 1turn\)\)/, "the dot rides the same value as the trail");
   assert.match(nv, /conic-gradient\(rgba\(214,202,255,\.35\) 0,#fff calc\(var\(--sw\) \* 100%\),transparent 0\)/);
   assert.doesNotMatch(nv, /infinite/, "nothing loops");
@@ -379,7 +379,7 @@ test("the orb jiggles like water when shaken, stays put, and a tap still turns N
 
 test("the ring's drop fades in and out with no pop, thins into the 2 px line, and the smoke sloshes with a shake", () => {
   const nv = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(nv, /\.nova-orb\.ring-in \.nova-dot,\.nova-orb\.ring-out \.nova-dot\{opacity:min\(1,calc\(var\(--dp,1\) \* 2\.5\)\);transition:none\}/);
+  assert.match(nv, /\.nova-orb\.ring-in \.nova-dot\{opacity:min\(1,calc\(var\(--dp,1\) \* 2\.5\)\);transition:none\}/);
   assert.match(nv, /width:5px;height:5px/, "a smaller drop");
   assert.match(nv, /\* \(1 - var\(--sw,0\) \* \.6\)\)/, "5 px thins to 2 px as it circles");
   assert.match(nv, /\.nova-orb\.on\{--sw:1\}/, "it stays on the line while it fades, instead of jumping back to the start");
