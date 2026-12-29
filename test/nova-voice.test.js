@@ -447,7 +447,7 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /const nearCentre = \(\) => \{ const \[x0, x1, y0, y1\] = lim\(\); return chatEmpty\(\) && Math\.hypot\(px - \(x0 \+ x1\) \/ 2, py - \(y0 \+ y1\) \/ 2\) < 120; \};/);
   assert.match(nv, /else \{ save\(\); if \(nearCentre\(\)\) glideHome\(\); \}/);
   assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\);/);
-  assert.match(nv, /const CZ = \(\) => \(matchMedia\('\(max-width:600px\)'\)\.matches \? 1\.6 : 1\.9\)/, "a little smaller on a phone");
+  assert.match(nv, /const CZ = \(\) => \(matchMedia\('\(max-width:600px\)'\)\.matches \? 1\.45 : 1\.72\)/, "a little smaller on a phone");
   assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\); sizeTo\(isCentred\(\) \? CZ\(\) : 1\); \}/, "it grows when centred and shrinks when it leaves");
   assert.match(nv, /setTimeout\(\(\) => \{ if \(run === sizeRun\) put\(target\); \}, MS \+ 80\)/, "the grow is smooth but always ends on its size, even on a page the browser is not drawing");
   assert.match(nv, /\.nova-orb\.centred\{animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
@@ -533,7 +533,7 @@ test("camera: every start opens the back camera", () => {
 test("camera filters: round swatches, the look shown live and burned into the recording, remembered between starts", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   const ai = require("fs").readFileSync(require.resolve("../public/camera-ai.js"), "utf8");
-  for (const n of ["Original", "Vivid", "Golden", "Cool", "Film", "Fade", "Soft glow", "Mono", "Noir"]) assert.ok(src.includes(`'${n}'`), n);
+  for (const n of ["Original", "Twilight", "Vintage", "Deep Sea", "Night Light", "Golden Drama", "Old Money", "1990s Film", "Dark Soul"]) assert.ok(src.includes(`'${n}'`), n);
   assert.match(src, /data-looks aria-pressed="false" aria-label="Filters"/);
   assert.match(src, /localStorage\.setItem\('vd0-cam-look', look\)/);
   assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
@@ -590,7 +590,7 @@ test("camera filters on iPhone: without the 2D canvas filter the look is drawn b
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /const canLook = ctxFilter\(\) \|\| glOk;/);
   assert.match(src, /useGl = !ctxFilter\(\)/);
-  assert.match(src, /gl_FragColor=vec4\(clamp\(m\*c\+o,0\.,1\.\),1\.\)/);
+  assert.match(src, /vec3 c=clamp\(m\*texture2D\(t,uv\)\.rgb\+o,0\.,1\.\);/);
   // the matrix maths, run on its own: grayscale makes every channel equal, brightness scales, contrast keeps mid grey
   const body = src.slice(src.indexOf("  function lookMatrix(css) {"), src.indexOf("  window.__camLookMatrix"));
   const lookMatrix = new Function(body + "; return lookMatrix;")();
@@ -606,4 +606,22 @@ test("the camera picture fills the whole phone screen: the app's stage colour, b
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /html body \.cam \.stage\{background:#000 !important;border:0 !important;border-radius:0 !important\}/);
   assert.match(src, /html body \.cam \.stage>video,html body \.cam \.stage>canvas,html body \.cam \.view>video\[data-take\]\{[^}]*max-height:none !important/);
+});
+
+test("camera looks: each recipe is a colour, a soft-light tint and a vignette, shown live over the picture and drawn the same way into the recording (canvas and WebGL)", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /<div class="fx" aria-hidden="true"><i data-fxtint><\/i><i data-fxvig><\/i><\/div>/);
+  assert.match(src, /\.cam \.stage>\.fx>\[data-fxtint\]\{mix-blend-mode:soft-light\}/);
+  assert.match(src, /x\.globalCompositeOperation = 'soft-light';/);
+  assert.match(src, /g\.addColorStop\(\.55, 'rgba\(0,0,0,0\)'\);/);
+  assert.match(src, /uniform vec4 tn;uniform float vg;/);
+  assert.doesNotMatch(src, /'Vivid'|'Noir'|'Soft glow'/, "the old plain filters are gone");
+});
+
+test("camera filter circles show the camera picture with each look (a still taken when the row opens and after a camera switch)", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /<i class="pic" style="filter:\$\{css\}"><\/i>/);
+  assert.match(src, /lookRow\.style\.setProperty\('--snap', `url\(\$\{c\.toDataURL\('image\/jpeg', \.8\)\}\)`\);/);
+  assert.match(src, /applyLook\(false\); snapLooks\(\);/);
+  assert.match(src, /\.cam \.looks button>\.pic\{background:var\(--snap,/);
 });

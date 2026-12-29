@@ -132,7 +132,7 @@
   // dropped anywhere near the middle of an empty chat, it settles exactly in the centre
   const nearCentre = () => { const [x0, x1, y0, y1] = lim(); return chatEmpty() && Math.hypot(px - (x0 + x1) / 2, py - (y0 + y1) / 2) < 120; };
   const chatEmpty = () => { const c = document.getElementById('chat'); return !!c && !c.querySelector('.msg'); }; // an empty chat: the orb waits in the middle
-  const CZ = () => (matchMedia('(max-width:600px)').matches ? 1.6 : 1.9); // the centred size (the CSS scale on .centred: the standard property, which always animates; a transition on a custom property could stick until the orb was touched)
+  const CZ = () => (matchMedia('(max-width:600px)').matches ? 1.45 : 1.72); // the centred size (the CSS scale on .centred: the standard property, which always animates; a transition on a custom property could stick until the orb was touched)
   const hintPlace = () => { hint.style.left = (px + SIZE / 2) + 'px'; hint.style.top = (py + SIZE / 2 + SIZE * CZ() / 2 + 18) + 'px'; }; // under the orb at its bigger centred size
   const hintSync = () => { const c = document.querySelector('.compose'); hint.classList.toggle('show', orb.classList.contains('centred') && chatEmpty() && !(c && c.classList.contains('typing')) && !voiceOn() && !orb.classList.contains('drag') && !gliding); };
   const save = () => { if (chatEmpty()) return; try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };

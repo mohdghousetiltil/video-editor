@@ -43,6 +43,9 @@
   .cam .stage>video[data-live].wait{opacity:0}
   .cam .stage>canvas.still{z-index:1;transition:opacity .22s ease}
   .cam .stage>canvas.still.gone{opacity:0}
+  .cam .stage>.fx{position:absolute;inset:0;z-index:2;pointer-events:none}
+  .cam .stage>.fx>i{position:absolute;inset:0;transition:background .25s ease}
+  .cam .stage>.fx>[data-fxtint]{mix-blend-mode:soft-light}
   .cam .looks:not([hidden]){animation:fadeIn .18s ease-out}
   .cam .stage>canvas.ai-hud{background:transparent;pointer-events:none}
   .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid */
@@ -81,8 +84,12 @@
   /* filters: round swatches, each tinted with its own look */
   .cam .looks{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 6px;margin:0 -14px}
   .cam .looks::-webkit-scrollbar{display:none}
-  .cam .looks button{flex:none;width:46px;height:46px;border-radius:50%;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,#F3C9A6 0 30%,#E08B6D 30% 52%,#7FB6DA 52% 78%,#2E4157 78%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+  .cam .looks button{position:relative;overflow:hidden;flex:none;width:46px;height:46px;border-radius:50%;border:0;padding:0;cursor:pointer;background:#222;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-tap-highlight-color:transparent;transition:transform .15s}
   .cam .looks button:active{transform:scale(.9)}
+  /* each circle shows the camera picture with its own look: the colour, the tint and the vignette, as in the recording */
+  .cam .looks button>i{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+  .cam .looks button>.pic{background:var(--snap,linear-gradient(135deg,#F3C9A6 0 30%,#E08B6D 30% 52%,#7FB6DA 52% 78%,#2E4157 78%)) center/cover}
+  .cam .looks button>.tn{mix-blend-mode:soft-light}
   .cam .looks button[aria-checked="true"]{box-shadow:0 0 0 2px #000,0 0 0 4px #42D6D0}
   .cam .lookname{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2;padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.45);font:500 12px Outfit,system-ui,sans-serif;color:#fff;pointer-events:none}
   .cam.recording .tools,.cam.recording .looks{opacity:0;pointer-events:none}
@@ -177,7 +184,7 @@
     <div class="vf">
       <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button></div>
       <div class="tools" role="toolbar" aria-label="Camera tools"><button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button><button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button></div>
-      <div class="view"><div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video><span class="lookname" data-lookname hidden></span></div>
+      <div class="view"><div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="fx" aria-hidden="true"><i data-fxtint></i><i data-fxvig></i></div><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video><span class="lookname" data-lookname hidden></span></div>
       <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     </div>
     <div class="sheet" data-review hidden>
@@ -341,7 +348,7 @@
     stage.insertBefore(c, live.nextSibling);
   }
   function showLive() {
-    const done = () => { live.classList.remove('wait'); stage.querySelectorAll('canvas.still').forEach((c) => { c.classList.add('gone'); setTimeout(() => c.remove(), 260); }); };
+    const done = () => { live.classList.remove('wait'); setTimeout(() => snapLooks(), 150); stage.querySelectorAll('canvas.still').forEach((c) => { c.classList.add('gone'); setTimeout(() => c.remove(), 260); }); };
     if (live.requestVideoFrameCallback) { let ok = false; const once = () => { if (!ok) { ok = true; done(); } }; live.requestVideoFrameCallback(once); setTimeout(once, 700); } else setTimeout(done, 80);
   }
   async function startCam() {
@@ -599,16 +606,18 @@
   shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) { if (timerOn()) countdown(); else record(); } };
   timerBtn.onclick = () => { const v = !timerOn(); try { localStorage.setItem('vd0-cam-timer', v ? '1' : '0'); } catch {} timerBtn.setAttribute('aria-pressed', String(v)); if (!v) cancelCount(); };
   // Filters: a look for the live picture that is also burned into the recording (canvas filter). Remembered between starts.
+  // [key, name, colour (CSS filter list), tint [r, g, b, strength] blended as soft light, vignette darkness at the corners].
+  // Each is the user's recipe brought down to what runs live and in the recording on every phone (no grain, no sharpening).
   const LOOKS = [
-    ['none', 'Original', 'none'],
-    ['vivid', 'Vivid', 'saturate(1.35) contrast(1.08)'],
-    ['warm', 'Golden', 'sepia(.22) saturate(1.25) brightness(1.04) contrast(1.02)'],
-    ['cool', 'Cool', 'saturate(.9) hue-rotate(-10deg) brightness(1.04) contrast(1.06)'],
-    ['film', 'Film', 'sepia(.14) contrast(1.12) saturate(.85) brightness(.98)'],
-    ['fade', 'Fade', 'contrast(.86) brightness(1.08) saturate(.78)'],
-    ['soft', 'Soft glow', 'brightness(1.07) contrast(.94) saturate(1.08)'],
-    ['mono', 'Mono', 'grayscale(1) contrast(1.15)'],
-    ['noir', 'Noir', 'grayscale(1) contrast(1.45) brightness(.92)'],
+    ['none', 'Original', 'none', null, 0],
+    ['twilight', 'Twilight', 'brightness(.76) contrast(.8) saturate(1.3) hue-rotate(14deg)', [60, 170, 205, .5], .3], // dark, cyan-teal, greens to teal, soft blue haze
+    ['vintage', 'Vintage', 'brightness(1.04) contrast(.88) saturate(1.05) sepia(.1)', [255, 160, 110, .38], .3], // warm peach, faded blacks, soft corners
+    ['deepsea', 'Deep Sea', 'brightness(.78) contrast(.96) saturate(1.35)', [20, 100, 190, .42], 0], // denser blue, deeper teal water, shadows kept
+    ['night', 'Night Light', 'brightness(.68) contrast(.9) saturate(1.7) sepia(.12)', [255, 120, 50, .35], .3], // near-black, neon glowing red-orange
+    ['drama', 'Golden Drama', 'brightness(.86) contrast(1.32) saturate(1.25)', [255, 150, 60, .35], .6], // punchy, orange-gold glow, deep greens, heavy corners
+    ['oldmoney', 'Old Money', 'brightness(.72) contrast(.82) saturate(.8) sepia(.5)', [140, 95, 50, .3], .3], // very dark warm brown, muted, cream highlights
+    ['nineties', '1990s Film', 'brightness(.9) contrast(.84) saturate(.8) hue-rotate(-4deg)', [160, 120, 180, .25], .3], // faded, muted cool-neutral, faint magenta
+    ['darksoul', 'Dark Soul', 'brightness(.7) contrast(.86) saturate(.2)', [90, 110, 140, .25], .45], // dark, near black and white, cool grey
   ];
   // Two ways to put the look into the saved video: the 2D canvas filter (Chrome, Android, Firefox), or, where that is missing
   // (iPhone and iPad Safari), the same look as a colour matrix drawn by the graphics chip (WebGL). The live picture always uses CSS.
@@ -635,21 +644,36 @@
     return { M, O };
   }
   window.__camLookMatrix = lookMatrix; // read by the tests only
+  const fxTint = q('[data-fxtint]'), fxVig = q('[data-fxvig]');
   const looksBtn = q('[data-looks]'), lookRow = q('[data-lookrow]'), lookName = q('[data-lookname]');
   let look = (() => { try { const k = localStorage.getItem('vd0-cam-look'); return LOOKS.some((l) => l[0] === k) ? k : 'none'; } catch { return 'none'; } })();
-  const lookCss = () => (LOOKS.find((l) => l[0] === look) || LOOKS[0])[2];
+  const lookOf = () => LOOKS.find((l) => l[0] === look) || LOOKS[0];
+  const lookCss = () => lookOf()[2];
   let nameTimer = 0;
   function applyLook(say) {
     const css = lookCss();
-    live.style.filter = css === 'none' ? '' : css; // the camera picture when the camera AI is off
+    live.style.filter = css === 'none' ? '' : css; // the camera picture
+    const [, , , tint, vig] = lookOf(); // the tint and vignette lie over the picture, exactly as they are drawn into the recording
+    fxTint.style.background = tint ? `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3]})` : 'transparent';
+    fxVig.style.background = vig ? `radial-gradient(ellipse farthest-corner at center,transparent 55%,rgba(0,0,0,${vig}) 100%)` : 'transparent';
     if (ai && ai.setFilter) ai.setFilter(css === 'none' ? '' : css); // its canvas when it is on
     lookRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.look === look)));
     looksBtn.setAttribute('aria-pressed', String(!lookRow.hidden)); d.classList.toggle('looking', !lookRow.hidden);
     if (say) { lookName.textContent = (LOOKS.find((l) => l[0] === look) || LOOKS[0])[1]; lookName.hidden = false; clearTimeout(nameTimer); nameTimer = setTimeout(() => { lookName.hidden = true; }, 1400); }
   }
-  lookRow.innerHTML = LOOKS.map(([k, n, css]) => `<button type="button" role="radio" data-look="${k}" aria-label="${n}" title="${n}" style="filter:${css}"></button>`).join('');
+  lookRow.innerHTML = LOOKS.map(([k, n, css, tn, vg]) => `<button type="button" role="radio" data-look="${k}" aria-label="${n}" title="${n}"><i class="pic" style="filter:${css}"></i>${tn ? `<i class="tn" style="background:rgba(${tn[0]},${tn[1]},${tn[2]},${tn[3]})"></i>` : ''}${vg ? `<i style="background:radial-gradient(ellipse farthest-corner at center,transparent 55%,rgba(0,0,0,${vg}) 100%)"></i>` : ''}</button>`).join('');
+  // the circles show a still of what the camera sees right now, taken when the row opens and after a switch of camera (never a moving picture)
+  function snapLooks() {
+    if (lookRow.hidden || !live.videoWidth || live.readyState < 2) return;
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 96; const s = Math.min(live.videoWidth, live.videoHeight);
+      const x = c.getContext('2d'); if (live.classList.contains('mirror')) { x.translate(96, 0); x.scale(-1, 1); }
+      x.drawImage(live, (live.videoWidth - s) / 2, (live.videoHeight - s) / 2, s, s, 0, 0, 96, 96);
+      lookRow.style.setProperty('--snap', `url(${c.toDataURL('image/jpeg', .8)})`);
+    } catch {}
+  }
   lookRow.onclick = (e) => { const b = e.target.closest('[data-look]'); if (!b) return; look = b.dataset.look; try { localStorage.setItem('vd0-cam-look', look); } catch {} applyLook(true); };
-  looksBtn.onclick = () => { lookRow.hidden = !lookRow.hidden; applyLook(false); if (!lookRow.hidden) lookRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+  looksBtn.onclick = () => { lookRow.hidden = !lookRow.hidden; applyLook(false); snapLooks(); if (!lookRow.hidden) lookRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); };
   if (!canLook) { looksBtn.hidden = true; look = 'none'; }
   applyLook(false);
   // the camera itself, redrawn with the filter, when the camera AI is not drawing the picture
@@ -658,16 +682,18 @@
     const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
     const pr = gl.createProgram();
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=(p+1.)*.5;gl_Position=vec4(p,0.,1.);}'));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;uniform mat3 m;uniform vec3 o;void main(){vec3 c=texture2D(t,uv).rgb;gl_FragColor=vec4(clamp(m*c+o,0.,1.),1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;uniform mat3 m;uniform vec3 o;uniform vec4 tn;uniform float vg;'
+      + 'vec3 sl(vec3 b,vec3 s){vec3 d=mix(((16.*b-12.)*b+4.)*b,sqrt(b),step(.25,b));return mix(b-(1.-2.*s)*b*(1.-b),b+(2.*s-1.)*(d-b),step(.5,s));}'
+      + 'void main(){vec3 c=clamp(m*texture2D(t,uv).rgb+o,0.,1.);c=mix(c,sl(c,tn.rgb),tn.a);float k=clamp((length((uv-.5)*2.)/1.41421-.55)/.45,0.,1.);gl_FragColor=vec4(c*(1.-vg*k),1.);}'));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    const um = gl.getUniformLocation(pr, 'm'), uo = gl.getUniformLocation(pr, 'o'); let css = null;
+    const um = gl.getUniformLocation(pr, 'm'), uo = gl.getUniformLocation(pr, 'o'), ut = gl.getUniformLocation(pr, 'tn'), uv = gl.getUniformLocation(pr, 'vg'); let css = null;
     gl.viewport(0, 0, c.width, c.height);
     return (v) => {
-      const now = lookCss(); if (now !== css) { css = now; const { M, O } = lookMatrix(now === 'none' ? '' : now); gl.uniformMatrix3fv(um, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); gl.uniform3fv(uo, O); } // column order
+      const now = lookCss(); if (now !== css) { css = now; const { M, O } = lookMatrix(now === 'none' ? '' : now); gl.uniformMatrix3fv(um, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); gl.uniform3fv(uo, O); const [, , , tn, vg] = lookOf(); gl.uniform4fv(ut, tn ? [tn[0] / 255, tn[1] / 255, tn[2] / 255, tn[3]] : [0, 0, 0, 0]); gl.uniform1f(uv, vg || 0); } // column order
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } catch { return; }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
@@ -679,7 +705,16 @@
     const x = useGl ? null : c.getContext('2d'), gld = useGl ? glLook(c) : null; if (useGl && !gld) return s; // no way to colour it: the plain camera
     const t = c.captureStream(30).getVideoTracks()[0];
     let last = 0;
-    const draw = () => { if (gld) gld(v); else { x.filter = lookCss(); x.drawImage(v, 0, 0, c.width, c.height); } last = performance.now(); };
+    const draw = () => {
+      if (gld) gld(v);
+      else {
+        x.filter = lookCss(); x.drawImage(v, 0, 0, c.width, c.height); x.filter = 'none';
+        const [, , , tn, vg] = lookOf();
+        if (tn) { x.globalCompositeOperation = 'soft-light'; x.fillStyle = `rgba(${tn[0]},${tn[1]},${tn[2]},${tn[3]})`; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; }
+        if (vg) { x.save(); x.setTransform(c.width, 0, 0, c.height, 0, 0); const g = x.createRadialGradient(.5, .5, 0, .5, .5, Math.SQRT1_2); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${vg})`); x.fillStyle = g; x.fillRect(0, 0, 1, 1); x.restore(); }
+      }
+      last = performance.now();
+    };
     const paint = () => { if (t.readyState !== 'live') return; draw(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(paint) : requestAnimationFrame(paint); };
     const backup = setInterval(() => { if (t.readyState !== 'live') return clearInterval(backup); if (performance.now() - last > 80) draw(); }, 33); // never an empty video if frame callbacks stall
     paint();
