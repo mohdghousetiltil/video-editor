@@ -22,6 +22,10 @@
   .cam .view{position:absolute;inset:0;background:#000}
   .cam .stage{position:absolute;inset:0;background:#000}
   .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages */
+  /* the app's own stage and phone video rules (navy box, border, video capped at 70% of the screen height) never reach the camera:
+     the picture fills the whole screen edge to edge on every phone */
+  html body .cam .stage{background:#000 !important;border:0 !important;border-radius:0 !important}
+  html body .cam .stage>video,html body .cam .stage>canvas,html body .cam .view>video[data-take]{position:absolute !important;inset:0 !important;width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;margin:0 !important}
   .cam .top,.cam .tools,.cam .dock{z-index:3}
   .cam .top .ib,.cam .tools .ib{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))} /* plain icons stay readable on a bright picture */
   /* the close button: a bare X, never a ring, circle or highlight (focus, tap or keyboard) */
@@ -332,7 +336,8 @@
     if (!live.videoWidth || live.readyState < 2) { live.classList.add('wait'); return; }
     const c = document.createElement('canvas'); c.className = 'still' + (live.classList.contains('mirror') ? ' mirror' : '');
     c.width = Math.min(720, live.videoWidth); c.height = Math.round(c.width * live.videoHeight / live.videoWidth);
-    try { const x = c.getContext('2d'); x.filter = live.style.filter || 'none'; x.drawImage(live, 0, 0, c.width, c.height); } catch { return; }
+    try { c.getContext('2d').drawImage(live, 0, 0, c.width, c.height); } catch { return; }
+    c.style.filter = live.style.filter; // the look as CSS, like the live picture (works on iPhone too)
     stage.insertBefore(c, live.nextSibling);
   }
   function showLive() {
@@ -605,7 +610,31 @@
     ['mono', 'Mono', 'grayscale(1) contrast(1.15)'],
     ['noir', 'Noir', 'grayscale(1) contrast(1.45) brightness(.92)'],
   ];
-  const canLook = (() => { try { return typeof document.createElement('canvas').getContext('2d').filter === 'string'; } catch { return false; } })();
+  // Two ways to put the look into the saved video: the 2D canvas filter (Chrome, Android, Firefox), or, where that is missing
+  // (iPhone and iPad Safari), the same look as a colour matrix drawn by the graphics chip (WebGL). The live picture always uses CSS.
+  const ctxFilter = () => { try { return typeof document.createElement('canvas').getContext('2d').filter === 'string'; } catch { return false; } };
+  const glOk = (() => { try { const c = document.createElement('canvas'); return !!(c.captureStream && c.getContext('webgl')); } catch { return false; } })();
+  const canLook = ctxFilter() || glOk;
+  // a CSS filter list as one colour matrix (3x3 plus an offset), each step as the Filter Effects spec defines it
+  function lookMatrix(css) {
+    let M = [1, 0, 0, 0, 1, 0, 0, 0, 1], O = [0, 0, 0];
+    const step = (m, o = [0, 0, 0]) => {
+      const N = [], P = [];
+      for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) N[r * 3 + c] = m[r * 3] * M[c] + m[r * 3 + 1] * M[3 + c] + m[r * 3 + 2] * M[6 + c]; P[r] = m[r * 3] * O[0] + m[r * 3 + 1] * O[1] + m[r * 3 + 2] * O[2] + o[r]; }
+      M = N; O = P;
+    };
+    for (const [, fn, num, unit] of String(css || '').matchAll(/([a-z-]+)\(\s*(-?[\d.]+)(deg|%)?\s*\)/g)) {
+      let a = parseFloat(num); if (unit === '%') a /= 100;
+      if (fn === 'brightness') step([a, 0, 0, 0, a, 0, 0, 0, a]);
+      else if (fn === 'contrast') step([a, 0, 0, 0, a, 0, 0, 0, a], [0.5 - 0.5 * a, 0.5 - 0.5 * a, 0.5 - 0.5 * a]);
+      else if (fn === 'saturate') step([0.213 + 0.787 * a, 0.715 - 0.715 * a, 0.072 - 0.072 * a, 0.213 - 0.213 * a, 0.715 + 0.285 * a, 0.072 - 0.072 * a, 0.213 - 0.213 * a, 0.715 - 0.715 * a, 0.072 + 0.928 * a]);
+      else if (fn === 'grayscale') { const g = 1 - Math.min(1, a); step([0.2126 + 0.7874 * g, 0.7152 - 0.7152 * g, 0.0722 - 0.0722 * g, 0.2126 - 0.2126 * g, 0.7152 + 0.2848 * g, 0.0722 - 0.0722 * g, 0.2126 - 0.2126 * g, 0.7152 - 0.7152 * g, 0.0722 + 0.9278 * g]); }
+      else if (fn === 'sepia') { const g = 1 - Math.min(1, a); step([0.393 + 0.607 * g, 0.769 - 0.769 * g, 0.189 - 0.189 * g, 0.349 - 0.349 * g, 0.686 + 0.314 * g, 0.168 - 0.168 * g, 0.272 - 0.272 * g, 0.534 - 0.534 * g, 0.131 + 0.869 * g]); }
+      else if (fn === 'hue-rotate') { const t = a * Math.PI / 180, co = Math.cos(t), si = Math.sin(t); step([0.213 + co * 0.787 - si * 0.213, 0.715 - co * 0.715 - si * 0.715, 0.072 - co * 0.072 + si * 0.928, 0.213 - co * 0.213 + si * 0.143, 0.715 + co * 0.285 + si * 0.140, 0.072 - co * 0.072 - si * 0.283, 0.213 - co * 0.213 - si * 0.787, 0.715 - co * 0.715 + si * 0.715, 0.072 + co * 0.928 + si * 0.072]); }
+    }
+    return { M, O };
+  }
+  window.__camLookMatrix = lookMatrix; // read by the tests only
   const looksBtn = q('[data-looks]'), lookRow = q('[data-lookrow]'), lookName = q('[data-lookname]');
   let look = (() => { try { const k = localStorage.getItem('vd0-cam-look'); return LOOKS.some((l) => l[0] === k) ? k : 'none'; } catch { return 'none'; } })();
   const lookCss = () => (LOOKS.find((l) => l[0] === look) || LOOKS[0])[2];
@@ -624,13 +653,33 @@
   if (!canLook) { looksBtn.hidden = true; look = 'none'; }
   applyLook(false);
   // the camera itself, redrawn with the filter, when the camera AI is not drawing the picture
+  function glLook(c) { // the camera picture drawn through the look's colour matrix; null when WebGL will not start
+    const gl = c.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false }); if (!gl) return null;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=(p+1.)*.5;gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D t;uniform mat3 m;uniform vec3 o;void main(){vec3 c=texture2D(t,uv).rgb;gl_FragColor=vec4(clamp(m*c+o,0.,1.),1.);}'));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const um = gl.getUniformLocation(pr, 'm'), uo = gl.getUniformLocation(pr, 'o'); let css = null;
+    gl.viewport(0, 0, c.width, c.height);
+    return (v) => {
+      const now = lookCss(); if (now !== css) { css = now; const { M, O } = lookMatrix(now === 'none' ? '' : now); gl.uniformMatrix3fv(um, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); gl.uniform3fv(uo, O); } // column order
+      try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } catch { return; }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+  }
   function lookStream(s) {
-    const v = live, c = document.createElement('canvas'), x = c.getContext('2d');
+    const v = live, c = document.createElement('canvas'), useGl = !ctxFilter();
     const W = v.videoWidth, H = v.videoHeight; if (!W || !H || !c.captureStream) return s;
     const k = Math.min(1, 1080 / Math.min(W, H)); c.width = Math.round(W * k / 2) * 2; c.height = Math.round(H * k / 2) * 2;
+    const x = useGl ? null : c.getContext('2d'), gld = useGl ? glLook(c) : null; if (useGl && !gld) return s; // no way to colour it: the plain camera
     const t = c.captureStream(30).getVideoTracks()[0];
     let last = 0;
-    const draw = () => { x.filter = lookCss(); x.drawImage(v, 0, 0, c.width, c.height); last = performance.now(); };
+    const draw = () => { if (gld) gld(v); else { x.filter = lookCss(); x.drawImage(v, 0, 0, c.width, c.height); } last = performance.now(); };
     const paint = () => { if (t.readyState !== 'live') return; draw(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(paint) : requestAnimationFrame(paint); };
     const backup = setInterval(() => { if (t.readyState !== 'live') return clearInterval(backup); if (performance.now() - last > 80) draw(); }, 33); // never an empty video if frame callbacks stall
     paint();

@@ -585,3 +585,25 @@ test("the camera is smooth: the live picture is the camera's own video (never re
   assert.match(cam, /live\.play\(\)\.catch\(\(\) => \{\}\); showLive\(\);/);
   assert.match(cam, /\.cam \.stage>video\[data-live\]\{transition:filter \.25s ease,opacity \.2s ease\}/);
 });
+
+test("camera filters on iPhone: without the 2D canvas filter the look is drawn by WebGL as a colour matrix, so the button shows and the saved video keeps the look", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /const canLook = ctxFilter\(\) \|\| glOk;/);
+  assert.match(src, /useGl = !ctxFilter\(\)/);
+  assert.match(src, /gl_FragColor=vec4\(clamp\(m\*c\+o,0\.,1\.\),1\.\)/);
+  // the matrix maths, run on its own: grayscale makes every channel equal, brightness scales, contrast keeps mid grey
+  const body = src.slice(src.indexOf("  function lookMatrix(css) {"), src.indexOf("  window.__camLookMatrix"));
+  const lookMatrix = new Function(body + "; return lookMatrix;")();
+  const ap = ({ M, O }, c) => [0, 1, 2].map((r) => M[r * 3] * c[0] + M[r * 3 + 1] * c[1] + M[r * 3 + 2] * c[2] + O[r]);
+  const g = ap(lookMatrix("grayscale(1)"), [1, 0, 0]); assert.ok(Math.abs(g[0] - g[1]) < 1e-6 && Math.abs(g[1] - g[2]) < 1e-6 && Math.abs(g[0] - 0.2126) < 1e-6);
+  assert.deepEqual(ap(lookMatrix("brightness(2)"), [0.25, 0.25, 0.25]).map((v) => +v.toFixed(6)), [0.5, 0.5, 0.5]);
+  assert.deepEqual(ap(lookMatrix("contrast(1.45)"), [0.5, 0.5, 0.5]).map((v) => +v.toFixed(6)), [0.5, 0.5, 0.5]);
+  assert.deepEqual(ap(lookMatrix(""), [0.3, 0.6, 0.9]).map((v) => +v.toFixed(6)), [0.3, 0.6, 0.9]);
+  assert.deepEqual(ap(lookMatrix("saturate(1) hue-rotate(0deg) sepia(0)"), [0.3, 0.6, 0.9]).map((v) => +v.toFixed(3)), [0.3, 0.6, 0.9]);
+});
+
+test("the camera picture fills the whole phone screen: the app's stage colour, border and 70% video cap do not reach it", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /html body \.cam \.stage\{background:#000 !important;border:0 !important;border-radius:0 !important\}/);
+  assert.match(src, /html body \.cam \.stage>video,html body \.cam \.stage>canvas,html body \.cam \.view>video\[data-take\]\{[^}]*max-height:none !important/);
+});
