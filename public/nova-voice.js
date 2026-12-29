@@ -441,7 +441,7 @@
   // ---- what Nova says, as a queue that can grow while she talks: each line's sound is asked for as soon as it is queued ----
   let sThen = null, sq = [], sTurn = 0, sFinal = false, sRunning = false, sAfter = null, sSaid = new Set(), sChars = 0, sRound = 0, sTaken = 0, sCapped = false;
   const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[open:[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[(?:open|page):[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
@@ -497,7 +497,7 @@
     [/\b(story( mode)?|stories)\b/, '/story', 'Story mode'], [/\b(2\.?5 ?d|two and a half d)\b/, '/story?format=2.5d', 'the 2.5D story'],
     [/\bugc( studio)?\b/, '/ugc-studio', 'UGC Studio'], [/\b(personas?|influencers?)\b/, '/influencers', 'Personas'], [/\bexplainer\b/, '/estudio', 'Explainer Studio'],
     [/\bsingle( clip)?\b/, '/single', 'Single clip'], [/\b(motion|poses?)\b/, '/motion', 'Poses and motion'], [/\b(clipper|shorts|clips)\b/, '/shorts', 'the Clipper'],
-    [/\bhistory\b/, '/history', 'History'], [/\b(core|intelligence)\b/, '/intelligence', 'CORE'], [/\bsettings?\b/, '/settings', 'Settings'],
+    [/\bhistory\b/, '/history', 'History'], [/\b(guide|how it works page)\b/, '/guide', 'How it works'], [/\b(core|intelligence)\b/, '/intelligence', 'CORE'], [/\bsettings?\b/, '/settings', 'Settings'],
   ];
   // Read for what is meant, not exact words: "turn on the camera", "can I film myself", "pull up my history", "history please".
   // A question about something ("how do I…", "what is…"), turning something off, or asking her to make something goes to Nova as usual.
@@ -528,11 +528,13 @@
   const OPEN_OK = new Set(PAGES.map((p) => p[1]));
   window.novaTagged = (content, said) => {
     const m = /\[\[open:([^\]\s]+)\]\]/i.exec(String(content || ''));
-    const text = String(content || '').replace(/\s*\[\[open:[^\]]*\]\]/gi, '').trim();
-    if (!m) return { text, act: null };
+    // [[page:PATH]]: a job that needs a page's own controls; the chat shows a card with an Open button (nothing moves by itself)
+    const pg = /\[\[page:([^\]\s]+)\]\]/i.exec(String(content || '')), pagePath = pg && OPEN_OK.has(pg[1].toLowerCase()) ? pg[1].toLowerCase() : null;
+    const text = String(content || '').replace(/\s*\[\[(?:open|page):[^\]]*\]\]/gi, '').trim();
+    if (!m) return { text, act: null, page: pagePath };
     const to = m[1].toLowerCase();
-    if (to === 'camera') return { text, act: () => camera(said) };
-    return { text, act: OPEN_OK.has(to) ? () => page(to) : null };
+    if (to === 'camera') return { text, act: () => camera(said), page: pagePath };
+    return { text, act: OPEN_OK.has(to) ? () => page(to) : null, page: pagePath };
   };
   function camera(said) { if (state !== 'off') stop(); if (window.novaCamera) window.novaCamera.open(said); } // her microphone is let go first: the camera records you
   function page(url) {

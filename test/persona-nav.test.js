@@ -120,3 +120,19 @@ test("three quick taps clear the Nova box and the Story script boxes on phones t
   assert.match(st, /if \(taps\.length >= 3\) \{ taps = \[\]; setTimeout\(\(\) => openClear\(\{ target: b \}\), 0\); \}/);
   assert.match(st, /document\.addEventListener\('pointerdown', \(e\) => \{ if \(!veil \|\| !veil\.contains\(e\.target\)\) tripleClear\(e\); \}, true\);/);
 });
+
+test("Nova does the job in chat, and for jobs that need a page it hands over a card with an Open button (no jump)", () => {
+  const team = fs.readFileSync(path.join(__dirname, "..", "lib", "core-team.js"), "utf8");
+  assert.match(team, /DO IT HERE, OR HAND OVER A PAGE/);
+  assert.match(team, /end the reply with exactly one tag \[\[page:PATH\]\]/);
+  for (const p of ["/shorts", "/motion", "/single", "/estudio", "/ugc-studio", "/influencers", "/history", "/settings", "/guide"]) assert.ok(team.includes(p + ";") || team.includes(p + ")"), p);
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(v, /pagePath = pg && OPEN_OK\.has\(pg\[1\]\.toLowerCase\(\)\)/, "only the app's own pages");
+  assert.match(v, /\\\[\\\[\(\?:open\|page\):/, "the tags are never shown or spoken");
+  assert.match(v, /'\/guide', 'How it works'/);
+  const s = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(s, /if\(tag&&tag\.page\) m\.page=tag\.page;/);
+  assert.match(s, /\+\(m\.page\?pageCard\(m\.page,i\):''\)/);
+  assert.match(s, /function pageCard\(p,i\)\{ const c=PAGE_CARD\[p\]; if\(!c\) return '';/);
+  assert.match(s, /if\(b\.dataset\.pagego\)\{ const m=msgs\[b\.dataset\.pagego\], to=m&&m\.page; if\(!to\|\|!PAGE_CARD\[to\]\) return;/);
+});
