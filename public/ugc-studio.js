@@ -108,7 +108,7 @@
   // ---------- stage 1: creator ----------
   function creatorStage() {
     const c = p.creator;
-    let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('')}</div>
+    let h = `<div class="panel"><h2>Creator</h2><div class="tiles">${realOnes().map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('')}</div>
       <details class="newcreator" ${!creators.length || window.__ncOpen ? 'open' : ''} ontoggle="window.__ncOpen=this.open"><summary><h3>${creators.length ? 'Add another creator' : 'Add your first creator'}</h3></summary><div data-form="newCreator">
         <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><b>Click or drop a clear photo of the person</b><small>Face visible, good light, no sunglasses</small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp" data-change="qPreview"></label>
         <div class="namerow">${field('Name', 'name', '', 'maxlength="60" placeholder="e.g. Maya"')}<button class="btn primary" type="button" data-act="addCreator">Save</button></div></div>
@@ -373,7 +373,7 @@
           ${area('Key benefits / what to say (optional)', 'description', pr?.description || '', 'Lightweight, absorbs fast, smells amazing…')}</div></div>
       <div class="row"><button class="btn primary" type="button" data-act="qSaveProduct">${pr ? 'Save product' : 'Add product'}</button>
         ${pr ? '<label class="btn">+ More angles<input type="file" accept="image/*" multiple hidden data-change="qAngles"></label>' : ''}</div>${pr ? aiPicturesRow(pr, true) : ''}</div>`;
-    const who = `<div class="panel"><h2>2 · Persona</h2><div class="tiles">${creators.map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No personas yet.</p>'}</div></div>`;
+    const who = `<div class="panel"><h2>2 · Persona</h2><div class="tiles">${realOnes().map((x) => `<button type="button" class="tile${x.id === p.creatorId ? ' sel' : ''}" data-act="pickCreator" data-id="${x.id}" aria-pressed="${x.id === p.creatorId}">${x.image ? `<img src="${x.image}" alt="" loading="lazy">` : '<span style="height:100px">No picture</span>'}<span>${esc(x.name)}</span></button>`).join('') || '<p class="meta">No personas yet.</p>'}</div></div>`;
     return prod + who + quickStage();
   }
   function quickStage() {
@@ -442,6 +442,8 @@
 
   // ---------- actions ----------
   const form = (name) => values($('main').querySelector(`[data-form="${name}"]`));
+  // personas that don't look like a real person (cartoon, anime, 3D, fantasy) are left out of the lists; one already chosen for this project stays
+  const realOnes = () => creators.filter((x) => x.real !== false || (p && x.id === p.creatorId));
   const reloadCreators = async () => { creators = (await api('creators')).creators; set(await api('projects/' + p.id)); };
   const reloadProducts = async () => { products = (await api('products')).products; set(await api('projects/' + p.id)); };
   const shotId = (el) => el.closest('[data-shot]').dataset.shot;

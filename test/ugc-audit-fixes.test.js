@@ -51,10 +51,10 @@ test("hybrid: a label that only repeats the spoken words is not shown a second t
   const other = director.buildPlan({ script: { ...script, lines: script.lines.map((l) => l.shot === "detail" ? { ...l, label: "72 hours" } : l) }, brief, product, hasPhoto: true, model: "m" });
   assert.equal(other.shots.find((s) => s.id === "s3").title, "72 hours");
 });
-test("hybrid: a plan far over the asked length loses its weakest middle shot and says so", () => {
+test("hybrid: a plan far over the asked length keeps every beat of its story (only a close look may go) and says it runs long", () => {
   const long = { ...script, lines: [script.lines[0], ...Array.from({ length: 6 }, (_, i) => ({ role: "explaining", text: "This is a rather long spoken phrase number " + i + " about it.", visual: "x", shot: i % 2 ? "product" : "lifestyle" })), script.lines[3]] };
   const p = director.buildPlan({ script: long, brief: { ...brief, duration: "10-15" }, product, hasPhoto: true, model: "m" });
-  const secs = p.shots.reduce((a, s) => a + s.duration, 0);
-  assert.ok(secs < 30 && p.shots[0].id === "s1" && p.shots.at(-1).id === "p2");
-  assert.ok(p.warnings.length >= 1);
+  assert.strictEqual(p.shots.length, long.lines.length + 1, "no story line was cut out");
+  assert.ok(p.shots[0].id === "s1" && p.shots.at(-1).id === "p2");
+  assert.ok(p.warnings.some((w) => /longer than/.test(w)));
 });

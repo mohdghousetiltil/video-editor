@@ -116,41 +116,60 @@
   //   length: at least minMs of it in a row (clicks and knocks are far shorter)
   //   shape:  the loudness must move (syllables); a steady buzz barely does
   //   pitch:  zero crossings in the voice range: a mains hum has very few, a hiss has very many
+  //   tone:   a voice repeats itself at a steady pitch (80-400 Hz) while it sounds; rustling, crumpling, typing, a fan, the
+  //           wind or a knock are noise and never do (measured by how well each block lines up with itself one pitch later)
   // zero crossings are counted on a softened copy (a gentle low-pass near 1.7 kHz), so a fan's hiss under the voice does not push
   // a real voice out of range; loudness is measured on the sound as it is
   function frameStats(f, rate = 48000) {
     const a = 1 - Math.exp((-2 * Math.PI * 1700) / rate);
     let sum = 0, z = 0, y = 0, prev = 0;
     for (let i = 0; i < f.length; i++) { sum += f[i] * f[i]; y += a * (f[i] - y); if (i && (y >= 0) !== (prev >= 0)) z++; prev = y; }
-    return { rms: Math.sqrt(sum / f.length), zcr: z / f.length };
+    return { rms: Math.sqrt(sum / f.length), zcr: z / f.length, tone: periodicity(f, rate) };
+  }
+  // 0..1: how strongly the block repeats at one pitch between 75 and 400 Hz (a voice ~0.5-0.95, noise and rustling ~0.1-0.3)
+  function periodicity(f, rate) {
+    const k = Math.max(1, Math.round(rate / 8000)), n = Math.floor(f.length / k), x = new Float32Array(n);
+    let m = 0; for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += f[i * k + j]; x[i] = s / k; m += x[i]; }
+    m /= n; for (let i = 0; i < n; i++) x[i] -= m;
+    const r8 = rate / k, lo = Math.floor(r8 / 400), hi = Math.min(n - 40, Math.ceil(r8 / 75));
+    let best = 0;
+    for (let L = lo; L <= hi; L++) {
+      let xy = 0, xx = 0, yy = 0;
+      for (let i = 0; i + L < n; i++) { const a = x[i], b = x[i + L]; xy += a * b; xx += a * a; yy += b * b; }
+      const r = xx && yy ? xy / Math.sqrt(xx * yy) : 0; if (r > best) best = r;
+    }
+    return best;
   }
   function createSpeechDetector({ sampleRate = 48000, startMs = 220, bargeMs = 240 } = {}) {
     let floor = 0.008, run = [], heldMs = 0;
     const WINDOW_MS = 420;
     const ZCR_RATE = [260, 4200]; // crossings a second a voice makes, softened (a mains hum ~200-240, hiss far above)
+    const TONE = 0.5; // a block this pitched or more counts as voice
+    let lastVoiced = false;
     function reset() { run = []; heldMs = 0; }
     // feed one block of samples; speaking: is Nova talking right now. Returns 'speech' once it is clearly a person.
     function feed(f, { speaking = false } = {}) {
-      const { rms, zcr } = frameStats(f, sampleRate), ms = (f.length / sampleRate) * 1000, perSec = zcr * sampleRate;
+      const { rms, zcr, tone } = frameStats(f, sampleRate), ms = (f.length / sampleRate) * 1000, perSec = zcr * sampleRate;
       const need = speaking ? Math.max(0.03, floor * 4) : Math.max(0.016, floor * 3);
       const loud = rms > need;
+      lastVoiced = rms > Math.max(0.012, floor * 2) && tone >= TONE && perSec >= ZCR_RATE[0] && perSec <= ZCR_RATE[1]; // this block alone sounds like a voice
       if (!loud) {
         if (!run.length) floor = rms < floor ? floor * 0.85 + rms * 0.15 : floor * 0.995 + rms * 0.005; // learn the room only in quiet
-        if (heldMs && run.length) { heldMs += ms; if (heldMs > 180) reset(); else run.push({ rms, perSec, ms, gap: true }); } // a short dip between syllables keeps the run
+        if (heldMs && run.length) { heldMs += ms; if (heldMs > 180) reset(); else run.push({ rms, perSec, tone, ms, gap: true }); } // a short dip between syllables keeps the run
         else reset();
         return null;
       }
-      heldMs = 1; run.push({ rms, perSec, ms, gap: false });
+      heldMs = 1; run.push({ rms, perSec, tone, ms, gap: false });
       while (run.length > 1 && run.reduce((a, r) => a + r.ms, 0) - run[0].ms >= WINDOW_MS) run.shift(); // judge only the last 0.42 s: a buzz just before does not water down a voice
       const total = run.reduce((a, r) => a + r.ms, 0);
       if (total < (speaking ? bargeMs : startMs)) return null;
       const levels = run.map((r) => r.rms), mean = levels.reduce((a, b) => a + b, 0) / levels.length;
       const sd = Math.sqrt(levels.reduce((a, b) => a + (b - mean) * (b - mean), 0) / levels.length), moves = mean ? sd / mean : 0;
-      const voiced = run.filter((r) => !r.gap && r.perSec >= ZCR_RATE[0] && r.perSec <= ZCR_RATE[1]).length / run.filter((r) => !r.gap).length;
+      const voiced = run.filter((r) => !r.gap && r.perSec >= ZCR_RATE[0] && r.perSec <= ZCR_RATE[1] && r.tone >= TONE).length / run.filter((r) => !r.gap).length;
       if (moves >= 0.18 && voiced >= 0.6) { reset(); return 'speech'; }
       return null;
     }
-    return { feed, reset, get floor() { return floor; } };
+    return { feed, reset, get floor() { return floor; }, get voiced() { return lastVoiced; } };
   }
 
   // ---------------- a 48 kHz (or 44.1) block down to 16 kHz for the "Hey Nova" model ----------------

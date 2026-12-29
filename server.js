@@ -1651,6 +1651,19 @@ async function handleRequest(req, res) {
         const m = wj.choices?.[0]?.message || {}, srcs = (m.annotations || []).map((x) => x.url_citation).filter(Boolean).slice(0, 5);
         return { answer: cleanScript(m.content).slice(0, 1400), sources: srcs.map((x) => ({ title: String(x.title || "").slice(0, 90), url: String(x.url || "").slice(0, 160) })), count: srcs.length };
       };
+      // product picks: one web search names real products and their pages, then each page is read for its own photo. Offered to
+      // the owner whether or not Search is on: a recommendation can't be made without looking (a few cents, logged as spend)
+      const productSearch = space.isGuest() ? null : require("./lib/product-picks").createProductSearch({
+        peek: (u) => require("./lib/ad-maker").peek(u),
+        ask: async (need, n, sys) => {
+          const pr = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(45000),
+            body: JSON.stringify({ model, max_tokens: 900, temperature: 0.2, reasoning: { effort: "low" }, plugins: [{ id: "web", max_results: 8 }],
+              messages: [{ role: "system", content: sys }, { role: "user", content: need }] }) });
+          const pj = await pr.json().catch(() => ({}));
+          if (!pr.ok) return { error: String(pj.error?.message || "The product search failed.") };
+          logSpend("Nova product picks", pj.usage?.cost, model);
+          return { text: String(pj.choices?.[0]?.message?.content || "") };
+        } });
       // pictures and video frames the owner attached (the page sends small JPEGs): they go to the model with the last message
       const media = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, 4).map((a) => ({
         kind: a && a.kind === "video" ? "video" : "image", name: String((a && a.name) || "file").slice(0, 80), seconds: Number(a && a.seconds) || null, width: Number(a && a.width) || null, height: Number(a && a.height) || null, mb: Number(a && a.mb) || null,
@@ -1739,7 +1752,7 @@ async function handleRequest(req, res) {
         const spoken = b.voice === true ? "\nThe owner is TALKING to you (voice) and will hear your reply read aloud: answer like you speak, in one to three short sentences, no lists, no markdown, no links. If they ask for a script or long text, write it in full as usual and start with one short spoken line about it. Treat a spoken request to post, publish, delete or spend as a request to show the card, never as their confirmation." + VOICE_MANNER + (typeof b.cut === "string" && b.cut.trim() ? "\nThey talked over you just now; the last thing they heard you say was: \"" + b.cut.trim().slice(-400).replace(/"/g, "'") + "\". Do not repeat or restart that. Answer what they just said, picking up from there (for example \"Oh, you already did that? Then...\")." : "") : "";
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, estimateFilm, visionReview, visionWatch, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, productSearch, estimateFilm, visionReview, visionWatch, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
@@ -1762,7 +1775,7 @@ async function handleRequest(req, res) {
         // when a card is on screen and the reply reads like that, say plainly what the card is for
         if (out.reply && extras.social && /\b(bailout|card_shown|tool call|handled by|user requested action)\b/i.test(out.reply)) {
           const so = extras.social; out.reply = so.post ? `Here's "${so.post.video}" ready for ${so.post.platform === "tiktok" ? "TikTok" : "YouTube"}. Tap Post${so.post.platform === "tiktok" && !so.post.direct ? " and it lands in your TikTok inbox as a draft" : ""}.` : `Tap Connect ${so.connect === "tiktok" ? "TikTok" : "YouTube"} below, then ask me again.`; }
-        return out.reply ? answer(200, { ...out, core: mind.version(), secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
+        return out.reply ? answer(200, { ...out, core: mind.version(), secs, asked: !!asked, model, agent: useAgent, steps, music: extras.music || null, proposal: extras.proposal || null, life: extras.life || null, explainer: extras.explainer || null, social: extras.social || null, auto: extras.auto || null, planSaved: extras.plan_saved || null, ad: extras.ad || null, products: extras.products || null, studied: scriptAgent.summary(steps) }) : answer(502, { error: "The writer returned nothing, try again." });
       } catch (e) {
         // a provider's own words ("Provider returned error", account details) are logged, not shown
         const own = !e.status || e.status < 400 || e.status === 400 || e.status === 413 || e.status === 400;

@@ -8,7 +8,8 @@
   const send = document.getElementById('send'); if (!send || window.vd0Guest) return;
   const D = window.NovaDialogue; if (!D) return;
   const policy = D.createPolicy();
-  let det = null, lastVoice = 0, interruptions = 0, wakeFeed = null;
+  let det = null, lastVoice = 0, voicedMs = 0, interruptions = 0, wakeFeed = null;
+  const MIN_VOICE_MS = 300; // a recording with less real voice than this (rustling, a cough, the TV down the hall) is never sent
   const RATE = 16000, PRE = 0.35, END_SIL = 0.65, MAX_SEC = 60, SAY_MAX = 600; // when a sound counts as you talking: nova-dialogue.js
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool nova-mic'; btn.id = 'novaMic';
@@ -341,17 +342,18 @@
     if (wakeFeed && busy && !rec) { try { wakeFeed.feed(D.to16k(copy, ctx.sampleRate)); } catch {} }
     const voice = det ? det.feed(copy, { speaking: state === 'speaking' }) === 'speech' : talking;
     if (!rec) { if (voice) begin(busy ? 'voice' : null); return; }
-    if (voice) lastVoice = Date.now();
+    const voicedNow = voice || !!(det && det.voiced);
+    if (voicedNow) { lastVoice = Date.now(); voicedMs += ms; }
     rec.push(copy); idleAt = Date.now();
     quiet = talking ? 0 : quiet + ms;
     const secs = rec.length * f.length / ctx.sampleRate, noVoice = Date.now() - lastVoice > 1500; // loud but no voice for a while: a fan, a buzz
-    if (quiet >= END_SIL * 1000 || secs >= MAX_SEC || noVoice) { const r = rec; rec = null; loud = 0; if (noVoice && secs < 1.2) { set('listening'); return; } heard(r); }
+    if (quiet >= END_SIL * 1000 || secs >= MAX_SEC || noVoice) { const r = rec; rec = null; loud = 0; if ((noVoice && secs < 1.2) || voicedMs < MIN_VOICE_MS) { set('listening'); return; } heard(r); } // noise, not a person: nothing is sent, nothing is said
   }
   // you started talking. If she was answering (speaking, or still thinking), that answer is dropped now: her sound stops,
   // late audio and text of that turn are ignored (a new turn id), and she hears you
   function begin(why) {
     if (why) interrupt();
-    holdCancel(); rec = [...pre]; quiet = 0; lastVoice = Date.now();
+    holdCancel(); rec = [...pre]; quiet = 0; lastVoice = Date.now(); voicedMs = 150; // what it took to start counts
     if (state !== 'interrupted') set('hearing');
   }
   function interrupt() {

@@ -104,7 +104,7 @@ test("buzzing, hiss, a steady tone, clicks and knocks never count as talking, wh
   let got = null, i = 0; for (const f of blocks((t) => softFan() + speech(t), 2)) { i++; if (d.feed(f) === "speech") { got = i; break; } }
   assert.ok(got !== null, "speech over a fan");
   // in the voice: a recording that is loud but has no voice in it for 1.5 s ends without being sent
-  assert.match(voice, /noVoice = Date\.now\(\) - lastVoice > 1500/); assert.match(voice, /if \(noVoice && secs < 1\.2\) \{ set\('listening'\); return; \}/);
+  assert.match(voice, /noVoice = Date\.now\(\) - lastVoice > 1500/); assert.match(voice, /if \(\(noVoice && secs < 1\.2\) \|\| voicedMs < MIN_VOICE_MS\) \{ set\('listening'\); return; \}/);
 });
 
 // the speech queue from nova-voice.js, run on its own with fake sound
@@ -167,4 +167,32 @@ test("latency: the detector costs well under a millisecond a block, and the smal
   assert.ok(per < 0.5, per.toFixed(3) + " ms a block (a block is 43 ms of sound)");
   const t1 = process.hrtime.bigint(); for (let i = 0; i < 1000; i++) D.intent("hey nova"); const it = Number(process.hrtime.bigint() - t1) / 1e6 / 1000;
   assert.ok(it < 0.2, it.toFixed(4) + " ms an intent");
+});
+
+test("rustling, crumpling paper, typing and footsteps never count as talking; only a pitched voice does", () => {
+  let lp = 0, lp2 = 0; const env = []; for (let i = 0; i < 400; i++) env.push((rnd() + 1) / 2);
+  const shape = (t, rate) => { const k = t * rate, i = Math.floor(k); const a = env[i % 400], b = env[(i + 1) % 400]; return Math.pow(a + (b - a) * (k - i), 2); };
+  const rustle = (t) => { lp += 0.25 * (rnd() - lp); return shape(t, 6) * lp; };              // cloth, a bag: noise in bursts, like syllables
+  const crumple = (t) => { lp2 += 0.6 * (rnd() - lp2); return shape(t, 12) * 0.3 * lp2; };
+  const typing = (t) => ((t % 0.13) < 0.008 ? 0.4 * rnd() : 0.002 * rnd());
+  const steps = (t) => ((t % 0.5) < 0.05 ? 0.3 * Math.sin(2 * Math.PI * 90 * t) * Math.exp(-((t % 0.5) * 60)) + 0.05 * rnd() : 0.002 * rnd());
+  for (const [name, gen] of [["rustle", rustle], ["crumple", crumple], ["typing", typing], ["steps", steps]]) {
+    assert.strictEqual(decide(gen, 3, false), null, name + " while she listens");
+    assert.strictEqual(decide(gen, 3, true), null, name + " while she speaks");
+  }
+  // the pitch check itself: a voice lines up with itself one pitch later, rustling does not
+  const one = (gen) => { const f = blocks(gen, 0.2)[2]; return D.frameStats(f, R).tone; };
+  assert.ok(one(speech) > 0.8, "voice " + one(speech)); assert.ok(one(rustle) < 0.4, "rustle " + one(rustle));
+  // a recording with too little real voice in it is never sent to be heard, so nothing is said back
+  assert.match(voice, /const MIN_VOICE_MS = 300;/);
+  assert.match(voice, /if \(voicedNow\) \{ lastVoice = Date\.now\(\); voicedMs \+= ms; \}/);
+  assert.match(voice, /\|\| voicedMs < MIN_VOICE_MS\) \{ set\('listening'\); return; \} heard\(r\); \}/);
+});
+
+test("server: sound tags and sound-only transcripts count as nothing said", () => {
+  const { heardWords } = require("../lib/nova-voice.js");
+  for (const t of ["(rustling)", "[music]", "*cough*", "Rustling.", "Background noise.", "...", "(footsteps) (wind)", "♪"]) assert.strictEqual(heardWords(t), "", t);
+  assert.strictEqual(heardWords("(footsteps) Make a video about cats"), "Make a video about cats");
+  assert.strictEqual(heardWords("Thank you."), "Thank you.");
+  assert.strictEqual(heardWords("こんにちは"), "");
 });
