@@ -75,7 +75,7 @@ const readInf = () => {
 const writeInf = (a) => { fs.mkdirSync(imgDir(), { recursive: true }); const f = dbFile(), tmp = f + "." + process.pid + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(a, null, 2)); fs.renameSync(tmp, f); infGood.set(f, a); };
 const imgFile = (id) => ["jpg", "png", "webp"].map((e) => path.join(imgDir(), `${id}.${e}`)).find((f) => fs.existsSync(f));
 // Body profiles of an influencer (face front, face turned left and right, face side profile, back, back of the head, half body, full body front and side), generated from the main picture: data/img/<id>.views/<view>.<ext>
-const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side", "profile", "backhead"];
+const INF_VIEWS = ["front", "left", "right", "back", "half", "full", "side", "side_left", "profile", "profile_right", "backhead"]; // both sides of the body and the face, so a turn either way keeps the same person
 const profileTasks = new Map(); // influencer id -> body-profile task running in the background (see POST …/profiles)
 const portraitJobs = new Map(); // job id -> pictures being made in the background for the influencer form (see POST /api/portraits)
 const viewDir = (id) => path.join(imgDir(), `${id}.views`);

@@ -103,3 +103,19 @@ test("Meet: expired videos are remembered and their Meet button is not shown", (
   assert.match(html, /toast\('That video has expired\.','err'\); load\(\);/);
 });
 
+test("personas get both sides: the body facing left and right, the face in profile both ways, never mirrored", () => {
+  const ip = require("../lib/identity-prompt");
+  const sv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(sv, /const INF_VIEWS = \["front", "left", "right", "back", "half", "full", "side", "side_left", "profile", "profile_right", "backhead"\]/);
+  const src = fs.readFileSync(path.join(__dirname, "..", "lib", "identity-prompt.js"), "utf8");
+  assert.match(src, /side_left:\n\s*"REQUESTED VIEW: full-body side view framed head to toe, the whole body turned 90 degrees so it faces screen-LEFT/);
+  assert.match(src, /profile_right:\n\s*"REQUESTED VIEW: face close-up in TRUE SIDE PROFILE[^"]*screen-RIGHT/);
+  assert.strictEqual((src.match(/never a mirror image: the hair parting/g) || []).length, 2);
+  const creator = fs.readFileSync(path.join(__dirname, "..", "lib", "ugc", "creator.js"), "utf8");
+  assert.match(creator, /side_left: "side"/); assert.match(creator, /profile_right: "side"/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "influencers.html"), "utf8");
+  assert.match(html, /\['side_left','Other side'\]/); assert.match(html, /\['profile_right','Face, other side'\]/);
+  assert.ok(!/id="descPic"/.test(html), "no fill-description button");
+  assert.match(html, /await autoDesc\(\);\n\s*const r=await fetch\('\/api\/influencers',/, "the description fills itself on Save when left empty");
+});
+

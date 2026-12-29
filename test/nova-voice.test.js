@@ -506,3 +506,11 @@ test("each line under the orb is 5 to 7 words, counting her name", () => {
   const lines = nv.match(/const HINT_LINES = \[(.*?)\];/)[1].match(/'([^']*)'/g).map((l) => "Nova" + l.slice(1, -1));
   for (const l of lines) { const n = l.trim().split(/\s+/).length; assert.ok(n >= 5 && n <= 7, l + " has " + n + " words"); }
 });
+
+test("Nova reacts to what the owner said before she answers, in both her chat and her team mode", () => {
+  for (const f of ["../lib/script-agent.js", "../lib/core-team.js"]) {
+    const src = require("fs").readFileSync(require.resolve(f), "utf8");
+    assert.match(src, /REACT FIRST: every reply, even a one-line one, opens by reacting to what they just said/, f);
+    assert.match(src, /never a bare 'Done\.', 'Okay\.' or a dry list as the whole reply/, f);
+  }
+});

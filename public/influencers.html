@@ -313,7 +313,6 @@
         <label>Description <small>reused word for word in every prompt</small>
           <textarea id="desc" placeholder="A friendly woman in her mid-20s with warm light-brown skin, shoulder-length wavy dark brown hair, small gold hoop earrings, cream knit sweater."></textarea></label>
         <label>Voice <small>speaks for them in Shorts</small><select id="voice"><option value="">Not set (uses the Short's narrator)</option></select></label>
-        <div class="row"><button class="btn" id="descPic" type="button"><svg class=ic aria-hidden=true><use href=#i-sparkles></use></svg> Fill description from the picture</button><span class="meta" id="descPicMsg"></span></div>
       </div>
 
       <!-- no photo: make a character from the description instead -->
@@ -526,16 +525,12 @@ const STYLE_SETS={
 };
 function fillStyles(){ $('gStyle').innerHTML=STYLE_SETS[$('gTarget').value].map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join(''); }
 $('gTarget').onchange=fillStyles; fillStyles();
-$('descPic').onclick=async()=>{
-  if(!image&&!editing) return $('descPicMsg').textContent='Add or pick a picture first.';
-  const b=$('descPic'); b.disabled=true; $('descPicMsg').textContent=' Looking at the picture…';
-  try{
-    const r=await fetch('/api/describe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(image?{image}:{influencer_id:editing})});
-    const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
-    $('desc').value=j.description; $('descPicMsg').textContent=' Done. Edit it if you like, then Save.';
-  }catch(e){ $('descPicMsg').innerHTML=' <svg class=ic aria-hidden=true><use href=#i-circle-x></use></svg> '+escH(e.message); }
-  b.disabled=false;
-};
+// the description is written from the picture by itself, when Save is pressed with the box left empty (no button for it)
+async function autoDesc(){
+  if($('desc').value.trim()||(!image&&!editing)) return;
+  try{ const r=await fetch('/api/describe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(image?{image}:{influencer_id:editing})});
+    const j=await r.json(); if(r.ok&&j.description) $('desc').value=j.description; }catch{}
+}
 // ref = your photo (Enhance from my photo): the new pictures keep its look
 async function genPics(ref){
   $('err').textContent=''; if(!ref&&!$('desc').value.trim()) return $('err').textContent='Write a description first.';
@@ -605,6 +600,7 @@ $('save').onclick=async()=>{
   if(!$('name').value.trim()) return $('err').textContent='Give the persona a name.';
   const b=$('save'); b.disabled=true;
   try{
+    await autoDesc();
     const r=await fetch('/api/influencers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       id:editing,name:$('name').value,desc:$('desc').value,voice:$('voice').value,seed:Number.isInteger(seed)?seed:undefined,
       ...(image?{image}:{}),...(removeImage?{removeImage:true}:{})})});
@@ -625,7 +621,7 @@ async function del(p){
 }
 
 // ---------- body profiles: front, left, right, back, half body, full body of the same person ----------
-const VIEWS=[['full','Full body'],['side','Side'],['back','Back'],['front','Face'],['left','Face, left'],['right','Face, right'],['profile','Face, side'],['backhead','Hair, back'],['half','Half']], VIEW_PRICE=0.04, busy={};
+const VIEWS=[['full','Full body'],['side','Side'],['side_left','Other side'],['back','Back'],['front','Face'],['left','Face, left'],['right','Face, right'],['profile','Face, side'],['profile_right','Face, other side'],['backhead','Hair, back'],['half','Half']], VIEW_PRICE=0.04, busy={};
 async function makeProfiles(p,fresh,only){
   const have=Object.keys(p.views||{}), missing=VIEWS.map(v=>v[0]).filter(v=>!have.includes(v));
   // fresh influencer or some missing: make only those; all there already: redo all
@@ -655,7 +651,7 @@ async function makeProfiles(p,fresh,only){
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 // ---------- card picture: swipe through the profiles in a loop, starting on the front face ----------
 // order: face left, face front, face right, half body, full body, side, back, then face left again (both directions)
-const LOOP=['left','front','right','profile','half','full','side','back','backhead'], TALL={back:1,half:1,full:1,side:1}, LABEL=Object.fromEntries(VIEWS);
+const LOOP=['left','front','right','profile','profile_right','half','full','side','side_left','back','backhead'], TALL={back:1,half:1,full:1,side:1,side_left:1}, LABEL=Object.fromEntries(VIEWS);
 function slideList(p){
   // the front is always the influencer's own main picture (a generated front pose must never replace their face on the card);
   // the other sides are the generated profiles, and ones not made yet are skipped
