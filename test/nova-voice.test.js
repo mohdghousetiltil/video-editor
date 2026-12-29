@@ -597,3 +597,11 @@ test("camera looks are real photo grading (exposure, white balance, tones, contr
   assert.match(src, /localStorage\.setItem\('vd0-cam-look', look\)/);
   assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
 });
+
+test("a long press on the Nova orb on a phone opens no copy menu, magnifier or selection; with glitches on the More button is a bare purple plus", () => {
+  const fs = require("fs"), nv = fs.readFileSync(require.resolve("../public/nova-voice.js"), "utf8"), css = fs.readFileSync(require.resolve("../public/app.css"), "utf8");
+  assert.match(nv, /user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;/);
+  assert.match(nv, /orb\.addEventListener\('contextmenu', \(e\) => e\.preventDefault\(\)\);/);
+  assert.match(nv, /orb\.addEventListener\('selectstart', \(e\) => e\.preventDefault\(\)\);/);
+  assert.match(css, /html:not\(\.fx-off\) body \.tabbar \.tb-orb,html:not\(\.fx-off\) body\.eg-night \.tabbar \.tb-orb\{background:none !important;box-shadow:none !important;border:0 !important;color:#9275FF !important\}/);
+});

@@ -321,7 +321,9 @@ html.fx-off .eg-tear{display:none}
 /* phone easter eggs: the tab bar can glitch too, and the orb glows magenta after midnight */
 .tabbar a.eg-glitch,.tb-orb.eg-glitch{animation:eg-glitch .38s steps(2) 1 !important}
 .tabbar .eg-scramble{font-family:var(--font-mono) !important;color:var(--mg) !important}
-@media(max-width:900px){html:not(.fx-off) body.eg-night .tb-orb{background:radial-gradient(circle at 30% 25%,#ffb3d6,var(--mg) 50%,var(--violet) 115%) !important;box-shadow:0 0 22px rgba(146,117,255,.8) !important}}
+/* with glitches on, the More button is a bare purple plus: no box behind it, at any hour */
+html:not(.fx-off) body .tabbar .tb-orb,html:not(.fx-off) body.eg-night .tabbar .tb-orb{background:none !important;box-shadow:none !important;border:0 !important;color:#9275FF !important}
+html:not(.fx-off) body .tabbar .tb-orb svg{filter:drop-shadow(0 0 4px rgba(146,117,255,.6))}
 .tb-more{-webkit-touch-callout:none;user-select:none}
 
 /* netrunner screen break (breach.js): one layer over everything, drawn on a canvas, with a text readout */

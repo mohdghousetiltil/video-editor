@@ -49,10 +49,10 @@
     '@keyframes novaGlow{from{box-shadow:0 0 18px 4px rgba(var(--glow),.5),0 0 44px 10px rgba(var(--glow),.25)}to{box-shadow:0 0 28px 8px rgba(var(--glow),.62),0 0 70px 20px rgba(var(--glow),.32)}}' +
     '@media (prefers-reduced-motion:reduce){.nova-orb.centred{animation:none}}';
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
-  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
+  css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;' +
     'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--cz,1) * var(--lv,1) * (1 + var(--wx,0))),calc(var(--cz,1) * var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease;--glow:255,110,130}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}';
   // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
   // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
   css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
@@ -204,6 +204,9 @@
     window.toast && window.toast(on ? 'Glitches on until the app is closed' : 'Glitches off', 'ok');
   };
   let pressAt = null;
+  // a long press on a phone never opens the copy menu, the magnifier or a text selection
+  orb.addEventListener('contextmenu', (e) => e.preventDefault());
+  orb.addEventListener('selectstart', (e) => e.preventDefault());
   orb.addEventListener('pointerdown', (e) => { clearTimeout(pressT); pressAt = [e.clientX, e.clientY]; pressT = setTimeout(longPress, 700); });
   orb.addEventListener('pointermove', (e) => { if (pressT && pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 6) { clearTimeout(pressT); pressT = 0; } }); // moving it is a drag, not a press
   ['pointerup', 'pointercancel'].forEach((t) => orb.addEventListener(t, () => { clearTimeout(pressT); pressT = 0; }));
