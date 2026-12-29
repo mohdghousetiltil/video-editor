@@ -539,7 +539,7 @@ test("camera filters: round swatches, the look shown live and burned into the re
   assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
   assert.match(src, /if \(performance\.now\(\) - last > 80\) draw\(\);/, "a timer keeps painting when frame callbacks stall");
   assert.match(ai, /ox\.filter = S\.filter \|\| 'none';/);
-  assert.match(ai, /!\(S\.frame \|\| S\.filter\)/, "the AI canvas is recorded when a filter is on");
+  assert.match(ai, /if \(!S\.on \|\| !S\.ready \|\| !S\.frame \|\| !out\.captureStream\) return stream;/, "without framing the camera draws the filter into the recording itself");
 });
 
 test("camera opens with the dialog focused, so the X never starts with a selection ring", () => {
@@ -547,4 +547,41 @@ test("camera opens with the dialog focused, so the X never starts with a selecti
   assert.match(src, /d\.tabIndex = -1;\n  const calm = \(\) => \{ try \{ d\.focus\(\{ preventScroll: true \}\); \} catch \{\} \};/);
   assert.equal((src.match(/d\.showModal\(\); calm\(\);/g) || []).length, 3, "every open calls calm()");
   assert.match(src, /dialog\.cam:focus,html body dialog\.cam:focus-visible\{outline:none !important/);
+});
+
+test("camera starts faster: the picture plays at once, the camera AI loads only after the first frame, and a camera allowed before takes the fast start", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /live\.srcObject = s; live\.play\(\)\.catch\(\(\) => \{\}\);/);
+  assert.match(src, /live\.requestVideoFrameCallback\(once\); setTimeout\(once, 600\);/, "AI after the first frame, or 0.6 s at most");
+  assert.ok(!/okMem\(true\);\n      startAI\(\);/.test(src), "startAI no longer runs straight after the stream");
+  assert.match(src, /allowed = !iOS && okMem\(\);/, "remembered grant, never on iPhone (two questions)");
+  assert.match(src, /if \(e && e\.name === 'NotAllowedError'\) \{ okMem\(false\); allowed = false; \}/);
+});
+
+test("the buttons beside the shutter match: phone video and switch camera share one round style and icon weight", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.ok(!/\.cam \.ctl \[data-up\]\{/.test(src), "no separate square style for phone video");
+  assert.match(src, /data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1\.8"/);
+  assert.match(src, /const SV = \(body\) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1\.8"/);
+});
+
+test("glitches: off on every app open, a long press on the Nova orb turns them on for this session only, and the orb glitches while they are on", () => {
+  const fs = require("fs"), app = fs.readFileSync(require.resolve("../public/app.js"), "utf8"), nv = fs.readFileSync(require.resolve("../public/nova-voice.js"), "utf8"), st = fs.readFileSync(require.resolve("../public/settings.html"), "utf8");
+  assert.match(app, /on = sessionStorage\.getItem\('eggsOn'\) === '1'/, "kept for the session only");
+  assert.match(app, /localStorage\.removeItem\('eggsOn'\)/, "the old saved choice is dropped");
+  assert.ok(!/localStorage\.(get|set)Item\('eggsOn'/.test(app + st), "never saved for the next open");
+  assert.match(nv, /pressT = setTimeout\(longPress, 700\)/);
+  assert.match(nv, /> 6\) \{ clearTimeout\(pressT\); pressT = 0; \} \}\); \/\/ moving it is a drag/);
+  assert.match(nv, /pressT = 0; dragged = true; \/\/ the click that follows the release is not a tap/);
+  assert.match(app, /const o = document\.querySelector\('\.nova-orb'\); if \(o && !document\.hidden && !o\.classList\.contains\('drag'\)\) glitch\(o\);/);
+  assert.match(app, /8000 \+ Math\.random\(\) \* 8000/);
+});
+
+test("the camera is smooth: the live picture is the camera's own video (never redrawn by face tracking), a camera switch keeps a still of the last frame until the next one shows, filters fade", () => {
+  const fs = require("fs"), cam = fs.readFileSync(require.resolve("../public/core-camera.js"), "utf8"), ai = fs.readFileSync(require.resolve("../public/camera-ai.js"), "utf8");
+  assert.match(ai, /if \(!S\.frame\) return; \/\/ no framing: the camera's own video is shown as it is/);
+  assert.match(ai, /out\.hidden = !S\.frame; hud\.hidden = !S\.ready; video\.classList\.toggle\('ai-under', S\.frame\);/);
+  assert.match(cam, /async function startCam\(\) \{\n    holdStill\(\); stopStream\(true\);/);
+  assert.match(cam, /live\.play\(\)\.catch\(\(\) => \{\}\); showLive\(\);/);
+  assert.match(cam, /\.cam \.stage>video\[data-live\]\{transition:filter \.25s ease,opacity \.2s ease\}/);
 });

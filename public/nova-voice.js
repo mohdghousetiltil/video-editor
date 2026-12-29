@@ -193,6 +193,20 @@
   // a quick back-and-forth shake (two or more turns of direction in the drag) makes it jiggle and stay where it is; a tap
   // still turns Nova on or off, and pressing and holding without moving is still a tap
   const wobble = (ax) => { wob = { at: performance.now(), amp: Math.min(0.16, 0.08 + turns * 0.02), ax }; kick(); };
+  // a long press (0.7 s, held still) turns the app's glitches on or off for this session; the orb glitches to say so
+  let pressT = 0;
+  const longPress = () => {
+    pressT = 0; dragged = true; // the click that follows the release is not a tap
+    const on = document.documentElement.classList.contains('fx-off');
+    try { navigator.vibrate && navigator.vibrate(35); } catch {}
+    const flash = () => { orb.classList.remove('eg-glitch'); void orb.offsetWidth; orb.classList.add('eg-glitch'); setTimeout(() => orb.classList.remove('eg-glitch'), 420); };
+    if (on) { window.setEggs && window.setEggs(true); flash(); } else { flash(); setTimeout(() => window.setEggs && window.setEggs(false), 400); }
+    window.toast && window.toast(on ? 'Glitches on until the app is closed' : 'Glitches off', 'ok');
+  };
+  let pressAt = null;
+  orb.addEventListener('pointerdown', (e) => { clearTimeout(pressT); pressAt = [e.clientX, e.clientY]; pressT = setTimeout(longPress, 700); });
+  orb.addEventListener('pointermove', (e) => { if (pressT && pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 6) { clearTimeout(pressT); pressT = 0; } }); // moving it is a drag, not a press
+  ['pointerup', 'pointercancel'].forEach((t) => orb.addEventListener(t, () => { clearTimeout(pressT); pressT = 0; }));
   orb.addEventListener('pointerdown', (e) => { gliding = false; grab = { dx: e.clientX - px, dy: e.clientY - py, x0: e.clientX, y0: e.clientY }; dragged = false; turns = 0; lastDir = null; trail = [[e.clientX, e.clientY, performance.now()]]; orb.setPointerCapture(e.pointerId); });
   orb.addEventListener('pointermove', (e) => {
     if (!grab) return;

@@ -34,6 +34,12 @@
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
   .cam .stage>video.ai-under{opacity:0}
+  /* smooth: the picture fades in when it arrives, a filter change fades, and a still of the last frame covers a switch of camera */
+  .cam .stage>video[data-live]{transition:filter .25s ease,opacity .2s ease}
+  .cam .stage>video[data-live].wait{opacity:0}
+  .cam .stage>canvas.still{z-index:1;transition:opacity .22s ease}
+  .cam .stage>canvas.still.gone{opacity:0}
+  .cam .looks:not([hidden]){animation:fadeIn .18s ease-out}
   .cam .stage>canvas.ai-hud{background:transparent;pointer-events:none}
   .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid */
   .cam .stage.nogrid::after{opacity:0}
@@ -84,7 +90,8 @@
   .cam .ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
   .cam .ctl .side{display:flex;justify-content:center}
   .cam .ctl .ib{width:50px;height:50px;background:rgba(0,0,0,.32);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-  .cam .ctl [data-up]{border-radius:14px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);background:transparent}
+  /* phone video and switch camera match: the same round shape, background, size and icon weight */
+  .cam .ctl .ib svg{width:22px;height:22px}
   .cam.recording [data-up]{opacity:0;pointer-events:none}
   .cam [data-up]{transition:opacity .2s,transform .2s var(--ease)}
   .cam .shut{--p:0;position:relative;width:80px;height:80px;border-radius:50%;border:0;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -167,7 +174,7 @@
       <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button></div>
       <div class="tools" role="toolbar" aria-label="Camera tools"><button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button><button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button></div>
       <div class="view"><div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video><span class="lookname" data-lookname hidden></span></div>
-      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
+      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     </div>
     <div class="sheet" data-review hidden>
       <div class="grab" aria-hidden="true"></div>
@@ -312,12 +319,28 @@
   // touches the camera button (pointerdown), so the picture is often ready by the time the tap ends.
   const VIDEO = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } });
   let allowed = false, early = null, micWait = null;
-  const checkAllowed = async () => { try { const [c, m] = await Promise.all(['camera', 'microphone'].map((name) => navigator.permissions.query({ name }))); allowed = c.state === 'granted' && m.state === 'granted'; } catch { allowed = false; } };
+  // remembered too: where the browser cannot say (Safari), a camera that worked last time takes the fast start; a refusal forgets it
+  const okMem = (v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-ok') === '1'; v ? localStorage.setItem('vd0-cam-ok', '1') : localStorage.removeItem('vd0-cam-ok'); } catch { return false; } };
+  allowed = !iOS && okMem(); // not on iPhone: Safari may ask each time, and two questions (camera, then microphone) would be worse
+  const checkAllowed = async () => { try { const [c, m] = await Promise.all(['camera', 'microphone'].map((name) => navigator.permissions.query({ name }))); allowed = c.state === 'granted' && m.state === 'granted'; if (c.state === 'denied') okMem(false); } catch { allowed = !iOS && okMem(); } };
   checkAllowed();
   const earlyCam = () => { if (!allowed || early || d.open || (parked && parked.facing === facing)) return; early = { facing, at: Date.now(), p: navigator.mediaDevices.getUserMedia({ video: VIDEO() }) }; early.p.catch(() => {}); };
   const takeEarly = () => { const e = early; early = null; if (e && e.facing === facing && Date.now() - e.at < 4000) return e.p; if (e) e.p.then((x) => x.getTracks().forEach((t) => t.stop()), () => {}); return null; };
+  // a still of the last frame stays over the picture until the next camera's first frame is on screen: no black flash
+  function holdStill() {
+    stage.querySelectorAll('canvas.still').forEach((c) => c.remove());
+    if (!live.videoWidth || live.readyState < 2) { live.classList.add('wait'); return; }
+    const c = document.createElement('canvas'); c.className = 'still' + (live.classList.contains('mirror') ? ' mirror' : '');
+    c.width = Math.min(720, live.videoWidth); c.height = Math.round(c.width * live.videoHeight / live.videoWidth);
+    try { const x = c.getContext('2d'); x.filter = live.style.filter || 'none'; x.drawImage(live, 0, 0, c.width, c.height); } catch { return; }
+    stage.insertBefore(c, live.nextSibling);
+  }
+  function showLive() {
+    const done = () => { live.classList.remove('wait'); stage.querySelectorAll('canvas.still').forEach((c) => { c.classList.add('gone'); setTimeout(() => c.remove(), 260); }); };
+    if (live.requestVideoFrameCallback) { let ok = false; const once = () => { if (!ok) { ok = true; done(); } }; live.requestVideoFrameCallback(once); setTimeout(once, 700); } else setTimeout(done, 80);
+  }
   async function startCam() {
-    stopStream(true); const mine = opening;
+    holdStill(); stopStream(true); const mine = opening;
     shut.disabled = true; info.textContent = 'Starting camera…'; q('[data-err1]').textContent = '';
     try {
       const reuse = parked && parked.facing === facing && parked.stream.getTracks().every((t) => t.readyState === 'live') ? parked.stream : null;
@@ -329,15 +352,19 @@
       if (mic) micWait = mic.then((a) => { const t = a && a.getAudioTracks()[0]; if (!t) return; if (stream === s && !s.getAudioTracks().length) s.addTrack(t); else t.stop(); }).finally(() => { micWait = null; });
       if (mine !== opening || !d.open) return s.getTracks().forEach((t) => t.stop()); // closed or flipped while the phone was asking
       if (!reuse) release();
-      stream = s; camFacing = facing; live.srcObject = s; live.classList.toggle('mirror', facing === 'user');
+      stream = s; camFacing = facing; live.srcObject = s; live.play().catch(() => {}); showLive(); live.classList.toggle('mirror', facing === 'user'); okMem(true);
       const v = s.getVideoTracks()[0].getSettings(), p = Math.min(v.width || 0, v.height || 0);
       resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
       try { const tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}; torchBtn.hidden = !c.torch; } catch { torchBtn.hidden = true; }
       shut.disabled = false;
       if (!reuse) tipOnce();
       if (!allowed) checkAllowed(); // next time: the fast start
-      startAI();
+      // the camera AI loads after the first picture is on screen, so its download and set-up never hold the picture back
+      const go = () => { if (mine === opening && stream === s && d.open) startAI(); };
+      if (live.requestVideoFrameCallback) { let done = false; const once = () => { if (!done) { done = true; go(); } }; live.requestVideoFrameCallback(once); setTimeout(once, 600); } else setTimeout(go, 120);
     } catch (e) {
+      stage.querySelectorAll('canvas.still').forEach((c) => c.remove()); live.classList.remove('wait');
+      if (e && e.name === 'NotAllowedError') { okMem(false); allowed = false; }
       info.textContent = 'No camera';
       q('[data-err1]').textContent = e && e.name === 'NotAllowedError' ? (iOS ? 'The camera is blocked. To allow it: ' + allowSteps + ', then open this again.' : 'Allow the camera and microphone for this site, then open this again.') : 'The camera could not start: ' + ((e && e.message) || e);
     }

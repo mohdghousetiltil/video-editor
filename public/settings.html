@@ -179,7 +179,7 @@
       <label>Delete finished Shorts after (days)<input id="keepShortsDays" type="number" min="1" max="3650"></label>
     </div>
     <p class="meta" id="filmStore">Download anything you want to keep.</p>
-    <label class="toggle" style="margin-top:10px"><input type="checkbox" id="eggs"> Little easter-egg glitches around the app</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" id="eggs"> Little easter-egg glitches around the app (until the app is closed)</label>
     <p class="meta" id="queue" style="margin-top:10px"></p>
     <div style="margin-top:10px"><button class="btn" id="screenCheck" type="button">Show screen numbers</button> <span class="meta" id="screenMsg">For support: shows where the app ends on your screen.</span></div>
   </div>
@@ -331,10 +331,9 @@ $('monthlyCap').addEventListener('change', async () => {
 for (const k of ['dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays', 'keepShortsDays']) $(k).addEventListener('change', () => save({ [k]: +$(k).value }));
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
-try { $('eggs').checked = localStorage.getItem('eggsOn') === '1'; } catch {}
+try { $('eggs').checked = sessionStorage.getItem('eggsOn') === '1'; } catch {} // on for this app session only: every open starts with them off
 $('eggs').addEventListener('change', () => {
-  try { localStorage.setItem('eggsOn', $('eggs').checked ? '1' : '0'); } catch { return toast('This browser would not save the choice', 'err'); }
-  window.applyEggs?.();
+  window.setEggs ? window.setEggs($('eggs').checked) : (() => { try { sessionStorage.setItem('eggsOn', $('eggs').checked ? '1' : '0'); } catch {} })();
   $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
 });
 $('screenCheck').addEventListener('click', () => {

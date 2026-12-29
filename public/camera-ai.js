@@ -111,6 +111,7 @@
       const aim = S.frame && S.face && performance.now() - S.face.at < 1000 ? framing(S.face, W, H) : { x: 0, y: 0, w: W, h: H };
       const c = S.crop || aim, k = 0.08; // eased, so the frame glides instead of jumping
       S.crop = { x: c.x + (aim.x - c.x) * k, y: c.y + (aim.y - c.y) * k, w: c.w + (aim.w - c.w) * k, h: c.h + (aim.h - c.h) * k };
+      if (!S.frame) return; // no framing: the camera's own video is shown as it is (smooth, never held up by tracking)
       ox.filter = S.filter || 'none'; // the camera's filter, also in the recording made from this canvas
       ox.drawImage(video, S.crop.x, S.crop.y, S.crop.w, S.crop.h, 0, 0, out.width, out.height);
       ox.filter = 'none';
@@ -221,7 +222,7 @@
     }
     function start() {
       if (S.on) return; S.on = true; S.crop = null; S.prev = null; S.seen = []; S.face = null; S.hands = [];
-      out.hidden = false; hud.hidden = !S.ready; video.classList.add('ai-under');
+      out.hidden = !S.frame; hud.hidden = !S.ready; video.classList.toggle('ai-under', S.frame); // the picture is the canvas only when it frames the face
       loop();
     }
     function stop() {
@@ -237,7 +238,7 @@
       setFrame(v) { S.frame = !!v; }, setFilter(v) { S.filter = String(v || ''); }, setMesh(v) { S.mesh = !!v; }, setGestures(v) { S.gestures = !!v; S.hands = []; S.palm = { from: 0, last: 0, fired: false, gone: 0 }; }, setMirror(v) { out.classList.toggle('mirror', !!v); hud.classList.toggle('mirror', !!v); },
       // the stream to record: the framed canvas (with the camera's sound) when auto-framing, else the camera itself
       recordStream(stream) {
-        if (!S.on || !S.ready || !(S.frame || S.filter) || !out.captureStream) return stream; // the canvas carries the framing and the filter
+        if (!S.on || !S.ready || !S.frame || !out.captureStream) return stream; // the canvas carries the framing; without it the camera's filter is drawn by the camera itself
         const v = out.captureStream(30).getVideoTracks()[0];
         return new MediaStream([v, ...stream.getAudioTracks()]);
       },

@@ -426,10 +426,13 @@ loadNormalFont();
     // The storage event reaches the other pages the app keeps alive.
     const root = document.documentElement;
     const eggsOn = () => !root.classList.contains('fx-off');
-    // Off unless this browser ticked the box. The choice stays in this browser only, never on the server.
-    const applyEggs = () => { let on = false; try { on = localStorage.getItem('eggsOn') === '1'; } catch {} root.classList.toggle('fx-off', !on); };
+    // Off every time the app is opened: turning them on (a long press on the Nova orb, or the Settings box) lasts for this
+    // app session only (sessionStorage, shared by every page the app keeps open), never saved for the next open or on the server
+    try { localStorage.removeItem('eggsOn'); } catch {} // the old saved-forever choice
+    const applyEggs = () => { let on = false; try { on = sessionStorage.getItem('eggsOn') === '1'; } catch {} root.classList.toggle('fx-off', !on); };
     applyEggs();
     window.applyEggs = applyEggs;
+    window.setEggs = (on) => { try { sessionStorage.setItem('eggsOn', on ? '1' : '0'); } catch {} applyEggs(); try { for (const f of window.top.document.querySelectorAll('iframe')) f.contentWindow.applyEggs && f.contentWindow.applyEggs(); window.top.applyEggs && window.top.applyEggs(); } catch {} };
     addEventListener('storage', (e) => { if (e.key === 'eggsOn' || e.key === null) applyEggs(); });
     // night owls: after midnight the status light (desktop) says NETRUNNER ONLINE and the phone orb glows magenta
     const night = new Date().getHours() < 4;
@@ -467,6 +470,9 @@ loadNormalFont();
         document.body.append(t); setTimeout(() => t.remove(), 260);
       }, i * 70);
     };
+    // while glitches are on, the Nova orb glitches too: one short glitch every 8 to 16 s (nothing when they are off)
+    const orbTick = () => { setTimeout(() => { const o = document.querySelector('.nova-orb'); if (o && !document.hidden && !o.classList.contains('drag')) glitch(o); orbTick(); }, 8000 + Math.random() * 8000); };
+    if (document.querySelector('script[src="/nova-voice.js"]')) orbTick();
     const tick = () => {
       if (!document.hidden) {
         // headings only: nothing you are about to tap ever jumps
