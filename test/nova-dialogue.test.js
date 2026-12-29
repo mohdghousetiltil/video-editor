@@ -81,6 +81,8 @@ test("barge-in by speech: talking over her is caught in about a third of a secon
 
 test("barge-in by 'Nova': the name said over her stops her (as speech, and through the wake word when its model is on the site)", () => {
   const t = decide(novaWord, 1, true); assert.ok(t !== null && t <= 500, "caught at " + t + " ms");
+  const quickNova = (t) => (t < 0.32 ? Math.sin(Math.PI * (t / 0.16 % 1)) : 0) * voiced(t, 0.16); // a fast "Nova", a third of a second
+  const q = decide(quickNova, 1, true); assert.ok(q !== null && q <= 400, "a quick Nova caught at " + q + " ms");
   assert.match(voice, /wakeFeed = window\.NovaWake\.detector\(sess, \(\) => \{ if \(!rec && \(state === 'speaking' \|\| state === 'thinking' \|\| state === 'understanding'\)\) begin\('wake'\); \}\);/);
   assert.match(voice, /if \(wakeFeed && busy && !rec\) \{ try \{ wakeFeed\.feed\(D\.to16k\(copy, ctx\.sampleRate\)\); \} catch \{\} \}/);
   const down = D.to16k(new Float32Array(4800).fill(0.5), 48000); assert.strictEqual(down.length, 1600); assert.ok(Math.abs(down[10] - 0.5) < 1e-6);

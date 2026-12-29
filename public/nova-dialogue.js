@@ -124,7 +124,7 @@
     for (let i = 0; i < f.length; i++) { sum += f[i] * f[i]; y += a * (f[i] - y); if (i && (y >= 0) !== (prev >= 0)) z++; prev = y; }
     return { rms: Math.sqrt(sum / f.length), zcr: z / f.length };
   }
-  function createSpeechDetector({ sampleRate = 48000, startMs = 220, bargeMs = 320 } = {}) {
+  function createSpeechDetector({ sampleRate = 48000, startMs = 220, bargeMs = 240 } = {}) {
     let floor = 0.008, run = [], heldMs = 0;
     const WINDOW_MS = 420;
     const ZCR_RATE = [260, 4200]; // crossings a second a voice makes, softened (a mains hum ~200-240, hiss far above)
