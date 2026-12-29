@@ -780,7 +780,7 @@ function chooseCard(a,i){
     ${a.product?`<div class="prop-r"><span>Product</span><b>${esc(a.product)}</b></div>`:''}
     <div class="prop-r"><span>Suits</span><b>${esc(FOR_SAY[a.audience]||FOR_SAY.any)}</b></div>
     ${a.noneFit?'<div class="prop-n" role="alert">None of your personas is the usual fit for this product. Make one on the Personas page, or pick one below.</div>':''}
-    <div class="pick-l" role="radiogroup" aria-label="Influencer">${a.candidates.map(c=>`<button type="button" class="pick${c.id===pick?' on':''}" role="radio" aria-checked="${c.id===pick}" data-pinf="${i}:${esc(c.id)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small><small>${esc(c.reason)}</small></span></button>`).join('')}</div>
+    <div class="pick-l" role="radiogroup" aria-label="Influencer">${a.candidates.map(c=>`<button type="button" class="pick${c.id===pick?' on':''}" role="radio" aria-checked="${c.id===pick}" data-pinf="${i}:${esc(c.id)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b>${c.reason?`<small>${esc(c.reason)}</small>`:''}</span></button>`).join('')}</div>
     <div class="pick-s" role="radiogroup" aria-label="Ad style">${a.styles.map(x=>`<button type="button" class="chip${x.id===a.style?' on':''}" role="radio" aria-checked="${x.id===a.style}" data-pstyle="${i}:${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
     <div class="prop-a"><button type="button" class="btn primary" data-pgo="${i}">Continue</button><button type="button" class="btn" data-noad="${i}">Not yet</button></div>
     <div class="prop-n">Nothing is charged until you tap Make the ad on the next card.</div></div>`;
@@ -789,7 +789,7 @@ function chooseCard(a,i){
 function vidTag(u){ return /^\/api\/[\w\/.-]+$/.test(String(u||''))?`<video class="chatvid" controls playsinline preload="metadata" src="${esc(u)}"></video>`:''; }
 function peopleCard(a){
   return `<div class="prop"${a.remake?' data-remake="1"':''}${a.remake&&a.own?' data-own="1"':''}${a.remake&&a.own&&a.link?` data-link="${esc(a.link)}"`:''}><div class="prop-h">${ic('film')}<b>${esc(a.title||'Your personas')}</b></div>
-    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" data-pid="${esc(c.id||'')}" data-pimg="${esc(c.image||'')}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b><small>${esc(c.bio)}</small></span></button>`).join('')}</div>`:'<div class="prop-n">No persona matches that.</div>'}</div>`;
+    ${a.list.length?`<div class="pick-l">${a.list.map(c=>`<button type="button" class="pick" data-person="${esc(c.name)}" data-pid="${esc(c.id||'')}" data-pimg="${esc(c.image||'')}" aria-label="Make a video with ${esc(c.name)}">${c.image?`<img src="${esc(c.image)}" alt="" loading="lazy">`:'<span class="pick-i"></span>'}<span class="pick-t"><b>${esc(c.name)}</b></span></button>`).join('')}</div>`:'<div class="prop-n">No persona matches that.</div>'}</div>`;
 }
 function adCard(a,i){
   if(a.kind==='people') return peopleCard(a);

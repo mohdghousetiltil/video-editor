@@ -756,8 +756,6 @@ function render(){
         ${p.image?`<button type="button" class="hang${p.look?' on':''}" data-lk="${p.id}" title="Looks" aria-label="Choose a look for ${esc(p.name)}">${HANGER}${p.looks?.length?`<i>${p.looks.length}</i>`:''}</button>`:''}</div>
       <div class="info">
         ${p.image?`<div class="vmsg" id="vmsg-${p.id}">${busy[p.id]||(nViews(p)===VIEWS.length?'':nViews(p)?nViews(p)+' of '+VIEWS.length+' poses. Make the rest from the menu.':'No poses yet. Press Pose to make them.')}</div>`:''}
-        ${bioText(p.bio)?`<div class="bio">${esc(bioText(p.bio))}</div>`:''}
-        ${p.desc?`<div class="desc">${esc(p.desc)}</div>`:''}
         <div class="actions">
           ${!p.image?`<button class="btn primary" data-e="${p.id}">${ic('image')} Add a picture</button>`
             // animated already: Meet plays their clip (Animate again and the poses stay in the menu)
