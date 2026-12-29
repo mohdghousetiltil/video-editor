@@ -337,7 +337,7 @@ test("Nova talks like a person: no random hmm, waits through a mid-thought pause
 test("the camera, full screen: the picture fills the screen, X, status and torch on top, tools (timer, grid, hands, filters) down the right edge, filters and shutter row at the bottom, review sheet", () => {
   const path = require("path");
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
-  assert.match(cam, /ai\.setFrame\(false\); if \(ai\.setFilter\) ai\.setFilter\(lookCss\(\) === 'none' \? '' : lookCss\(\)\); ai\.setMesh\(false\);.*? ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
+  assert.match(cam, /ai\.setFrame\(false\); if \(ai\.setFilter\) ai\.setFilter\(''\);.*? ai\.setMesh\(false\);.*? ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
   for (const k of ["data-hands", "data-timer", "data-grid", "data-torch", "data-up", "data-file", "data-seg", "data-vhint"]) assert.ok(cam.includes(k), k);
   assert.match(cam, /<div class="tools" role="toolbar" aria-label="Camera tools">[\s\S]*?<\/div>\n      <div class="view"><div class="stage" data-stage>/); // tools sit on the picture, not in the bottom deck
   assert.match(cam, /\.cam \.view\{position:absolute;inset:0;background:#000\}/); // edge to edge
@@ -530,17 +530,6 @@ test("camera: every start opens the back camera", () => {
   assert.match(src, /btn\.onclick = \(\) => \{\n    if \(!d\.open && !blob\) facing = 'environment';/);
 });
 
-test("camera filters: round swatches, the look shown live and burned into the recording, remembered between starts", () => {
-  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
-  const ai = require("fs").readFileSync(require.resolve("../public/camera-ai.js"), "utf8");
-  for (const n of ["Original", "Twilight", "Vintage", "Deep Sea", "Night Light", "Golden Drama", "Old Money", "1990s Film", "Dark Soul"]) assert.ok(src.includes(`'${n}'`), n);
-  assert.match(src, /data-looks aria-pressed="false" aria-label="Filters"/);
-  assert.match(src, /localStorage\.setItem\('vd0-cam-look', look\)/);
-  assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
-  assert.match(src, /if \(performance\.now\(\) - last > 80\) draw\(\);/, "a timer keeps painting when frame callbacks stall");
-  assert.match(ai, /ox\.filter = S\.filter \|\| 'none';/);
-  assert.match(ai, /if \(!S\.on \|\| !S\.ready \|\| !S\.frame \|\| !out\.captureStream\) return stream;/, "without framing the camera draws the filter into the recording itself");
-});
 
 test("camera opens with the dialog focused, so the X never starts with a selection ring", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
@@ -586,21 +575,6 @@ test("the camera is smooth: the live picture is the camera's own video (never re
   assert.match(cam, /\.cam \.stage>video\[data-live\]\{transition:filter \.25s ease,opacity \.2s ease\}/);
 });
 
-test("camera filters on iPhone: without the 2D canvas filter the look is drawn by WebGL as a colour matrix, so the button shows and the saved video keeps the look", () => {
-  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
-  assert.match(src, /const canLook = ctxFilter\(\) \|\| glOk;/);
-  assert.match(src, /useGl = !ctxFilter\(\)/);
-  assert.match(src, /vec3 c=clamp\(m\*texture2D\(t,uv\)\.rgb\+o,0\.,1\.\);/);
-  // the matrix maths, run on its own: grayscale makes every channel equal, brightness scales, contrast keeps mid grey
-  const body = src.slice(src.indexOf("  function lookMatrix(css) {"), src.indexOf("  window.__camLookMatrix"));
-  const lookMatrix = new Function(body + "; return lookMatrix;")();
-  const ap = ({ M, O }, c) => [0, 1, 2].map((r) => M[r * 3] * c[0] + M[r * 3 + 1] * c[1] + M[r * 3 + 2] * c[2] + O[r]);
-  const g = ap(lookMatrix("grayscale(1)"), [1, 0, 0]); assert.ok(Math.abs(g[0] - g[1]) < 1e-6 && Math.abs(g[1] - g[2]) < 1e-6 && Math.abs(g[0] - 0.2126) < 1e-6);
-  assert.deepEqual(ap(lookMatrix("brightness(2)"), [0.25, 0.25, 0.25]).map((v) => +v.toFixed(6)), [0.5, 0.5, 0.5]);
-  assert.deepEqual(ap(lookMatrix("contrast(1.45)"), [0.5, 0.5, 0.5]).map((v) => +v.toFixed(6)), [0.5, 0.5, 0.5]);
-  assert.deepEqual(ap(lookMatrix(""), [0.3, 0.6, 0.9]).map((v) => +v.toFixed(6)), [0.3, 0.6, 0.9]);
-  assert.deepEqual(ap(lookMatrix("saturate(1) hue-rotate(0deg) sepia(0)"), [0.3, 0.6, 0.9]).map((v) => +v.toFixed(3)), [0.3, 0.6, 0.9]);
-});
 
 test("the camera picture fills the whole phone screen: the app's stage colour, border and 70% video cap do not reach it", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
@@ -608,20 +582,18 @@ test("the camera picture fills the whole phone screen: the app's stage colour, b
   assert.match(src, /html body \.cam \.stage>video,html body \.cam \.stage>canvas,html body \.cam \.view>video\[data-take\]\{[^}]*max-height:none !important/);
 });
 
-test("camera looks: each recipe is a colour, a soft-light tint and a vignette, shown live over the picture and drawn the same way into the recording (canvas and WebGL)", () => {
-  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
-  assert.match(src, /<div class="fx" aria-hidden="true"><i data-fxtint><\/i><i data-fxvig><\/i><\/div>/);
-  assert.match(src, /\.cam \.stage>\.fx>\[data-fxtint\]\{mix-blend-mode:soft-light\}/);
-  assert.match(src, /x\.globalCompositeOperation = 'soft-light';/);
-  assert.match(src, /g\.addColorStop\(\.55, 'rgba\(0,0,0,0\)'\);/);
-  assert.match(src, /uniform vec4 tn;uniform float vg;/);
-  assert.doesNotMatch(src, /'Vivid'|'Noir'|'Soft glow'/, "the old plain filters are gone");
-});
 
-test("camera filter circles show the camera picture with each look (a still taken when the row opens and after a camera switch)", () => {
+
+test("camera looks are real photo grading (exposure, white balance, tones, contrast, faded blacks, saturation, vibrance, greens, split toning, vignette, grain), the same in the live picture, the recording and the circles, on every phone with WebGL", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
-  assert.match(src, /<i class="pic" style="filter:\$\{css\}"><\/i>/);
-  assert.match(src, /lookRow\.style\.setProperty\('--snap', `url\(\$\{c\.toDataURL\('image\/jpeg', \.8\)\}\)`\);/);
-  assert.match(src, /applyLook\(false\); snapLooks\(\);/);
-  assert.match(src, /\.cam \.looks button>\.pic\{background:var\(--snap,/);
+  for (const n of ["Original", "Twilight", "Vintage", "Deep Sea", "Night Light", "Golden Drama", "Old Money", "1990s Film", "Dark Soul"]) assert.ok(src.includes(`'${n}'`), n);
+  assert.doesNotMatch(src, /soft-light|mix-blend-mode|data-fxtint|x\.filter = /, "no colour layer over the picture and no CSS filter");
+  assert.match(src, /vec3 l=pow\(c,vec3\(2\.2\)\)\*exp2\(ev\);/, "exposure in linear light");
+  assert.match(src, /c\+=\(sc-dot\(sc,W\)\)\*sa\*\(1\.-smoothstep\(0\.,\.6,L\)\);c\+=\(hc-dot\(hc,W\)\)\*ha\*smoothstep\(\.35,1\.,L\);/, "split toning keeps brightness");
+  assert.match(src, /<canvas data-graded hidden aria-hidden="true"><\/canvas>/);
+  assert.match(src, /return new MediaStream\(\[graded\.captureStream\(30\)\.getVideoTracks\(\)\[0\], \.\.\.s\.getAudioTracks\(\)\]\);/, "the recording is the graded picture itself");
+  assert.match(src, /if \(performance\.now\(\) - liveLast > 80\) frame\(\);/, "a timer keeps grading when frame callbacks stall");
+  assert.match(src, /if \(swatch\(src, p\)\) b\.style\.backgroundImage = /, "the circles are graded the same way");
+  assert.match(src, /localStorage\.setItem\('vd0-cam-look', look\)/);
+  assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
 });
