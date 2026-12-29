@@ -1657,7 +1657,7 @@ async function handleRequest(req, res) {
         peek: (u) => require("./lib/ad-maker").peek(u),
         ask: async (need, n, sys) => {
           const pr = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(45000),
-            body: JSON.stringify({ model, max_tokens: 900, temperature: 0.2, reasoning: { effort: "low" }, plugins: [{ id: "web", max_results: 8 }],
+            body: JSON.stringify({ model, max_tokens: 2000, temperature: 0.2, reasoning: { effort: "low" }, response_format: { type: "json_object" }, plugins: [{ id: "web", max_results: 8 }],
               messages: [{ role: "system", content: sys }, { role: "user", content: need }] }) });
           const pj = await pr.json().catch(() => ({}));
           if (!pr.ok) return { error: String(pj.error?.message || "The product search failed.") };

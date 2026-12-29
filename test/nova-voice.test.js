@@ -446,8 +446,10 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /const nearCentre = \(\) => \{ const \[x0, x1, y0, y1\] = lim\(\); return chatEmpty\(\) && Math\.hypot\(px - \(x0 \+ x1\) \/ 2, py - \(y0 \+ y1\) \/ 2\) < 120; \};/);
   assert.match(nv, /else \{ save\(\); if \(nearCentre\(\)\) glideHome\(\); \}/);
   assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\);/);
-  assert.match(nv, /@media \(max-width:600px\)\{\.nova-orb\.centred\{scale:1\.6\}\}/, "a little smaller on a phone");
-  assert.match(nv, /\.nova-orb\.centred\{scale:1\.9;animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
+  assert.match(nv, /const CZ = \(\) => \(matchMedia\('\(max-width:600px\)'\)\.matches \? 1\.6 : 1\.9\)/, "a little smaller on a phone");
+  assert.match(nv, /orb\.classList\.toggle\('centred', isCentred\(\)\); sizeTo\(isCentred\(\) \? CZ\(\) : 1\); \}/, "it grows when centred and shrinks when it leaves");
+  assert.match(nv, /setTimeout\(\(\) => \{ if \(run === sizeRun\) put\(target\); \}, MS \+ 80\)/, "the grow is smooth but always ends on its size, even on a page the browser is not drawing");
+  assert.match(nv, /\.nova-orb\.centred\{animation:novaBlob 5s ease-in-out infinite,novaGlow 2\.5s ease-in-out infinite alternate\}/);
   assert.match(nv, /20%\{border-radius:38% 62% 36% 64%\/64% 38% 62% 36%;rotate:9deg\}/, "a wobble you can see");
   assert.match(nv, /@media \(prefers-reduced-motion:reduce\)\{\.nova-orb\.centred\{animation:none\}\}/);
   assert.match(nv, /transform:scale\(calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
@@ -488,13 +490,19 @@ test("Nova starts a new chat when asked, and reopens an earlier chat she found (
   assert.match(team, /end the reply with exactly one tag \[\[chat:CHAT_ID\]\] using the chat_id recall_chats gave/);
 });
 
-test("Nova's name: one font for the whole visit on every page, a different one each start; the line under the orb keeps changing", () => {
+test("Nova's name: one font for the whole visit on every page, a different one each start; the line under the orb changes once per start", () => {
   const nv = require("fs").readFileSync(require.resolve("../public/nova-voice.js"), "utf8");
   assert.match(nv, /const NOVA_FONTS = \[\['Playfair Display'/);
   assert.match(nv, /sessionStorage\.setItem\('nova-font', String\(i\)\); localStorage\.setItem\('nova-font-last', String\(i\)\);/, "kept for the tab, so every page agrees");
   assert.match(nv, /while \(NOVA_FONTS\.length > 1 && i === last\)/, "never the same as the last start");
   assert.match(nv, /l\.id = 'nova-font'; l\.rel = 'stylesheet'; l\.href = 'https:\/\/fonts\.googleapis\.com\/css2\?family='/, "the script loads the font itself");
   assert.match(nv, /const HINT_LINES = \[' is listening\. Go ahead\.',/);
-  assert.match(nv, /if \(!hint\.classList\.contains\('show'\) \|\| document\.hidden\) return;/, "it changes only while it is shown");
-  assert.match(nv, /\.nova-hint,\.nova-hint span\{transition:none\}/, "no fade with reduced motion");
+  assert.match(nv, /sessionStorage\.setItem\('nova-line', String\(i\)\); localStorage\.setItem\('nova-line-last', String\(i\)\);/, "one line per start, kept for the visit");
+  assert.ok(!/setInterval\(\(\) => \{ if \(!hint/.test(nv), "it does not keep changing");
+});
+
+test("each line under the orb is 5 to 7 words, counting her name", () => {
+  const nv = require("fs").readFileSync(require.resolve("../public/nova-voice.js"), "utf8");
+  const lines = nv.match(/const HINT_LINES = \[(.*?)\];/)[1].match(/'([^']*)'/g).map((l) => "Nova" + l.slice(1, -1));
+  for (const l of lines) { const n = l.trim().split(/\s+/).length; assert.ok(n >= 5 && n <= 7, l + " has " + n + " words"); }
 });
