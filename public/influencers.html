@@ -877,6 +877,15 @@ $('identGo').onclick=async()=>{
   catch(err){ toast(err.message,'err'); }
   b.disabled=false; paintIdentity();
 };
+// trying on an outfit or a cap: never nude, for anyone (the same rule the UGC shots follow, in lib/ugc/director.js)
+function wardrobeLine(t){
+  t=String(t||'');
+  const dress=/\b((tr(y|ies|ying)|put(s|ting)?|pull(s|ing)?|slip(s|ping)?|throw(s|ing)?) (\w+ ){0,3}(on|over)|(tak(e|es|ing)|pull(s|ing)?|slip(s|ping)?) (\w+ ){0,3}off|remov(e|es|ing)|chang(e|es|ing)|swap(s|ping)?|undress\w*|strip\w*|try-?on|wear(s|ing)?|dress(es|ed)? (up|in))\b/i.test(t);
+  const clothes=/\b(tee|t-?shirts?|shirts?|tops?|hoodies?|sweaters?|jackets?|coats?|dress(es)?|skirts?|jeans|trousers|pants|shorts|leggings|blazers?|outfits?|clothes|sweatshirts?|suits?)\b/i.test(t), hat=/\b(caps?|hats?|beanies?|hood|headband|bandana)\b/i.test(t);
+  if(!dress||!(clothes||hat)) return 'Same face, hair and clothes as the first frame.';
+  return 'Same face and hair as the first frame. '+(clothes?'Clothes change on camera and the person is never nude, topless or bare at any moment: the new piece is pulled on over what they already wear, or, when a piece comes off, a plain fitted base layer stays on the whole time (a tank top, sports bra or undershirt, and shorts or underwear). One quick, modest, natural move; nothing see-through. ':'')+
+    (hat?'The cap or hat goes on or comes off with one smooth hand move: the hair under it keeps exactly the same length, colour, parting and style and settles naturally, and the face shape, hairline, ears and features stay exactly the same.':'');
+}
 // ---------- Meet: play the clip made with Animate ----------
 function meet(p){
   const list=[...(p.clips||[]),...(p.video?[{video:p.video,thumb:p.video+'/thumb.jpg',name:'Animate'}]:[])]; if(!list.length) return;
@@ -943,7 +952,7 @@ $('animGo').onclick=async()=>{
   $('animGo').disabled=true; $('animStage').innerHTML=S.stageHTML({stage:'queued',msg:'Submitting…'});
   try{
     const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({no_theme:true,model:$('animModel').value,
-      prompt:(animP.desc?animP.desc+' ':'')+'The person '+$('animPrompt').value.trim()+'. Same face, hair and clothes as the first frame.',title:'Animate '+animP.name,
+      prompt:(animP.desc?animP.desc+' ':'')+'The person '+$('animPrompt').value.trim()+'. '+wardrobeLine($('animPrompt').value),title:'Animate '+animP.name,
       duration:+$('animDur').value,resolution:$('animRes').value,aspect_ratio:'9:16',motion:{behaviour:$('anBeh').value,intensity:$('anInt').value,camera:$('anCam').value,photo:$('anPhoto').value,custom:$('anCustom').value,phases:planLines()},frame_ref:$('animFrame').value||undefined,generate_audio:speaks(),seed:animP.seed,influencer_id:animP.id,use_frame:true})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||'Failed');
     const poll=async()=>{ const d=await (await fetch('/api/jobs/'+j.id)).json();
