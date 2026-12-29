@@ -221,17 +221,12 @@
 
   let state = 'off', ctx = null, stream = null, node = null, src = null;
   let floor = 0.01, loud = 0, quiet = 0, rec = null, pre = [], turn = 0, playing = null;
-  // the state everyone sees: one small cyan line in the message box while voice is on (Listening, Thinking, Speaking, Interrupted)
+  // the state as the dialogue controller names it (idle, listening, understanding, processing, speaking, interrupted, error)
   const SHOWN = { off: 'idle', standby: 'idle', listening: 'listening', hearing: 'listening', interrupted: 'interrupted', understanding: 'understanding', thinking: 'processing', speaking: 'speaking', error: 'error' };
   const ctl = D.createController();
-  const chip = document.createElement('div'); chip.className = 'nova-status'; chip.setAttribute('role', 'status'); chip.setAttribute('aria-live', 'polite');
-  css.textContent += '.nova-status{position:absolute;top:9px;right:12px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;border:1px solid rgba(66,214,208,.35);background:rgba(66,214,208,.10);color:#42D6D0;font:600 11px/1 Outfit,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;opacity:0;transition:opacity .15s ease}.nova-status.show{opacity:1}.nova-status i{width:6px;height:6px;border-radius:50%;background:currentColor}.nova-status[data-s=interrupted]{color:#EEF2F8;border-color:rgba(238,242,248,.35);background:rgba(238,242,248,.08)}.nova-status[data-s=error]{color:#F2B8B5;border-color:rgba(242,184,181,.4);background:rgba(242,184,181,.08)}body.nova-live #input{padding-right:118px}@media (prefers-reduced-motion:reduce){.nova-status{transition:none}}';
-  (document.querySelector('.cbox') || document.body).appendChild(chip);
   function showState(s) {
     const v = SHOWN[s] || 'idle';
     if (!ctl.to(v)) { ctl.reset(); ctl.to(v); }
-    chip.dataset.s = v; chip.innerHTML = v === 'idle' ? '' : '<i></i>' + D.LABELS[v];
-    chip.classList.toggle('show', v !== 'idle'); document.body.classList.toggle('nova-live', v !== 'idle');
   }
   window.novaState = () => ({ state, shown: ctl.state, turn, interruptions });
   const set = (s) => { state = s; showState(s); orbState(); btn.dataset.state = s; btn.setAttribute('aria-label', LABEL[s]); btn.title = LABEL[s]; if (input) input.placeholder = s === 'off' ? holder : LABEL[s] + '…'; };

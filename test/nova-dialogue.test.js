@@ -151,15 +151,14 @@ test("multiple interruptions: each one cancels the last, and two replies never p
   assert.ok(!turns.isCurrent(a) && turns.isCurrent(b));
 });
 
-test("states: one controller, only sensible moves, shown in the message box", () => {
+test("states: one controller, only sensible moves", () => {
   const seen = []; const c = D.createController((s) => seen.push(s));
   for (const s of ["listening", "understanding", "processing", "speaking", "interrupted", "understanding", "processing", "speaking", "listening", "idle"]) assert.ok(c.to(s), s);
   assert.ok(!c.to("speaking"), "idle cannot jump to speaking");
   assert.ok(!c.to("interrupted"));
   assert.throws(() => c.to("dancing"));
   assert.deepStrictEqual(D.STATES, ["idle", "listening", "understanding", "processing", "speaking", "interrupted", "error"]);
-  assert.match(voice, /chip\.className = 'nova-status'/); assert.match(voice, /color:#42D6D0/);
-  assert.doesNotMatch(voice.match(/\.nova-status\{[^']*/)[0], /animation|@keyframes/, "no blinking or looping motion");
+  assert.doesNotMatch(voice, /nova-status/, "no status pill in the message box");
 });
 
 test("latency: the detector costs well under a millisecond a block, and the small-talk path makes no network call", () => {
