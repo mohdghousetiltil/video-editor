@@ -1330,7 +1330,8 @@ async function handleRequest(req, res) {
       // only a clip a person started from a page; the server's own shots (UGC, effects, ads, films) report as whole videos
       const fromPage = /mozilla/i.test(req.headers["user-agent"] || "") && !req.headers["x-vd0-part"];
       if (feature !== "Story" && fromPage) watchClip(j.id, space.current(), String(b.title || b.prompt || "").slice(0, 80));
-      history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
+      const personas = [...new Set([b.influencer_id, b.ref_influencer_id, b.pose_of, b.persona_id].filter((x) => /^[\w-]+$/.test(x || "")))]; // counted to rank the Personas list
+      history.put(j.id, { kind: FEATURE_KIND[feature] || "clip", title: String(b.title || b.prompt).slice(0, 140), ...(directed ? { directed } : {}), ...(personas.length ? { personas } : {}), model, duration: body.duration, res: body.resolution, status: "pending", provider: route.provider,
         url: `/api/video/${j.id}`, thumb: `/api/video/${j.id}/thumb.jpg`, retry: { endpoint: "/api/generate", body: retryBody(sent) } });
       if (theme) history.put(j.id, { theme: theme.name });
       if (/^[\w-]+$/.test(b.pose_of || "")) { // a Poses clip: kept on the influencer so Meet can play it
@@ -1885,7 +1886,15 @@ async function handleRequest(req, res) {
       }
       if (changed) writeInf(all);
       checkVideos(all.flatMap((p) => [p.video, ...(p.clips || []).map((c) => c.id)])); // expired ones drop off the next list
-      return send(res, 200, { influencers: all.map(pub) });
+      // the most used persona first: finished videos made with each one (ties keep their saved order)
+      const made = history.list({ status: "completed", limit: 1000 }), uses = {};
+      for (const p of all) {
+        const mine = new Set([p.video, ...(p.clips || []).map((c) => c.id)].filter(Boolean));
+        uses[p.id] = made.filter((r) => (r.personas || []).includes(p.id) || r.persona === p.id || mine.has(r.id) ||
+          (p.name && (r.title === "Animate " + p.name || String(r.title || "").startsWith("Add " + p.name + ":")))).length;
+      }
+      const ranked = all.map((p, i) => [p, i]).sort((a, b) => uses[b[0].id] - uses[a[0].id] || a[1] - b[1]).map(([p]) => p);
+      return send(res, 200, { influencers: ranked.map((p) => ({ ...pub(p), uses: uses[p.id] })) });
     }
     // the bio a description says (free, no AI): the form fills its blanks from this while the description is typed
     if (url.pathname === "/api/influencers/bio" && req.method === "POST") { const b = await readBody(req, 20000); return send(res, 200, { bio: influencerBio.fromText(String(b.desc || "").slice(0, 1500)) }); }

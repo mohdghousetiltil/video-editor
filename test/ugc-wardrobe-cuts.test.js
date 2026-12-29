@@ -119,3 +119,12 @@ test("personas get both sides: the body facing left and right, the face in profi
   assert.match(html, /await autoDesc\(\);\n\s*const r=await fetch\('\/api\/influencers',/, "the description fills itself on Save when left empty");
 });
 
+test("the Personas list puts the most used persona first, counting finished videos made with each", () => {
+  const sv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(sv, /const personas = \[\.\.\.new Set\(\[b\.influencer_id, b\.ref_influencer_id, b\.pose_of, b\.persona_id\]/);
+  assert.match(sv, /\.\.\.\(personas\.length \? \{ personas \} : \{\}\)/);
+  assert.match(sv, /sort\(\(a, b\) => uses\[b\[0\]\.id\] - uses\[a\[0\]\.id\] \|\| a\[1\] - b\[1\]\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "lib", "ugc", "service.js"), "utf8"), /persona_id: p\.creatorId/);
+  const fsw = fs.readFileSync(path.join(__dirname, "..", "routes", "faceswap.js"), "utf8");
+  assert.match(fsw, /persona: r\.influencerId/); assert.match(fsw, /persona: b\.influencer_id/);
+});

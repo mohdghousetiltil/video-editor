@@ -448,7 +448,7 @@ module.exports = function swapRoutes(ctx) {
       const faceRef = path.join(DIR, r.id + ".qcref.jpg"); try { fs.copyFileSync(fr, faceRef); } catch {}
       jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: ENGINES.kling.app, feature: "Add persona", ...out.job, ...(hasSound ? { voicePlan: { mode: "restore", source: file(r.token), seconds: secs } } : {}),
         addCheck: { plan: r.id, token: r.token, face: faceRef, at: r.board.map((f) => f.at).filter((t) => t < secs), secs, sound: hasSound }, estimate: est });
-      history.put(out.id, { kind: "swap", mode: "add", title: ("Add " + r.name + ": " + r.action).slice(0, 140), model: ENGINES.kling.app, duration: Math.round(secs), status: "pending", provider: "fal", url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
+      history.put(out.id, { kind: "swap", mode: "add", persona: r.influencerId, title: ("Add " + r.name + ": " + r.action).slice(0, 140), model: ENGINES.kling.app, duration: Math.round(secs), status: "pending", provider: "fal", url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
       try { ctx.intel && ctx.intel.record({ id: out.id, jobId: out.id, kind: "swap", task: "add-persona", feature: "Add persona", provider: "fal", model: ENGINES.kling.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est, characterRefs: [r.influencerId], refVideos: 1, refImages: 1 + refs.length, settings: { previews: r.board.length, feasible: true, confidence: r.plan.confidence } }); } catch (e) { console.error("intelligence record:", e.message); }
       r.jobId = out.id; r.approvedAt = Date.now(); r.approvedRev = r.rev; addSave(r);
       return send(res, 202, addPublic(r));
@@ -694,7 +694,7 @@ module.exports = function swapRoutes(ctx) {
       }
       finally { if (sendFile !== file(b.token)) fs.unlink(sendFile, () => {}); }
       jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: E.app, feature: "Face swap", ...out.job, ...(voicePlan ? { voicePlan } : {}), ...(crop ? { crop } : {}), faceCheck: out.check, swapVideoCost: estimate(engine, secs), estimate: est });
-      history.put(out.id, { kind: "swap", title: String(b.title || "Face swap").slice(0, 140), model: E.app, duration: Math.round(secs), status: "pending", provider: "fal",
+      history.put(out.id, { kind: "swap", ...(/^[\w-]+$/.test(b.influencer_id || "") ? { persona: b.influencer_id } : {}), title: String(b.title || "Face swap").slice(0, 140), model: E.app, duration: Math.round(secs), status: "pending", provider: "fal",
         url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
       learn(out.id);
       return send(res, 202, { id: out.id, engine: E.name, estimate: est, cropped: !!crop, keepsSound: E.keepsSound, voice: voicePlan ? (voicePlan.mode === "real" ? `a real ${voicePlan.gender === "male" ? "man's" : "woman's"} voice (${voicePlan.voice})` : voicePlan.mode === "pitch" ? `the original voice, pitch moved for a ${voicePlan.gender === "male" ? "man" : "woman"} (free)` : "original sound") : "no sound", voiceCost }), true;
