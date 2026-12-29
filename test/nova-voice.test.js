@@ -514,3 +514,9 @@ test("Nova reacts to what the owner said before she answers, in both her chat an
     assert.match(src, /never a bare 'Done\.', 'Okay\.' or a dry list as the whole reply/, f);
   }
 });
+
+test("camera: the close button has no cyan corner or border behind it", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /\.cam \.stage::before\{content:none !important\}/);
+  assert.match(src, /\.cam \[data-x\]\{border:0 !important;outline-color:#fff;-webkit-tap-highlight-color:transparent\}/);
+});

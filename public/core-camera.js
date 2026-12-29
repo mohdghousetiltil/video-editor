@@ -18,6 +18,8 @@
   .cam::backdrop{background:#000}
   .cam .vf{flex:1;min-height:0;position:relative;background:#000}
   .cam .stage{position:absolute;inset:0;background:#000}
+  .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages sat right behind the close button */
+  .cam [data-x]{border:0 !important;outline-color:#fff;-webkit-tap-highlight-color:transparent}
   .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
