@@ -321,7 +321,7 @@ module.exports = function swapRoutes(ctx) {
     const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 4000, reasoning: { effort: "medium" }, messages }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error?.message || "the scene model answered " + r.status);
-    spend.log("Add persona", j.usage?.cost, label);
+    spend.log("Place persona", j.usage?.cost, label);
     return String(j.choices?.[0]?.message?.content || "");
   }
   // one storyboard picture: the real frame with the persona drawn in (the first one drawn is shown to the others, so all look like one person)
@@ -332,7 +332,7 @@ module.exports = function swapRoutes(ctx) {
     const res = await orFetch(`${API}/images`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, prompt, n: 1, aspect_ratio: r.W > r.H ? "16:9" : "9:16", input_references: refs.map((url) => ({ type: "image_url", image_url: { url } })) }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error?.message || "the picture model answered " + res.status);
-    spend.log("Add persona", j.usage?.cost, "storyboard");
+    spend.log("Place persona", j.usage?.cost, "storyboard");
     const d = j.data?.[0];
     if (!d?.b64_json) throw new Error("the picture model returned no picture");
     const out = path.join(DIR, `${r.id}.prev-${k}.jpg`);
@@ -446,10 +446,10 @@ module.exports = function swapRoutes(ctx) {
       const out = await providers.submitFalApp(ENGINES.kling.app, { video_url: video, elements: [{ frontal_image_url: front, reference_image_urls: [front, ...refs].slice(0, 3) }], keep_audio: true, prompt });
       const hasSound = await hasAudio(file(r.token)).catch(() => false);
       const faceRef = path.join(DIR, r.id + ".qcref.jpg"); try { fs.copyFileSync(fr, faceRef); } catch {}
-      jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: ENGINES.kling.app, feature: "Add persona", ...out.job, ...(hasSound ? { voicePlan: { mode: "restore", source: file(r.token), seconds: secs } } : {}),
+      jobs.set(out.id, { startedAt: Date.now(), status: "pending", model: ENGINES.kling.app, feature: "Place persona", ...out.job, ...(hasSound ? { voicePlan: { mode: "restore", source: file(r.token), seconds: secs } } : {}),
         addCheck: { plan: r.id, token: r.token, face: faceRef, at: r.board.map((f) => f.at).filter((t) => t < secs), secs, sound: hasSound }, estimate: est });
       history.put(out.id, { kind: "swap", mode: "add", persona: r.influencerId, title: ("Add " + r.name + ": " + r.action).slice(0, 140), model: ENGINES.kling.app, duration: Math.round(secs), status: "pending", provider: "fal", url: `/api/video/${out.id}`, thumb: `/api/video/${out.id}/thumb.jpg`, consent: true });
-      try { ctx.intel && ctx.intel.record({ id: out.id, jobId: out.id, kind: "swap", task: "add-persona", feature: "Add persona", provider: "fal", model: ENGINES.kling.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est, characterRefs: [r.influencerId], refVideos: 1, refImages: 1 + refs.length, settings: { previews: r.board.length, feasible: true, confidence: r.plan.confidence } }); } catch (e) { console.error("intelligence record:", e.message); }
+      try { ctx.intel && ctx.intel.record({ id: out.id, jobId: out.id, kind: "swap", task: "add-persona", feature: "Place persona", provider: "fal", model: ENGINES.kling.app, duration: Math.round(secs * 10) / 10, resolution: "720p", estimate: est, characterRefs: [r.influencerId], refVideos: 1, refImages: 1 + refs.length, settings: { previews: r.board.length, feasible: true, confidence: r.plan.confidence } }); } catch (e) { console.error("intelligence record:", e.message); }
       r.jobId = out.id; r.approvedAt = Date.now(); r.approvedRev = r.rev; addSave(r);
       return send(res, 202, addPublic(r));
     } catch (e) { return send(res, e.status || 502, { error: "The video could not be started: " + String(e.message).slice(0, 200) + ". Nothing was charged for the video." }); }

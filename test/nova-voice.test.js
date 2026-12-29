@@ -286,7 +286,7 @@ test("the camera starts fast once allowed: picture first, microphone in parallel
   assert.match(cam, /getUserMedia\(\{ audio: true \}\)\.catch\(\(\) => null\)/);
   assert.match(cam, /s\.addTrack\(t\)/);
   assert.match(cam, /async function record\(\) \{\n    if \(micWait\)/);
-  assert.match(cam, /btn\.addEventListener\('pointerdown', earlyCam\)/);
+  assert.match(cam, /btn\.addEventListener\('pointerdown', \(\) => \{[^}]*earlyCam\(\); \}\)/); // still started on touch
   assert.match(cam, /data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24"[^>]*><path d="M11 19H4/);
 });
 
@@ -340,7 +340,7 @@ test("Nova talks like a person: no random hmm, waits through a mid-thought pause
 test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, torch), dock (phone video, shutter ring, flip), review sheet", () => {
   const path = require("path");
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
-  assert.match(cam, /ai\.setFrame\(false\); ai\.setMesh\(pref\('mesh'\)\); ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
+  assert.match(cam, /ai\.setFrame\(false\); if \(ai\.setFilter\) ai\.setFilter\(lookCss\(\) === 'none' \? '' : lookCss\(\)\); ai\.setMesh\(pref\('mesh'\)\); ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
   for (const k of ["data-mesh", "data-hands", "data-timer", "data-grid", "data-torch", "data-up", "data-file", "data-seg", "data-vhint"]) assert.ok(cam.includes(k), k);
   assert.match(cam, /stroke-dashoffset:calc\(232\.5px \* \(1 - var\(--p\)\)\)/); // the shutter ring fills over the minute
   assert.match(cam, /if \(timerOn\(\)\) countdown\(\); else record\(\);/);
@@ -518,5 +518,25 @@ test("Nova reacts to what the owner said before she answers, in both her chat an
 test("camera: the close button has no cyan corner or border behind it", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /\.cam \.stage::before\{content:none !important\}/);
-  assert.match(src, /\.cam \[data-x\]\{border:0 !important;outline-color:#fff;-webkit-tap-highlight-color:transparent\}/);
+  assert.match(src, /\.cam \[data-x\]\{border:0 !important;-webkit-tap-highlight-color:transparent\}/);
+  assert.match(src, /html body \.cam :focus-visible\{outline:2px solid #fff !important;outline-offset:3px;box-shadow:none !important\}/, "no cyan focus ring round the X");
+});
+
+test("camera: every start opens the back camera", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /blob = null, facing = 'environment',/);
+  assert.match(src, /btn\.addEventListener\('pointerdown', \(\) => \{ if \(!d\.open\) facing = 'environment'; earlyCam\(\); \}\);/);
+  assert.match(src, /btn\.onclick = \(\) => \{\n    if \(!d\.open && !blob\) facing = 'environment';/);
+});
+
+test("camera filters: round swatches, the look shown live and burned into the recording, remembered between starts", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  const ai = require("fs").readFileSync(require.resolve("../public/camera-ai.js"), "utf8");
+  for (const n of ["Original", "Vivid", "Golden", "Cool", "Film", "Fade", "Soft glow", "Mono", "Noir"]) assert.ok(src.includes(`'${n}'`), n);
+  assert.match(src, /data-looks aria-pressed="false" aria-label="Filters"/);
+  assert.match(src, /localStorage\.setItem\('vd0-cam-look', look\)/);
+  assert.match(src, /if \(src === stream && look !== 'none' && canLook\) src = lookStream\(stream\);/);
+  assert.match(src, /if \(performance\.now\(\) - last > 80\) draw\(\);/, "a timer keeps painting when frame callbacks stall");
+  assert.match(ai, /ox\.filter = S\.filter \|\| 'none';/);
+  assert.match(ai, /!\(S\.frame \|\| S\.filter\)/, "the AI canvas is recorded when a filter is on");
 });

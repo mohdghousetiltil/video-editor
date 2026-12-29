@@ -19,7 +19,9 @@
   .cam .vf{flex:1;min-height:0;position:relative;background:#000}
   .cam .stage{position:absolute;inset:0;background:#000}
   .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages sat right behind the close button */
-  .cam [data-x]{border:0 !important;outline-color:#fff;-webkit-tap-highlight-color:transparent}
+  .cam [data-x]{border:0 !important;-webkit-tap-highlight-color:transparent}
+  /* the app's focus ring is cyan with a cyan glow (!important); the camera puts focus on the X when it opens, so its own ring is white */
+  html body .cam :focus-visible{outline:2px solid #fff !important;outline-offset:3px;box-shadow:none !important}
   .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
@@ -51,6 +53,15 @@
   .cam .ib:focus-visible,.cam .shut:focus-visible,.cam .sheet button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   .cam .ib.tg{color:rgba(255,255,255,.62)}
   .cam .ib.tg[aria-pressed="true"]{background:#fff;color:#0B0B0F;box-shadow:none}
+  /* filters: round swatches above the shutter, each tinted with its own look */
+  .cam .looks{display:flex;gap:12px;justify-content:center;overflow-x:auto;scrollbar-width:none;padding:2px 4px}
+  .cam .looks::-webkit-scrollbar{display:none}
+  .cam .looks button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,#F3C9A6 0 30%,#E08B6D 30% 52%,#7FB6DA 52% 78%,#2E4157 78%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+  .cam .looks button:active{transform:scale(.9)}
+  .cam .looks button[aria-checked="true"]{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
+  .cam .lookname{justify-self:center;font:500 12px Outfit,system-ui,sans-serif;color:rgba(255,255,255,.85);min-height:15px}
+  .cam.recording .looks,.cam.recording .lookname{opacity:0;pointer-events:none}
+  .cam.looking .ai-pills{bottom:calc(228px + env(safe-area-inset-bottom,0px))} /* the camera AI tips sit above the filter row */
   /* the tool rail on the right */
   .cam .rail{position:absolute;z-index:3;right:12px;top:calc(66px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:10px;transition:opacity .2s,transform .2s var(--ease)}
   .cam.recording .rail,.cam.recording [data-up]{opacity:0;transform:translateX(8px);pointer-events:none}
@@ -145,9 +156,10 @@
         <button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button>
         <button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button>
         <button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button>
+        <button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button>
         <button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button>
       </div>
-      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
+      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><span class="lookname" data-lookname hidden></span><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     </div>
     <div class="sheet" data-review hidden>
       <div class="grab" aria-hidden="true"></div>
@@ -165,7 +177,7 @@
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
-  let stream = null, rec = null, blob = null, facing = 'user', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
+  let stream = null, rec = null, blob = null, facing = 'environment', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
   const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]'), torchBtn = q('[data-torch]'), timerBtn = q('[data-timer]'), gridBtn = q('[data-grid]');
   let ai = null, aiNote = '', counting = 0, trim = null, keepAll = false, line = [], stopAt = null, recStart = 0;
@@ -206,7 +218,7 @@
       if (st.ai === true) aiOn();
       if (st.ai === false) aiOff(st.why, st.detail);
     } });
-    ai.setFrame(false); ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user'); // no auto face zoom: the whole picture, as the camera sees it
+    ai.setFrame(false); if (ai.setFilter) ai.setFilter(lookCss() === 'none' ? '' : lookCss()); ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user'); // no auto face zoom: the whole picture, as the camera sees it
     const me = ai;
     if (await me.ready && ai === me && stream && d.open) ai.start();
   }
@@ -329,7 +341,9 @@
     if (micWait) { shut.disabled = true; await micWait; shut.disabled = false; if (!stream || !d.open || rec) return; } // the microphone is a moment behind the camera
     const type = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const parts = []; discard = false;
-    const src = ai ? ai.recordStream(stream) : stream; stopAt = null; recStart = performance.now();
+    let src = ai ? ai.recordStream(stream) : stream; stopAt = null; recStart = performance.now();
+    if (src === stream && look !== 'none' && canLook) src = lookStream(stream); // the filter goes into the video, not only the screen
+    lookRow.hidden = true; looksBtn.setAttribute('aria-pressed', 'false'); d.classList.remove('looking');
     rec = new MediaRecorder(src, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 8e6 });
     if (ai && ai.ai) ai.startTimeline(stream);
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
@@ -504,8 +518,10 @@
     following = false;
   }
 
-  btn.addEventListener('pointerdown', earlyCam);
+  // every start opens the back camera (the flip button still switches for this session of the camera)
+  btn.addEventListener('pointerdown', () => { if (!d.open) facing = 'environment'; earlyCam(); });
   btn.onclick = () => {
+    if (!d.open && !blob) facing = 'environment';
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
     d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
@@ -539,6 +555,49 @@
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
   shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) { if (timerOn()) countdown(); else record(); } };
   timerBtn.onclick = () => { const v = !timerOn(); try { localStorage.setItem('vd0-cam-timer', v ? '1' : '0'); } catch {} timerBtn.setAttribute('aria-pressed', String(v)); if (!v) cancelCount(); };
+  // Filters: a look for the live picture that is also burned into the recording (canvas filter). Remembered between starts.
+  const LOOKS = [
+    ['none', 'Original', 'none'],
+    ['vivid', 'Vivid', 'saturate(1.35) contrast(1.08)'],
+    ['warm', 'Golden', 'sepia(.22) saturate(1.25) brightness(1.04) contrast(1.02)'],
+    ['cool', 'Cool', 'saturate(.9) hue-rotate(-10deg) brightness(1.04) contrast(1.06)'],
+    ['film', 'Film', 'sepia(.14) contrast(1.12) saturate(.85) brightness(.98)'],
+    ['fade', 'Fade', 'contrast(.86) brightness(1.08) saturate(.78)'],
+    ['soft', 'Soft glow', 'brightness(1.07) contrast(.94) saturate(1.08)'],
+    ['mono', 'Mono', 'grayscale(1) contrast(1.15)'],
+    ['noir', 'Noir', 'grayscale(1) contrast(1.45) brightness(.92)'],
+  ];
+  const canLook = (() => { try { return typeof document.createElement('canvas').getContext('2d').filter === 'string'; } catch { return false; } })();
+  const looksBtn = q('[data-looks]'), lookRow = q('[data-lookrow]'), lookName = q('[data-lookname]');
+  let look = (() => { try { const k = localStorage.getItem('vd0-cam-look'); return LOOKS.some((l) => l[0] === k) ? k : 'none'; } catch { return 'none'; } })();
+  const lookCss = () => (LOOKS.find((l) => l[0] === look) || LOOKS[0])[2];
+  let nameTimer = 0;
+  function applyLook(say) {
+    const css = lookCss();
+    live.style.filter = css === 'none' ? '' : css; // the camera picture when the camera AI is off
+    if (ai && ai.setFilter) ai.setFilter(css === 'none' ? '' : css); // its canvas when it is on
+    lookRow.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.look === look)));
+    looksBtn.setAttribute('aria-pressed', String(!lookRow.hidden)); d.classList.toggle('looking', !lookRow.hidden);
+    if (say) { lookName.textContent = (LOOKS.find((l) => l[0] === look) || LOOKS[0])[1]; lookName.hidden = false; clearTimeout(nameTimer); nameTimer = setTimeout(() => { lookName.hidden = true; }, 1400); }
+  }
+  lookRow.innerHTML = LOOKS.map(([k, n, css]) => `<button type="button" role="radio" data-look="${k}" aria-label="${n}" title="${n}" style="filter:${css}"></button>`).join('');
+  lookRow.onclick = (e) => { const b = e.target.closest('[data-look]'); if (!b) return; look = b.dataset.look; try { localStorage.setItem('vd0-cam-look', look); } catch {} applyLook(true); };
+  looksBtn.onclick = () => { lookRow.hidden = !lookRow.hidden; applyLook(false); if (!lookRow.hidden) lookRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+  if (!canLook) { looksBtn.hidden = true; look = 'none'; }
+  applyLook(false);
+  // the camera itself, redrawn with the filter, when the camera AI is not drawing the picture
+  function lookStream(s) {
+    const v = live, c = document.createElement('canvas'), x = c.getContext('2d');
+    const W = v.videoWidth, H = v.videoHeight; if (!W || !H || !c.captureStream) return s;
+    const k = Math.min(1, 1080 / Math.min(W, H)); c.width = Math.round(W * k / 2) * 2; c.height = Math.round(H * k / 2) * 2;
+    const t = c.captureStream(30).getVideoTracks()[0];
+    let last = 0;
+    const draw = () => { x.filter = lookCss(); x.drawImage(v, 0, 0, c.width, c.height); last = performance.now(); };
+    const paint = () => { if (t.readyState !== 'live') return; draw(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(paint) : requestAnimationFrame(paint); };
+    const backup = setInterval(() => { if (t.readyState !== 'live') return clearInterval(backup); if (performance.now() - last > 80) draw(); }, 33); // never an empty video if frame callbacks stall
+    paint();
+    return new MediaStream([t, ...s.getAudioTracks()]);
+  }
   gridBtn.onclick = () => { const v = !pref('grid'); pref('grid', v); gridBtn.setAttribute('aria-pressed', String(v)); stage.classList.toggle('nogrid', !v); };
   torchBtn.onclick = async () => { const tr = stream && stream.getVideoTracks()[0]; if (!tr) return; const v = torchBtn.getAttribute('aria-pressed') !== 'true'; try { await tr.applyConstraints({ advanced: [{ torch: v }] }); torchBtn.setAttribute('aria-pressed', String(v)); } catch { torchBtn.hidden = true; } };
   // a video already on the phone goes to the same review step as a recorded take

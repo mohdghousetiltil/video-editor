@@ -119,7 +119,7 @@ test("route: consent and words first; the plan runs its real steps; nothing is m
   assert.equal(s.input.keep_audio, true); assert.ok(Array.isArray(s.input.elements) && s.input.elements[0].frontal_image_url);
   assert.match(s.input.prompt, /^Add the person from @Element1 into @Video1/);
   const job = jobs.get(ok.body.jobId);
-  assert.equal(job.feature, "Add persona"); assert.deepEqual(job.addCheck.at, [1, 4, 7]); assert.equal(job.voicePlan.mode, "restore", "the original sound goes back on");
+  assert.equal(job.feature, "Place persona"); assert.deepEqual(job.addCheck.at, [1, 4, 7]); assert.equal(job.voicePlan.mode, "restore", "the original sound goes back on");
   assert.equal((await call("/api/swap/add/" + v.id + "/approve", {})).body.jobId, ok.body.jobId); assert.equal(asked.submitted.length, 1, "approving twice is the same job");
   const again = await call("/api/swap/add/" + v.id + "/approve", { again: true });
   assert.equal(asked.submitted.length, 2, "Make it again is a new video, only when asked"); assert.notEqual(again.body.jobId, ok.body.jobId);
@@ -146,7 +146,7 @@ test("wiring: paid steps go through the spend checks, the check runs when the vi
   assert.match(sw, /if \(job\.addCheck && !job\.addCheck\.result\) await addCheckStep\(id, job\)/);
   assert.match(sw, /if \(b\.consent !== true\) return send\(res, 400, \{ error: "Confirm first that you may use this video and that the persona is yours\." \}\);/);
   for (const s of ["Your scene is ready for review.", "Approve and make the video", "Edit instructions", "New previews", "What would you like ${esc(s.who.name)} to do in this video?", "Reading the whole video", "Finding the people in it"]) assert.ok(card.includes(s), s);
-  assert.match(nova, /data-rmadd="\$\{esc\(b\.dataset\.pid\)\}"[^`]*Add into my video/);
+  assert.match(nova, /data-rmadd="\$\{esc\(b\.dataset\.pid\)\}"[^`]*Place persona/);
   assert.match(nova, /\(m\.addp&&window\.AddPersona\?AddPersona\.card\(m\.addp\):''\)/);
   assert.match(nova, /<script src="\/add-persona\.js"><\/script>/);
   assert.match(life, /h \+= addPanel\(\);/); assert.match(life, /apVideo: async \(el\) =>/);
@@ -161,4 +161,15 @@ test("route: a persona whose picture is gone since the plan stops the approval b
   fs.rmSync(pic); // the persona's picture was deleted after the plan was made
   const r = await call("/api/swap/add/" + v.id + "/approve", {});
   assert.equal(r.code, 400); assert.match(r.body.error, /no longer has a picture/); assert.equal(asked.submitted.length, 0);
+});
+
+test("Place persona: a video with nobody in it (a park) is planned, never refused for having no face, and the labels say Place persona", () => {
+  const fs = require("fs"), lib = require("../lib/add-persona");
+  const msg = lib.agentMessages({ secs: 6, frames: [{ at: 1, url: "data:image/jpeg;base64,AA" }], persona: { name: "Maya", pictures: [] }, action: "walks past the bench", faces: [0], n: 2, W: 1080, H: 1920 });
+  assert.match(msg[0].content[0].text, /no people in it .* is fine: the persona is then the only person in the scene/);
+  const v = lib.judge({ frames: [{ at: 1, identity: 0.6, faces: 1, was: 0 }], secs: 6, outSecs: 6 });
+  assert.equal(v.verdict, "good", "no original people to keep is not a fault");
+  assert.match(fs.readFileSync(require.resolve("../public/scripts.html"), "utf8"), /\$\{ic\('user'\)\}Place persona<\/button>/);
+  assert.match(fs.readFileSync(require.resolve("../public/ugc-studio.js"), "utf8"), /<h2>Place persona: /);
+  assert.match(fs.readFileSync(require.resolve("../routes/faceswap.js"), "utf8"), /feature: "Place persona"/);
 });

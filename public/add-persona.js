@@ -92,7 +92,7 @@
 
   // the card for one state: {key, token, who:{id,name,image}, action?, consent?, plan? (the server's view), job?, video?, err?, editing?}
   function card(s) {
-    const v = s.plan, who = `<div class="ap-who">${s.who.image ? `<img src="${esc(s.who.image)}" alt="">` : ''}<span>Adding <b>${esc(s.who.name)}</b> to your video</span></div>`;
+    const v = s.plan, who = `<div class="ap-who">${s.who.image ? `<img src="${esc(s.who.image)}" alt="">` : ''}<span>Placing <b>${esc(s.who.name)}</b> in your video</span></div>`;
     let body = '';
     if (!v) { // 1. what should they do
       body = `${s.token ? `<video src="/api/swap/source/${esc(s.token)}.mp4" controls playsinline preload="metadata"></video>` : ''}${who}${editor(s)}

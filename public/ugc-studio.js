@@ -231,8 +231,8 @@
   function addPanel() {
     if (!window.AddPersona) return '';
     const c = creators.find((x) => x.id === p.creatorId), st = apState();
-    const head = `<div class="panel"><h2>Add ${c ? esc(c.name) : 'your creator'} to your own video</h2>`;
-    if (!c) return head + '<p class="meta">Choose a creator first. Then upload a video you have, and they are added into it beside the people already there.</p></div>';
+    const head = `<div class="panel"><h2>Place persona: ${c ? esc(c.name) : 'your creator'} in your own video</h2>`;
+    if (!c) return head + '<p class="meta">Choose a creator first. Then upload a video you have, and they are placed into it, beside anyone already there or alone in an empty scene like a park.</p></div>';
     if (!st) return head + `<p class="meta">Upload a video you may use (3 to 15 seconds). Say what ${esc(c.name)} should do in it, approve a few preview frames, and the video is made with them in the scene.</p>
       <label class="drop small"><span class="dz-hint"><svg class="ic" aria-hidden="true"><use href="#i-video"></use></svg><b>Click or drop your video</b><small>MP4 or MOV, up to 15 s is used</small></span><input type="file" accept="video/*" data-change="apVideo"></label></div>`;
     return head + AddPersona.card(st) + `<div class="row"><button class="btn small" type="button" data-act="addReset">Use another video</button></div></div>`;

@@ -111,7 +111,9 @@
       const aim = S.frame && S.face && performance.now() - S.face.at < 1000 ? framing(S.face, W, H) : { x: 0, y: 0, w: W, h: H };
       const c = S.crop || aim, k = 0.08; // eased, so the frame glides instead of jumping
       S.crop = { x: c.x + (aim.x - c.x) * k, y: c.y + (aim.y - c.y) * k, w: c.w + (aim.w - c.w) * k, h: c.h + (aim.h - c.h) * k };
+      ox.filter = S.filter || 'none'; // the camera's filter, also in the recording made from this canvas
       ox.drawImage(video, S.crop.x, S.crop.y, S.crop.w, S.crop.h, 0, 0, out.width, out.height);
+      ox.filter = 'none';
     }
     function sample(now) { // brightness and movement 10 times a second
       if (now - (S.sampled || 0) < 100) return; S.sampled = now;
@@ -232,10 +234,10 @@
     return {
       ready, out, start, stop,
       get on() { return S.on; }, get ai() { return S.ready; },
-      setFrame(v) { S.frame = !!v; }, setMesh(v) { S.mesh = !!v; }, setGestures(v) { S.gestures = !!v; S.hands = []; S.palm = { from: 0, last: 0, fired: false, gone: 0 }; }, setMirror(v) { out.classList.toggle('mirror', !!v); hud.classList.toggle('mirror', !!v); },
+      setFrame(v) { S.frame = !!v; }, setFilter(v) { S.filter = String(v || ''); }, setMesh(v) { S.mesh = !!v; }, setGestures(v) { S.gestures = !!v; S.hands = []; S.palm = { from: 0, last: 0, fired: false, gone: 0 }; }, setMirror(v) { out.classList.toggle('mirror', !!v); hud.classList.toggle('mirror', !!v); },
       // the stream to record: the framed canvas (with the camera's sound) when auto-framing, else the camera itself
       recordStream(stream) {
-        if (!S.on || !S.ready || !S.frame || !out.captureStream) return stream;
+        if (!S.on || !S.ready || !(S.frame || S.filter) || !out.captureStream) return stream; // the canvas carries the framing and the filter
         const v = out.captureStream(30).getVideoTracks()[0];
         return new MediaStream([v, ...stream.getAudioTracks()]);
       },
