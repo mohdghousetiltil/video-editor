@@ -30,18 +30,28 @@
   orb.innerHTML = '<canvas></canvas><i class="nova-dot"></i>'; document.body.appendChild(orb);
   // a short line under the orb, only on an empty chat; it fades away while the keyboard is up, while typing, with voice on, and once the chat has messages
   const hint = document.createElement('div'); hint.className = 'nova-hint'; hint.innerHTML = '<b>Nova</b><span> is listening. Go ahead.</span>'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
-  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:19px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint{transition:none}}.nova-hint b{font-family:"Playfair Display",Georgia,serif;font-style:italic;font-weight:600;font-size:24px;line-height:1;letter-spacing:.02em;margin-right:.14em;vertical-align:-.02em;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 0 14px rgba(255,255,255,.35)}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400;font-size:17px;letter-spacing:.02em;color:rgba(230,236,245,.82)}body.radial-open .nova-hint{z-index:54;opacity:0;visibility:hidden}';
+  // Nova's name has one font for the whole visit, the same on every page, and a different one each time the app is opened: picked once per
+  // start (kept for the tab, so every page of it agrees) and never the same as the last start. The script loads the font itself, so a page
+  // that doesn't load it never falls back to a plain one.
+  const NOVA_FONTS = [['Playfair Display', 'ital,wght@1,600'], ['Fraunces', 'ital,wght@1,600'], ['Cormorant Garamond', 'ital,wght@1,600'], ['DM Serif Display', 'ital@1'], ['Instrument Serif', 'ital@1'], ['Libre Baskerville', 'ital@1'], ['Lora', 'ital,wght@1,600'], ['Bodoni Moda', 'ital,wght@1,600']];
+  const novaFont = (() => { let i = -1; try { i = +sessionStorage.getItem('nova-font'); if (!(i >= 0 && i < NOVA_FONTS.length) || sessionStorage.getItem('nova-font') === null) { const last = +localStorage.getItem('nova-font-last'); do { i = Math.floor(Math.random() * NOVA_FONTS.length); } while (NOVA_FONTS.length > 1 && i === last); sessionStorage.setItem('nova-font', String(i)); localStorage.setItem('nova-font-last', String(i)); } } catch { i = 0; } return NOVA_FONTS[i] || NOVA_FONTS[0]; })();
+  if (!document.getElementById('nova-font')) { const l = document.createElement('link'); l.id = 'nova-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + novaFont[0].replace(/ /g, '+') + ':' + novaFont[1] + '&display=swap'; document.head.appendChild(l); }
+  document.documentElement.style.setProperty('--nova-font', '"' + novaFont[0] + '",Georgia,serif');
+  // the words after her name change while it is shown: one line at a time, a soft fade between, never while hidden
+  const HINT_LINES = [' is listening. Go ahead.', ' is ready when you are.', ' is all ears.', ' is here. What are we making?', ' is listening. Ask anything.', ' is ready. Just say it.'];
+  let hintAt = 0; setInterval(() => { if (!hint.classList.contains('show') || document.hidden) return; const sp = hint.querySelector('span'); if (!sp) return; sp.classList.add('out'); setTimeout(() => { hintAt = (hintAt + 1) % HINT_LINES.length; sp.textContent = HINT_LINES[hintAt]; sp.classList.remove('out'); }, 320); }, 5000);
+  css.textContent += '.nova-hint{position:fixed;left:0;top:0;z-index:59;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:19px;line-height:1.2;color:var(--c-mute,#9AA6BC);opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s}.nova-hint.show{opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s linear 0s}@media (prefers-reduced-motion:reduce){.nova-hint,.nova-hint span{transition:none}}.nova-hint b{font-family:var(--nova-font,"Playfair Display",Georgia,serif);font-style:italic;font-weight:600;font-size:24px;line-height:1;letter-spacing:.02em;margin-right:.14em;vertical-align:-.02em;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 0 14px rgba(255,255,255,.35)}.nova-hint span{transition:opacity .3s ease}.nova-hint span.out{opacity:0}.nova-hint span{font-family:Jost,var(--font-body,sans-serif);font-weight:400;font-size:17px;letter-spacing:.02em;color:rgba(230,236,245,.82)}body.radial-open .nova-hint{z-index:54;opacity:0;visibility:hidden}';
   // centred on an empty chat it grows (to about twice its size) and turns into a glowing liquid ball: its edge slowly flows out of round and back,
   // and the glow breathes with it. Slow, no flashing; the voice ring and waves still play over it when she is on
-  css.textContent += '.nova-orb.on{--glow:170,150,255}.nova-orb.centred{--cz:1.9;animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate}.nova-orb.centred canvas{border-radius:inherit}' +
+  css.textContent += '.nova-orb.on{--glow:170,150,255}.nova-orb.centred{scale:1.9;animation:novaBlob 5s ease-in-out infinite,novaGlow 2.5s ease-in-out infinite alternate}.nova-orb.centred canvas{border-radius:inherit}' +
     '@keyframes novaBlob{0%,100%{border-radius:50% 50% 50% 50%/50% 50% 50% 50%;rotate:0deg}20%{border-radius:38% 62% 36% 64%/64% 38% 62% 36%;rotate:9deg}40%{border-radius:62% 38% 58% 42%/40% 62% 38% 60%;rotate:-7deg}60%{border-radius:40% 60% 64% 36%/60% 40% 58% 42%;rotate:6deg}80%{border-radius:60% 40% 42% 58%/38% 60% 42% 62%;rotate:-5deg}}' +
     '@keyframes novaGlow{from{box-shadow:0 0 18px 4px rgba(var(--glow),.5),0 0 44px 10px rgba(var(--glow),.25)}to{box-shadow:0 0 28px 8px rgba(var(--glow),.62),0 0 70px 20px rgba(var(--glow),.32)}}' +
-    '@media (max-width:600px){.nova-orb.centred{--cz:1.6}}@media (prefers-reduced-motion:reduce){.nova-orb.centred{animation:none}}';
+    '@media (max-width:600px){.nova-orb.centred{scale:1.6}}@media (prefers-reduced-motion:reduce){.nova-orb.centred{animation:none}}';
   css.textContent += 'body.radial-open .nova-orb{z-index:54}'; // the More menu opens over the orb: it sits behind the menu's dimmed layer
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
-    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--cz,1) * var(--lv,1) * (1 + var(--wx,0))),calc(var(--cz,1) * var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease,--cz .45s cubic-bezier(.2,.8,.2,1);--glow:255,110,130}' +
+    'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--cz,1) * var(--lv,1) * (1 + var(--wx,0))),calc(var(--cz,1) * var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease;--glow:255,110,130}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,--cz .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,scale .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
   // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
   // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
   css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
@@ -111,7 +121,7 @@
   // dropped anywhere near the middle of an empty chat, it settles exactly in the centre
   const nearCentre = () => { const [x0, x1, y0, y1] = lim(); return chatEmpty() && Math.hypot(px - (x0 + x1) / 2, py - (y0 + y1) / 2) < 120; };
   const chatEmpty = () => { const c = document.getElementById('chat'); return !!c && !c.querySelector('.msg'); }; // an empty chat: the orb waits in the middle
-  const CZ = () => (matchMedia('(max-width:600px)').matches ? 1.6 : 1.9); // the centred size (the CSS --cz on .centred)
+  const CZ = () => (matchMedia('(max-width:600px)').matches ? 1.6 : 1.9); // the centred size (the CSS scale on .centred: the standard property, which always animates; a transition on a custom property could stick until the orb was touched)
   const hintPlace = () => { hint.style.left = (px + SIZE / 2) + 'px'; hint.style.top = (py + SIZE / 2 + SIZE * CZ() / 2 + 18) + 'px'; }; // under the orb at its bigger centred size
   const hintSync = () => { const c = document.querySelector('.compose'); hint.classList.toggle('show', orb.classList.contains('centred') && chatEmpty() && !(c && c.classList.contains('typing')) && !voiceOn() && !orb.classList.contains('drag') && !gliding); };
   const save = () => { if (chatEmpty()) return; try { localStorage.setItem(POS, JSON.stringify({ fx: px / innerWidth, fy: py / innerHeight })); } catch {} };
@@ -203,11 +213,16 @@
     try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 1150 - (performance.now() - t0))); }
   }
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
+  // the size only animates while it glides; at rest it is simply the size of where it is. A page loaded or left in the background can hold a
+  // started grow at its first frame, so whenever the glide ends or the page is seen again, any grow still running jumps to its end.
+  function settleSize() { try { for (const an of orb.getAnimations()) if (an.transitionProperty === 'scale') an.finish(); } catch {} }
+  for (const ev of ['pageshow', 'focus', 'resize']) window.addEventListener(ev, settleSize); // resize: the app shows a preloaded page by giving its frame a size
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) settleSize(); });
   function glideHome() { // to where it belongs now, with a short glide; never while it is held or flying
     if (gliding || grab) return;
     if (still) { orbPlace(); return; }
-    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),--cz .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease'; orbPlace();
-    clearTimeout(glideHome.t); glideHome.t = setTimeout(() => { orb.style.transition = ''; }, 480);
+    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease'; orbPlace();
+    clearTimeout(glideHome.t); glideHome.t = setTimeout(() => { orb.style.transition = ''; settleSize(); }, 480);
   }
   { const c = document.getElementById('chat'); let was = chatEmpty(); // the chat's first message sends it to its corner; a new chat brings it back to the middle
     if (c && window.MutationObserver) new MutationObserver(() => { const now = chatEmpty(); if (now === was) return; was = now; glideHome(); }).observe(c, { childList: true }); }
