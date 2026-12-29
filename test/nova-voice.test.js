@@ -269,14 +269,11 @@ test("the owner's own shared video: a third option swaps the influencer straight
   assert.match(sw, /const whole = url\.pathname === "\/api\/swap\/link"/); assert.match(sw, /Math\.min\(whole \? 60 : 15/);
 });
 
-test("the face mesh can be hidden while tracking keeps running, and the choice is remembered", () => {
-  const path = require("path");
-  const ai = fs.readFileSync(path.join(__dirname, "..", "public", "camera-ai.js"), "utf8");
-  assert.match(ai, /if \(fresh && S\.mesh !== false\) for \(const \[lines, colour, lw\] of MESH\(\)\)/); // only the drawing is gated
-  assert.match(ai, /setMesh\(v\) \{ S\.mesh = !!v; \}/);
-  assert.doesNotMatch(ai, /S\.mesh[^\n]*detect\(/);
-  const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
-  assert.match(cam, /data-mesh aria-pressed="true"/); assert.match(cam, /pref\('mesh', v\)/); assert.match(cam, /ai\.setMesh\(pref\('mesh'\)\)/);
+test("the camera has no face mask: no mesh button, and the camera AI is told to draw nothing on the face (tracking still works)", () => {
+  const cam = fs.readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.ok(!cam.includes("data-mesh") && !cam.includes("meshBtn"), "no mesh button");
+  assert.match(cam, /ai\.setMesh\(false\);/);
+  assert.match(fs.readFileSync(require.resolve("../public/camera-ai.js"), "utf8"), /if \(fresh && S\.mesh !== false\)/, "the mesh is only drawn when asked");
 });
 
 test("the camera starts fast once allowed: picture first, microphone in parallel, a start on touch, and recording waits for the mic", () => {
@@ -337,16 +334,20 @@ test("Nova talks like a person: no random hmm, waits through a mid-thought pause
   assert.match(srv, /const VOICE_MANNER = "\\nHOW YOU TALK:/); assert.match(srv, /They talked over you just now/);
 });
 
-test("the camera, rebuilt: glass top bar, tool rail (mesh, hands, timer, grid, torch), dock (phone video, shutter ring, flip), review sheet", () => {
+test("the camera, full screen: the picture fills the screen, X, status and torch on top, tools (timer, grid, hands, filters) down the right edge, filters and shutter row at the bottom, review sheet", () => {
   const path = require("path");
   const cam = fs.readFileSync(path.join(__dirname, "..", "public", "core-camera.js"), "utf8");
-  assert.match(cam, /ai\.setFrame\(false\); if \(ai\.setFilter\) ai\.setFilter\(lookCss\(\) === 'none' \? '' : lookCss\(\)\); ai\.setMesh\(pref\('mesh'\)\); ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
-  for (const k of ["data-mesh", "data-hands", "data-timer", "data-grid", "data-torch", "data-up", "data-file", "data-seg", "data-vhint"]) assert.ok(cam.includes(k), k);
+  assert.match(cam, /ai\.setFrame\(false\); if \(ai\.setFilter\) ai\.setFilter\(lookCss\(\) === 'none' \? '' : lookCss\(\)\); ai\.setMesh\(false\);.*? ai\.setGestures\(pref\('hands'\)\); ai\.setMirror\(facing === 'user'\);/); // never behind a comment again
+  for (const k of ["data-hands", "data-timer", "data-grid", "data-torch", "data-up", "data-file", "data-seg", "data-vhint"]) assert.ok(cam.includes(k), k);
+  assert.match(cam, /<div class="tools" role="toolbar" aria-label="Camera tools">[\s\S]*?<\/div>\n      <div class="view"><div class="stage" data-stage>/); // tools sit on the picture, not in the bottom deck
+  assert.match(cam, /\.cam \.view\{position:absolute;inset:0;background:#000\}/); // edge to edge
+  assert.match(cam, /\.cam \.tools\{position:absolute;right:6px;[^}]*flex-direction:column/);
+  assert.match(cam, /\.cam \.dock\{position:absolute;left:0;right:0;bottom:0;[^}]*linear-gradient\(transparent,rgba\(0,0,0,\.55\)\)/);
   assert.match(cam, /stroke-dashoffset:calc\(232\.5px \* \(1 - var\(--p\)\)\)/); // the shutter ring fills over the minute
   assert.match(cam, /if \(timerOn\(\)\) countdown\(\); else record\(\);/);
   assert.match(cam, /torchBtn\.hidden = !c\.torch/); // only when this camera has a torch
   assert.match(cam, /window\.novaCamera\.openVideo\(f\)/); // a phone video goes to the same review step
-  assert.match(cam, /if \(!d\.open\) d\.showModal\(\)/);
+  assert.match(cam, /if \(!d\.open\) \{ d\.showModal\(\); calm\(\); \}/);
   assert.match(cam, /d\.dataset\.view = review \? 'review' : 'live'/);
   assert.match(cam, /@keyframes sheetUp/); assert.match(cam, /prefers-reduced-motion:reduce/);
   assert.equal((cam.match(/infinite/g) || []).length, 1); assert.match(cam, /animation:camSpin \.8s linear infinite/); // the only loop is the chat's loading spinner, none in the camera
@@ -515,10 +516,10 @@ test("Nova reacts to what the owner said before she answers, in both her chat an
   }
 });
 
-test("camera: the close button has no cyan corner or border behind it", () => {
+test("camera: the close button is a bare X with no corner, border, ring or highlight", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /\.cam \.stage::before\{content:none !important\}/);
-  assert.match(src, /\.cam \[data-x\]\{border:0 !important;-webkit-tap-highlight-color:transparent\}/);
+  assert.match(src, /html body \.cam \[data-x\],html body \.cam \[data-x\]:focus,html body \.cam \[data-x\]:focus-visible,html body \.cam \[data-x\]:active,html body \.cam \[data-x\]:hover\{background:transparent !important;border:0 !important;outline:none !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important/, 'a bare X: no ring, circle or highlight, ever');
   assert.match(src, /html body \.cam :focus-visible\{outline:2px solid #fff !important;outline-offset:3px;box-shadow:none !important\}/, "no cyan focus ring round the X");
 });
 
@@ -539,4 +540,11 @@ test("camera filters: round swatches, the look shown live and burned into the re
   assert.match(src, /if \(performance\.now\(\) - last > 80\) draw\(\);/, "a timer keeps painting when frame callbacks stall");
   assert.match(ai, /ox\.filter = S\.filter \|\| 'none';/);
   assert.match(ai, /!\(S\.frame \|\| S\.filter\)/, "the AI canvas is recorded when a filter is on");
+});
+
+test("camera opens with the dialog focused, so the X never starts with a selection ring", () => {
+  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
+  assert.match(src, /d\.tabIndex = -1;\n  const calm = \(\) => \{ try \{ d\.focus\(\{ preventScroll: true \}\); \} catch \{\} \};/);
+  assert.equal((src.match(/d\.showModal\(\); calm\(\);/g) || []).length, 3, "every open calls calm()");
+  assert.match(src, /dialog\.cam:focus,html body dialog\.cam:focus-visible\{outline:none !important/);
 });

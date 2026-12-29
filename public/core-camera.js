@@ -16,11 +16,19 @@
   .cam{--glass:rgba(18,18,22,.46);--hair:rgba(255,255,255,.14);--red:#FF453A;--ease:cubic-bezier(.2,.8,.2,1);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden;font:400 14px Jost,system-ui,sans-serif}
   .cam[open]{display:flex;flex-direction:column;animation:camIn .24s ease-out}
   .cam::backdrop{background:#000}
+  /* layout: full screen. The picture fills the screen; the X, status and torch sit on top, the tools down the right edge,
+     the filters and the shutter row at the bottom on a soft dark fade. Plain icons, no circles behind them */
   .cam .vf{flex:1;min-height:0;position:relative;background:#000}
+  .cam .view{position:absolute;inset:0;background:#000}
   .cam .stage{position:absolute;inset:0;background:#000}
-  .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages sat right behind the close button */
-  .cam [data-x]{border:0 !important;-webkit-tap-highlight-color:transparent}
-  /* the app's focus ring is cyan with a cyan glow (!important); the camera puts focus on the X when it opens, so its own ring is white */
+  .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages */
+  .cam .top,.cam .tools,.cam .dock{z-index:3}
+  .cam .top .ib,.cam .tools .ib{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))} /* plain icons stay readable on a bright picture */
+  /* the close button: a bare X, never a ring, circle or highlight (focus, tap or keyboard) */
+  html body .cam [data-x],html body .cam [data-x]:focus,html body .cam [data-x]:focus-visible,html body .cam [data-x]:active,html body .cam [data-x]:hover{background:transparent !important;border:0 !important;outline:none !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;-webkit-tap-highlight-color:transparent;transform:none}
+  .cam [data-x]{color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;transition:opacity .15s}
+  .cam [data-x]:active{opacity:.55}
+  /* other buttons keep a white keyboard ring (the app's own is cyan with a glow) */
   html body .cam :focus-visible{outline:2px solid #fff !important;outline-offset:3px;box-shadow:none !important}
   .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
@@ -36,41 +44,48 @@
   .cam .ai-pill.ok::before{background:#3DD68C}
   .cam .ai-pill.hold::before{background:#9B7BFF}
   .cam .ai-pill i{position:absolute;left:0;top:0;bottom:0;background:rgba(155,123,255,.35)}
-  .cam .ai-track{position:absolute;left:16px;top:calc(66px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:999px;background:var(--glass);font:500 12px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#e6e8ee;pointer-events:none}
+  .cam .ai-track{position:absolute;left:12px;top:calc(62px + env(safe-area-inset-top,0px));padding:4px 10px;border-radius:999px;background:var(--glass);font:500 12px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#e6e8ee;pointer-events:none}
   .cam .ai-track:empty{display:none}
   .cam .count{position:absolute;inset:0;display:grid;place-items:center;font:600 min(30vw,180px)/1 Urbanist,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 6px 40px rgba(0,0,0,.45);pointer-events:none}
   .cam .count:empty{display:none}
   .cam .count.pop{animation:countPop .9s var(--ease) both}
-  /* top: close · status · (space) */
-  .cam .top{position:absolute;left:0;right:0;top:0;z-index:3;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 34px;background:linear-gradient(rgba(0,0,0,.42),transparent);pointer-events:none}
-  .cam .top>*{pointer-events:auto}
-  .cam .pill{justify-self:center;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);font:500 13px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:background-color .2s}
+  /* top bar: close · status · torch */
+  .cam .top{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 28px;background:linear-gradient(rgba(0,0,0,.38),transparent)}
+  .cam .pill{justify-self:center;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.38);box-shadow:none;font:500 13px Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap;transition:background-color .2s}
   .cam .pill.rec{background:var(--red);box-shadow:none}
   .cam .pill.rec::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff}
   .cam .ib{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;padding:0;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);color:#fff;cursor:pointer;transition:background-color .18s,color .18s,transform .12s}
   .cam .ib svg{width:20px;height:20px}
   .cam .ib:active{transform:scale(.9)}
+  html body dialog.cam:focus,html body dialog.cam:focus-visible{outline:none !important;box-shadow:none !important}
   .cam .ib:focus-visible,.cam .shut:focus-visible,.cam .sheet button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   .cam .ib.tg{color:rgba(255,255,255,.62)}
   .cam .ib.tg[aria-pressed="true"]{background:#fff;color:#0B0B0F;box-shadow:none}
-  /* filters: round swatches above the shutter, each tinted with its own look */
-  .cam .looks{display:flex;gap:12px;justify-content:center;overflow-x:auto;scrollbar-width:none;padding:2px 4px}
+  /* quick tools: one row of bare icons in the deck; a cyan icon with a dot under it is on */
+  .cam .tools{position:absolute;right:6px;top:calc(64px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:6px;transition:opacity .2s}
+  .cam .tools .ib.tg{position:relative;width:44px;height:44px;background:transparent;box-shadow:none;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;color:rgba(255,255,255,.92)}
+  .cam .tools .ib.tg[aria-pressed="true"]{background:transparent;color:#42D6D0}
+  .cam .tools .ib.tg[aria-pressed="true"]::after{content:"";position:absolute;left:3px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#42D6D0}
+  .cam .top [data-torch]{background:transparent;box-shadow:none;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;color:rgba(255,255,255,.92)}
+  .cam .top [data-torch][aria-pressed="true"]{background:transparent;color:#42D6D0}
+  /* filters: round swatches, each tinted with its own look */
+  .cam .looks{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding:4px 6px;margin:0 -14px}
   .cam .looks::-webkit-scrollbar{display:none}
-  .cam .looks button{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,#F3C9A6 0 30%,#E08B6D 30% 52%,#7FB6DA 52% 78%,#2E4157 78%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+  .cam .looks button{flex:none;width:46px;height:46px;border-radius:50%;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,#F3C9A6 0 30%,#E08B6D 30% 52%,#7FB6DA 52% 78%,#2E4157 78%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-tap-highlight-color:transparent;transition:transform .15s}
   .cam .looks button:active{transform:scale(.9)}
-  .cam .looks button[aria-checked="true"]{box-shadow:0 0 0 2px #000,0 0 0 4px #fff}
-  .cam .lookname{justify-self:center;font:500 12px Outfit,system-ui,sans-serif;color:rgba(255,255,255,.85);min-height:15px}
-  .cam.recording .looks,.cam.recording .lookname{opacity:0;pointer-events:none}
-  .cam.looking .ai-pills{bottom:calc(228px + env(safe-area-inset-bottom,0px))} /* the camera AI tips sit above the filter row */
-  /* the tool rail on the right */
-  .cam .rail{position:absolute;z-index:3;right:12px;top:calc(66px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:10px;transition:opacity .2s,transform .2s var(--ease)}
-  .cam.recording .rail,.cam.recording [data-up]{opacity:0;transform:translateX(8px);pointer-events:none}
-  .cam[data-view="review"] .rail,.cam[data-view="review"] .dock{display:none}
-  /* the dock: upload · shutter · flip */
-  .cam .dock{position:absolute;left:0;right:0;bottom:0;z-index:3;display:grid;gap:12px;padding:44px 20px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.5));animation:fadeIn .2s ease-out}
+  .cam .looks button[aria-checked="true"]{box-shadow:0 0 0 2px #000,0 0 0 4px #42D6D0}
+  .cam .lookname{position:absolute;left:50%;top:calc(62px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2;padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.45);font:500 12px Outfit,system-ui,sans-serif;color:#fff;pointer-events:none}
+  .cam.recording .tools,.cam.recording .looks{opacity:0;pointer-events:none}
+  .cam.looking .ai-pills{bottom:calc(214px + env(safe-area-inset-bottom,0px))} /* the tips sit above the filter strip */
+  .cam[data-view="review"] .tools{display:none}
+  /* the deck under the picture: tools · filters · upload, shutter, flip */
+  .cam .dock{position:absolute;left:0;right:0;bottom:0;display:grid;gap:14px;padding:40px 20px calc(18px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.55));animation:fadeIn .2s ease-out}
+  .cam[data-view="review"] .dock{display:none}
   .cam .ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
   .cam .ctl .side{display:flex;justify-content:center}
-  .cam .ctl .ib{width:48px;height:48px}
+  .cam .ctl .ib{width:50px;height:50px;background:rgba(0,0,0,.32);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .cam .ctl [data-up]{border-radius:14px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);background:transparent}
+  .cam.recording [data-up]{opacity:0;pointer-events:none}
   .cam [data-up]{transition:opacity .2s,transform .2s var(--ease)}
   .cam .shut{--p:0;position:relative;width:80px;height:80px;border-radius:50%;border:0;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .cam .shut svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
@@ -149,17 +164,10 @@
   d.className = 'cam'; d.setAttribute('aria-label', 'Camera'); d.dataset.view = 'live';
   d.innerHTML = `
     <div class="vf">
-      <div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video>
-      <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><span></span></div>
-      <div class="rail">
-        <button type="button" class="ib tg" data-mesh aria-pressed="true" aria-label="Face mesh" title="Show the face mesh (tracking keeps working when it is hidden)" hidden>${SV('<path d="M12 3c-4 0-7 3.2-7 7.6 0 4.6 3.2 9.4 7 10.4 3.8-1 7-5.8 7-10.4C19 6.2 16 3 12 3z"/><path d="M12 3v18M5.4 9.5h13.2M6 14h12M9 4.2 12 9.5l3-5.3M8 20l4-6 4 6"/>')}</button>
-        <button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button>
-        <button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button>
-        <button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button>
-        <button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button>
-        <button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button>
-      </div>
-      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><span class="lookname" data-lookname hidden></span><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
+      <div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button></div>
+      <div class="tools" role="toolbar" aria-label="Camera tools"><button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button><button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button></div>
+      <div class="view"><div class="stage" data-stage><video data-live muted playsinline autoplay></video><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video><span class="lookname" data-lookname hidden></span></div>
+      <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
     </div>
     <div class="sheet" data-review hidden>
       <div class="grab" aria-hidden="true"></div>
@@ -179,10 +187,13 @@
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
   let stream = null, rec = null, blob = null, facing = 'environment', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
-  const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), meshBtn = q('[data-mesh]'), torchBtn = q('[data-torch]'), timerBtn = q('[data-timer]'), gridBtn = q('[data-grid]');
+  const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), torchBtn = q('[data-torch]'), timerBtn = q('[data-timer]'), gridBtn = q('[data-grid]');
   let ai = null, aiNote = '', counting = 0, trim = null, keepAll = false, line = [], stopAt = null, recStart = 0;
+  // the dialog itself takes focus on open, so no button (the X) starts with a selection ring; Tab still reaches every button
+  d.tabIndex = -1;
+  const calm = () => { try { d.focus({ preventScroll: true }); } catch {} };
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-' + k) !== '0'; localStorage.setItem('vd0-cam-' + k, v ? '1' : '0'); } catch { return true; } };
-  meshBtn.setAttribute('aria-pressed', String(pref('mesh'))); handsBtn.setAttribute('aria-pressed', String(pref('hands')));
+  handsBtn.setAttribute('aria-pressed', String(pref('hands')));
   const timerOn = () => { try { return localStorage.getItem('vd0-cam-timer') === '1'; } catch { return false; } }; // off unless chosen
   timerBtn.setAttribute('aria-pressed', String(timerOn())); gridBtn.setAttribute('aria-pressed', String(pref('grid'))); stage.classList.toggle('nogrid', !pref('grid'));
   const loadAI = () => window.CameraAI ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/camera-ai.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -200,12 +211,12 @@
   }
   // "AI off" always says why, with a Retry; the camera itself keeps working without it
   const aiOff = (why, detail) => {
-    aiNote = why; meshBtn.hidden = handsBtn.hidden = true; if (ai) ai.stop();
+    aiNote = why; handsBtn.hidden = true; if (ai) ai.stop();
     q('[data-aiwhy]').textContent = 'Camera AI is off: ' + why + '. You can still record by tapping the button.';
     q('[data-ainote]').title = detail || ''; q('[data-ainote]').hidden = false; q('[data-airetry]').disabled = false;
     if (!rec && stream) info.textContent = liveText();
   };
-  const aiOn = () => { aiNote = ''; q('[data-ainote]').hidden = true; meshBtn.hidden = handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); };
+  const aiOn = () => { aiNote = ''; q('[data-ainote]').hidden = true; handsBtn.hidden = false; if (!rec && stream) info.textContent = liveText(); };
   async function startAI() {
     if (!stream) return;
     try { await loadAI(); } catch { return aiOff('the camera AI file could not be downloaded. Check the connection and press Retry'); }
@@ -218,7 +229,7 @@
       if (st.ai === true) aiOn();
       if (st.ai === false) aiOff(st.why, st.detail);
     } });
-    ai.setFrame(false); if (ai.setFilter) ai.setFilter(lookCss() === 'none' ? '' : lookCss()); ai.setMesh(pref('mesh')); ai.setGestures(pref('hands')); ai.setMirror(facing === 'user'); // no auto face zoom: the whole picture, as the camera sees it
+    ai.setFrame(false); if (ai.setFilter) ai.setFilter(lookCss() === 'none' ? '' : lookCss()); ai.setMesh(false); /* no face mask: the tracking still works, nothing is drawn on the face */ ai.setGestures(pref('hands')); ai.setMirror(facing === 'user'); // no auto face zoom: the whole picture, as the camera sees it
     const me = ai;
     if (await me.ready && ai === me && stream && d.open) ai.start();
   }
@@ -334,7 +345,7 @@
   function mode(review) {
     d.dataset.view = review ? 'review' : 'live'; d.classList.remove('recording');
     q('[data-rec]').hidden = review; q('[data-review]').hidden = !review; stage.hidden = review; take.hidden = !review; q('[data-flip]').hidden = review;
-    meshBtn.hidden = handsBtn.hidden = review || !(ai && ai.ai);
+    handsBtn.hidden = review || !(ai && ai.ai);
     if (!review) { verdict = null; q('[data-chk]').hidden = true; q('[data-go]').disabled = false; if (take.src) URL.revokeObjectURL(take.src); take.removeAttribute('src'); blob = null; trim = null; keepAll = false; q('[data-trim]').innerHTML = ''; startCam(); }
   }
   async function record() {
@@ -450,7 +461,7 @@
       save(); render(); toBottom();
       start(am, 'person'); // no question and no button: the whole person is swapped with the chosen influencer as soon as the video is sent
     } catch (x) {
-      if (!d.open) d.showModal();
+      if (!d.open) { d.showModal(); calm(); }
       err.textContent = x.message;
     } finally { go.disabled = !!(verdict && !verdict.ok); go.textContent = label(); }
   }
@@ -523,7 +534,7 @@
   btn.onclick = () => {
     if (!d.open && !blob) facing = 'environment';
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
-    d.showModal(); if (blob) { mode(true); loadWho(); } else mode(false);
+    d.showModal(); calm(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
   // Nova opens the camera when asked ("open the camera", "swap my face with Mia"): the influencer named is picked for you.
   // The swap itself still starts only on Send, after the consent box, with its price on the button.
@@ -541,7 +552,7 @@
       URL.revokeObjectURL(url);
       if (!secs) return false;
       wantName = String(said || ''); okText(true);
-      discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) d.showModal(); stopStream(true);
+      discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) { d.showModal(); calm(); } stopStream(true);
       blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = []; verdict = secs < 3 ? { ok: false, problems: [{ why: 'The video is shorter than 3 seconds.', fix: 'Use a video of at least 3 seconds.' }] } : null; // its face is checked on the server before anything is paid
       mode(true); info.textContent = secs > MAX ? 'Your video (the first ' + MAX + ' s)' : 'Your video';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});
@@ -613,7 +624,6 @@
     q('[data-airetry]').disabled = true; q('[data-aiwhy]').textContent = 'Starting the camera AI again…';
     if (ai) { ai.destroy(); ai = null; } if (window.CameraAI) CameraAI.reset(); aiNote = ''; startAI();
   };
-  meshBtn.onclick = () => { const v = !pref('mesh'); pref('mesh', v); meshBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setMesh(v); };
   handsBtn.onclick = () => { const v = !pref('hands'); pref('hands', v); handsBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setGestures(v); if (!v) cancelCount(); if (!rec && stream) info.textContent = liveText(); };
   q('[data-again]').onclick = () => mode(false);
   q('[data-go]').onclick = make;
