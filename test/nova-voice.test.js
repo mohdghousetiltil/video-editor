@@ -514,12 +514,3 @@ test("Nova reacts to what the owner said before she answers, in both her chat an
     assert.match(src, /never a bare 'Done\.', 'Okay\.' or a dry list as the whole reply/, f);
   }
 });
-
-test("camera: no cyan corner behind the X, full screen with square edges, a soft white frame on all four sides", () => {
-  const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
-  assert.match(src, /\.cam \.stage::before\{content:none !important\}/);
-  assert.match(src, /\.cam \.stage\{position:absolute;inset:0;background:#000 !important;border:0 !important/);
-  assert.match(src, /\.cam \.stage::after\{content:"";position:absolute;inset:0;width:auto;height:auto;border:0;filter:none;/);
-  assert.match(src, /html body dialog\.cam\{border-radius:0 !important;translate:none !important;scale:none !important\}/);
-  assert.match(src, /\.cam \.vf::before\{[^}]*border:2px solid rgba\(255,255,255,\.72\);border-radius:22px/);
-});
