@@ -519,6 +519,21 @@ fs.mkdirSync(SHARE_DIR, { recursive: true });
 const VIDEO_CACHE = path.join(STORE, "work", "videos");
 fs.mkdirSync(VIDEO_CACHE, { recursive: true });
 const videoFetches = new Map(); // id -> in-flight download, so parallel range requests share one fetch
+// videos the provider no longer has (their links expire): remembered so a persona's Meet button is not shown for them
+const GONE_FILE = path.join(VIDEO_CACHE, "gone.json");
+const goneVideos = new Set((() => { try { return JSON.parse(fs.readFileSync(GONE_FILE, "utf8")); } catch { return []; } })());
+const videoGone = (id) => !!id && goneVideos.has(id) && !fs.existsSync(path.join(VIDEO_CACHE, id + ".mp4"));
+function markGone(id, e) {
+  if (!(e && ([404, 410].includes(e.status) || /expired|not found|no longer|not available|does not exist/i.test(e.message || "")))) return;
+  goneVideos.add(id); try { fs.writeFileSync(GONE_FILE, JSON.stringify([...goneVideos].slice(-5000))); } catch {}
+}
+// a persona's clips not on disk yet are fetched once in the background, so the next list knows which are gone
+const videoChecked = new Set();
+function checkVideos(ids) {
+  const todo = ids.filter((id) => id && !videoChecked.has(id) && !goneVideos.has(id) && !fs.existsSync(path.join(VIDEO_CACHE, id + ".mp4")));
+  todo.forEach((id) => videoChecked.add(id));
+  (async () => { for (const id of todo) await ensureVideo(id).catch(() => {}); })(); // one at a time
+}
 function ensureVideo(id) {
   const f = path.join(VIDEO_CACHE, id + ".mp4");
   if (fs.existsSync(f)) return Promise.resolve(f);
@@ -530,7 +545,7 @@ function ensureVideo(id) {
       // 2 minutes at most: a stalled download must not hold a render slot forever
       const signal = AbortSignal.timeout(120000);
       const r = ext ? await fetch(ext, { signal }) : await orFetch(`${API}/videos/${id}/content?index=0`, { headers: { Authorization: `Bearer ${KEY}` }, signal });
-      if (!r.ok) { const t = await r.text().catch(() => ""); throw Object.assign(new Error(t.slice(0, 300) || "video not available"), { status: r.status }); }
+      if (!r.ok) { const t = await r.text().catch(() => ""); const e = Object.assign(new Error(t.slice(0, 300) || "video not available"), { status: r.status }); markGone(id, e); throw e; }
       const tmp = f + "." + process.pid + ".part";
       fs.writeFileSync(tmp, Buffer.from(await r.arrayBuffer()));
       fs.renameSync(tmp, f);
@@ -1854,8 +1869,8 @@ async function handleRequest(req, res) {
       approval: p.approval || {}, analysis: p.analysis?.data || null, canMatch: faceMatch.available(),
       face: Object.fromEntries(Object.entries(p.face || {}).map(([v, m]) => [v, { percent: faceMatch.percent(m.identity), structure: faceMatch.percent(m.structure), verdict: faceMatch.verdict(m.identity), tries: m.tries || 1 }])),
       // Meet: the finished clips made on Poses, newest first
-      clips: (p.clips || []).filter((c) => history.get(c.id)?.status === "completed").reverse().map((c) => ({ id: c.id, name: c.name, video: `/api/video/${c.id}`, thumb: `/api/video/${c.id}/thumb.jpg` })),
-      voice: p.voice || null, video: p.video ? `/api/video/${p.video}` : null });
+      clips: (p.clips || []).filter((c) => history.get(c.id)?.status === "completed" && !videoGone(c.id)).reverse().map((c) => ({ id: c.id, name: c.name, video: `/api/video/${c.id}`, thumb: `/api/video/${c.id}/thumb.jpg` })),
+      voice: p.voice || null, video: p.video && !videoGone(p.video) ? `/api/video/${p.video}` : null });
     // Visitor location: on the live site the Cloudflare proxy answers this itself (from its own request data); reaching the
     // server directly (running locally) there is no such data
     if (url.pathname === "/api/geo" && req.method === "GET") return send(res, 200, { country: req.headers["cf-ipcountry"] || null, region: null, city: null, local: true });
@@ -1869,6 +1884,7 @@ async function handleRequest(req, res) {
         if (h) { p.video = h.id; changed = true; }
       }
       if (changed) writeInf(all);
+      checkVideos(all.flatMap((p) => [p.video, ...(p.clips || []).map((c) => c.id)])); // expired ones drop off the next list
       return send(res, 200, { influencers: all.map(pub) });
     }
     // the bio a description says (free, no AI): the form fills its blanks from this while the description is typed

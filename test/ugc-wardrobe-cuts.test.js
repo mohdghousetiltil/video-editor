@@ -66,11 +66,40 @@ test("ordinary product moves are not taken for a change of clothes", () => {
 test("Personas: Animate and the outfit swap effect never show a persona nude", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "public", "influencers.html"), "utf8");
   const src = html.match(/function wardrobeLine\(t\)\{[\s\S]*?\n\}/)[0];
-  const wardrobeLine = new Function(src + "; return wardrobeLine;")();
+  const real = html.match(/const REAL_PERSON='[^']*';/)[0];
+  const wardrobeLine = new Function(real + src + "; return wardrobeLine;")();
   assert.match(wardrobeLine("tries on a red summer dress"), /never nude, topless or bare/);
   assert.match(wardrobeLine("takes off his jacket"), /base layer stays on the whole time/);
   assert.match(wardrobeLine("puts on a cap"), /same length, colour, parting and style/);
-  assert.strictEqual(wardrobeLine("waves at the camera"), "Same face, hair and clothes as the first frame.");
+  assert.match(wardrobeLine("waves at the camera"), /^Same face, hair and clothes as the first frame\. Photoreal footage of a real person/);
   assert.match(html, /'The person '\+\$\('animPrompt'\)\.value\.trim\(\)\+'\. '\+wardrobeLine\(\$\('animPrompt'\)\.value\)/);
   assert.match(require("../lib/effects").RECIPES ? JSON.stringify(require("../lib/effects").RECIPES.outfit || {}) : fs.readFileSync(path.join(__dirname, "..", "lib", "effects.js"), "utf8"), /never nude, topless, bare or see-through/);
 });
+
+test("every persona video says real phone footage of a real person, the same person in every frame", () => {
+  const { REAL_PERSON } = require("../lib/real-person");
+  assert.match(REAL_PERSON, /The same person in every frame: identical face, skin tone, hair and body, no drift or morphing/);
+  const shot = { type: Object.keys(director.SHOT_TYPES)[0], movement: "waves", expression: "happy", body: "standing", startPose: "a", endPose: "b", camera: "phone", continuity: "same room", duration: 5 };
+  assert.ok(director.shotPrompt(shot, { profile: {}, product: { name: "Tee" }, lockText: "Same face." }).includes(REAL_PERSON));
+  assert.ok(!director.shotPrompt(shot, { profile: {}, product: { name: "Tee" }, hasPerson: false }).includes(REAL_PERSON), "product-only shots have no person");
+  assert.ok(director.quickPrompt({ quickPrompt: "she waves" }, { product: { name: "Tee" } }).includes(REAL_PERSON));
+  assert.ok(director.phoneShotPrompt({ ...shot, tpl: 2 }, { profile: {}, product: { name: "Tee" }, lockText: "" }).includes(REAL_PERSON));
+  assert.ok(require("../lib/ugc/life").shotPrompt({ ...shot, place: "x" }, {}).includes(REAL_PERSON));
+  const fx = require("../lib/effects");
+  const person = Object.values(fx.RECIPES).find((r) => r.needs === "person"), thing = Object.values(fx.RECIPES).find((r) => r.needs !== "person");
+  assert.ok(fx.promptFor(person, { target: "a red dress" }).includes(REAL_PERSON));
+  assert.ok(!fx.promptFor(thing, {}).includes(REAL_PERSON));
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "influencers.html"), "utf8");
+  assert.ok(html.includes("const REAL_PERSON='" + REAL_PERSON + "';"), "Animate uses the very same line");
+});
+
+test("Meet: expired videos are remembered and their Meet button is not shown", () => {
+  const sv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.match(sv, /markGone\(id, e\); throw e;/);
+  assert.match(sv, /history\.get\(c\.id\)\?\.status === "completed" && !videoGone\(c\.id\)/);
+  assert.match(sv, /video: p\.video && !videoGone\(p\.video\) \? `\/api\/video\/\$\{p\.video\}` : null/);
+  assert.match(sv, /checkVideos\(all\.flatMap\(\(p\) => \[p\.video, \.\.\.\(p\.clips \|\| \[\]\)\.map\(\(c\) => c\.id\)\]\)\)/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "influencers.html"), "utf8");
+  assert.match(html, /toast\('That video has expired\.','err'\); load\(\);/);
+});
+

@@ -882,16 +882,20 @@ function wardrobeLine(t){
   t=String(t||'');
   const dress=/\b((tr(y|ies|ying)|put(s|ting)?|pull(s|ing)?|slip(s|ping)?|throw(s|ing)?) (\w+ ){0,3}(on|over)|(tak(e|es|ing)|pull(s|ing)?|slip(s|ping)?) (\w+ ){0,3}off|remov(e|es|ing)|chang(e|es|ing)|swap(s|ping)?|undress\w*|strip\w*|try-?on|wear(s|ing)?|dress(es|ed)? (up|in))\b/i.test(t);
   const clothes=/\b(tee|t-?shirts?|shirts?|tops?|hoodies?|sweaters?|jackets?|coats?|dress(es)?|skirts?|jeans|trousers|pants|shorts|leggings|blazers?|outfits?|clothes|sweatshirts?|suits?)\b/i.test(t), hat=/\b(caps?|hats?|beanies?|hood|headband|bandana)\b/i.test(t);
-  if(!dress||!(clothes||hat)) return 'Same face, hair and clothes as the first frame.';
+  if(!dress||!(clothes||hat)) return 'Same face, hair and clothes as the first frame. '+REAL_PERSON;
   return 'Same face and hair as the first frame. '+(clothes?'Clothes change on camera and the person is never nude, topless or bare at any moment: the new piece is pulled on over what they already wear, or, when a piece comes off, a plain fitted base layer stays on the whole time (a tank top, sports bra or undershirt, and shorts or underwear). One quick, modest, natural move; nothing see-through. ':'')+
-    (hat?'The cap or hat goes on or comes off with one smooth hand move: the hair under it keeps exactly the same length, colour, parting and style and settles naturally, and the face shape, hairline, ears and features stay exactly the same.':'');
+    (hat?'The cap or hat goes on or comes off with one smooth hand move: the hair under it keeps exactly the same length, colour, parting and style and settles naturally, and the face shape, hairline, ears and features stay exactly the same. ':'')+REAL_PERSON;
 }
+// the same line as lib/real-person.js: real phone footage of a real person, the same person from the first frame to the last
+const REAL_PERSON='Photoreal footage of a real person, like a real phone video: real skin texture and pores, natural blinking and micro-expressions, real light, hair and cloth movement; never CGI, animated, plastic, waxy or airbrushed. The same person in every frame: identical face, skin tone, hair and body, no drift or morphing.';
 // ---------- Meet: play the clip made with Animate ----------
 function meet(p){
   const list=[...(p.clips||[]),...(p.video?[{video:p.video,thumb:p.video+'/thumb.jpg',name:'Animate'}]:[])]; if(!list.length) return;
   $('meetTitle').textContent='Meet '+p.name; const v=$('meetVid'); v.muted=false;
   $('meetStrip').innerHTML=list.length>1?list.map((c,i)=>`<button type="button" data-i="${i}" style="background-image:url('${c.thumb}')" title="${esc(c.name)}" aria-label="Play ${esc(c.name)}"></button>`).join(''):'';
-  const play=i=>{ v.src=list[i].video; v.play().catch(()=>{}); $('meetStrip').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i)); };
+  // a clip whose video has expired is dropped; when none is left, Meet closes and the card goes back to Animate
+  v.onerror=()=>{ if(!$('meetDlg').open||!v.getAttribute('src')) return; list.splice(cur,1); if(!list.length){ $('meetDlg').close(); toast('That video has expired.','err'); load(); return; } $('meetStrip').innerHTML=list.length>1?list.map((c,i)=>`<button type="button" data-i="${i}" style="background-image:url('${c.thumb}')" title="${esc(c.name)}" aria-label="Play ${esc(c.name)}"></button>`).join(''):''; play(0); };
+  let cur=0; const play=i=>{ cur=i; v.src=list[i].video; v.play().catch(()=>{}); $('meetStrip').querySelectorAll('button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i)); };
   $('meetStrip').onclick=e=>{ const b=e.target.closest('[data-i]'); if(b) play(+b.dataset.i); };
   $('meetDlg').showModal(); play(0);
 }
