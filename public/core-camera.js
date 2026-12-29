@@ -16,14 +16,19 @@
   .cam{--glass:rgba(18,18,22,.46);--hair:rgba(255,255,255,.14);--red:#FF453A;--ease:cubic-bezier(.2,.8,.2,1);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden;font:400 14px Jost,system-ui,sans-serif}
   .cam[open]{display:flex;flex-direction:column;animation:camIn .24s ease-out}
   .cam::backdrop{background:#000}
+  /* full screen and flush: the app's dialog rounding and pop-in must not show the page (the cyan logo) at the corners */
+  html body dialog.cam{border-radius:0 !important;translate:none !important;scale:none !important}
+  /* a soft white frame round the live picture, on all four sides */
+  .cam .vf::before{content:"";position:absolute;z-index:2;pointer-events:none;inset:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px));border:2px solid rgba(255,255,255,.72);border-radius:22px;box-shadow:0 0 14px rgba(255,255,255,.18),inset 0 0 14px rgba(255,255,255,.12)}
   .cam .vf{flex:1;min-height:0;position:relative;background:#000}
-  .cam .stage{position:absolute;inset:0;background:#000}
+  .cam .stage{position:absolute;inset:0;background:#000 !important;border:0 !important;box-shadow:none !important}
+  .cam .stage::before{content:none !important} /* the app's cyan corner bracket for other stages sat right behind the X */
   .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
   .cam .stage>video.ai-under{opacity:0}
   .cam .stage>canvas.ai-hud{background:transparent;pointer-events:none}
-  .cam .stage::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid */
+  .cam .stage::after{content:"";position:absolute;inset:0;width:auto;height:auto;border:0;filter:none;z-index:auto;pointer-events:none;opacity:.16;transition:opacity .2s;background:linear-gradient(90deg,transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),#fff calc(33.33% - .5px),#fff calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),#fff calc(66.66% - .5px),#fff calc(66.66% + .5px),transparent calc(66.66% + .5px))} /* thirds grid */
   .cam .stage.nogrid::after{opacity:0}
   .cam .ai-pills{position:absolute;left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px;pointer-events:none}
   .cam .ai-pill{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 .5px var(--hair);font:500 12px Outfit,system-ui,sans-serif;color:#fff}
