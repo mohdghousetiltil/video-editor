@@ -452,10 +452,10 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /@media \(prefers-reduced-motion:reduce\)\{\.nova-orb\.centred\{animation:none\}\}/);
   assert.match(nv, /transform:scale\(calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
   // the centred size is the standard scale property: a transition on a custom property could sit at its start until the orb was touched
-  assert.strictEqual((nv.match(/scale \.45s cubic-bezier\(\.2,\.8,\.2,1\)/g) || []).length, 2, "the size animates only while it glides (and when held): at rest it is simply the size of where it is");
+  assert.ok(!/scale \.\d+s/.test(nv), "the size is never animated, so it can never stick: big in the centre, normal everywhere else, at once");
   assert.match(nv, /function settleSize\(\) \{ try \{ for \(const an of orb\.getAnimations\(\)\) if \(an\.transitionProperty === 'scale'\) an\.finish\(\); \} catch \{\} \}/);
   assert.match(nv, /setTimeout\(\(\) => \{ orb\.style\.transition = ''; settleSize\(\); \}, 480\)/, "a grow held by a page in the background finishes when the glide ends");
-  assert.match(nv, /@property --cz\{syntax:"<number>";inherits:false;initial-value:1\}/); assert.match(nv, /top \.45s cubic-bezier\(\.2,\.8,\.2,1\),scale \.45s/, "it shrinks back as it glides away");
+  assert.match(nv, /@property --cz\{syntax:"<number>";inherits:false;initial-value:1\}/); assert.match(nv, /top \.45s cubic-bezier\(\.2,\.8,\.2,1\),box-shadow \.3s ease'/, "it shrinks back as it glides away");
 });
 
 test("Nova stays awake on the page she opens, comes back when asked, and sleeps from any page", () => {

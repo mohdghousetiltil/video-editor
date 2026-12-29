@@ -51,7 +51,7 @@
   css.textContent += '.nova-orb{position:fixed;left:0;top:0;width:64px;height:64px;border-radius:50%;z-index:60;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;' +
     'background:linear-gradient(#fff6f6 25%,#FF9AA6 55%,#FF4D63);box-shadow:0 0 18px 4px rgba(255,110,130,.5),0 0 44px 10px rgba(255,77,99,.25);transform:scale(calc(var(--cz,1) * var(--lv,1) * (1 + var(--wx,0))),calc(var(--cz,1) * var(--lv,1) * (1 + var(--wy,0))));transition:box-shadow .3s ease,background .3s ease;--glow:255,110,130}' +
     '.nova-orb.on{background:linear-gradient(#fcffff 25%,#B9A6FF 55%,#9275FF);box-shadow:0 0 18px 4px rgba(170,150,255,.55),0 0 44px 10px rgba(146,117,255,.3)}' +
-    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease,scale .45s cubic-bezier(.2,.8,.2,1)}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
+    '.nova-orb.drag{cursor:grabbing}.nova-orb:active{transition:box-shadow .3s ease,background .3s ease,transform .12s ease}.nova-orb canvas{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}';
   // the ring around the orb: it spins while she turns on (the microphone is starting), winds down as she turns off, glows softly
   // while she is on, and lights up and wobbles with her voice while she speaks (driven by her sound level, --rg/--jx/--jy)
   css.textContent += '.nova-orb::before,.nova-orb::after{content:"";position:absolute;inset:-7px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s ease}' +
@@ -213,15 +213,15 @@
     try { await start(); } finally { setTimeout(() => orb.classList.remove('ring-in'), Math.max(0, 1150 - (performance.now() - t0))); }
   }
   orb.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (voiceOn()) { wakeOff(); stop(); ringOut(); } else { wakeOff(); ringStart(); } });
-  // the size only animates while it glides; at rest it is simply the size of where it is. A page loaded or left in the background can hold a
-  // started grow at its first frame, so whenever the glide ends or the page is seen again, any grow still running jumps to its end.
+  // the size is never animated: it is simply the size of where the orb is, at once. An animated size could stick at its first frame on a page
+  // the browser was not drawing yet, which left the orb small in the centre and big everywhere else. Any size animation left over is finished.
   function settleSize() { try { for (const an of orb.getAnimations()) if (an.transitionProperty === 'scale') an.finish(); } catch {} }
   for (const ev of ['pageshow', 'focus', 'resize']) window.addEventListener(ev, settleSize); // resize: the app shows a preloaded page by giving its frame a size
   document.addEventListener('visibilitychange', () => { if (!document.hidden) settleSize(); });
   function glideHome() { // to where it belongs now, with a short glide; never while it is held or flying
     if (gliding || grab) return;
     if (still) { orbPlace(); return; }
-    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),scale .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease'; orbPlace();
+    orb.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),box-shadow .3s ease'; orbPlace();
     clearTimeout(glideHome.t); glideHome.t = setTimeout(() => { orb.style.transition = ''; settleSize(); }, 480);
   }
   { const c = document.getElementById('chat'); let was = chatEmpty(); // the chat's first message sends it to its corner; a new chat brings it back to the middle
