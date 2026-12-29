@@ -1637,7 +1637,7 @@ addEventListener('message',e=>{ if(e.origin===location.origin&&e.data&&e.data.sh
 <script src="/add-persona.js"></script>
 <script>/* Add Persona cards in the chat: clicks and typing, and running plans and videos followed, also after a reload */
 if(window.AddPersona){ const apUpd=()=>{ save(); render(); }; AddPersona.bind($('chat'),k=>(msgs.find(m=>m.addp&&m.addp.key===k)||{}).addp,apUpd); AddPersona.follow(()=>msgs.filter(m=>m.addp).map(m=>m.addp),apUpd); }</script>
-<script src="/nova-voice.js"></script>
+<script src="/nova-dialogue.js"></script><script src="/nova-voice.js"></script>
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 <script>
 // three quick taps (or clicks) on the message box show a glassy Clear over it. Counted by hand from pointer presses,

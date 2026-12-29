@@ -84,15 +84,14 @@ test("the orb is the only voice control: no mic button, red off and purple on, f
   assert.match(js, /if \(sp > 120\) \{ gliding = true/);
 });
 
-test("one conversation: a hmm now and then, and the reply spoken the moment it arrives", () => {
+test("one conversation: no filler, and the reply spoken the moment it arrives", () => {
   const path = require("path");
   const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
-  assert.match(v, /FILLERS = \['Hmm\.'/);
-  assert.match(v, /const hmm = maybeFiller\(my\)/);       // now and then, a moment after you stop talking
-  assert.match(v, /window\.novaOnReply = \(reply\)/);      // the chat hands over the reply
-  assert.match(v, /sayStart\(my, hmm\)/);                 // spoken after the hmm, not after the typing
-  assert.match(v, /window\.novaOnPartial = /);              // and while it is still being written
+  assert.doesNotMatch(v, /FILLERS|maybeFiller|FILL_CHANCE|Math\.random\(\) >/); // no random hmm, ever
+  assert.match(v, /const onReply = \(reply\) =>/);         // the chat hands over the reply
+  assert.match(v, /window\.novaOnPartial = onPartial; window\.novaOnReply = onReply;/);
+  assert.match(v, /    sayStart\(my\);\n/);                  // spoken as it comes, not after the typing
   assert.match(page, /msgs\.push\(m\); save\(\); render\(true\);\n\s*if\(typeof window\.novaOnReply==='function'\) window\.novaOnReply/);
   assert.match(page, /pendClear\(\); if\(typeof window\.novaOnReply==='function'\) window\.novaOnReply\(''\)/);
 });
@@ -108,16 +107,17 @@ test("streaming: whole sentences are spoken as they are written, nothing twice",
   const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   // the queue logic, run on its own with fake sound
-  const body = v.slice(v.indexOf("  let sThen = null"), v.indexOf("  // ---- things Nova does"));
+  const body = v.slice(v.indexOf("  let sRunId = 0, sThen = null"), v.indexOf("  // ---- things Nova does"));
   const played = [];
-  const env = new Function("SAY_MAX", "err", "set", "fetch", "ctx", "state", "getTurn", `let turn = 1, playing = null, analyser = null; ${body}; return { sayStart, sayPartial, sayFinal, get turn() { return turn; } };`);
-  const fakeCtx = { decodeAudioData: async (b) => b, createBufferSource: () => { const s = { connect() {}, start() { played.push(s.buffer); setTimeout(() => s.onended(), 1); } }; return s; }, destination: {} };
+  const policy = { keep: (l) => !/^let me check/i.test(l), spoke() {} };
+  const env = new Function("SAY_MAX", "err", "set", "fetch", "ctx", "state", "policy", `let turn = 1, playing = null, analyser = null; ${body}; return { sayStart, sayPartial, sayFinal, get turn() { return turn; } };`);
+  const fakeCtx = { decodeAudioData: async (b) => b, createBufferSource: () => { const s = { connect() {}, stop() {}, start() { played.push(s.buffer); setTimeout(() => s.onended(), 1); } }; return s; }, destination: {} };
   const fakeFetch = async (u, o) => ({ ok: true, arrayBuffer: async () => JSON.parse(o.body).text });
-  const q = env(600, () => {}, () => {}, fakeFetch, fakeCtx, "thinking");
+  const q = env(600, () => {}, () => {}, fakeFetch, fakeCtx, "thinking", policy);
   q.sayStart(1, null);
-  q.sayPartial({ round: 1, text: "Post a short reel tonight. Keep it un" });
-  q.sayPartial({ round: 1, text: "Post a short reel tonight. Keep it under twenty seconds. The hook goes" });
-  q.sayFinal("Post a short reel tonight. Keep it under twenty seconds. The hook goes first.");
+  q.sayPartial({ round: 1, text: "Let me check. Post a short reel tonight. Keep it un" });
+  q.sayPartial({ round: 1, text: "Let me check. Post a short reel tonight. Keep it under twenty seconds. The hook goes" });
+  q.sayFinal("Let me check. Post a short reel tonight. Keep it under twenty seconds. The hook goes first.");
   await new Promise((r) => setTimeout(r, 50));
   assert.deepStrictEqual(played, ["Post a short reel tonight.", "Keep it under twenty seconds.", "The hook goes first."]);
   assert.match(page, /window\.novaOnPartial\(p\.say\)/);
@@ -209,11 +209,11 @@ test("Nova speaks a little slower, and still speaks if slowing fails", async () 
   assert.equal(await slower(junk), junk);
 });
 
-test("Nova says hello only in a new chat, cleans up the microphone, and says 'give me a sec' while she works", () => {
+test("Nova says hello only in a new chat, cleans up the microphone, and says one true acknowledgement at most", () => {
   const path = require("path");
   const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   // hello once per chat
-  const g = v.slice(v.indexOf("  const HELLOS = ["), v.indexOf("  // while she looks something up"));
+  const g = v.slice(v.indexOf("  const HELLOS = ["), v.indexOf("  // ---- the one acknowledgement a turn may have"));
   const store = {}, said = [];
   const w = { chatId: () => "chat-1" };
   const greet = new Function("window", "localStorage", "speak", "turn", g + "; return greet;")(w,
@@ -225,9 +225,9 @@ test("Nova says hello only in a new chat, cleans up the microphone, and says 'gi
   w.chatId = () => "chat-2"; const before = said.length; greet(); assert.match(said[before], /runner/);
   // the device's voice cleanup and the speech band
   assert.match(v, /noiseSuppression: \{ ideal: true \}/); assert.match(v, /voiceIsolation/); assert.match(v, /highpass/); assert.match(v, /applyConstraints/);
-  // wait lines: once a turn, after a moment, or at once when she searches
-  assert.match(v, /setTimeout\(\(\) => waitLine\(my\), WAIT_MS\)/);
-  assert.match(v, /'Searching now\.'/);
+  // one acknowledgement a turn, decided by the dialogue policy: after a long wait, or when a real search runs
+  assert.match(v, /setTimeout\(\(\) => ack\(my, policy\.onWait\(my, D\.WAIT_MS\)\), D\.WAIT_MS\)/);
+  assert.match(v, /const line = policy\.onTool\(my, e\.tool\)/);
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   assert.match(page, /window\.novaOnWork\(p\.events\)/);
 });
@@ -320,12 +320,11 @@ test("sound is not left muted: the camera lets go of the mic when paused or hidd
   assert.match(nv, /if \(document\.hidden\) \{ wakeOff\(\); stop\(\); \}/);
 });
 
-test("Nova talks like a person: occasional hmm, waits through a mid-thought pause, starts on the first clause, and knows where she was cut off", () => {
+test("Nova talks like a person: no random hmm, waits through a mid-thought pause, starts on the first clause, and knows where she was cut off", () => {
   const path = require("path");
   const nv = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(nv, /END_SIL = 0\.65/);
-  assert.match(nv, /FILL_CHANCE = 0\.35/); assert.match(nv, /if \(my - lastFill < 2 \|\| Math\.random\(\) > FILL_CHANCE\)/);
-  assert.match(nv, /if \(!line && lastFill === my\) return false;/); // no hmm and "give me a sec" in one turn
+  assert.doesNotMatch(nv, /FILL_CHANCE|lastFill|waitLine/);
   assert.match(nv, /HOLD_MS = 1400/); assert.match(nv, /UNFINISHED\.test\(text\)/);
   const UNF = new Function("return " + nv.match(/UNFINISHED = (\/[^\n]*\/i)/)[1])();
   for (const t of ["So I was thinking, and", "umm", "make it about my", "I want a video about..."]) assert.ok(UNF.test(t), t);
@@ -459,13 +458,13 @@ test("Nova stays awake on the page she opens, comes back when asked, and sleeps 
   const v = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   const pg = v.slice(v.indexOf("  function page(url) {"), v.indexOf("  function onNovaScreen()"));
   assert.ok(pg.indexOf("__shell.go(url)) return;") < pg.indexOf("if (state !== 'off') stop();"), "inside the app she keeps listening; only leaving the app stops her");
-  assert.match(v, /if \(said === 'sleep'\) \{ idleAt = Infinity; goQuiet\(SLEEPS\); return; \}/);
-  assert.match(v, /if \(said === 'back'\) \{ const away = !onNovaScreen\(\);.*page\('\/scripts'\)/);
+  assert.match(v, /if \(it\.kind === 'sleep' \|\| it\.kind === 'farewell'\) \{ idleAt = Infinity; goQuiet\(\[it\.reply\]\); return; \}/);
+  assert.match(v, /if \(it\.kind === 'back'\) \{ const away = !onNovaScreen\(\);.*page\('\/scripts'\)/);
   assert.match(v, /sh\.active\(\) === window/);
   // what the short spoken lines mean
-  const from = v.indexOf("  const SLEEP_SAY"), body = v.slice(from, v.indexOf("\n  window.novaAfterSpeech = ", from));
-  const intent = new Function("window", body + "; return spokenIntent;")({});
-  for (const s of ["Nova go to sleep", "sign out", "thanks that's everything I needed", "okay I'm done", "good night Nova"]) assert.strictEqual(intent(s), "sleep", s);
+  const intent = (t) => require("../public/nova-dialogue.js").intent(t).kind;
+  for (const s of ["Nova go to sleep", "sign out", "thanks that's everything I needed", "okay I'm done"]) assert.strictEqual(intent(s), "sleep", s);
+  assert.strictEqual(intent("good night Nova"), "farewell"); // a goodbye: she says it back and sleeps all the same
   for (const s of ["come back", "Nova come back", "take me back", "back to the chat"]) assert.strictEqual(intent(s), "back", s);
   for (const s of ["write a script about a girl who has to sign out", "make a story about coming back home", "don't go to sleep yet", "How do I sign out of my account", "what's the best time to post"]) assert.strictEqual(intent(s), null, s);
 });
