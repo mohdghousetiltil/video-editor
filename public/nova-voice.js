@@ -279,14 +279,15 @@
   async function standby() { stop(); if (await wakeOn()) set('standby'); }
   // 30 s with nothing said: one short line, then she switches off (or waits for "Hey Nova" where that is set up)
   const BYES = ["I'll go quiet now. Tap me when you need me.", "Nothing more for now? I'll step away. Tap me anytime.", "I'll head off for now. I'm here when you need me."];
-  function goQuiet() {
+  const SLEEPS = ["Okay, I'll rest now. Tap me when you need me.", "Sure, going quiet. I'm here when you need me.", "Happy to help. I'll sleep now."];
+  function goQuiet(lines = BYES) {
     const my = turn; let done = false;
     const finish = async () => {
       if (done || turn !== my || state === 'off') return; done = true;
       if (wakeCfg !== null || onnxOk) { await standby(); if (state === 'standby') return; }
       wakeOff(); stop(); ringOut();
     };
-    speak(BYES[Math.floor(Math.random() * BYES.length)], my);
+    speak(lines[Math.floor(Math.random() * lines.length)], my);
     window.novaAfterSpeech(finish);
     setTimeout(finish, 9000); // if her voice can't play, she still goes
   }
@@ -424,6 +425,11 @@
     if (state === 'off') return;
     set('thinking');
     if (/\b(good ?bye|bye),? nova\b|\bstop listening\b/i.test(text)) { standby(); return; } // "Hey Nova" brings it back
+    // from any page while she is awake: "go to sleep", "sign out", "thanks, that's everything" -> a short line, then she sleeps;
+    // "come back", "back to the chat" -> the Nova screen again, still listening
+    const said = spokenIntent(text);
+    if (said === 'sleep') { idleAt = Infinity; goQuiet(SLEEPS); return; }
+    if (said === 'back') { const away = !onNovaScreen(); speak(away ? "I'm back." : "I'm right here.", my); if (away) window.novaAfterSpeech(() => page('/scripts')); return; }
     // Nova and her voice are one: the words go into the chat as your message, and her reply is spoken while it is being written.
     // The chat hands on each piece as it streams in (novaOnPartial) and the finished reply (novaOnReply); whole sentences are
     // spoken as soon as they are complete, and the finished reply only adds what was not already said.
@@ -441,7 +447,7 @@
   // ---- what Nova says, as a queue that can grow while she talks: each line's sound is asked for as soon as it is queued ----
   let sThen = null, sq = [], sTurn = 0, sFinal = false, sRunning = false, sAfter = null, sSaid = new Set(), sChars = 0, sRound = 0, sTaken = 0, sCapped = false;
   const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[(?:open|page):[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[(?:open|page|chat):[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
@@ -511,6 +517,9 @@
   window.novaCommand = (text) => {
     const t = String(text || '').toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9.\s']/g, ' ').replace(/\s+/g, ' ').trim()
       .replace(/^((hey|hi|hello|ok|okay|so|um+|uh+|right|alright|nova|please|just)\b\s*)+/, '');
+    // "new chat", "start a fresh chat", "clear the chat", "start over": a new chat (this one goes to Past chats)
+    if (/^(?:(?:can you|could you|let'?s|lets|i want( to)?|i'?d like( to)?)\s+)?(?:start|open|begin|make|give me|get)?\s*(?:a\s+)?(?:new|fresh|another) (?:chat|conversation)\b|^(?:clear|reset) (?:the |this )?chat\b|^start over\b/.test(t) && t.split(' ').length <= 8)
+      return { reply: 'Starting a new chat.', act: () => { if (window.novaNewChat) window.novaNewChat(); } };
     if (!t || t.split(' ').length > 14 || ASK.test(t) || NO.test(t)) return null;
     if (/\bcamera settings?\b/.test(t)) return null;
     if (SWAP.test(t) && !/\b(story|ad|script)\b/.test(t))
@@ -530,7 +539,10 @@
     const m = /\[\[open:([^\]\s]+)\]\]/i.exec(String(content || ''));
     // [[page:PATH]]: a job that needs a page's own controls; the chat shows a card with an Open button (nothing moves by itself)
     const pg = /\[\[page:([^\]\s]+)\]\]/i.exec(String(content || '')), pagePath = pg && OPEN_OK.has(pg[1].toLowerCase()) ? pg[1].toLowerCase() : null;
-    const text = String(content || '').replace(/\s*\[\[(?:open|page):[^\]]*\]\]/gi, '').trim();
+    const text = String(content || '').replace(/\s*\[\[(?:open|page|chat):[^\]]*\]\]/gi, '').trim();
+    // [[chat:ID]]: she found the earlier chat they asked to go back to; it opens once she has finished speaking
+    const ch = /\[\[chat:([a-z0-9]{6,24})\]\]/i.exec(String(content || ''));
+    if (ch && !m) return { text, act: () => { if (window.novaOpenChat) window.novaOpenChat(ch[1]); }, page: pagePath };
     if (!m) return { text, act: null, page: pagePath };
     const to = m[1].toLowerCase();
     if (to === 'camera') return { text, act: () => camera(said), page: pagePath };
@@ -538,9 +550,25 @@
   };
   function camera(said) { if (state !== 'off') stop(); if (window.novaCamera) window.novaCamera.open(said); } // her microphone is let go first: the camera records you
   function page(url) {
-    if (state !== 'off') stop(); // she stops listening when you leave her page
+    // she stays awake on the page she opens (her page stays loaded in the app's frame) and still hears you there;
+    // outside the app's frame the page is left, so she stops
+    idleAt = Date.now();
     try { if (window.parent !== window && window.parent.__shell && window.parent.__shell.go(url)) return; } catch {}
+    if (state !== 'off') stop();
     location.href = url;
+  }
+  function onNovaScreen() { try { const sh = window.parent !== window && window.parent.__shell; return !sh || !sh.active || sh.active() === window; } catch { return true; } }
+  // short spoken commands only (a long sentence that happens to contain the words goes to Nova as usual)
+  const SLEEP_SAY = /\b(go(ing)? to sleep|time to sleep|sleep now|you can sleep|sign(ing)? (out|off)|log(ging)? (out|off)|logout|that'?s (all|everything|it)\b( (i|we) (needed|need|wanted))?|that will be all|i'?m (done|all set|good)( now| for now)?|we'?re done|nothing else|no more for now|good ?night|see you( later)?|nova,? (sleep|rest|off))\b/;
+  const BACK_SAY = /\b(come back|(go|take me|bring me|head|get) back( to (you|nova|the chat|chat|home))?|back to (you|nova|the chat|chat)|return( to (you|nova|the chat|chat))?|(open|show me|show) (nova|the chat)|nova,? (home|back))\b/;
+  window.novaIntent = (t) => spokenIntent(t); // read-only: what a short spoken line means (sleep, back or nothing)
+  function spokenIntent(text) {
+    const t = String(text || '').toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9\s']/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t || t.split(' ').length > 12 || /^(how|what|why|when|where|which|who|can you|could you|do you|is|are)\b/.test(t) && !/\bcome back\b/.test(t)) return null;
+    if (/\b(make|write|create|draft|generate|story|script|video|ad|film|clip|about)\b/.test(t)) return null; // a job for Nova, not a command
+    if (SLEEP_SAY.test(t) && !/\b(don'?t|do not|not yet|no don'?t)\b/.test(t)) return 'sleep';
+    if (BACK_SAY.test(t)) return 'back';
+    return null;
   }
   window.novaAfterSpeech = (f) => { if (state === 'off' || (!sRunning && !sq.length)) f(); else sThen = f; };
 

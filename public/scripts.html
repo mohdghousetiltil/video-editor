@@ -1461,6 +1461,18 @@ async function showMemory(){
   try{ const r=await fetch('/api/core/memory',{cache:'no-store'}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||'Nova\'s memory could not be read.'); d._data=j; paint(); }
   catch(err){ d.innerHTML='<header><b>What Nova knows</b><button type="button" class="x" data-close aria-label="Close">×</button></header><p class="err">'+esc(err.message)+'</p>'; }
 }
+// open one of the past chats in place of this one (this one is put away in Past chats first); also what Nova uses for [[chat:ID]]
+function openPastChat(id){
+  if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user'){ $('err').textContent='Wait for Nova to finish this reply first.'; return false; }
+  const c=pastChats().find(x=>x.id===id); if(!c){ $('err').textContent='That chat is not on this device any more.'; return false; }
+  if(!putAway()){ $('err').textContent='This chat could not be saved, so the other one was not opened.'; return false; }
+  keepChats(pastChats().filter(x=>x.id!==c.id));
+  chatId(c.id); msgs=c.msgs.map(m=>({...m,at:Date.now()})); save(); render(); $('err').textContent=''; setIdeas(false);
+  if(window.swapFollow) window.swapFollow();
+  return true;
+}
+window.novaOpenChat=openPastChat;
+window.novaNewChat=()=>$('clear').click();
 function showChats(){
   let d=$('chatsDlg');
   if(!d){
@@ -1470,12 +1482,7 @@ function showChats(){
       const del=e.target.closest('[data-del]'), open=e.target.closest('[data-open]');
       if(del){ if(confirm('Delete this chat?')){ keepChats(pastChats().filter(c=>c.id!==del.dataset.del)); chatGone(del.dataset.del); d._paint(); syncChats(); } return; }
       if(!open) return;
-      if($('send').disabled&&msgs.length&&msgs[msgs.length-1].role==='user'){ d.close(); return void($('err').textContent='Wait for Nova to finish this reply first.'); }
-      const c=pastChats().find(x=>x.id===open.dataset.open); if(!c) return;
-      if(!putAway()){ d.close(); return void($('err').textContent='This chat could not be saved, so the other one was not opened.'); }
-      keepChats(pastChats().filter(x=>x.id!==c.id));
-      chatId(c.id); msgs=c.msgs.map(m=>({...m,at:Date.now()})); save(); render(); $('err').textContent=''; setIdeas(false); d.close();
-      if(window.swapFollow) window.swapFollow();
+      d.close(); openPastChat(open.dataset.open);
     });
   }
   const day0=t=>{ const x=new Date(t); x.setHours(0,0,0,0); return +x; };

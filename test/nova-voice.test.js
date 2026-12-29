@@ -398,7 +398,7 @@ test("30 s with nothing said: Nova says one short line that she is going, then s
   const v = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(v, /else if \(state === 'listening' && !rec && Date\.now\(\) - idleAt > IDLE\) \{ idleAt = Infinity; goQuiet\(\); return; \}/);
   assert.match(v, /const BYES = \[/);
-  assert.match(v, /speak\(BYES\[Math\.floor\(Math\.random\(\) \* BYES\.length\)\], my\);\s*window\.novaAfterSpeech\(finish\);\s*setTimeout\(finish, 9000\);/);
+  assert.match(v, /speak\(lines\[Math\.floor\(Math\.random\(\) \* lines\.length\)\], my\);\s*window\.novaAfterSpeech\(finish\);\s*setTimeout\(finish, 9000\);/);
   assert.match(v, /if \(wakeCfg !== null \|\| onnxOk\) \{ await standby\(\); if \(state === 'standby'\) return; \}\s*wakeOff\(\); stop\(\); ringOut\(\);/);
 });
 
@@ -453,4 +453,34 @@ test("on an empty chat the orb snaps to the exact centre when dropped near it, a
   assert.match(nv, /transform:scale\(calc\(var\(--cz,1\) \* var\(--lv,1\) \* \(1 \+ var\(--wx,0\)\)\)/, "the voice waves still move it");
   assert.ok(!/scale:1\.25|[,;]scale \.45s/.test(nv), "the size is one number in the orb's own transform: away from the centre it is always back to normal");
   assert.match(nv, /@property --cz\{syntax:"<number>";inherits:false;initial-value:1\}/); assert.match(nv, /top \.45s cubic-bezier\(\.2,\.8,\.2,1\),--cz \.45s/, "it shrinks back as it glides away");
+});
+
+test("Nova stays awake on the page she opens, comes back when asked, and sleeps from any page", () => {
+  const v = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const pg = v.slice(v.indexOf("  function page(url) {"), v.indexOf("  function onNovaScreen()"));
+  assert.ok(pg.indexOf("__shell.go(url)) return;") < pg.indexOf("if (state !== 'off') stop();"), "inside the app she keeps listening; only leaving the app stops her");
+  assert.match(v, /if \(said === 'sleep'\) \{ idleAt = Infinity; goQuiet\(SLEEPS\); return; \}/);
+  assert.match(v, /if \(said === 'back'\) \{ const away = !onNovaScreen\(\);.*page\('\/scripts'\)/);
+  assert.match(v, /sh\.active\(\) === window/);
+  // what the short spoken lines mean
+  const from = v.indexOf("  const SLEEP_SAY"), body = v.slice(from, v.indexOf("\n  window.novaAfterSpeech = ", from));
+  const intent = new Function("window", body + "; return spokenIntent;")({});
+  for (const s of ["Nova go to sleep", "sign out", "thanks that's everything I needed", "okay I'm done", "good night Nova"]) assert.strictEqual(intent(s), "sleep", s);
+  for (const s of ["come back", "Nova come back", "take me back", "back to the chat"]) assert.strictEqual(intent(s), "back", s);
+  for (const s of ["write a script about a girl who has to sign out", "make a story about coming back home", "don't go to sleep yet", "How do I sign out of my account", "what's the best time to post"]) assert.strictEqual(intent(s), null, s);
+});
+
+test("Nova starts a new chat when asked, and reopens an earlier chat she found (by its id) once she has spoken", () => {
+  const fs = require("fs"), path = require("path");
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  assert.match(v, /return \{ reply: 'Starting a new chat\.', act: \(\) => \{ if \(window\.novaNewChat\) window\.novaNewChat\(\); \} \};/);
+  assert.match(v, /const ch = \/\\\[\\\[chat:\(\[a-z0-9\]\{6,24\}\)\\\]\\\]\/i/, "only a real chat id");
+  assert.ok(v.includes("\\[\\[(?:open|page|chat):"), "the tags are never shown or spoken");
+  const s = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
+  assert.match(s, /function openPastChat\(id\)\{/);
+  assert.match(s, /window\.novaOpenChat=openPastChat;\nwindow\.novaNewChat=\(\)=>\$\('clear'\)\.click\(\);/);
+  assert.match(s, /d\.close\(\); openPastChat\(open\.dataset\.open\);/, "the Past chats list uses the same opener");
+  const team = fs.readFileSync(path.join(__dirname, "..", "lib", "core-team.js"), "utf8");
+  assert.match(team, /EARLIER CHATS: you know the owner's earlier chats through recall_chats/);
+  assert.match(team, /end the reply with exactly one tag \[\[chat:CHAT_ID\]\] using the chat_id recall_chats gave/);
 });

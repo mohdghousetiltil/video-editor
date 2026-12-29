@@ -128,7 +128,7 @@ test("Nova does the job in chat, and for jobs that need a page it hands over a c
   for (const p of ["/shorts", "/motion", "/single", "/estudio", "/ugc-studio", "/influencers", "/history", "/settings", "/guide"]) assert.ok(team.includes(p + ";") || team.includes(p + ")"), p);
   const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
   assert.match(v, /pagePath = pg && OPEN_OK\.has\(pg\[1\]\.toLowerCase\(\)\)/, "only the app's own pages");
-  assert.match(v, /\\\[\\\[\(\?:open\|page\):/, "the tags are never shown or spoken");
+  assert.ok(v.includes("\\[\\[(?:open|page|chat):"), "the tags are never shown or spoken");
   assert.match(v, /'\/guide', 'How it works'/);
   const s = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
   assert.match(s, /if\(tag&&tag\.page\) m\.page=tag\.page;/);
