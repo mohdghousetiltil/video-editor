@@ -68,10 +68,10 @@ const WINEY20 = [
   ["closing", "Grab yours at Mac, link below."],
 ].map(([role, text]) => ({ role, text, visual: "" }));
 
-test("shots: whole scenes at the model's lengths, never every clip 4 s, and the ad is exactly the length asked", () => {
+test("shots: whole scenes at the model's lengths, never every clip 4 s, and the ad fills the length asked (a little over when the words need it)", () => {
   const plan = director.buildPlan({ script: { title: "t", lines: WINEY20 }, brief: { format: "demo", seconds: 20, duration: "20-30" }, product: lipstick(), hasPhoto: true, model: "google/veo-3.1-lite", maxSeconds: 8, durs: [4, 6, 8] });
   assert.equal(plan.fits, true, plan.warnings.join(" "));
-  assert.equal(plan.totalSeconds, 20);
+  assert.ok(plan.totalSeconds >= 20 && plan.totalSeconds <= 20 + director.overBy(20), `${plan.totalSeconds} s`);
   const filmed = plan.shots.filter((s) => s.source === "video");
   assert.ok(filmed.length <= 4, "six lines become at most four scenes");
   assert.ok(filmed.some((s) => s.duration > 5), "a scene holds more than one sentence");
@@ -121,4 +121,21 @@ test("retries: a remade take replaces the old one; History lists the shot once a
   h.put("gen-1", { replacedBy: "gen-2" });
   assert.deepEqual(h.list({ replaced: false }).map((r) => r.id), ["gen-2"], "the History page shows the shot once");
   assert.equal(h.list().length, 2, "spending and counts still see both paid takes");
+});
+
+test("length: a script that needs a little more runs a little longer (17 s for a 15 s ad), never rushed; far over or short is still caught", () => {
+  const talk = (id, words) => ({ id, source: "video", speech: "native", dialogue: Array(words).fill("word").join(" "), duration: 8 });
+  const card = () => ({ id: "p2", source: "photo", type: "endcard", speech: "none", duration: 2 });
+  const over = [talk("s1", 16), talk("s2", 16), card()]; // 6.4 s of words each: with a natural breath, 2 x 7 + 2 = 16 s
+  const f = director.fitLength(over, 15, [4, 6, 8]);
+  assert.equal(f.fits, true, `about ${f.total} s fits a 15 s ad`);
+  assert.ok(f.total > 15 && f.total <= 15 + director.overBy(15));
+  for (const s of over.slice(0, 2)) assert.ok(s.duration >= director.speakingSeconds(s.dialogue) + 0.6 - 1e-9, "each line keeps a natural breath");
+  assert.equal(director.overBy(15), 2.5); assert.equal(director.overBy(30), 4.5);
+  const far = [talk("s1", 25), talk("s2", 25), card()];
+  assert.equal(director.fitLength(far, 15, [4, 6, 8]).fits, false, "twice as long is still refused before paying");
+  const ad = require("../lib/ad-maker");
+  const ok = { shots: [{ id: "s1", type: "demo", source: "video", clip: "a", dialogue: "Watch." }] };
+  assert.deepEqual(ad.readyCheck({ ...ok, render: { seconds: 17.2 } }, 15, []), [], "a 17 s ad made for 15 s is ready");
+  assert.match(ad.readyCheck({ ...ok, render: { seconds: 12 } }, 15, []).join(), /not the 15 s/);
 });
