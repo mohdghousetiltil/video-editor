@@ -91,10 +91,10 @@
   </div>
 
   <div class="panel fold shut" id="balances">
-    <h2><button type="button" aria-expanded="false">Available credit<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
+    <h2><button type="button" aria-expanded="false">Credit bank<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="bal-grid">
-      <div class="bal" id="balOr"><span class="bal-n">OpenRouter</span><b class="bal-v">…</b><span class="meta bal-s"></span><a class="bal-a" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">Add credit</a></div>
-      <div class="bal" id="balFal"><span class="bal-n">fal.ai</span><b class="bal-v">…</b><span class="meta bal-s"></span><a class="bal-a" href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener">Add credit</a></div>
+      <div class="bal" id="balAi"><span class="bal-n">AI credits</span><b class="bal-v">…</b><span class="meta bal-s"></span></div>
+      <div class="bal" id="balPersona"><span class="bal-n">Persona credits</span><b class="bal-v">…</b><span class="meta bal-s"></span></div>
     </div>
     <div class="row" style="margin-top:10px"><button type="button" class="btn" id="balRefresh">Refresh</button><span class="meta" id="balNote"></span></div>
   </div>
@@ -111,7 +111,7 @@
         <b>Muse by Meta</b>
       </button>
     </div>
-    <p class="meta" style="margin:12px 0 0">Uses your OpenRouter key, no extra account.</p>
+    <p class="meta" style="margin:12px 0 0">Paid from the AI credits in the bank.</p>
     <div class="row"><button class="btn" id="test" type="button"><svg class=ic aria-hidden=true><use href=#i-zap></use></svg> Test connection</button><span class="status" id="testOut"></span></div>
   </div>
 
@@ -168,7 +168,7 @@
   </div>
 
   <div class="panel fold shut">
-    <h2><button type="button" aria-expanded="false">Video providers<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
+    <h2><button type="button" aria-expanded="false">Video models<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div id="provList" class="meta">Checking…</div>
   </div>
 
@@ -246,7 +246,7 @@ function paint() {
   for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
-  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once spending since the 9th reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except your OpenRouter credit.';
+  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once spending since the 9th reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except the credits left in the bank.';
   $('confirmUnder').value = String(S.confirmUnder || 0);
   $('autoApprove').checked = S.autoApprove !== false;
   document.querySelectorAll('[data-qc]').forEach((el) => { el.checked = !!S[el.dataset.qc]; });
@@ -270,16 +270,18 @@ fetch('/api/shorts/voices').then((r) => r.json()).then((j) => {
   $('voice').innerHTML = (j.voices || []).map((v) => `<option value="${esc(v.voice)}">${esc(v.label)}</option>`).join('');
   if (S) $('voice').value = S.voice;
 }).catch(() => {});
-// how much credit is left at each provider (OpenRouter and fal.ai), read from their own accounts
+// the credit bank: AI credits and Persona credits left (lib/credit-bank.js), in credits (1 credit = A$0.01)
 async function paintBalances(fresh) {
   $('balNote').textContent = fresh ? 'Checking…' : '';
   try {
-    const j = await (await fetch('/api/spend' + (fresh ? '?fresh=1' : ''))).json();
-    const fmt = (n) => (n == null ? 'not available' : '$' + Number(n).toFixed(2));
-    const show = (id, v, sub, low) => { const el = $(id); el.querySelector('.bal-v').textContent = v; el.querySelector('.bal-s').textContent = sub; el.classList.toggle('low', !!low); };
-    const or = j.openrouter, fal = j.fal;
-    show('balOr', or ? fmt(or.balance) : 'not connected', or ? (or.keyRemaining != null ? 'This key may still spend ' + fmt(or.keyRemaining) + '. ' : '') + (or.month != null ? 'Used this month: ' + fmt(or.month) : '') : 'Add OPENROUTER_API_KEY', or && or.balance != null && or.balance < 2);
-    show('balFal', fal ? fmt(fal.balance) : 'not connected', fal ? (fal.month != null ? 'Used this month: ' + fmt(fal.month) : 'Add FAL_ADMIN_KEY to also see monthly use') : 'Add FAL_KEY', fal && fal.balance != null && fal.balance < 2);
+    const r = await fetch('/api/bank' + (fresh ? '?fresh=1' : ''), { cache: 'no-store' }), j = await r.json();
+    if (!r.ok) { $('balNote').textContent = j.error || 'Could not check just now.'; return; }
+    const n = (x) => Number(x).toLocaleString() + ' credits';
+    const show = (id, k) => { const el = $(id), v = (j.kinds || {})[k] || {};
+      el.querySelector('.bal-v').textContent = v.credits == null ? 'not connected' : n(v.credits);
+      el.querySelector('.bal-s').textContent = v.credits == null ? '' : (v.state === 'empty' ? 'Nearly out: new paid work waits for the top-up. ' : v.state === 'low' ? 'Running low: the automatic top-up should refill it. ' : '') + (v.month != null ? 'Used this month: ' + n(v.month) : '');
+      el.classList.toggle('low', v.state === 'low' || v.state === 'empty'); };
+    show('balAi', 'ai'); show('balPersona', 'persona');
     $('balNote').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   } catch { $('balNote').textContent = 'Could not check just now.'; }
 }
@@ -348,8 +350,9 @@ $('autoApprove').addEventListener('change', () => save({ autoApprove: $('autoApp
 $('confirmUnder').addEventListener('change', () => save({ confirmUnder: +$('confirmUnder').value }));
 fetch('/api/models').then((r) => r.json()).then((j) => {
   const p = j.providers || {}, routed = (j.models || []).filter((m) => m.route !== 'openrouter');
-  $('provList').innerHTML = `<div><svg class=ic aria-hidden=true><use href=#i-check></use></svg> OpenRouter</div><div>${p.fal ? '<svg class=ic aria-hidden=true><use href=#i-check></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-circle></use></svg>'} fal.ai ${p.fal ? '(key set)' : '(no FAL_KEY)'}</div><div>${p.byteplus ? '<svg class=ic aria-hidden=true><use href=#i-check></use></svg>' : '<svg class=ic aria-hidden=true><use href=#i-circle></use></svg>'} BytePlus ModelArk ${p.byteplus ? '(key set)' : '(no BYTEPLUS_KEY)'}</div>` +
-    (routed.length ? `<div style="margin-top:6px">Routed now: ${routed.map((m) => esc(m.name) + ' → ' + esc(m.route)).join(', ')}</div>` : '');
+  const on = (x) => `<svg class=ic aria-hidden=true><use href=#i-${x ? 'check' : 'circle'}></use></svg>`; // the services behind the credits are never named
+  $('provList').innerHTML = `<div>${on(true)} AI credits</div><div>${on(p.fal)} Persona credits ${p.fal ? '' : '(not connected)'}</div><div>${on(p.byteplus)} Extra video models ${p.byteplus ? '' : '(not connected)'}</div>` +
+    (routed.length ? `<div style="margin-top:6px">Paid with Persona credits: ${routed.map((m) => esc(m.name)).join(', ')}</div>` : '');
 }).catch(() => { $('provList').textContent = 'Could not load providers.'; });
 $('test').onclick = async () => {
   const out = $('testOut'); out.className = 'status'; out.textContent = 'Pinging ' + $('textModel').value + '…'; $('test').disabled = true;

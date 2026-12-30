@@ -2,22 +2,8 @@
 const fs = require("fs");
 
 module.exports = function systemRoutes(ctx) {
-  const { DATA, send, readBody, settings, spend, prices, renderSlot, getKey } = ctx;
-  // fal.ai credit left (any API key can read it) and, with an admin-scoped FAL_ADMIN_KEY, its official usage this month
-  let falCache = null;
-  async function falCredit(force) {
-    if (!force && falCache && Date.now() - falCache.t < 60000) return falCache.v;
-    const get = (u, k) => fetch(u, { headers: { Authorization: `Key ${k}` }, signal: AbortSignal.timeout(10000) }).then(async (r) => (r.ok ? r.text() : null)).catch(() => null);
-    const bal = await get("https://rest.alpha.fal.ai/billing/user_balance", process.env.FAL_KEY);
-    const v = { balance: bal != null && isFinite(+bal) ? +(+bal).toFixed(4) : null, month: null };
-    if (process.env.FAL_ADMIN_KEY) {
-      const start = new Date(); start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0);
-      const u = await get(`https://api.fal.ai/v1/models/usage?expand=summary&start=${start.toISOString()}`, process.env.FAL_ADMIN_KEY);
-      try { const j = JSON.parse(u); v.month = +(j.summary || []).reduce((a, x) => a + (+x.cost || 0), 0).toFixed(4); } catch {}
-    }
-    falCache = { t: Date.now(), v };
-    return v;
-  }
+  const { DATA, send, readBody, settings, spend, prices, renderSlot, getKey, creditBank } = ctx;
+  const { falCredit } = require("../lib/fal-balance"); // the image and video service's balance, shared with the credit bank
   return async function handle(req, res, url) {
     if (url.pathname === "/api/settings") {
       if (req.method === "GET") return send(res, 200, { settings: settings.get(), choices: settings.CHOICES, presets: settings.PRESETS }), true;
@@ -49,6 +35,22 @@ module.exports = function systemRoutes(ctx) {
       const cap = Number(settings.get().monthlyCap) || 0;
       const fal = current && process.env.FAL_KEY ? await falCredit(url.searchParams.has("fresh")) : null;
       return send(res, 200, { month: m, current, openrouter: or, fal, local: spend.summarise(spend.read(m)), months, cap, capUsed: current ? await spend.capUsed() : null, override: current ? spend.override() : null, limits: current ? spend.limits() : null }), true;
+    }
+    // the credit bank: everyone sees their own balance (the admin sees the bank itself); only the admin changes its settings,
+    // gives a user their monthly credits, or reads the ledger. The services behind the two kinds are never named here.
+    if (creditBank && url.pathname.startsWith("/api/bank")) {
+      const space = require("../lib/space"), admin = space.current() === "owner";
+      if (space.isGuest()) return send(res, 403, { error: "Sign in to see credits.", guest: true }), true; // a guest never sees the bank
+      if (req.method === "GET" && url.pathname === "/api/bank") return send(res, 200, { ...(await creditBank.balance(space.current(), url.searchParams.has("fresh"))), ...(admin ? { config: creditBank.config() } : {}) }), true;
+      if (!admin) return send(res, 403, { error: "Only the admin can do that." }), true;
+      if (req.method === "PUT" && url.pathname === "/api/bank/config") return send(res, 200, { config: creditBank.configure((await readBody(req)) || {}) }), true;
+      if (req.method === "GET" && url.pathname === "/api/bank/ledger") return send(res, 200, { rows: creditBank.ledger({ who: url.searchParams.get("who") || undefined, limit: Number(url.searchParams.get("limit")) || 200 }) }), true;
+      if (req.method === "POST" && url.pathname === "/api/bank/allocate") {
+        const b = (await readBody(req)) || {};
+        if (!/^[\w.@-]{2,80}$/.test(b.who || "")) return send(res, 400, { error: "Say who the credits are for." }), true;
+        try { return send(res, 200, await creditBank.allocate(b.who, { ai: b.ai, persona: b.persona }, { plan: b.plan || null, renews: b.renews || null })), true; }
+        catch (e) { return send(res, e.status || 500, { error: e.message }), true; }
+      }
     }
     // typing 0verride in the Monthly cap box: $2 past the caps for 10 minutes (owner only)
     if (req.method === "POST" && url.pathname === "/api/system/override") return send(res, 200, { ok: true, override: spend.startOverride() }), true;

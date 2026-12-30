@@ -358,8 +358,8 @@ loadNormalFont();
     if (lim) { const p = Math.min(100, (used / lim) * 100); bar.firstChild.style.width = p + '%'; bar.classList.toggle('hot', p > 85); }
     // one meaning per number, same labels as the dialog: cap left (the app's own monthly cap), else OpenRouter credit left
     sbSpend.querySelector('.spend-s').textContent = money(total, 2) + ' used this month' + (cap ? ' · cap ' + money(cap, 0) : '') + (level ? ' · ' + (level === 'empty' ? 'none left' : 'low') : '');
-    sbSpend.title = 'This month, all providers ' + money(total, 2) + (or && or.month != null ? ' · OpenRouter ' + money(or.month, 2) : '') + (or && or.balance != null ? ' · OpenRouter credit left ' + money(or.balance, 2) : '') +
-      (j.fal && j.fal.balance != null ? ' · fal.ai credit left ' + money(j.fal.balance, 2) : '') + (cap ? ' · app cap ' + money(cap, 0) : '');
+    sbSpend.title = 'This month, everything ' + money(total, 2) + (or && or.month != null ? ' · AI credits ' + money(or.month, 2) : '') + (or && or.balance != null ? ' · AI credits left ' + money(or.balance, 2) : '') +
+      (j.fal && j.fal.balance != null ? ' · Persona credits left ' + money(j.fal.balance, 2) : '') + (cap ? ' · app cap ' + money(cap, 0) : '');
   };
   const loadSpend = (month) => fetch('/api/spend' + (month ? '?month=' + month : ''))
     .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -378,23 +378,23 @@ loadNormalFont();
       `<div class="sd-head"><h2>AI spend · ${esc(monthName)}</h2><button class="btn sd-x" data-x aria-label="Close"><svg class=ic aria-hidden=true><use href=#i-x></use></svg></button></div>` +
       (j.months.length > 1 ? `<label class="sd-month">Month<select>${j.months.map((m) => `<option ${m === j.month ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : '') +
       (j.current && j.openrouter ? `<div class="sd-tiles">
-        <div><span>OpenRouter month total</span><b>${money(or.month, 2)}</b></div>
+        <div><span>AI credits this month</span><b>${money(or.month, 2)}</b></div>
         <div><span>This week</span><b>${money(or.week, 2)}</b></div>
         <div><span>Today</span><b>${money(or.day, 2)}</b></div>
-        <div><span>OpenRouter credit left</span><b>${money(or.balance, 2)}</b></div></div>` +
+        <div><span>AI credits left</span><b>${money(or.balance, 2)}</b></div></div>` +
         (j.fal ? `<div class="sd-tiles sd-fal">
-        <div><span>fal.ai this month</span><b>${money(j.fal.month != null ? j.fal.month : (L.byProvider || {}).fal || 0, 2)}</b></div>
-        <div><span>fal.ai credit left</span><b>${money(j.fal.balance, 2)}</b></div>
-        <div><span>All providers since the 9th</span><b>${money(j.capUsed, 2)}</b></div></div>
-        <p class="sd-note">fal.ai credit comes straight from fal. ${j.fal.month != null ? 'Its month total is fal\'s own figure (admin key).' : 'Its month total is this app\'s log (fal.ai prices per second); add FAL_ADMIN_KEY for fal\'s own figure.'}</p>` : '') +
-        (j.cap > 0 ? `<div class="sd-lim"><div class="sd-lim-t"><span>App monthly cap (all providers)</span><span>${money(j.capUsed, 2)} of ${money(j.cap, 2)} used · ${money(Math.max(0, j.cap - (j.capUsed || 0)), 2)} cap left · <a href="/settings">change</a></span></div><div class="spend-bar${(j.capUsed || 0) / j.cap > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, ((j.capUsed || 0) / j.cap) * 100)}%"></i></div></div>`
+        <div><span>Persona credits this month</span><b>${money(j.fal.month != null ? j.fal.month : (L.byProvider || {}).fal || 0, 2)}</b></div>
+        <div><span>Persona credits left</span><b>${money(j.fal.balance, 2)}</b></div>
+        <div><span>Everything since the 9th</span><b>${money(j.capUsed, 2)}</b></div></div>
+        <p class="sd-note">Persona credits are read live from the bank. ${j.fal.month != null ? 'Its month total is the bank\'s own figure.' : 'Its month total is this app\'s log.'}</p>` : '') +
+        (j.cap > 0 ? `<div class="sd-lim"><div class="sd-lim-t"><span>App monthly cap (everything)</span><span>${money(j.capUsed, 2)} of ${money(j.cap, 2)} used · ${money(Math.max(0, j.cap - (j.capUsed || 0)), 2)} cap left · <a href="/settings">change</a></span></div><div class="spend-bar${(j.capUsed || 0) / j.cap > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, ((j.capUsed || 0) / j.cap) * 100)}%"></i></div></div>`
           : '<p class="sd-note">No monthly cap set. <a href="/settings">Set one in Settings</a> so paid calls stop at a limit you choose.</p>') +
-        (lim ? `<div class="sd-lim"><div class="sd-lim-t"><span>API key limit (set at openrouter.ai)</span><span>${money(used, 2)} of ${money(lim, 2)} used · ${money(or.keyRemaining, 2)} left on key</span></div><div class="spend-bar${used / lim > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, (used / lim) * 100)}%"></i></div></div>` : '') +
-        `<p class="sd-note">The month total and credit come straight from OpenRouter (calendar month, UTC) and include everything this key spent, also outside this app. They are the numbers that count.</p>` : '') +
+        (lim ? `<div class="sd-lim"><div class="sd-lim-t"><span>AI credits key limit</span><span>${money(used, 2)} of ${money(lim, 2)} used · ${money(or.keyRemaining, 2)} left on key</span></div><div class="spend-bar${used / lim > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, (used / lim) * 100)}%"></i></div></div>` : '') +
+        `<p class="sd-note">The month total and credits left are read live from the bank (calendar month, UTC) and include everything spent, also outside this app. They are the numbers that count.</p>` : '') +
       (j.current && j.limits && (j.limits.dailyCap > 0 || j.limits.weeklyCap > 0) ? (() => { const Lm = j.limits, row = (label, used, cap, tail) => cap > 0 ? `<div class="sd-lim"><div class="sd-lim-t"><span>${label}</span><span>${money(used, 2)} of ${money(cap, 2)} · ${money(Math.max(0, cap - used), 2)} left${tail}</span></div><div class="spend-bar${used / cap > .85 ? ' hot' : ''}"><i style="width:${Math.min(100, (used / cap) * 100)}%"></i></div></div>` : ''; return row('Video limit today', Lm.today + Lm.pending, Lm.dailyCap, ' · <a href="/settings">change</a>') + row('Video limit this week', Lm.week + Lm.pending, Lm.weeklyCap, ''); })() : '') +
       `<h3>App log (estimate) <small>${money(L.total)} recorded by this app</small></h3>` +
-      (L.byProvider && Object.keys(L.byProvider).length > 1 ? `<p class="sd-note">By provider: ${Object.entries(L.byProvider).map(([k, v]) => `${k === 'fal' ? 'fal.ai' : k === 'byteplus' ? 'BytePlus' : 'OpenRouter'} ${money(v)}`).join(' · ')}</p>` : '') +
-      (j.current && or.month != null && Math.abs(or.month - ((L.byProvider || {}).openrouter ?? L.total)) >= 0.01 ? `<p class="sd-note">${money(Math.abs(or.month - L.total), 2)} ${or.month > L.total ? 'not in the app log: calls made elsewhere with this key, or before the log started' : 'more in the app log than OpenRouter reports: voice costs are estimates and OpenRouter can lag a few minutes'}.</p>` : '') +
+      (L.byProvider && Object.keys(L.byProvider).length > 1 ? `<p class="sd-note">By kind: ${Object.entries(L.byProvider).map(([k, v]) => `${k === 'fal' ? 'Persona credits' : k === 'byteplus' ? 'Persona credits (extra video)' : 'AI credits'} ${money(v)}`).join(' · ')}</p>` : '') +
+      (j.current && or.month != null && Math.abs(or.month - ((L.byProvider || {}).openrouter ?? L.total)) >= 0.01 ? `<p class="sd-note">${money(Math.abs(or.month - L.total), 2)} ${or.month > L.total ? 'not in the app log: spent elsewhere, or before the log started' : 'more in the app log than the bank reports: voice costs are estimates and the bank can lag a few minutes'}.</p>` : '') +
       (L.byFeature.length ? `<div class="sd-rows">${L.byFeature.map((f) => `<div class="sd-row"><span>${esc(f.feature)} <small>${f.count}×</small></span><span class="sd-track"><i style="width:${(f.cost / maxF) * 100}%"></i></span><b>${money(f.cost)}</b></div>`).join('')}</div>`
         : '<p class="sd-note">Nothing logged yet this month. Costs are recorded from now on as you make videos.</p>') +
       (L.byDay.length ? `<h3>By day</h3><div class="sd-days">${L.byDay.map((d) => `<i title="${d.day}: ${money(d.cost)}" style="height:${Math.max(4, (d.cost / maxD) * 100)}%"></i>`).join('')}</div>
@@ -634,7 +634,7 @@ loadNormalFont();
       const ft = document.createElement('footer');
       ft.className = 'site-foot';
       ft.innerHTML = '<a href="/guide">How it works</a><span aria-hidden="true">·</span>' + ['help', 'about', 'privacy', 'refunds'].map((k) => `<button type="button" data-k="${k}">${S.INFO[k][0]}</button>`).join('<span aria-hidden="true">·</span>') +
-        '<span class="sf-note">Single-user studio · charges go to your own OpenRouter key</span>' +
+        '<span class="sf-note">Single-user studio · paid from the VD0 credit bank</span>' +
         `<span class="sf-ver">VD0 v${VERSION}</span>`;
       ft.addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) S.openInfo(b.dataset.k); });
       wrap.append(ft);

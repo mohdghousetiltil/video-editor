@@ -536,7 +536,7 @@
     promote: async () => { if (!confirm('Make this a Full Campaign? Your product, creator, picture, clip and costs are kept.')) return; await post('promote'); stage = 'director'; paint(); },
     qConcepts: async () => {
       const idea = [QC.type ? 'Video type: ' + (TYPES[QC.type] || QC.type) + '.' : '', $('qIdea')?.value || ''].join(' ').trim();
-      if (!await window.studio.confirmSpend({ title: 'Write four concepts?', total: 0.01, rows: [['Writer', 'a small text request (OpenRouter, free Gemini if it fails)']], note: 'About one cent.' })) return;
+      if (!await window.studio.confirmSpend({ title: 'Write four concepts?', total: 0.01, rows: [['Writer', 'a small text request (AI credits, free Gemini if it fails)']], note: 'About one cent.' })) return;
       await quickSave(); const j = await api(`projects/${p.id}/quick/concepts`, { idea }); QC.concepts = j.concepts; set(await api('projects/' + p.id)); window.dispatchEvent(new Event('spend-changed'));
     },
     qUse: async (el) => { const c = QC.concepts[+el.dataset.i]; if (!c) return; $('main').querySelector('[name=prompt]').value = `${c.shots} The creator says: "${c.script}"`; },
@@ -623,7 +623,7 @@
       }
     },
     holding: async () => {
-      if (!await window.studio.confirmSpend({ title: 'Make the creator-with-product picture?', total: p.holdingEstimate, rows: [['Image model', 'Gemini image, via OpenRouter']] })) return;
+      if (!await window.studio.confirmSpend({ title: 'Make the creator-with-product picture?', total: p.holdingEstimate, rows: [['Image model', 'Gemini image, AI credits']] })) return;
       await post('holding', { cost: p.holdingEstimate }); window.dispatchEvent(new Event('spend-changed'));
     },
     gen: async (el) => { const s = p.shots.find((x) => x.id === shotId(el)); const c = await confirmShots([s]); if (c) await generate((await applyChoice(c, [s]))[0]); },

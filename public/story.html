@@ -1360,7 +1360,7 @@ async function run(i){
         return failJob(i,d.error||'failed');
       }
       $('f'+i).parentElement.classList.toggle('indet',d.status!=='completed'); $('f'+i).style.width=d.status==='completed'?'100%':'35%';
-      $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (OpenRouter)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
+      $('m'+i).innerHTML=note+(d.status==='completed'?'<svg class=ic aria-hidden=true><use href=#i-circle-check></use></svg> done'+(d.cost!=null?' · '+S.money(+d.cost,3)+(d.estimated?' (estimate)':' (charged)'):''):(d.stage==='queued'?'Queued':'Generating')+' · '+d.elapsed+' s elapsed'+(d.typical?' · usually '+d.typical[0]+'–'+d.typical[1]+' s':''));
       if(d.status==='completed'){
         job.done=true; job.cost=(job.cost||0)+(d.cost!=null?+d.cost:0); job.quality=d.quality||null; progress(); save(); renderTakes(i);
         $('m'+i).innerHTML+=qcNote(d.quality);
@@ -1713,7 +1713,7 @@ function stitchEnded(d,ids){
   if(projFinal&&projFinal.url&&projFinal.url!==d.url) projVersions=[projFinal.url,...projVersions.filter(u=>u!==projFinal.url)].slice(0,5);
   projFinal={url:d.url,warnings:d.warnings||[],review:d.review||null,qc:d.qc||null,story:d.storyReview||null,explainer:d.explainer||null}; save(); render();
   const actual=jobs.reduce((a,x)=>a+(x&&x.cost||0),0), est=scenes.reduce((a,s)=>a+price(s),0);
-  const costLine=actual?`<p class="meta">Video cost reported by OpenRouter for these scenes: <b>${S.money(actual,3)}</b> (estimate was ${S.money(est,3)}). Character pictures and narration are on top; the month total in the sidebar is OpenRouter's own figure.</p>`:'';
+  const costLine=actual?`<p class="meta">Video cost for these scenes: <b>${S.money(actual,3)}</b> (estimate was ${S.money(est,3)}). Character pictures and narration are on top; the month total in the sidebar is read live from the credit bank.</p>`:'';
   showFinal(d.url,{warnings:d.warnings||[],costLine,ids});
   showQc(d.qc);
   showStory(d.storyReview);
@@ -1806,7 +1806,7 @@ function bgApply(d){
       if(was==='done') return;
       if(x.director){ scenes[i].director=x.director; const have=new Set([x.id,...(scenes[i].takes||[]).map(t=>t.id)]); scenes[i].takes=[...(x.director.others||[]).filter(t=>!have.has(t.id)),...(scenes[i].takes||[])].filter(t=>t.id!==x.id).slice(0,5); }
       j.cost=x.cost||0; j.quality=x.quality; $('f'+i).parentElement.classList.remove('indet'); $('f'+i).style.width='100%';
-      m.innerHTML=IC('circle-check')+'done'+(x.cost!=null?' · '+S.money(+x.cost,3)+(x.estimated?' (estimate)':' (OpenRouter)'):'')+qcNote(x.quality); renderTakes(i);
+      m.innerHTML=IC('circle-check')+'done'+(x.cost!=null?' · '+S.money(+x.cost,3)+(x.estimated?' (estimate)':' (charged)'):'')+qcNote(x.quality); renderTakes(i);
     }else if(x.state==='failed'||x.state==='skipped'){
       if(was===x.state) return; m.innerHTML=IC('circle-x')+escH(x.error||'failed'); showRetry(i);
     }else if(x.state==='stopped'){ m.innerHTML=IC('x')+escH(x.error||'stopped'); }

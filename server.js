@@ -245,9 +245,15 @@ const settings = {
   },
 };
 for (const k of Object.keys(ownerSettings)) if (!(k in settings)) settings[k] = ownerSettings[k];
+// the VD0 credit bank (lib/credit-bank.js): AI credits and Persona credits, backed by what the two services still hold. The admin draws on
+// it directly; users will get a monthly share later. Every logged cost is charged to it and every limit check asks it.
+const creditBank = require("./lib/credit-bank").createBank({ DATA,
+  readPool: async () => ({ ai: KEY ? ((await spend.openrouter()) || {}).balance ?? null : null, persona: ((await require("./lib/fal-balance").falCredit()) || {}).balance ?? null }),
+  notify: (n) => videoNews("owner", n) });
 const spend = createSpend({ DATA, API, getKey: () => KEY, getCap: () => settings.get().monthlyCap,
   getLimits: () => ({ dailyCap: settings.get().dailyVideoCap, weeklyCap: settings.get().weeklyVideoCap, tz: settings.get().tz }),
-  getPending: () => pendingVideoCost() });
+  getPending: () => pendingVideoCost(), bank: creditBank });
+if (!process.env.NODE_TEST_CONTEXT) creditBank.start();
 // on a render worker, spend inside a job is recorded with the job and logged by the web service (one ledger)
 spend.log = renderSlot.capture("spend.log", spend.log);
 // price of videos that were submitted but are not finished yet (they are only logged as spend once they complete)
@@ -661,7 +667,7 @@ setInterval(() => { Promise.resolve(space.run('owner', () => closeStuck())).catc
 
 const send = (res, code, obj) => {
   res.writeHead(code, { "Content-Type": "application/json" });
-  res.end(JSON.stringify(obj));
+  res.end(JSON.stringify(require("./lib/hide-services").scrub(obj))); // the services behind the credits are never named to a person
 };
 // JSON body, refused past `max` bytes (pictures arrive as data URLs, so the default allows ~25 MB)
 const readBody = (req, max = 25e6) =>
@@ -707,7 +713,7 @@ const agentNotes = require("./lib/agent-notes").createNotes(DATA); // what the A
 const trends = require("./lib/trends")(DATA, { providers: [require("./lib/trends/providers/monid").createMonid()] }); // viral-post collection (read-only)
 const agentTracker = require("./lib/agent-tracker").createTracker(DATA, { trends, notes: agentNotes }); // posted videos the owner follows: numbers now, at 1 and 7 days
 setInterval(() => { agentTracker.checkDue().catch((e) => console.error("tracking posted videos failed:", e.message)); }, 3 * 3600e3).unref();
-const ctx = { influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG, takes: filmVault, isGuest: () => space.isGuest() };
+const ctx = { creditBank, influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG, takes: filmVault, isGuest: () => space.isGuest() };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
 ctx.intelStill = intelStill;
