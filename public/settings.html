@@ -118,10 +118,10 @@
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Models<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="grid">
-      <label>Writing (plans, prompts, captions)<select id="textModel"></select></label>
-      <label>Watching videos (Clipper)<select id="visionModel"></select></label>
-      <label>Pictures (character sheets, scene frames)<select id="imageModel"></select></label>
-      <label>Default narrator voice (Shorts)<select id="voice"></select></label>
+      <label>Writing<select id="textModel"></select></label>
+      <label>Watching videos<select id="visionModel"></select></label>
+      <label>Pictures<select id="imageModel"></select></label>
+      <label>Default narrator voice<select id="voice"></select></label>
       <div><button class="btn" type="button" id="voiceTry">▶ Hear this voice</button><div class="meta" id="voiceMsg" aria-live="polite">Costs under a cent, once per voice.</div></div>
     </div>
   </div>
@@ -129,8 +129,8 @@
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Director<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="grid">
-      <label>Orchestrator (plans the whole video: script, scenes, music, effects, transitions, titles)<select id="orchestratorModel"></select></label>
-      <label>Director's brain (reads every model and plans each job)<select id="directorModel"></select></label>
+      <label>Orchestrator<select id="orchestratorModel"></select></label>
+      <label>Director's brain<select id="directorModel"></select></label>
     </div>
     <p class="meta">Default budget per job for <svg class=ic aria-hidden=true><use href=#i-brain></use></svg> Auto.</p>
     <div class="grid">
@@ -145,14 +145,14 @@
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Spending<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="grid">
-      <label>Monthly cap ($) (default $30; 0 = no cap; resets on the 9th)<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Monthly cap in $<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div><div class="row" style="gap:8px;align-items:center"><span class="meta" id="spendNow">Since the 9th: …</span><button type="button" class="btn" id="spendRefresh" aria-label="Refresh this month's spend" title="Refresh this month's spend" style="min-width:44px;min-height:44px;padding:0;display:inline-grid;place-items:center"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button><span class="meta" id="spendNote"></span></div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
-      <label>Daily video limit ($) (default $1.50; 0 = none)<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Guests' daily limit ($), all guests together (default $1; 0 = guests can't spend)<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Weekly video limit ($) (default $10; 0 = none; resets Wednesday 12:00 am)<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
+      <label>Daily video limit in $<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Guests' daily limit in $, all guests together<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Weekly video limit in $<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
       <div class="meta" id="videoNote"></div>
-      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="autoApprove" style="width:auto"> Always approve: never show the cost card (the spending caps still apply)</label>
+      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="autoApprove" style="width:auto"> Always approve: never show the cost card</label>
       <label>Skip the cost confirmation below<select id="confirmUnder"><option value="0">Never: always ask</option><option value="0.1">$0.10</option><option value="0.25">$0.25</option><option value="0.5">$0.50</option></select></label>
     </div>
     <p class="meta">Paid steps stop once the monthly cap is reached. Making videos also stops at the daily and weekly video limits.</p>
@@ -160,10 +160,10 @@
 
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Quality control<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
-    <label class="toggle"><input type="checkbox" data-qc="qcTechnical"> Technical checks of every clip and film (free)</label>
-    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiVisual"> AI visual review of the finished film (paid, about half a cent)</label>
-    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiStory"> AI story review of the finished film (paid; with the visual review it is still one request)</label>
-    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcDetails"> Show the detailed report (shot by shot)</label>
+    <label class="toggle"><input type="checkbox" data-qc="qcTechnical"> Technical checks of every clip and film</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiVisual"> AI visual review of the finished film</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcAiStory"> AI story review of the finished film</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" data-qc="qcDetails"> Show the detailed report, shot by shot</label>
     <p class="meta">Checks only report. A clip is never remade unless you press Remake this shot.</p>
   </div>
 
@@ -175,11 +175,11 @@
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Storage &amp; fun<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="grid">
-      <label>Delete working files after (days)<input id="keepDays" type="number" min="1" max="365"></label>
-      <label>Delete finished Shorts after (days)<input id="keepShortsDays" type="number" min="1" max="3650"></label>
+      <label>Delete working files after this many days<input id="keepDays" type="number" min="1" max="365"></label>
+      <label>Delete finished Shorts after this many days<input id="keepShortsDays" type="number" min="1" max="3650"></label>
     </div>
     <p class="meta" id="filmStore">Download anything you want to keep.</p>
-    <label class="toggle" style="margin-top:10px"><input type="checkbox" id="eggs"> Little easter-egg glitches around the app (until the app is closed)</label>
+    <label class="toggle" style="margin-top:10px"><input type="checkbox" id="eggs"> Little easter-egg glitches around the app</label>
     <p class="meta" id="queue" style="margin-top:10px"></p>
     <div style="margin-top:10px"><button class="btn" id="screenCheck" type="button">Show screen numbers</button> <span class="meta" id="screenMsg">For support: shows where the app ends on your screen.</span></div>
   </div>
@@ -193,6 +193,18 @@
 <script src="/app.js"></script><script src="/live-button.js"></script><script src="/pairs.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+// Settings shows no text in brackets: model and voice names from the server, and anything painted later, lose their "( … )"
+(() => {
+  const cut = (s) => s.replace(/\s*\([^()]*\)/g, '');
+  const clean = (root) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) { if (/\(/.test(n.nodeValue) && !n.parentElement.closest('script,style')) { const v = cut(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } }
+  };
+  const go = () => clean(document.body);
+  new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) n.nodeType === 1 ? clean(n) : n.nodeType === 3 && n.parentElement && clean(n.parentElement); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();
+})();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let S = null;
 // Sign out is a button, not a link: this page prefetches links, and prefetching /auth/logout would sign you out
@@ -340,8 +352,8 @@ $('eggs').addEventListener('change', () => {
 });
 $('screenCheck').addEventListener('click', () => {
   const sh = window.parent !== window && window.parent.__shell;
-  if (!sh) { $('screenMsg').textContent = 'This page is open on its own (no frame), so there is nothing to show.'; return; }
-  if (!sh.debug) { $('screenMsg').textContent = 'The app is still running an old version in memory. Close it completely (swipe it away in the app switcher), open it again, then press this button.'; return; }
+  if (!sh) { $('screenMsg').textContent = 'This page is open on its own, so there is nothing to show.'; return; }
+  if (!sh.debug) { $('screenMsg').textContent = 'The app is still running an old version in memory. Close it completely by swiping it away in the app switcher, open it again, then press this button.'; return; }
   const on = sh.debug();
   $('screenCheck').textContent = on ? 'Hide screen numbers' : 'Show screen numbers';
   $('screenMsg').textContent = on ? 'The numbers are on the top left of every page. Take a screenshot, then come back here to hide them.' : 'Hidden.';
@@ -351,7 +363,7 @@ $('confirmUnder').addEventListener('change', () => save({ confirmUnder: +$('conf
 fetch('/api/models').then((r) => r.json()).then((j) => {
   const p = j.providers || {}, routed = (j.models || []).filter((m) => m.route !== 'openrouter');
   const on = (x) => `<svg class=ic aria-hidden=true><use href=#i-${x ? 'check' : 'circle'}></use></svg>`; // the services behind the credits are never named
-  $('provList').innerHTML = `<div>${on(true)} AI credits</div><div>${on(p.fal)} Persona credits ${p.fal ? '' : '(not connected)'}</div><div>${on(p.byteplus)} Extra video models ${p.byteplus ? '' : '(not connected)'}</div>` +
+  $('provList').innerHTML = `<div>${on(true)} AI credits</div><div>${on(p.fal)} Persona credits ${p.fal ? '' : '· not connected'}</div><div>${on(p.byteplus)} Extra video models ${p.byteplus ? '' : '· not connected'}</div>` +
     (routed.length ? `<div style="margin-top:6px">Paid with Persona credits: ${routed.map((m) => esc(m.name)).join(', ')}</div>` : '');
 }).catch(() => { $('provList').textContent = 'Could not load providers.'; });
 $('test').onclick = async () => {
@@ -359,7 +371,7 @@ $('test').onclick = async () => {
   try {
     const j = await (await fetch('/api/settings/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: $('textModel').value }) })).json();
     out.className = 'status ' + (j.ok ? 'ok' : 'bad');
-    out.innerHTML = j.ok ? `<svg class=ic aria-hidden=true><use href=#i-check></use></svg> ${escH(j.model)} answered in ${(j.ms / 1000).toFixed(1)} s` + (j.cost ? ` (cost $${j.cost.toFixed(5)})` : '') : `<svg class=ic aria-hidden=true><use href=#i-x></use></svg> ${escH(j.model)}: ${escH(j.error)}`;
+    out.innerHTML = j.ok ? `<svg class=ic aria-hidden=true><use href=#i-check></use></svg> ${escH(j.model)} answered in ${(j.ms / 1000).toFixed(1)} s` + (j.cost ? ` · $${j.cost.toFixed(5)}` : '') : `<svg class=ic aria-hidden=true><use href=#i-x></use></svg> ${escH(j.model)}: ${escH(j.error)}`;
   } catch (e) { out.className = 'status bad'; out.innerHTML = '<svg class=ic aria-hidden=true><use href=#i-x></use></svg> ' + escH(e.message); }
   $('test').disabled = false;
 };

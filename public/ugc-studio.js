@@ -30,6 +30,32 @@
     const mk = (a, busy, label, tip, extra = '') => `<button type="button" class="mk" data-act="${a}" data-busy="${busy}" title="${tip}" ${extra}>+ ${label}</button>`;
     return `<div class="miss"><b>Make with AI</b>${miss.length ? mk('productAngles', 'Making pictures', `${miss.length} more angle${miss.length > 1 ? 's' : ''}`, 'Side, back and close-up, made from your own photo') : ''}${canHold ? mk('holding', 'Making the picture', p.holding ? 'Make creator picture again' : big ? 'Show the creator with it' : 'Show the creator holding it', p.creatorId ? 'One picture of your creator and the product' : 'Choose a creator first', p.creatorId ? '' : 'disabled') : ''}</div>${p.holding ? `<div class="tiles"><div class="tile"><img src="${p.holding.url}" alt="Creator with the product"><span>${big ? 'Creator with it' : 'Creator holding it'}</span></div></div>` : ''}`; };
   const MAKEABLE = { side: 'side', upper_body: 'half', full_body: 'full' }, VIEW_PRICE = 0.04; // creator picture slot -> the Influencers body view that fills it
+  // Joining on this phone (public/phone-render.js): when the phone can do it, the server only plans the cut and checks the
+  // result; anything the phone can't do, or a failure part-way, hands the same video to the server with no tap needed.
+  let phonePct = null;
+  async function phoneAssemble() {
+    if (!('VideoEncoder' in window) || !('OffscreenCanvas' in window)) return false;
+    let pr; try { pr = await import('/phone-render.js'); } catch { return false; }
+    const id = p.id;
+    let plan; try { plan = await api(`projects/${id}/phone`, {}); } catch (e) { if (e.status === 409 || e.status === 400) throw e; return false; }
+    const failed = async (why) => { phonePct = null; try { set(await api(`projects/${id}/phone/${plan.job}/failed`, { why })); } catch { set(await api('projects/' + id)); } };
+    const can = await pr.canRender(plan.timeline);
+    if (!can.ok) { await failed('This phone can\'t join it here (' + can.why + ').'); return true; }
+    set(await api('projects/' + id));
+    const ac = new AbortController(), hide = () => { if (document.hidden) ac.abort(); }; // a phone pauses a page in the background: the server takes over
+    document.addEventListener('visibilitychange', hide);
+    try {
+      let shown = -1;
+      const blob = await pr.renderTimeline(plan.timeline, { signal: ac.signal, onProgress: (x) => {
+        const pct = Math.min(97, Math.round(x * 100)); if (pct === shown) return; shown = pct; phonePct = pct;
+        const b = document.querySelector('[data-act="assemble"]'); if (b) b.textContent = 'Assembling your video… ' + pct + '%';
+      } });
+      phonePct = null;
+      set(await api(`projects/${id}/phone/${plan.job}`, blob, 'PUT'));
+    } catch (e) { await failed(e.name === 'AbortError' ? 'The app went to the background.' : 'The phone stopped: ' + String(e.message || e).slice(0, 120)); }
+    finally { document.removeEventListener('visibilitychange', hide); phonePct = null; }
+    return true;
+  }
   const say = (m) => { $('err').textContent = m || ''; if (m) $('err').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   async function act(fn, btn) {
     const was = btn && btn.dataset.busy ? btn.innerHTML : null;
@@ -326,7 +352,7 @@
       <label>Caption colour<input type="color" name="color" value="${c.color}"></label><label>Outline colour<input type="color" name="outline" value="${c.outline}"></label>
       ${pick('Grade look', 'look', { '': 'As planned', ...meta.looks }, g.look)}<label>Grade strength<input type="number" name="strength" min="0" max="100" value="${g.strength}"></label>
       <label>Music below the voice (dB)<input type="number" name="below" min="8" max="34" value="${o.music.below}"></label>`;
-    h += `</div></div><div class="row split"><button class="btn" type="button" data-act="savePost">Save</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.status === 'Generating' ? 'Assembling your video…' : (r?.file ? 'Assemble again' : 'Assemble video') + ' · free'}</button></div></div>`;
+    h += `</div></div><div class="row split"><button class="btn" type="button" data-act="savePost">Save</button><button class="btn primary" type="button" data-act="assemble" ${r?.status === 'Generating' ? 'disabled' : ''}>${r?.status === 'Generating' ? 'Assembling your video…' + (phonePct != null ? ' ' + phonePct + '%' : '') : (r?.file ? 'Assemble again' : 'Assemble video') + ' · free'}</button></div></div>`;
     if (r) h += `<div class="panel"><h2>Assembly</h2>${status(r.stale ? 'Requires attention' : r.status)}${r.stale ? '<p class="meta">Something changed since this was assembled.</p>' : ''}${r.error ? `<div class="flag fail">${esc(r.error)}</div>` : ''}
       ${r.url ? `<video class="out" src="${r.url}" controls playsinline></video><p class="meta">${r.seconds} s · ${r.width}×${r.height} · ${r.fps} fps · music: ${esc(r.music)} · captions: ${r.captions.count} (${esc(r.captions.level)})</p>${r.notes.map((x) => `<div class="flag">${esc(x)}</div>`).join('')}` : ''}</div>${r.url ? next('review', 'Next: review') : ''}`;
     return h;
@@ -643,7 +669,7 @@
     swapVoice: async (el) => { if (!confirm('Re-voice this clip with the creator\u2019s ElevenLabs voice? It uses your ElevenLabs credits (the app shows no price for them).')) return; await post(`shot/${shotId(el)}/swap`); },
     revertVoice: async (el) => post(`shot/${shotId(el)}/revert`),
     savePost: async () => savePost(),
-    assemble: async () => { await savePost(); await post('assemble'); },
+    assemble: async () => { await savePost(); if (!(await phoneAssemble())) await post('assemble'); },
     decide: async (el) => {
       const key = el.parentElement.dataset.key, d = el.getAttribute('aria-pressed') === 'true' ? '' : el.dataset.d;
       await post('decide', { key, decision: d });

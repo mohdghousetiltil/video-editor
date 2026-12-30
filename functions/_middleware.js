@@ -29,6 +29,48 @@ const safeNext = (n) => (typeof n === "string" && /^\/(?![\/\\])/.test(n) && n.l
 const json = (status, obj, headers = {}) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 // the request handed on, saying who it is (a visitor can't set this themselves: it is always overwritten)
 const tagged = (request, role) => { const h = new Headers(request.headers); h.set("x-vd0-role", role); return new Request(request, { headers: h }); };
+// "Continue with Google" (same rules as lib/google-login.js): on only with GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and at least one
+// address in GOOGLE_ALLOWED_EMAILS, and only those addresses get in. A right Google sign-in gives the same owner cookie as the password.
+const allowed = (env) => String(env.GOOGLE_ALLOWED_EMAILS || "").split(/[,\s;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+const googleOn = (env) => !!(String(env.GOOGLE_CLIENT_ID || "").trim() && String(env.GOOGLE_CLIENT_SECRET || "").trim() && allowed(env).length);
+function googleVerdict(c, env) {
+  if (!c) return "Google sent no identity. Try again.";
+  if (c.aud !== String(env.GOOGLE_CLIENT_ID || "").trim()) return "That sign-in was not meant for this app.";
+  if (!/^(https:\/\/)?accounts\.google\.com$/.test(String(c.iss || ""))) return "Google sign-in could not be verified.";
+  if (c.exp && Number(c.exp) * 1000 < Date.now()) return "That sign-in expired. Try again.";
+  const email = String(c.email || "").toLowerCase();
+  if (!email || c.email_verified === false || c.email_verified === "false") return "Your Google e-mail is not verified.";
+  if (!allowed(env).includes(email)) return "This Google account is not allowed to use this app.";
+  return "";
+}
+// the id_token's claims: it comes straight from Google over TLS in the code exchange, so it is trusted without its signature
+const claimsOf = (t) => { try { const p = String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p + "===".slice((p.length + 3) % 4)), (ch) => ch.charCodeAt(0)))); } catch { return null; } };
+async function google(request, env, url) {
+  const back = (err) => new Response(null, { status: 302, headers: { Location: "/login?err=" + encodeURIComponent(err), "Cache-Control": "no-store" } });
+  if (!googleOn(env)) return back("Google sign-in is not set up.");
+  const redirectUri = String(env.GOOGLE_REDIRECT_URI || "").trim() || `${url.origin}/auth/google/callback`;
+  if (url.pathname === "/auth/google") {
+    const state = hex(crypto.getRandomValues(new Uint8Array(18)));
+    const q = new URLSearchParams({ client_id: String(env.GOOGLE_CLIENT_ID).trim(), redirect_uri: redirectUri, response_type: "code", scope: "openid email", state, prompt: "select_account", access_type: "online" });
+    const h = new Headers({ Location: "https://accounts.google.com/o/oauth2/v2/auth?" + q, "Cache-Control": "no-store" });
+    h.append("Set-Cookie", `vd0_gstate=${state}; Path=/auth/google; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
+    h.append("Set-Cookie", `vd0_gnext=${encodeURIComponent(safeNext(url.searchParams.get("next")))}; Path=/auth/google; Max-Age=600; HttpOnly; Secure; SameSite=Lax`);
+    return new Response(null, { status: 302, headers: h });
+  }
+  const state = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
+  if (url.searchParams.get("error") || !code || !state || !(await same(state, cookie(request, "vd0_gstate")))) return back("Google sign-in was cancelled or expired. Try again.");
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: String(env.GOOGLE_CLIENT_ID).trim(), client_secret: String(env.GOOGLE_CLIENT_SECRET).trim(), redirect_uri: redirectUri, grant_type: "authorization_code" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id_token) return back("Google did not accept the sign-in. Try again.");
+  const why = googleVerdict(claimsOf(j.id_token), env);
+  if (why) return back(why);
+  const exp = Date.now() + TTL * 1000, h = new Headers({ Location: safeNext(cookie(request, "vd0_gnext")), "Cache-Control": "no-store" });
+  h.append("Set-Cookie", `vd0_auth=${exp}.${await sign(env, exp, "owner")}; Path=/; HttpOnly; Secure; SameSite=Lax`);
+  h.append("Set-Cookie", "vd0_intro=1; Path=/; Max-Age=300; Secure; SameSite=Lax");
+  h.append("Set-Cookie", "vd0_gstate=; Path=/auth/google; Max-Age=0"); h.append("Set-Cookie", "vd0_gnext=; Path=/auth/google; Max-Age=0");
+  return new Response(null, { status: 302, headers: h });
+}
 async function signIn(env, role, next) {
   const exp = Date.now() + TTL * 1000, h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
   h.append("Set-Cookie", `vd0_auth=${role === "guest" ? "g" : ""}${exp}.${await sign(env, exp, role)}; Path=/; HttpOnly; Secure; SameSite=Lax`);
@@ -55,6 +97,9 @@ export async function onRequest({ request, env, next }) {
     const b = await request.json().catch(() => ({}));
     return signIn(env, "guest", b.next);
   }
+  // the login page asks whether to show "Continue with Google"; the button and Google's answer come back through here
+  if (url.pathname === "/auth/providers" && request.method === "GET") return json(200, { google: googleOn(env) });
+  if (/^\/auth\/google(\/callback)?$/.test(url.pathname) && request.method === "GET") return google(request, env, url);
   if (url.pathname === "/auth/logout") {
     const h = new Headers({ Location: "/login", "Cache-Control": "no-store" });
     h.append("Set-Cookie", "vd0_auth=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");

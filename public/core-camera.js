@@ -154,7 +154,7 @@
   .cam .acts2 button.go{flex:1;background:#fff;color:#0B0B0F}
   .cam .acts2 button:active{transform:scale(.97)}
   .cam .acts2 button:disabled{opacity:.5;cursor:default}
-  @media (max-width:600px){.cam .ainote button span,.cam .trim button span,.cam .acts2 .again span{display:none}.cam .ainote button,.cam .trim button{width:40px;padding:0}.cam .acts2 .again{width:52px;padding:0}}
+  @media (max-width:600px){.cam .ainote button span,.cam .trim button span,.cam .acts2 .again span,.cam .acts2 .save span{display:none}.cam .ainote button,.cam .trim button{width:40px;padding:0}.cam .acts2 .again,.cam .acts2 .save{width:52px;padding:0}}
   @media (min-width:900px){.cam .sheet{width:min(560px,100%);justify-self:center;margin:-18px auto 0}}
   .cam [hidden]{display:none!important}
   @keyframes camIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
@@ -197,7 +197,7 @@
       <select data-voice aria-label="Voice" hidden><option value="keep">Keep my voice</option><option value="auto">Change my voice to fit them (free)</option><option value="real">A real voice for them (a few cents more)</option></select>
       <label class="ok"><input type="checkbox" data-ok> This is me, or I have permission from everyone in the video and from the person I'm swapping in.</label>
       <div class="msg2" data-err2></div>
-      <div class="acts2"><button type="button" class="again" data-again aria-label="Retake" title="Retake">${SV('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}<span>Retake</span></button><button type="button" class="go" data-go>Send to Nova</button></div>
+      <div class="acts2"><button type="button" class="again" data-again aria-label="Retake" title="Retake">${SV('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}<span>Retake</span></button><button type="button" class="save" data-save aria-label="Save to Photos" title="Save to Photos">${SV('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>')}<span>Save</span></button><button type="button" class="go" data-go>Send to Nova</button></div>
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
@@ -737,6 +737,19 @@
   };
   handsBtn.onclick = () => { const v = !pref('hands'); pref('hands', v); handsBtn.setAttribute('aria-pressed', String(v)); if (ai) ai.setGestures(v); if (!v) cancelCount(); if (!rec && stream) info.textContent = liveText(); };
   q('[data-again]').onclick = () => mode(false);
+  // Save to Photos: a web app can't write into the photo library by itself, so the phone's own share sheet opens with the
+  // take (on iPhone, "Save Video" puts it in Photos; on Android, Photos or Gallery). Where sharing files isn't offered, it downloads.
+  q('[data-save]').onclick = async () => {
+    if (!blob) return;
+    const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', name = 'VD0-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ext;
+    const file = new File([blob], name, { type: blob.type || 'video/' + ext });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'), url = URL.createObjectURL(file);
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
   q('[data-go]').onclick = make;
   q('[data-voice]').onchange = () => { q('[data-go]').textContent = label(); };
   q('[data-who]').onclick = (e) => { const b = e.target.closest('[data-id]'); if (!b) return; who = b.dataset.id; d.querySelectorAll('[data-who] button').forEach((x) => x.classList.toggle('on', x === b)); q('[data-go]').textContent = label(); };

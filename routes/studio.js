@@ -9,7 +9,7 @@ const { IMAGE_KINDS } = require("../lib/ugc/product");
 const { PRESETS } = require("../lib/ugc/post");
 const { MOODS } = require("../lib/music");
 
-const TYPES = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg" };
+const TYPES = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".cube": "text/plain; charset=utf-8" };
 
 module.exports = function studioRoutes({ studio, send, readBody, serveMp4, models, voices, defaultModel, preview }) {
   const rawBody = async (req, max = 120e6) => {
@@ -23,7 +23,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
     const done = (body, code = 200) => { send(res, code, body); return true; };
     let m;
     try {
-      if ((verb === "GET" || verb === "HEAD") && (m = p.match(/^file\/((?:assets|clips|voice|renders|motion)(?:\/[\w-]+)*\/[\w-]+\.(mp4|jpg|png|webp|mp3))$/))) {
+      if ((verb === "GET" || verb === "HEAD") && (m = p.match(/^file\/((?:assets|clips|voice|renders|motion)(?:\/[\w-]+)*\/[\w-]+\.(mp4|jpg|png|webp|mp3|m4a|cube))$/))) {
         const file = path.join(studio.root(), m[1]);
         if (!fs.existsSync(file)) return done({ error: "That file is gone." }, 404);
         if (m[2] === "mp4") { serveMp4(req, res, file, url.searchParams.has("download") ? "ugc.mp4" : false); return true; }
@@ -73,6 +73,8 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "shot" && action === "upload" && verb === "POST") return done(await studio.uploadClip(pid, sid, await rawBody(req)));
         if (what === "motion" && verb === "DELETE") return done(studio.removeMotion(pid));
         if (what === "motion" && verb === "POST") return done(await studio.uploadMotion(pid, await rawBody(req)));
+        // joined on the phone: the finished file comes back here (raw MP4 body), measured and checked like a server render
+        if (what === "phone" && sid && !action && verb === "PUT") return done(await studio.phoneResult(pid, sid, await rawBody(req)));
         if (verb !== "POST") return done({ error: "Not found." }, 404);
         const b = await readBody(req, 100000);
         if (!what) return done(await studio.update(pid, b));
@@ -90,6 +92,8 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "scenes") return done(await studio.scenePictures(pid, b, req));
         if (what === "refresh") return done(await studio.refresh(pid, req));
         if (what === "assemble") return done(await studio.assemble(pid));
+        if (what === "phone" && !sid) return done(await studio.phonePlan(pid));
+        if (what === "phone" && sid && action === "failed") return done(await studio.phoneFallback(pid, sid, String(b.why || "The phone stopped.").slice(0, 160)));
         if (what === "decide") return done(await studio.decide(pid, String(b.key || ""), String(b.decision || "")));
         if (what === "export") return done(await studio.exportVideo(pid, b));
         if (what === "shot" && sid && !action) return done(await studio.editShot(pid, sid, b));

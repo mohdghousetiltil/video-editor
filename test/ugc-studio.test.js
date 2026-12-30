@@ -556,3 +556,80 @@ test("story ad: the person's shots are filmed from three references on Wan 3.0, 
     assert.match(sent.prompt, /^REFERENCES: image 1 is the person/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+// Joined on the phone (lib/timeline.js, public/phone-render.js): the server only plans the cut and checks what comes back.
+// A good file is accepted and put through the usual checks; a bad file, a phone that gives up or one that goes quiet
+// hands the same video to the server, which joins it as before. The phone is played here by ffmpeg making a file of
+// the timeline's size and length.
+test("joined on the phone: planned without encoding, a good file is checked like a server render, anything else falls back to the server", { skip, timeout: 400000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, picture } = studioIn(root);
+    const ready = async (name) => {
+      let p = await studio.create({ name });
+      const bottle = studio.saveProduct(PRODUCT);
+      studio.addProductImage(bottle.id, picture, "front");
+      studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+      p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+      studio.approveCreator("inf1");
+      p = await studio.writeScripts(p.id);
+      p = await studio.makePlan(p.id, { script: 0 });
+      p = await studio.approve(p.id);
+      for (const s of p.shots) if (s.source === "video") p = await studio.uploadClip(p.id, s.id, fs.readFileSync(path.join(root, "clip.mp4")));
+      for (const s of p.shots) if (s.speech === "voiceover" && s.narration && !s.voiceTrack) p = await studio.makeVoice(p.id, s.id, { confirm: true });
+      return p;
+    };
+    const phoneFile = async (tl, { width = tl.width, height = tl.height, seconds = tl.seconds } = {}) => {
+      const f = path.join(root, `phone-${width}-${seconds}.mp4`);
+      await run(["-y", "-f", "lavfi", "-i", `testsrc2=s=${width}x${height}:r=${tl.fps}:d=${seconds}`, "-f", "lavfi", "-i", `sine=f=330:d=${seconds}`, "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", f], root);
+      return fs.readFileSync(f);
+    };
+    const settle = async (id) => { for (let i = 0; i < 600; i++) { const v = await studio.view(id); if (v.render?.status !== "Generating") return v; await new Promise((r) => setTimeout(r, 200)); } throw new Error("never finished"); };
+
+    // 1. the plan: a timeline with fetchable sources, nothing encoded, the video waiting for the phone
+    let p = await ready("Phone ad");
+    const plan = await studio.phonePlan(p.id);
+    const TL = require("../lib/timeline");
+    assert.deepEqual(TL.check(plan.timeline), []);
+    for (const u of TL.sources(plan.timeline)) { assert.match(u, /^\/api\/studio\/file\/(assets|clips|voice|renders|motion)\/[\w/-]+\.(mp4|jpg|png|webp|mp3|m4a|cube)$/, u); assert.ok(fs.existsSync(path.join(studio.root(), u.replace("/api/studio/file/", ""))), u); }
+    p = await studio.view(p.id);
+    assert.equal(p.render.status, "Generating"); assert.equal(p.render.on, "phone");
+    const dir = path.join(studio.root(), "renders", p.id, plan.job);
+    assert.ok(!fs.existsSync(path.join(dir, "final.mp4")), "nothing was encoded on the server");
+    // asked again (a reload): the newest plan replaces the first, and only it is accepted
+    const plan2 = await studio.phonePlan(p.id);
+    await assert.rejects(studio.phoneResult(p.id, plan.job, Buffer.alloc(2000)), /no longer waiting/);
+
+    // 2. a good file from the phone: measured, cut into shots, checked like a server render
+    p = await studio.phoneResult(p.id, plan2.job, await phoneFile(plan.timeline));
+    p = await settle(p.id);
+    assert.equal(p.render.status, "Completed", p.render.error);
+    assert.equal(p.render.graphics, "phone");
+    assert.deepEqual([p.render.width, p.render.height], [plan.timeline.width, plan.timeline.height]);
+    assert.ok(p.qc && p.qc.report.v === 2, "the usual checks ran");
+    for (const s of p.render.shots) assert.ok(fs.existsSync(path.join(studio.root(), s.segment)), "each shot cut out for its check");
+    await assert.rejects(studio.phoneResult(p.id, plan2.job, await phoneFile(plan.timeline)), /no longer waiting/, "a job is accepted once");
+
+    // 3. a file of the wrong size: the server joins it instead
+    let q = await ready("Phone ad, bad file");
+    const bad = await studio.phonePlan(q.id);
+    q = await studio.phoneResult(q.id, bad.job, await phoneFile(bad.timeline, { width: 360, height: 640 }));
+    q = await settle(q.id);
+    assert.equal(q.render.status, "Completed", q.render.error); assert.notEqual(q.render.graphics, "phone", "joined by the server");
+    assert.ok(q.jobs.some((j) => j.id === bad.job && j.status === "Failed" && /check/.test(j.error)), "the phone's attempt is recorded as failed, with why");
+
+    // 4. the phone says it can't: the server joins it
+    let r = await ready("Phone ad, gave up");
+    const gave = await studio.phonePlan(r.id);
+    r = await studio.phoneFallback(r.id, gave.job, "The app went to the background.");
+    r = await settle(r.id);
+    assert.equal(r.render.status, "Completed", r.render.error); assert.notEqual(r.render.graphics, "phone");
+
+    // 5. the phone goes quiet: after the wait the server joins it by itself
+    let s = await ready("Phone ad, quiet");
+    process.env.VD0_PHONE_WAIT_MS = "800";
+    await studio.phonePlan(s.id);
+    s = await settle(s.id);
+    assert.equal(s.render.status, "Completed", s.render.error); assert.notEqual(s.render.graphics, "phone");
+  } finally { delete process.env.VD0_PHONE_WAIT_MS; fs.rmSync(root, { recursive: true, force: true }); }
+});
