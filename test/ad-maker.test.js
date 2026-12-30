@@ -58,11 +58,11 @@ test("the card's price grows with the length and the cap leaves room for a remak
 
 // ---------- whole runs against stand-ins ----------
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(6000, 7)]);
-function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false, looks = null, noLowRes = false, known = null } = {}) {
+function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, images = true, creators = null, failFirst = false, failError = "the model refused", looks = null, noLowRes = false, known = null, unfit = [], renderSeconds = null } = {}) {
   const calls = [], state = { gens: {}, checks: 0, render: null };
-  const shots = [{ id: "s1", source: "video", speech: "native", price: prices[0] }, { id: "p1", source: "photo", speech: "none" }, { id: "s2", source: "video", speech: "native", price: prices[1] }];
+  const shots = [{ id: "s1", type: "talking_head", source: "video", speech: "native", dialogue: "Nobody told me this.", price: prices[0] }, { id: "p1", type: "detail", source: "photo", speech: "none" }, { id: "s2", type: "demo", source: "video", speech: "native", dialogue: "Watch it go on.", price: prices[1] }]; // a real plan: the hook and the product shown being used
   const view = () => ({ id: "pj1", shots: shots.map((s) => ({ ...s, resolution: state.res || "720p", ...(noLowRes && state.res === "480p" && s.source === "video" ? { price: 0, blockers: ["Veo 3.1 Lite has no 480p."] } : {}), clip: state.gens[s.id] ? "/api/studio/file/clips/" + s.id + ".mp4" : null, job: state.gens[s.id] ? { status: state.gens[s.id] } : null,
-    clipCheck: state.checked && state.checked[s.id], clipLook: state.looked && state.looked[s.id] })), render: state.render, qc: { open: 0 } });
+    clipCheck: state.checked && state.checked[s.id], clipLook: state.looked && state.looked[s.id] })), render: state.render, qc: { open: 0 }, plan: { fits: !unfit.includes(state.plan ? state.plan.script : 0), totalSeconds: 22, story: { status: "pass" } } });
   const json = (o, status = 200) => ({ ok: status < 400, status, headers: new Map([["content-type", "application/json"]]), json: async () => o });
   const fetchImpl = async (url, opt = {}) => {
     const u = new URL(url), body = opt.body ? JSON.parse(opt.body) : undefined;
@@ -107,10 +107,10 @@ function world({ prices = [0.3, 0.3], wordsOk = [true, true], page = PAGE, image
     }
     if (p === "projects/pj1/refresh") {
       const v = view();
-      if (state.failedOnce) { const s = v.shots.find((x) => x.id === state.failedOnce); s.job = { status: "Failed", error: "the model refused" }; s.clip = null; state.failedOnce = null; }
+      if (state.failedOnce) { const s = v.shots.find((x) => x.id === state.failedOnce); s.job = { status: "Failed", error: failError }; s.clip = null; state.failedOnce = null; }
       return json(v);
     }
-    if (p === "projects/pj1/assemble") { state.render = { status: "Completed", url: "/api/studio/file/renders/pj1/final.mp4" }; return json(view()); }
+    if (p === "projects/pj1/assemble") { state.render = { status: "Completed", url: "/api/studio/file/renders/pj1/final.mp4", ...(renderSeconds ? { seconds: renderSeconds } : {}) }; return json(view()); }
     if (p === "projects/pj1" && opt.method === "GET") return json(view());
     return json({ error: "not in the stand-in: " + p }, 404);
   };
@@ -148,13 +148,13 @@ test("a whole ad from a link: page, research, product sheet, creator, the best s
   assert.match(job.note, /words checked/);
 });
 
-test("words that come out wrong are remade once, and only once", async () => {
+test("words that come out wrong are remade once, and only once; still wrong, the ad is not called ready", async () => {
   const w = world({ wordsOk: [false, false, false, false] });
   const { job } = await runAd(w);
-  assert.equal(job.status, "done", job.error);
   const gens = w.calls.filter((c) => /generate$/.test(c)).length;
   assert.equal(gens, 3, "two shots plus one remake (half the shots, rounded up), even with shots filmed at the same time");
-  assert.match(job.note, /1 remake/);
+  assert.equal(job.status, "failed", "wrong words left in the ad are critical, not a warning");
+  assert.match(job.error, /the words are still wrong/);
 });
 
 test("a shot the model fails is tried once more", async () => {
@@ -285,13 +285,14 @@ test("shots are filmed at the same time, never more than three", async () => {
   assert.equal(order[0].includes("generate") && order[1].includes("generate"), true, "the second shot starts before the first is collected");
 });
 
-test("a shot still wrong after its one remake is reported, not remade again", async () => {
+test("a shot still wrong after its one remake is not remade again, and the ad is not called ready (the final gate)", async () => {
   const bad = { ok: false, score: 2, problems: [{ kind: "face", what: "the face changes at 3 s" }], fix: { kind: "remake", add: "Same face throughout." } };
   const w = world({ looks: (id) => (id === "s1" ? bad : { ok: true, score: 8, problems: [], fix: { kind: "none" } }) });
   const { job } = await runAd(w);
-  assert.equal(job.status, "done", job.error);
-  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3);
-  assert.match(job.note, /1 shot still not right/);
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3, "one remake, never a second");
+  assert.equal(job.status, "failed", "a critical problem left after the remake is not a warning: the ad is not ready");
+  assert.match(job.error, /not ready: shot 1 of 3: the face changes at 3 s/);
+  assert.ok(job.url, "the joined video stays reachable to fix in UGC Studio");
 });
 
 test("a model with no cheaper size never turns the plan into an unpriced one (the 'No video model could price these shots' bug)", async () => {
@@ -381,4 +382,42 @@ test("each kind of product has its own way of being shown", () => {
   assert.match(ad.SHOWCASE.vehicle, /inside|get in/i); assert.match(ad.SHOWCASE.book, /story/);
   const f = ad.cleanFacts({ name: "Car", showcase: ["walk round it", "sit in it"], looks: "a red hatchback", kind: "nonsense" });
   assert.equal(f.kind, "vehicle"); assert.match(ad.angleNotes(f), /^HOW TO SHOW IT[^]*walk round it; sit in it/);
+});
+
+// ---------- the Winey lipstick run (29 Dec 2026): what went wrong there never happens again ----------
+test("Winey regression: a model that refuses the person is filmed on the next model by itself, inside the budget, no tap and no remake used", async () => {
+  const w = world({ failFirst: true, failError: "Google Veo 3.1 Lite refused this person. Switched this shot to Seedance 2.5 (1.16 credits: confirm to make it)." });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 3, "the refused shot is filmed once more on the next model");
+  assert.ok(!/remake/.test(job.note), "the fallback is not counted as a remake");
+});
+test("Winey regression: a plan that can't fill the length asked is swapped for another script before anything is paid", async () => {
+  const w = world({ unfit: [0, 1] });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "done", job.error);
+  assert.equal(w.state.plan.script, 2, "the script that fits the length is the one filmed");
+});
+test("Winey regression: no script fits the length: it stops before any picture or clip is paid", async () => {
+  const w = world({ unfit: [0, 1, 2] });
+  const { job } = await runAd(w);
+  assert.equal(job.status, "failed");
+  assert.match(job.error, /couldn't be fitted to 15 s.*Nothing was spent on video/);
+  assert.ok(!w.calls.some((c) => /holding|generate$/.test(c)), "nothing paid");
+});
+test("Winey regression: the final gate: short, a missing clip, a repeated line or no use shown is never called ready", () => {
+  const ok = { render: { seconds: 20 }, shots: [{ id: "s1", type: "talking_head", source: "video", clip: "a", dialogue: "Nobody told me." }, { id: "s2", type: "demo", source: "video", clip: "b", dialogue: "Watch it go on." }] };
+  assert.deepEqual(ad.readyCheck(ok, 20, []), []);
+  assert.match(ad.readyCheck({ ...ok, render: { seconds: 16 } }, 20, []).join(), /16\.0 s, not the 20 s/);
+  assert.match(ad.readyCheck({ ...ok, shots: [ok.shots[0], { ...ok.shots[1], clip: null }] }, 20, []).join(), /no clip/);
+  assert.match(ad.readyCheck({ ...ok, shots: [ok.shots[0], { ...ok.shots[1], dialogue: "Nobody told me!" }] }, 20, []).join(), /said twice/);
+  assert.match(ad.readyCheck({ ...ok, shots: [ok.shots[0]] }, 20, []).join(), /no shot shows the product being used/);
+  assert.match(ad.readyCheck(ok, 20, ["shot 2 of 2: the words are still wrong"]).join(), /words are still wrong/);
+});
+test("Winey regression: the page reader keeps how the name is said and the real size", () => {
+  const f = ad.cleanFacts({ name: "M·A·Cximal Silky Matte Lipstick", say: "Macximal Silky Matte Lipstick", size_cm: { height: 8, width: 2 } }, {});
+  assert.equal(f.say, "Macximal Silky Matte Lipstick");
+  assert.deepEqual(f.size, { height: 8, width: 2 });
+  assert.match(ad.FACTS_PROMPT, /"say":/);
+  assert.match(ad.FACTS_PROMPT, /"size_cm"/);
 });

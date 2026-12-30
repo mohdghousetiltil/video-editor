@@ -1471,9 +1471,15 @@ async function handleRequest(req, res) {
         .map((x) => ({ type: "image_url", image_url: { url: `data:image/${path.extname(x).slice(1).replace("jpg", "jpeg")};base64,` + fs.readFileSync(x).toString("base64") } }));
       const TURNED = turned.length ? "\n\nTHE SAME PERSON FROM OTHER ANGLES: the " + (turned.length > 1 ? turned.length + " pictures of a person" : "picture of a person") + " after the product pictures show the person in image 1 from the side or turned. Use them only to keep the face, nose, jaw, hair and body identical from whatever angle this picture shows; take the pose, place and clothes from this request." : "";
       // how big is it really? the user's choice, or a vision model's look at the product photo
-      let size = productSize.PLACES[b.place] ? { place: b.place } : null, sizeCost = 0;
-      if (!size) {
-        ({ size, cost: sizeCost } = await lookSize(b.product));
+      // the real size in cm always reaches the picture (a lipstick saved as "in one hand" was drawn as long as the hand): the product's own
+      // cm when known, else the vision model's look, measured once and sent back to be kept on the product; a chosen place still wins
+      const given = b.size_cm && Number(b.size_cm.height) > 0 && Number(b.size_cm.height) < 1000 ? { height: Math.round(+b.size_cm.height * 10) / 10, ...(Number(b.size_cm.width) > 0 ? { width: Math.round(+b.size_cm.width * 10) / 10 } : {}) } : null;
+      let size = null, sizeCost = 0;
+      if (given && productSize.PLACES[b.place]) size = { place: b.place, ...given };
+      else {
+        const seen = await lookSize(b.product);
+        sizeCost = seen.cost;
+        size = seen.size ? { ...seen.size, ...(productSize.PLACES[b.place] ? { place: b.place } : {}), ...(given || {}) } : productSize.PLACES[b.place] ? { place: b.place, ...(given || {}) } : null;
         if (!size) return send(res, 502, { error: "Couldn't work out the product's size. Choose it under Product size and try again." });
       }
       const big = productSize.LARGE.includes(size.place);
@@ -2389,7 +2395,7 @@ async function handleRequest(req, res) {
     // ---- History: everything made, across features ----
     if (req.method === "GET" && url.pathname === "/api/history") {
       const q = url.searchParams, ts = (k) => (q.get(k) ? Date.parse(q.get(k)) || undefined : undefined);
-      return send(res, 200, { items: history.list({ q: q.get("q"), kind: q.get("kind") || undefined, status: q.get("status") || undefined, from: ts("from"), to: ts("to") && ts("to") + 86399999, limit: Number(q.get("limit")) || 200 }) });
+      return send(res, 200, { items: history.list({ q: q.get("q"), kind: q.get("kind") || undefined, status: q.get("status") || undefined, from: ts("from"), to: ts("to") && ts("to") + 86399999, limit: Number(q.get("limit")) || 200, replaced: false }) }); // a remade shot shows once
     }
     if ((m = url.pathname.match(/^\/api\/history\/([\w-]+)$/))) {
       const rec = history.get(m[1]);
