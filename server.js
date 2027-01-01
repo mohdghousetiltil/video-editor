@@ -868,7 +868,10 @@ const checkFinished = async (id, expect) => {
   };
 const creditsLeft = async () => { const o = await spend.openrouter(true); return o && o.balance != null ? money.aud(o.balance) * 100 : null; };
 // the Orchestrator makes a whole film by itself, inside one budget (Core's Make it card)
-const producer = require("./lib/film-producer").createProducer({ file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => videoNews(who, n) });
+// one production record per film or ad (lib/production.js, Nova Film Director Phase 1): stages, approvals, versions, money, events
+const productions = require("./lib/production").createStore({ file: path.join(DATA, "productions.json") });
+ctx.productions = productions;
+const producer = require("./lib/film-producer").createProducer({ productions, file: path.join(DATA, "film-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, runner: bgRunner, balance: creditsLeft, limits: () => spend.room(), check: checkFinished, notify: (who, n) => videoNews(who, n) });
 // the Ad Maker turns a product link or photo into a finished UGC ad, inside one budget (Core's "Make the ad" card, lib/ad-maker.js).
 // Its text calls: a picture goes to the vision model, research goes out with web search; every call is logged as spending.
 // meaning vectors for the Intelligence agent (grouping failures, picking lessons); a fraction of a cent, each text once
@@ -892,7 +895,7 @@ const adAsk = async ({ messages, web = false }) => {
   logSpend("UGC", j.usage?.cost, web ? "ad research" : "ad product reading");
   return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
 };
-const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
+const adMaker = require("./lib/ad-maker").createAdMaker({ productions, file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
 ctx.adRuns = () => [...adMaker.jobs.values()].filter((j) => j.who === space.current()); ctx.space = space; // the budget view (lib/budget-view.js) counts ads already running
 // Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
 // n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
@@ -1788,7 +1791,7 @@ async function handleRequest(req, res) {
         const hist = b.voice === true ? voiceTurn.trimHistory(msgs) : msgs; // spoken: the last 6 messages, older long ones shortened
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
-        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, productSearch, estimateFilm, visionReview, visionWatch, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
+        const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, productSearch, estimateFilm, visionReview, visionWatch, extras, adMaker, productions, who: space.current(), effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
         const trackProgress = (e) => { if (!track) return; if (e.phase === "done") { const o = track.events.findLast((x) => x.phase === "tool" && x.tool === e.tool && !x.done); if (o) { Object.assign(o, { done: true, found: e.found, error: e.error }); return; } } track.events.push({ ...e, at: Date.now() }); };
         const call = useAgent ? async (messages, ms) => {
           if (!first) return scriptCall(model, messages, ms); // the length fix: no tools
