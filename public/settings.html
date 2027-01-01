@@ -49,7 +49,35 @@
   .bal-v{font-size:24px;line-height:1.1;overflow-wrap:anywhere}
   .bal-s{line-height:1.4}
   .bal-a{margin-top:4px;font-size:13px;color:var(--c-primary);text-decoration:none}.bal-a:hover{text-decoration:underline}
+  /* will open the VD0 bank later; for now it does nothing */
+  .bal-add{align-self:flex-start;margin-top:6px;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px}
   .bal.low{border-color:rgba(255,113,133,.55)}.bal.low .bal-v{color:var(--c-alert)}
+  /* spending: two summary cards with meters, then the limits and the cost card settings */
+  .sp-sum{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sp-card{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--c-line);background:rgba(22,28,42,.55);border-radius:14px;min-width:0}
+  .sp-top{display:flex;align-items:center;gap:8px;min-height:32px}
+  .sp-top .meta{margin-left:auto;font-size:12px}
+  .sp-k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-mute)}
+  .sp-ref{flex:none;width:36px;height:36px;min-height:0;padding:0;display:inline-grid;place-items:center;margin-left:auto}.sp-top .meta+.sp-ref{margin-left:0}
+  .sp-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .sp-v b{font-size:28px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+  .sp-v span{color:var(--c-mute);font-size:13px}
+  .sp-row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--c-mute)}
+  .sp-row b{color:var(--c-text);font-weight:600;font-variant-numeric:tabular-nums}
+  .sp-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden}
+  .sp-bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--c-primary,#42D6D0);transition:width .4s cubic-bezier(.2,.8,.2,1)}
+  .sp-bar i.warn{background:#FFB454}.sp-bar i.full{background:#FF7185}
+  .sp-note{line-height:1.45}.sp-note .ic{width:14px;height:14px;vertical-align:-2px;color:#FFB454}
+  .panel h3.sp-h:not(#x):not(#y){margin:22px 0 10px;padding:0;font-size:11px;line-height:1.3;font-weight:600;letter-spacing:.12em !important;text-transform:uppercase !important;color:var(--c-primary,#42D6D0) !important} /* the theme forces plain headings otherwise */
+  .sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sp-wide{grid-column:1/-1}
+  .sp-in{position:relative;display:block}
+  .sp-in::after{content:attr(data-u);position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;letter-spacing:0;text-transform:none;color:var(--c-mute);pointer-events:none}
+  .sp-in input{padding-right:42px}
+  .sp-tog{align-self:end;min-height:40px}
+  .sp-foot{margin:14px 0 0}
+  @media(prefers-reduced-motion:reduce){.sp-bar i{transition:none}}
+  @media(max-width:520px){.sp-sum,.sp-grid{grid-template-columns:1fr}.sp-v b{font-size:24px}}
   /* every card except Profile folds: the title opens and closes it */
   .fold h2 button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:9px;flex:1;width:100%;min-height:44px;margin:-10px 0}
   .fold h2 button:focus-visible{outline:2px solid var(--c-primary);outline-offset:4px;border-radius:6px}
@@ -67,7 +95,7 @@
   #pfEdit[hidden]{display:none}
   .pf-out{flex:none;display:inline-flex;align-items:center;gap:8px}
   @media(max-width:700px){.pf-out{width:48px;padding:0 !important;justify-content:center}.pf-out span{display:none}}
-  @media(max-width:520px){.bal-grid{grid-template-columns:1fr 1fr;gap:8px}.bal{padding:10px 11px}.bal-v{font-size:20px}}
+  @media(max-width:520px){.bal-add span{display:none}.bal-add{min-width:44px;min-height:44px;padding:0;justify-content:center}.bal-grid{grid-template-columns:1fr 1fr;gap:8px}.bal{padding:10px 11px}.bal-v{font-size:20px}}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -93,8 +121,8 @@
   <div class="panel fold shut" id="balances">
     <h2><button type="button" aria-expanded="false">Credit bank<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
     <div class="bal-grid">
-      <div class="bal" id="balAi"><span class="bal-n">AI credits</span><b class="bal-v">…</b><span class="meta bal-s"></span></div>
-      <div class="bal" id="balPersona"><span class="bal-n">Persona credits</span><b class="bal-v">…</b><span class="meta bal-s"></span></div>
+      <div class="bal" id="balAi"><span class="bal-n">AI credits</span><b class="bal-v">…</b><span class="meta bal-s"></span><button type="button" class="btn bal-add" aria-label="Add AI credits" title="Add AI credits"><svg class=ic aria-hidden=true viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button></div>
+      <div class="bal" id="balPersona"><span class="bal-n">Persona credits</span><b class="bal-v">…</b><span class="meta bal-s"></span><button type="button" class="btn bal-add" aria-label="Add Persona credits" title="Add Persona credits"><svg class=ic aria-hidden=true viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button></div>
     </div>
     <div class="row" style="margin-top:10px"><button type="button" class="btn" id="balRefresh">Refresh</button><span class="meta" id="balNote"></span></div>
   </div>
@@ -144,18 +172,35 @@
 
   <div class="panel fold shut">
     <h2><button type="button" aria-expanded="false">Spending<svg class="ic fold-i" aria-hidden=true><use href=#i-chevron></use></svg></button></h2>
-    <div class="grid">
-      <label>Monthly cap in $<input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <div><div class="row" style="gap:8px;align-items:center"><span class="meta" id="spendNow">Since the 9th: …</span><button type="button" class="btn" id="spendRefresh" aria-label="Refresh this month's spend" title="Refresh this month's spend" style="min-width:44px;min-height:44px;padding:0;display:inline-grid;place-items:center"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button><span class="meta" id="spendNote"></span></div><div class="meta" id="capNote" style="margin-top:6px"></div></div>
-      <label>Daily video limit in $<input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Guests' daily limit in $, all guests together<input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></label>
-      <label>Weekly video limit in $<input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></label>
-      <label>Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
-      <div class="meta" id="videoNote"></div>
-      <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="autoApprove" style="width:auto"> Always approve: never show the cost card</label>
+    <div class="sp-sum">
+      <div class="sp-card">
+        <div class="sp-top"><span class="sp-k">Spent since the 9th</span><span class="meta" id="spendNote"></span><button type="button" class="btn sp-ref" id="spendRefresh" aria-label="Refresh this month's spend" title="Refresh this month's spend"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button></div>
+        <div class="sp-v"><b id="spendAmt">…</b><span id="spendOf"></span></div>
+        <div class="sp-bar"><i id="spendBar"></i></div>
+        <div class="meta sp-note" id="capNote"></div>
+      </div>
+      <div class="sp-card">
+        <div class="sp-top"><span class="sp-k">Video spend</span></div>
+        <div class="sp-row"><span>Today</span><b id="vidDay">…</b></div>
+        <div class="sp-bar"><i id="vidDayBar"></i></div>
+        <div class="sp-row"><span>This week</span><b id="vidWeek">…</b></div>
+        <div class="sp-bar"><i id="vidWeekBar"></i></div>
+      </div>
+    </div>
+    <h3 class="sp-h">Limits</h3>
+    <div class="sp-grid">
+      <label>Monthly cap<span class="sp-in"><input id="monthlyCap" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>
+      <label>Daily video limit<span class="sp-in"><input id="dailyVideoCap" type="number" min="0" step="0.1" inputmode="decimal"></span></label>
+      <label>Weekly video limit<span class="sp-in"><input id="weeklyVideoCap" type="number" min="0" step="1" inputmode="decimal"></span></label>
+      <label>Guests' daily limit, all together<span class="sp-in"><input id="guestDailyCap" type="number" min="0" step="0.1" inputmode="decimal"></span></label>
+      <label class="sp-wide">Time zone for "today" and the week<input id="tz" placeholder="Australia/Sydney" autocomplete="off"></label>
+    </div>
+    <h3 class="sp-h">Cost card</h3>
+    <div class="sp-grid">
+      <label class="toggle sp-tog"><input type="checkbox" id="autoApprove"> Always approve: never show the cost card</label>
       <label>Skip the cost confirmation below<select id="confirmUnder"><option value="0">Never: always ask</option><option value="0.1">$0.10</option><option value="0.25">$0.25</option><option value="0.5">$0.50</option></select></label>
     </div>
-    <p class="meta">Paid steps stop once the monthly cap is reached. Making videos also stops at the daily and weekly video limits.</p>
+    <p class="meta sp-foot">Paid steps stop once the monthly cap is reached. Making videos also stops at the daily and weekly video limits.</p>
   </div>
 
   <div class="panel fold shut">
@@ -258,7 +303,8 @@ function paint() {
   for (const k of ['textModel', 'visionModel', 'imageModel', 'directorModel', 'orchestratorModel', 'monthlyCap', 'dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'tz', 'keepDays', 'keepShortsDays']) if (document.activeElement !== $(k)) $(k).value = S[k];
   document.querySelectorAll('[data-db]').forEach((el) => { if (document.activeElement !== el) el.value = (+((S.directorBudget || {})[el.dataset.db] || 0)).toFixed(2); });
   if ($('voice').options.length) $('voice').value = S.voice;
-  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Cap: $' + (+S.monthlyCap).toFixed(2) + ' a month. Paid buttons stop once spending since the 9th reaches it.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except the credits left in the bank.';
+  $('capNote').innerHTML = S.monthlyCap > 0 ? 'Paid buttons stop once this reaches the cap.' : '<svg class=ic aria-hidden=true><use href=#i-alert></use></svg> No cap: nothing stops paid calls except the credits left in the bank.';
+  paintSpendFigures();
   $('confirmUnder').value = String(S.confirmUnder || 0);
   $('autoApprove').checked = S.autoApprove !== false;
   document.querySelectorAll('[data-qc]').forEach((el) => { el.checked = !!S[el.dataset.qc]; });
@@ -291,7 +337,7 @@ async function paintBalances(fresh) {
     const n = (x) => Number(x).toLocaleString() + ' credits';
     const show = (id, k) => { const el = $(id), v = (j.kinds || {})[k] || {};
       el.querySelector('.bal-v').textContent = v.credits == null ? 'not connected' : n(v.credits);
-      el.querySelector('.bal-s').textContent = v.credits == null ? '' : (v.state === 'empty' ? 'Nearly out: new paid work waits for the top-up. ' : v.state === 'low' ? 'Running low: the automatic top-up should refill it. ' : '') + (v.month != null ? 'Used this month: ' + n(v.month) : '');
+      el.querySelector('.bal-s').textContent = v.credits == null || v.month == null ? '' : 'Used this month: ' + n(v.month); // no low/empty warning here: the Add button stands in its place
       el.classList.toggle('low', v.state === 'low' || v.state === 'empty'); };
     show('balAi', 'ai'); show('balPersona', 'persona');
     $('balNote').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -300,10 +346,24 @@ async function paintBalances(fresh) {
 $('balRefresh').onclick = () => paintBalances(true);
 paintBalances(false);
 // this month's spend: read again on demand (the refresh button only re-reads the figures; nothing is reset or deleted)
-function paintSpend(fresh) { return fetch('/api/spend' + (fresh ? '?fresh=1' : ''), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
-  $('spendNow').textContent = 'Since the 9th: $' + (j.capUsed || 0).toFixed(2) + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
-  const L = j.limits; if (L) $('videoNote').textContent = 'Video today: $' + (L.today + L.pending).toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '') + ' · this week: $' + (L.week + L.pending).toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');
-}); }
+var lastSpend = null; // var: paint() may run before this line
+// the limit fields show credits, or A$ when dollars are chosen (studio.js converts them); the unit sits at the end of each field
+document.querySelectorAll('.sp-in').forEach((s) => { let usd = false; try { usd = localStorage.getItem('units') === 'usd'; } catch {} s.dataset.u = usd ? 'A$' : 'cr'; });
+// a meter: share of a limit used; amber from 80 %, coral at the limit; empty when there is no limit
+function meter(id, used, cap) { const b = $(id); if (!b) return; const k = cap > 0 ? Math.min(1, used / cap) : 0; b.style.width = (k * 100).toFixed(1) + '%'; b.classList.toggle('warn', k >= .8 && k < 1); b.classList.toggle('full', k >= 1); }
+function paintSpendFigures() {
+  const j = lastSpend; if (!j) return;
+  const used = j.capUsed || 0, cap = S ? +S.monthlyCap || 0 : 0;
+  $('spendAmt').textContent = '$' + used.toFixed(2);
+  $('spendOf').textContent = (cap > 0 ? 'of $' + cap.toFixed(2) + ' cap' : 'no cap') + (j.override ? ' · override: $' + j.override.left.toFixed(2) + ' left' : '');
+  meter('spendBar', used, cap);
+  const L = j.limits; if (!L) return;
+  const day = L.today + L.pending, week = L.week + L.pending;
+  $('vidDay').textContent = '$' + day.toFixed(2) + (L.dailyCap > 0 ? ' of $' + L.dailyCap.toFixed(2) : '');
+  $('vidWeek').textContent = '$' + week.toFixed(2) + (L.weeklyCap > 0 ? ' of $' + L.weeklyCap.toFixed(2) : '');
+  meter('vidDayBar', day, L.dailyCap); meter('vidWeekBar', week, L.weeklyCap);
+}
+function paintSpend(fresh) { return fetch('/api/spend' + (fresh ? '?fresh=1' : ''), { cache: 'no-store' }).then((r) => r.json()).then((j) => { lastSpend = j; paintSpendFigures(); }); }
 paintSpend(false).catch(() => {});
 $('spendRefresh').onclick = async () => { const b = $('spendRefresh'); b.disabled = true; $('spendNote').textContent = 'Checking…';
   try { await Promise.all([paintSpend(true), paintBalances(true)]); $('spendNote').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
