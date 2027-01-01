@@ -27,6 +27,13 @@ module.exports = function systemRoutes(ctx) {
         return send(res, 200, { ok: true, model: answered, ms: Date.now() - t, reply: String(j.choices?.[0]?.message?.content || "").trim().slice(0, 40), cost: j.usage?.cost || 0 }), true;
       } catch (e) { return send(res, 200, { ok: false, model, error: e.message }), true; }
     }
+    // every spending limit in one place (lib/budget-view.js): the monthly cap, the two credit balances, ads already running; read only
+    if (req.method === "GET" && url.pathname === "/api/budget") {
+      const cap = Number(settings.get().monthlyCap) || 0;
+      const bank = creditBank ? await creditBank.balance(ctx.space ? ctx.space.current() : "owner").catch(() => null) : null;
+      const ads = ctx.adRuns ? ctx.adRuns() : [];
+      return send(res, 200, require("../lib/budget-view").budgetView({ capUsd: cap, capUsedUsd: cap ? await spend.capUsed() : 0, bank, ads, video: spend.limits() })), true;
+    }
     if (req.method === "GET" && url.pathname === "/api/spend") {
       const m = /^\d{4}-\d{2}$/.test(url.searchParams.get("month") || "") ? url.searchParams.get("month") : spend.monthKey();
       const current = m === spend.monthKey();

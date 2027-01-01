@@ -893,6 +893,7 @@ const adAsk = async ({ messages, web = false }) => {
   return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
 };
 const adMaker = require("./lib/ad-maker").createAdMaker({ file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
+ctx.adRuns = () => [...adMaker.jobs.values()].filter((j) => j.who === space.current()); ctx.space = space; // the budget view (lib/budget-view.js) counts ads already running
 // Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
 // n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
 const clipFrames = async (id, n = 4) => {

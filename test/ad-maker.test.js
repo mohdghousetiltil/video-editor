@@ -342,6 +342,13 @@ test("review: the run waits for the owner on the pictures and on every shot, rem
   const { id } = await maker.start({ link: "https://shop.test/p/glow", credits: 300, seconds: 15, review: true }, { who: "owner" });
   const until = async (ok) => { for (let k = 0; k < 4000; k++) { const j = maker.get(id, "owner"); if (ok(j)) return j; await new Promise((r) => setImmediate(r)); } return maker.get(id, "owner"); };
   let j = await until((x) => x.waiting || !["reading", "making"].includes(x.status));
+  // the first approval point is the concept (when the writer gave more than one script); the one VD0 would pick is marked
+  if (j.waiting && j.waiting.what === "concept") {
+    assert.ok(j.waiting.items.length > 1 && j.waiting.items.filter((c) => c.recommended).length === 1, "the concepts, with one recommended");
+    assert.equal(w.calls.filter((c) => /generate$|holding$|scenes$/.test(c)).length, 0, "nothing is paid for pictures or video before the concept");
+    maker.answer(id, "owner", { ok: true });
+    j = await until((x) => (x.waiting && x.waiting.what !== "concept") || !["reading", "making"].includes(x.status));
+  }
   assert.equal(j.waiting && j.waiting.what, "pictures", j.error || "waits on the pictures first");
   assert.equal(w.calls.filter((c) => /generate$/.test(c)).length, 0, "nothing is filmed before the pictures are approved");
   assert.equal(j.waiting.items.length, 3, "every shot of the plan is shown");

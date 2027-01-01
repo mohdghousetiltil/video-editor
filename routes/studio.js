@@ -61,6 +61,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (m[2] === "video" && verb === "POST") return done(await studio.addProductVideo(m[1], await rawBody(req)));
         if (m[2] === "files" && verb === "DELETE" && m[3]) return done(studio.removeProductFile(m[1], m[3]));
       }
+      if (p === "brands" && verb === "POST") return done({ brand: studio.saveBrand(await readBody(req, 20000)) }); // the Brand Bible (free)
       if (p === "projects") {
         if (verb === "GET") return done({ projects: studio.projects() });
         if (verb === "POST") return done(await studio.create(await readBody(req, 4000)));
@@ -96,11 +97,16 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "phone" && sid && action === "failed") return done(await studio.phoneFallback(pid, sid, String(b.why || "The phone stopped.").slice(0, 160)));
         if (what === "decide") return done(await studio.decide(pid, String(b.key || ""), String(b.decision || "")));
         if (what === "export") return done(await studio.exportVideo(pid, b));
+        if (what === "hold") return done(studio.holdAd(pid, b));
+        if (what === "release") return done(studio.releaseHold(pid)); // the owner looked and lifts the hold on this joined ad
+        if (what === "bible") return done(studio.bibleChange(pid, b)); // free: a place, light, outfit or props change with its reach // the Ad Maker's final gate: this cut may not be exported or posted
         if (what === "shot" && sid && !action) return done(await studio.editShot(pid, sid, b));
         if (what === "shot" && action === "generate") return done(await studio.generate(pid, sid, b, req));
         if (what === "shot" && action === "voice") return done(await studio.makeVoice(pid, sid, b));
         if (what === "shot" && action === "check") return done(await studio.checkWords(pid, sid));
         if (what === "shot" && action === "look") return done(await studio.lookShot(pid, sid, req)); // paid: one small vision check
+        if (what === "shot" && action === "previous") return done(studio.keepPrevious(pid, sid)); // free: the earlier take goes back
+        if (what === "shot" && action === "still") return done(studio.toStill(pid, sid)); // free: the real product picture, moved slowly
         if (what === "shot" && action === "swap") return done(await studio.swapVoice(pid, sid));
         if (what === "shot" && action === "revert") return done(studio.revertVoice(pid, sid));
       }

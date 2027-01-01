@@ -370,7 +370,7 @@
       <h3>Not checked (watch for these yourself)</h3><ul class="meta">${q.notChecked.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
       <details><summary>Optional AI check of generated clips (paid, off by default)</summary><p class="meta">Uses the app’s AI judge. Turn it on in <a href="/intelligence">CORE</a>. You see the price first; nothing is remade.</p>
       ${p.shots.filter((s) => s.job?.jobId && s.clip).map((s) => `<div class="row" data-job="${s.job.jobId}"><button class="btn small" type="button" data-act="judge">Judge ${esc(meta.shotTypes[s.type])} (${s.id})</button><span class="meta"></span></div>`).join('') || '<p class="meta">No generated clips.</p>'}</details></div>`;
-    h += `<div class="panel"><h2>Export</h2><div class="row"><button class="btn primary" type="button" data-act="export">Export for ${esc(meta.presets[p.post.preset].label)}</button></div>
+    h += `<div class="panel"><h2>Export</h2>${p.held ? `<div class="flag fail"><b>Held</b>: ${p.held.map(esc).join('; ')}<br><span class="meta">Not exported or posted until the shot is fixed and joined again, or you watch the ad and release it.</span><div class="row"><button class="btn small" type="button" data-act="release">Release</button></div></div>` : ''}<div class="row"><button class="btn primary" type="button" data-act="export">Export for ${esc(meta.presets[p.post.preset].label)}</button></div>
       ${p.exports.slice().reverse().map((e) => `<div class="card"><header><b>${esc(e.preset)}</b><span class="meta">${new Date(e.t).toLocaleString()}</span></header>
         <p class="meta">${e.seconds} s · ${e.width}×${e.height} · ${e.fps} fps · ${(e.size / 1048576).toFixed(1)} MB · ${e.audio ? 'with sound' : 'no sound'} · QC ${e.qc.score ?? '—'} (${esc(e.qc.status)}, ${e.qc.open} open) · total ${money(e.cost)}</p>
         <p class="meta">Per shot: ${Object.entries(e.perShot).map(([k, v]) => `${k} ${money(v)}`).join(' · ') || 'nothing paid'}</p>
@@ -674,6 +674,11 @@
       const key = el.parentElement.dataset.key, d = el.getAttribute('aria-pressed') === 'true' ? '' : el.dataset.d;
       await post('decide', { key, decision: d });
       if (d === 'fix') say('Marked to fix. Change the shot or settings, then assemble again. Nothing is changed for you.');
+    },
+    release: async () => {
+      if (!confirm('Release the hold? Only do this after watching the ad: the check said ' + (p.held || []).join('; ') + '.')) return;
+      await post('release');
+      say('Released. This ad can be exported now; a new join is checked again.');
     },
     export: async () => {
       try { await post('export'); } catch (e) {
