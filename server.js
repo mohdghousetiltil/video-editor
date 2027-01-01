@@ -32,6 +32,7 @@ const ugcDirector = require("./lib/ugc-director"), PHOTO_MASTER = require("./lib
 const house = require("./lib/prompt-library"); // the owner's prompt standard
 const scriptWriter = require("./lib/script-writer");
 const scriptKit = require("./public/script-kit");
+const voiceTurn = require("./lib/voice-turn"); // Nova's spoken turns: the light path, shorter history, cache-friendly prompt order
 const scriptAgent = require("./lib/script-agent"); // the Scripts writer's tools: viral trends, live search, measuring its draft
 const { startCleanup } = require("./lib/cleanup");
 const modelsLib = require("./lib/models");
@@ -1659,7 +1660,8 @@ async function handleRequest(req, res) {
       // the owner correcting Core is a mistake to learn from, kept with what Core had said
       if (!space.isGuest() && msgs.length > 1 && msgs[msgs.length - 2].role === "assistant" && learning.isCorrection(msgs[msgs.length - 1].content))
         learnSafe({ agent: "core", task: "chat", ok: false, what: "The owner corrected Nova: " + msgs[msgs.length - 1].content, text: msgs[msgs.length - 2].content, by: "owner" });
-      const learnt = space.isGuest() ? "" : await learning.briefFor({ agent: "core", task: "chat", text: msgs[msgs.length - 1].content }).catch(() => "");
+      const quickVoice = b.voice === true && !voiceTurn.needsFull(msgs[msgs.length - 1].content, msgs.length > 1 ? msgs[msgs.length - 2].content : ""); // no lesson lookup: she starts sooner
+      const learnt = space.isGuest() || quickVoice ? "" : await learning.briefFor({ agent: "core", task: "chat", text: msgs[msgs.length - 1].content }).catch(() => "");
       // a length asked for in the message ("15 sec") wins over the page's Length choice
       const asked = scriptKit.askedSecs(msgs[msgs.length - 1].content);
       const secs = asked || (Number(b.length) ? scriptKit.clampSecs(Number(b.length)) : 60);
@@ -1777,7 +1779,12 @@ async function handleRequest(req, res) {
         const earlier = space.isGuest() ? "" : [coreProjects.contextText(coreProjects.relevant(msgs[msgs.length - 1].content)), convMemory.contextText(convMemory.relevant(msgs[msgs.length - 1].content, { exclude: chatNow }))].filter(Boolean).join("\n");
         const known = (learnt ? learnt + "\n" : "") + ctxLine + (!space.isGuest() && agentNotes.approvedText() ? "\n" + agentNotes.approvedText() : "") + (!space.isGuest() ? "\n" + coreAuto.nowLine() + (() => { const m = novaMem.contextText(msgs[msgs.length - 1].content); return m ? "\n" + m : ""; })() + (habits ? "\n" + habits : "") + (earlier ? "\n" + earlier : "") : "");
         const hinglish = hing.isHinglish(req) ? "\n" + hing.RULE : "";
-        const spoken = b.voice === true ? "\nThe owner is TALKING to you (voice) and will hear your reply read aloud: answer like you speak, in one to three short sentences, no lists, no markdown, no links. If they ask for a script or long text, write it in full as usual and start with one short spoken line about it. Treat a spoken request to post, publish, delete or spend as a request to show the card, never as their confirmation." + VOICE_MANNER + (typeof b.cut === "string" && b.cut.trim() ? "\nThey talked over you just now; the last thing they heard you say was: \"" + b.cut.trim().slice(-400).replace(/"/g, "'") + "\". Do not repeat or restart that. Answer what they just said, picking up from there (for example \"Oh, you already did that? Then...\")." : "") : "";
+        const spoken = b.voice === true ? "\nThe owner is TALKING to you (voice) and will hear your reply read aloud: answer like you speak, in one to three short sentences, no lists, no markdown, no links. If they ask for a script or long text, write it in full as usual and start with one short spoken line about it. Treat a spoken request to post, publish, delete or spend as a request to show the card, never as their confirmation." + VOICE_MANNER : "";
+        const cutLine = b.voice === true ? (typeof b.cut === "string" && b.cut.trim() ? "\nThey talked over you just now; the last thing they heard you say was: \"" + b.cut.trim().slice(-400).replace(/"/g, "'") + "\". Do not repeat or restart that. Answer what they just said, picking up from there (for example \"Oh, you already did that? Then...\")." : "") : ""; // changes every turn: kept out of the cached part
+        // a quick spoken question takes the light path (lib/voice-turn.js): short voice rules, a few tools, at most two calls, no team.
+        // Asking her to make, post, change or pay for something, or a yes to her offer, takes the full path as before.
+        const lightVoice = b.voice === true && useAgent && !space.isGuest() && !media.length && !voiceTurn.needsFull(msgs[msgs.length - 1].content, msgs.length > 1 ? msgs[msgs.length - 2].content : "");
+        const hist = b.voice === true ? voiceTurn.trimHistory(msgs) : msgs; // spoken: the last 6 messages, older long ones shortened
         // several agents can take longer than a proxy holds a request open, so the page may collect the answer by polling
         if (team && track && b.async === true) { send(res, 202, { pending: true }); answer = (code, body) => { track.result = { code, body }; }; }
         const deps = { novaMem: space.isGuest() ? null : novaMem, reports: space.isGuest() ? null : reports, projects: space.isGuest() ? null : coreProjects, chats: space.isGuest() ? null : convMemory, chatId: chatNow, learning: space.isGuest() ? null : learning, trends, history, intel, spend, notes: agentNotes, memory: space.isGuest() ? null : coreBrain, auto: space.isGuest() || b.scheduled === true ? null : coreAuto, tracker: agentTracker, plan: agentPlan, film: (words) => films.find(space.current(), words), guest: space.isGuest(), coreDb, social: coreSocial, clipcheck: require("./lib/clipcheck"), FFMPEG, base: `http://127.0.0.1:${PORT}`, headers: selfHeaders, webSearch: webOn ? webSearch : null, productSearch, estimateFilm, visionReview, visionWatch, extras, adMaker, effectModels: liveModels, adPhoto: (media.find((a) => a.kind === "image") || { frames: [] }).frames[0] || null };
@@ -1790,15 +1797,20 @@ async function handleRequest(req, res) {
           let round = 0;
           const chat = (m, tools) => { const rd = ++round; return agentCall(model, m, Math.min(60000, ms), tools, web, b.voice === true && track ? (t) => { track.say = { round: rd, text: t }; } : null); };
           chat.quiet = (m, tools) => agentCall(model, m, Math.min(60000, ms), tools, web);
-          const r = team
-            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken, writerSystem: sys, web: webOn, limit: ms })
+          const r = lightVoice
+            ? await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: voiceTurn.lightTools(scriptAgent.TOOLS, webOn ? scriptAgent.WEB_TOOL : null), maxRounds: 1, limit: ms })
+            : team
+            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken + cutLine, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps;
           if (team && r.found && r.found.length) { try { reports.collect({ by: "core", task: String((messages.filter((x) => x.role === "user").pop() || {}).content || "").slice(0, 200), consulted: r.consulted, unavailable: r.unavailable, found: r.found }); } catch (e) { console.error("core report:", e.message); } }
           return { text: r.text, cost: r.cost };
         } : (messages, ms) => scriptCall(model, withMedia(messages), ms, web);
-        const system = team ? (mind.constitution("nova") ? mind.constitution("nova") + "\n\n" : "") + sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + "\n" + known + hinglish + spoken : useAgent ? sys + "\n" + scriptAgent.AGENT_RULES + "\n" + known + spoken : sys + spoken;
-        const out = await scriptWriter.write({ call, system, messages: msgs, secs, ...(team ? { limit: 240000 } : {}) });
+        // the part that is the same every turn goes first and what changes (memory, page context, the time) last, so it can be cached
+        const system = lightVoice ? voiceTurn.systemMessages(voiceTurn.VOICE_SYSTEM + hinglish + spoken, known + cutLine, model)
+          : team ? voiceTurn.systemMessages((mind.constitution("nova") ? mind.constitution("nova") + "\n\n" : "") + sys + "\n" + scriptAgent.AGENT_RULES + "\n" + coreTeam.coreSystem() + hinglish + spoken, known + cutLine, model)
+          : useAgent ? voiceTurn.systemMessages(sys + "\n" + scriptAgent.AGENT_RULES + spoken, known + cutLine, model) : voiceTurn.systemMessages(sys + spoken, cutLine, model);
+        const out = await scriptWriter.write({ call, system, messages: hist, secs, ...(team && !lightVoice ? { limit: 240000 } : {}) });
         // the model sometimes answers with its own working notes ("bailout ... handled by card_shown tool") instead of a sentence for the owner:
         // when a card is on screen and the reply reads like that, say plainly what the card is for
         if (out.reply && extras.social && /\b(bailout|card_shown|tool call|handled by|user requested action)\b/i.test(out.reply)) {

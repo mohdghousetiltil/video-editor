@@ -320,7 +320,7 @@ test("sound is not left muted: the camera lets go of the mic when paused or hidd
 test("Nova talks like a person: no random hmm, waits through a mid-thought pause, starts on the first clause, and knows where she was cut off", () => {
   const path = require("path");
   const nv = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(nv, /END_SIL = 0\.65/);
+  assert.match(nv, /END_SIL = 0\.55/); // a shorter pause ends your turn, so she answers sooner
   assert.doesNotMatch(nv, /FILL_CHANCE|lastFill|waitLine/);
   assert.match(nv, /HOLD_MS = 1400/); assert.match(nv, /UNFINISHED\.test\(text\)/);
   const UNF = new Function("return " + nv.match(/UNFINISHED = (\/[^\n]*\/i)/)[1])();
@@ -329,7 +329,7 @@ test("Nova talks like a person: no random hmm, waits through a mid-thought pause
   assert.match(nv, /const c = !sChars && !sLead && sTaken === 0 && t\.trim\(\)\.match/);
   assert.match(nv, /window\.novaCut = sHeard\.join\(' '\)/);
   const page = fs.readFileSync(path.join(__dirname, "..", "public", "scripts.html"), "utf8");
-  assert.match(page, /cut:window\.novaVoiceTurn===true&&cutNow/); assert.match(page, /voice\?200:1200/);
+  assert.match(page, /cut:window\.novaVoiceTurn===true&&cutNow/); assert.match(page, /voice\?100:1200/);
   const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(srv, /const VOICE_MANNER = "\\nHOW YOU TALK:/); assert.match(srv, /They talked over you just now/);
 });

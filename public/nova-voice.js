@@ -10,7 +10,7 @@
   const policy = D.createPolicy();
   let det = null, lastVoice = 0, voicedMs = 0, interruptions = 0, wakeFeed = null;
   const MIN_VOICE_MS = 300; // a recording with less real voice than this (rustling, a cough, the TV down the hall) is never sent
-  const RATE = 16000, PRE = 0.35, END_SIL = 0.65, MAX_SEC = 60, SAY_MAX = 600; // when a sound counts as you talking: nova-dialogue.js
+  const RATE = 16000, PRE = 0.35, END_SIL = 0.55, MAX_SEC = 60, SAY_MAX = 600; // when a sound counts as you talking: nova-dialogue.js
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tool nova-mic'; btn.id = 'novaMic';
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
@@ -504,7 +504,8 @@
   // ---- what Nova says, as a queue that can grow while she talks: each line's sound is asked for as soon as it is queued ----
   let sRunId = 0, sThen = null, sq = [], sTurn = 0, sFinal = false, sRunning = false, sAfter = null, sSaid = new Set(), sChars = 0, sRound = 0, sTaken = 0, sCapped = false;
   const norm = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[(?:open|page|chat):[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+  // "version 3.1" is said "version 3 point 1" (and 3.1 is never taken as the end of a sentence); money like $4.50 is left to the voice
+  const clean = (t) => { t = String(t || ''); const open = t.split('```').length % 2 === 0; if (open) t = t.slice(0, t.lastIndexOf('```')); return t.replace(/\[\[(?:open|page|chat):[^\]]*\]\]?|\[\[[a-z:\/?=.0-9]*$/gi, ' ').replace(/```[\s\S]*?```/g, ' ').replace(/[*_#>`~|]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/(^|[^\d$€£₹.,])(\d+(?:\.\d+)+)(?!\d)/g, (m, pre, num) => pre + num.split('.').join(' point ')); };
   const sentences = (t) => (t.match(/[^.!?]+[.!?]+["')\]]?|\S[^.!?]*$/g) || []).map((x) => x.trim()).filter(Boolean);
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
@@ -525,7 +526,7 @@
     if (p.round !== sRound) { sRound = p.round; sTaken = 0; } // a new round of hers (after looking something up) starts its own text
     const t = clean(p.text), m = t.match(/^[\s\S]*[.!?]["')\]]?(?=\s)/);
     if (!m) { // no sentence finished yet: her voice starts on the first clause, so she answers sooner
-      const c = !sChars && !sLead && sTaken === 0 && t.trim().match(/^([^.!?]{40,}?[,;:])\s/);
+      const c = !sChars && !sLead && sTaken === 0 && t.trim().match(/^([^.!?]{20,}?[,;:\u2014])\s/); // 20+ characters then a comma, colon or dash
       if (c) { sayAdd([c[1]]); sLead = c[1]; }
       return;
     }
