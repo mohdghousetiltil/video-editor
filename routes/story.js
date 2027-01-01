@@ -24,6 +24,7 @@ const screenplay = require("../lib/screenplay"); // characters, their lines and 
 const shots = require("../lib/shots"); // scenes into shots, blocking, performance
 const continuity = require("../lib/intelligence/continuity");
 const narrative = require("../lib/narrative");
+const filmDirection = require("../lib/film-direction"); // each shot's production spec and the coverage check before the plan is approved (free)
 const storyReview = require("../lib/story-review");
 const storyState = require("../lib/story-state");
 const voicefinish = require("../lib/voicefinish");
@@ -708,6 +709,9 @@ module.exports = function storyRoutes(ctx) {
         // can the length asked hold every essential event? Said plainly; nothing is silently removed, and the price is shown before anything is paid
         const asked = cap || (autoLen ? null : total);
         try { const c = narrative.capacity(plan, asked || plan.len); if (c) { plan.capacity = c; if (!c.ok) (plan.notes || (plan.notes = [])).push(c.message); } } catch (e) { console.error("capacity:", e.message); }
+        // the director's pre-production check, before the owner approves the plan: every shot's spec (purpose, camera, lens, start and end,
+        // what QC must see) and what is missing from the coverage. Free, nothing is rewritten; real faults are said in the plan's notes.
+        try { const dr = filmDirection.check(plan); plan.direction = { specs: dr.specs, notes: filmDirection.notes(dr) }; const faults = dr.problems.filter((x) => ["costume", "direction"].includes(x.kind)).slice(0, 2).map((x) => x.note); if (faults.length) (plan.notes || (plan.notes = [])).push(...faults); } catch (e) { console.error("film direction:", e.message); }
         if (cap) plan.len = plan.scenes.reduce((a, s) => a + (Number(s.seconds) || 0), 0); // what the shots really add up to
         // the scene graph and the story-logic questions: worked out here from the plan itself, no AI call
         try { plan.sceneGraph = continuity.sceneGraph(plan); plan.storyChecks = [...narrative.review(plan, { script: b.script, speakAll }), ...continuity.check(plan)]; plan.states = storyState.track(plan).map((x) => x.note); } catch (e) { console.error("scene graph:", e.message); }
