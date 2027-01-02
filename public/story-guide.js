@@ -634,27 +634,37 @@
   }
   // after the render a vision model looks at the four shots. A clear fault (a train with no wagons, an animal nobody can see) gets ONE automatic fix: the scene writer is told what is wrong
   // and the scene is drawn again; the fixed scene is kept only when a second look finds fewer faults, otherwise the first scene stays. It never blocks and never loops.
+  // after the 3D render: a vision model scores the four shots and names clear faults, the writer fixes them, and that repeats (at most
+  // cfg.fixRounds fixes). A fixed scene is kept only when its look is better (fewer faults, then a higher score); a round that makes it
+  // worse ends the checking and the better scene stays. It ends at once when a look finds no fault and scores cfg.goodScore or more.
+  // from: a step that was still running when the page was reloaded (a look or a fix): its answer is collected and the checking goes on from there
   async function reviewWorld(label, from) {
-    // from: a step that was still running when the page was reloaded (look1, fix or look2): its answer is collected and the check goes on from there
-    const look = (w, step, extra) => paid('/review', { idea: w.for, images: ['s1', 's2', 's3', 's4'].map((id) => guide[id]).filter(Boolean), models: w.library || [] }, step, extra);
-    const first = world; let shown = world, step = from ? from.step : '', n1 = from ? from.n1 : 0, next = from ? from.next : null, problems = [];
+    const rounds = cfg.fixRounds || 2, good = cfg.goodScore || 8;
+    const done = (x) => !!x && (!!x.unchecked || (x.ok === true && (x.score == null || x.score >= good)));
+    const better = (a, b) => { const n = (x) => (x && x.problems ? x.problems.length : 9), s = (x) => (x && x.score != null ? x.score : 5); return n(a) !== n(b) ? n(a) < n(b) : s(a) > s(b); };
+    const look = (w, extra) => paid('/review', { idea: w.for, images: ['s1', 's2', 's3', 's4'].map((id) => guide[id]).filter(Boolean), models: w.library || [] }, 'look', extra);
+    const fixWords = (lk) => 'Fix these faults seen in the rendered pictures and keep everything else exactly as it is: ' + ((lk && lk.problems && lk.problems.length) ? lk.problems.join('; ') : 'make it look more finished: real materials on every surface, the main subject clear and well lit') + '.';
+    let base = world, shown = world, step = from ? String(from.step || '').replace(/\d$/, '') : '', r = from ? Number(from.r) || 0 : 0, baseLook = (from && from.baseLook) || null, next = from && from.next ? from.next : null;
+    if (from && from.step === 'look2' && !next) step = ''; /* a reload from before the rounds: start the checking again */
     try {
-      if (step !== 'fix' && step !== 'look2') {
-        label('Checking the 3D scene…');
-        const r1 = step === 'look1' ? await resumed(from) : await look(first, 'look1'); if (r1.ok || !(r1.problems || []).length) return;
-        problems = r1.problems; n1 = problems.length; step = '';
+      if (!baseLook && step !== 'fix' && !(step === 'look' && next)) { label('Checking the 3D scene…'); baseLook = step === 'look' ? await resumed(from) : await look(base, { r }); step = ''; }
+      while (step === 'fix' || (step === 'look' && next) || (!done(baseLook) && r < rounds)) {
+        if (!next) { label('Fixing the 3D scene…'); const w2 = step === 'fix' ? await resumed(from) : await paid('/world', { idea: base.for, style: curStyle(), edit: fixWords(baseLook), code: base.code, secs: base.secs }, 'fix', { r, baseLook }); step = ''; next = mkWorld(w2, base.for, base); }
+        await useWorld(next); shown = next;
+        label('Checking the fixed scene…');
+        const lk = step === 'look' ? await resumed(from) : await look(next, { r, baseLook, next }); step = ''; r++;
+        if (!better(lk, baseLook)) { await useWorld(base); shown = base; break; } /* this round made it worse: the better scene stays */
+        world = base = next; keepWorld(); baseLook = lk; next = null;
       }
-      if (!next) {
-        label('Fixing the 3D scene…');
-        const w2 = step === 'fix' ? await resumed(from) : await paid('/world', { idea: first.for, style: curStyle(), edit: 'Fix these faults seen in the rendered pictures and keep everything else exactly as it is: ' + problems.join('; ') + '.', code: first.code, secs: first.secs }, 'fix', { n1 });
-        next = mkWorld(w2, first.for, first); if (step === 'fix') step = '';
-      }
-      await useWorld(next); shown = next;
-      label('Checking the fixed scene…');
-      const r2 = step === 'look2' ? await resumed(from) : await look(next, 'look2', { n1, next });
-      if (r2.ok || (r2.problems || []).length < n1) { world = next; keepWorld(); return; }
-      await useWorld(first); shown = first; // the fix did not help: the first scene stays
     } catch (e) { if (shown !== world) { try { await useWorld(world); } catch (x) { /* the scene on show stays */ } } }
+  }
+  // a new scene that stops with an error while it runs: the writer gets the error and fixes it once (the error counts as the first fault)
+  async function useOrRepair(label) {
+    try { await useWorld(world); return; } catch (e) {
+      const why = String((e && e.message) || e || 'unknown error').slice(0, 300); if (label) label('Fixing an error in the 3D scene…');
+      const w2 = await paid('/world', { idea: world.for, style: curStyle(), edit: 'The scene stopped with this error while it ran; fix it and keep everything else exactly as it is: ' + why, code: world.code, secs: world.secs }, 'repair', {});
+      world = mkWorld(w2, world.for, world); await useWorld(world);
+    }
   }
   const sayStep = (d) => (t) => { if (d) d.lastChild.textContent = t; g3Say(t.replace('Checking the 3D scene', 'Vision check: looking at the 4 shots').replace('Fixing the 3D scene', 'Fixing what the check found').replace('Checking the fixed scene', 'Vision check: the fixed scene')); };
   // on opening 3D mode: the idea, the scene and any paid step still running come back from this device (free; a running step is collected, not paid again)
@@ -668,7 +678,8 @@
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : '', say = sayStep(d);
     try {
       if (k.world && k.world.code) world = k.world;
-      if (p && p.step === 'build') { say('Picking up the 3D scene…'); const w = await resumed(p); world = mkWorld(w, p.idea || idea()); await useWorld(world); keepWorld(); await reviewWorld(say); }
+      if (p && p.step === 'build') { say('Picking up the 3D scene…'); const w = await resumed(p); world = mkWorld(w, p.idea || idea()); await useOrRepair(say); keepWorld(); await reviewWorld(say); }
+      else if (p && p.step === 'repair' && world) { say('Picking up the 3D scene…'); const w = await resumed(p); world = mkWorld(w, world.for, world); await useWorld(world); keepWorld(); await reviewWorld(say); }
       else if (p && p.step === 'edit') { say('Picking up your scene change…'); const w = await resumed(p); world = mkWorld(w, idea(), world); await useWorld(world); keepWorld(); }
       else if (p && world) { g3Say('Loading the 3D scene'); await useWorld(world); await reviewWorld(say, p); }
       else if (world) { g3Say('Loading the 3D scene'); await useWorld(world); }
@@ -679,11 +690,11 @@
   async function ensureScene() {
     if (!needsWorld()) { useDunes(); return true; }
     if (world && world.for === idea()) { if (kind !== 'world') await useWorld(world); return true; }
-    const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: (cfg.worldCost || 0.03) * 2 + (cfg.reviewCost || 0.01) * 2, rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)], ['Check and fix', 'It looks at the four shots and, only if it sees a clear fault (a missing wagon, a hidden animal), rewrites the scene once']], note: 'About four cents when the first look finds nothing, at most about ten cents when it fixes the scene once. You pay only for what it uses. The scene is drawn free in your browser.' });
+    const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: (cfg.worldCost || 0.08) * (1 + (cfg.fixRounds || 2)) + (cfg.reviewCost || 0.01) * (1 + (cfg.fixRounds || 2)), rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)], ['Check and fix', 'It scores the four shots and, when it sees a fault or a plain look, fixes the scene up to twice, keeping the best']], note: 'About nine cents when the first look is happy, at most about 27 cents when it fixes the scene twice. You pay only for what it uses. The scene is drawn free in your browser.' });
     if (!ok) return false;
     fillStart(45000);
     busy.scene = true; refresh(); const d = $('#g3Draw'), dt = d ? d.lastChild.textContent : ''; if (d) d.lastChild.textContent = 'Building the 3D scene…'; g3Say('Writing the 3D scene');
-    try { const w = await paid('/world', { idea: idea(), style: curStyle() }, 'build', { idea: idea() }); world = mkWorld(w, idea()); await useWorld(world); keepWorld(); await reviewWorld(sayStep(d)); return true; }
+    try { const w = await paid('/world', { idea: idea(), style: curStyle() }, 'build', { idea: idea() }); world = mkWorld(w, idea()); await useOrRepair(sayStep(d)); keepWorld(); await reviewWorld(sayStep(d)); return true; }
     catch (e) { err(e.message); return false; }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }

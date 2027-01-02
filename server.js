@@ -721,7 +721,7 @@ setInterval(() => { agentTracker.checkDue().catch((e) => console.error("tracking
 const ctx = { creditBank, influencerProfile, STORE, DATA, API, getKey: () => KEY, orFetch, orHeaders, send, readBody, run, tts, spend, settings, serveMp4, serveThumb, mediaDuration, hasAudio, glitchFilter, renderSlot, prices, imgFile, viewFile: okViewFile, history, trends, agentNotes, liveModels, jobs, ensureVideo, themes, themeText, readInf, STILLS, stillFile, fileDataUrl, frameToJpeg, providers, fetchLink, FFMPEG, takes: filmVault, isGuest: () => space.isGuest() };
 ctx.intelFilm = intelFilm;
 ctx.intel = intel;
-ctx.intelStill = intelStill;
+ctx.intelStill = intelStill; ctx.textRouter = textRouter; // the 3D scene writer is picked by the code3d job
 const story = require("./routes/story")(ctx);
 const explainerRoutes = require("./routes/explainer")(ctx); // the 2.5D Story Explainer format
 const mapdocRoutes = require("./routes/mapdoc")(ctx); // its Map documentary look

@@ -9,7 +9,7 @@ const assetLib = require("../lib/asset-library"); // ready 3D models from the CC
 const space = require("../lib/space");
 
 module.exports = function guide3dRoutes(ctx) {
-  const { STORE, API, getKey, orFetch, orHeaders, send, readBody, spend, history, serveMp4, serveThumb } = ctx;
+  const { STORE, API, getKey, orFetch, orHeaders, send, readBody, spend, history, serveMp4, serveThumb, textRouter } = ctx;
   const ROOT = path.join(STORE, "work", "guide3d");
   const jobs = new Map(); // id -> { status, step, error, cost }
   const dirOf = (id) => path.join(ROOT, id);
@@ -46,7 +46,7 @@ module.exports = function guide3dRoutes(ctx) {
     const imgs = (Array.isArray(b.images) ? b.images : []).filter(g3.isPicture).slice(0, 4);
     if (imgs.length < 2) return { ok: true, problems: [], unchecked: true };
     let r; try {
-      r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 1500, temperature: 0, reasoning: { effort: "low" }, messages: [{ role: "user", content: [{ type: "text", text: g3.reviewPrompt(b.idea, (Array.isArray(b.models) ? b.models : []).filter((m) => m && typeof m.name === "string")) }, ...imgs.map((u) => ({ type: "image_url", image_url: { url: u } }))] }] }) });
+      r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 1500, temperature: 0, reasoning: { effort: "low" }, messages: [{ role: "user", content: [{ type: "text", text: g3.reviewPrompt(b.idea, (Array.isArray(b.models) ? b.models : []).filter((m) => m && typeof m.name === "string"), (Array.isArray(b.errors) ? b.errors : []).map((e) => String(e || "").slice(0, 200)).filter(Boolean)) }, ...imgs.map((u) => ({ type: "image_url", image_url: { url: u } }))] }] }) });
     } catch { return { ok: true, problems: [], unchecked: true }; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: true, problems: [], unchecked: true };
@@ -97,14 +97,24 @@ module.exports = function guide3dRoutes(ctx) {
     let last = "The 3D scene could not be written.", kept1 = null; const secs = g3.sceneSecondsOf(idea, b.secs); /* an edit keeps the scene's length */
     const kept = b.edit && b.code ? assetLib.byName(g3.modelNamesIn(b.code).filter((x) => x.startsWith("lib-"))) : [];
     const lib = [...kept, ...assetLib.pick(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : ""), 40).filter((m) => !kept.some((k) => k.name === m.name))];
-    for (let n = 0; n < 2; n++) {
-      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model: g3.CHECK_MODEL, max_tokens: 12000, temperature: 0.6, reasoning: { effort: "low" }, messages: [{ role: "user", content: (b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style, lib, secs) : g3.worldPrompt(idea, b.style, lib, secs)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : "") }] }) }, { safe: false });
+    // the writer: the code3d job of the text router (Muse Spark 1.3 first, Gemini 3.5 Flash only after an outage, a timeout or an empty answer).
+    // A new scene thinks harder (medium); a fix or a change by words only rewrites what it must (low).
+    const effort = b.edit && b.code ? "low" : "medium";
+    const ask1 = async (model, content) => {
+      const res = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), body: JSON.stringify({ model, max_tokens: 24000, temperature: 0.6, reasoning: { effort }, messages: [{ role: "user", content }] }) }, { safe: false });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(j.error?.message || `The 3D scene could not be written (${res.status}).`), { status: res.status });
-      spend.log("3D guide world", Number(j.usage?.cost) || g3.WORLD_COST, g3.CHECK_MODEL);
+      const cost = Number(j.usage?.cost) || g3.WORLD_COST; spend.log("3D guide world", cost, model);
       const msg = j.choices?.[0]?.message || {}, c = msg.content;
-      const text = Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "");
-      const w = g3.cleanWorld(text); if (!w.error) w.code = g3.addTints(idea, w.code);
+      return { j, msg, model, cost, finish_reason: j.choices?.[0]?.finish_reason, text: Array.isArray(c) ? c.map((x) => (typeof x === "string" ? x : x?.text || "")).join("") : String(c || "") };
+    };
+    const write = (content) => (textRouter ? textRouter.call(g3.CODE_JOB, (m) => ask1(m, content)) : ask1(g3.CHECK_MODEL, content));
+    for (let n = 0; n < 2; n++) {
+      const got = await write((b.edit && b.code ? g3.worldEditPrompt(idea, b.code, b.edit, b.style, lib, secs) : g3.worldPrompt(idea, b.style, lib, secs)) + (n ? " The last answer failed: " + last + " Answer again, fixing that." : ""));
+      const { j, msg, text } = got;
+      const w = g3.cleanWorld(text);
+      if (textRouter && got.model) textRouter.record(g3.CODE_JOB, got.model, { ok: !w.error }); /* the router learns how often each writer's code is usable */
+      if (!w.error) w.writer = got.model; if (!w.error) w.code = g3.addTints(idea, w.code);
       if (!w.error) {
         const used = new Set(g3.modelNamesIn(w.code)), done = { ...w, secs, ...g3.seasonOf(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")), library: lib.filter((m) => used.has(m.name)), sky: assetLib.pickSky(idea + " " + (b.edit ? g3.cleanIdea(b.edit, 400) : "")) };
         // the idea names a thing that has a realistic library model here, but the code built it from shapes: one more try naming the model (the first scene stays as the fallback)
@@ -205,7 +215,7 @@ module.exports = function guide3dRoutes(ctx) {
         return done(200, {
           scenes: Object.values(g3.SCENES).map((s) => ({ id: s.id, name: s.name, subject: s.subject, shots: s.shots })),
           models: Object.entries(g3.MODELS).map(([id, x]) => ({ id, name: x.name, resolution: x.resolution, perSecond: x.guidePerSecond || x.perSecond, needs: x.needs, note: x.note, cheapest: !!x.cheapest })),
-          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, reviewCost: g3.REVIEW_COST, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
+          seconds: g3.SECONDS, defaultSeconds: g3.DEFAULT_SECONDS, stillCost: g3.STILL_COST, checkCost: g3.CHECK_COST, reviewCost: g3.REVIEW_COST, fixRounds: g3.FIX_ROUNDS, goodScore: g3.GOOD_SCORE, worldCost: g3.WORLD_COST, models3d: g3.MODELS3D, styles: g3.STYLES.map((x) => ({ id: x.id, name: x.name, look: x.look })), editRate: g3.GUIDE_MODELS.guided.perSecond, guideModels: Object.entries(g3.GUIDE_MODELS).map(([id, x]) => ({ id, name: x.name, perSecond: x.perSecond, note: x.note })), cameras: g3.CAMERAS.map((c) => ({ id: c.id, name: c.name, labels: c.labels })),
         });
       }
       if (req.method === "GET" && p === "result") { // the kept answer of a paid scene step (see keepRun)

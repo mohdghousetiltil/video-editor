@@ -472,11 +472,12 @@ test("seasons and weather come from the idea's words, and the writer is told the
   assert.doesNotMatch(g3.worldPrompt("a man walks to work", "", []), /added to your scene afterwards/);
 });
 
-test("the look after the render: faults are read, anything unreadable counts as fine, one fix round only", () => {
+test("the look after the render: faults and a score are read, anything unreadable counts as fine, at most two fix rounds", () => {
   const g = require("../lib/guide3d"), fs = require("fs"), path = require("path");
   const bad = g.cleanReview('```json\n{"ok":false,"problems":["add wagons behind the engine","put the horse close to the camera","c","d long enough","e long enough"]}\n```');
   assert.equal(bad.ok, false); assert.deepEqual(bad.problems, ["add wagons behind the engine", "put the horse close to the camera", "d long enough"]); // short junk dropped, at most three
-  assert.deepEqual(g.cleanReview('{"ok":true,"problems":[]}'), { ok: true, problems: [] });
+  assert.deepEqual(g.cleanReview('{"ok":true,"problems":[]}'), { ok: true, problems: [], score: null });
+  assert.equal(g.cleanReview('{"ok":true,"score":7.6,"problems":[]}').score, 8); assert.equal(g.cleanReview('{"ok":false,"score":40,"problems":["the fox is hidden behind a rock"]}').score, 10);
   assert.equal(g.cleanReview('{"ok":true,"problems":["said fine but listed something"]}').ok, true); // ok:true wins
   assert.equal(g.cleanReview("not json at all").ok, true); assert.equal(g.cleanReview("").ok, true); // a look that cannot be read never blocks
   const prompt = g.reviewPrompt("a red train with wagons", [{ name: "lib-boxcar", what: "boxcar, cosy stylised" }]);
@@ -484,8 +485,8 @@ test("the look after the render: faults are read, anything unreadable counts as 
   assert.match(g.reviewEdit(["add wagons"]), /keep everything else exactly as it is: add wagons\./);
   const route = fs.readFileSync(path.join(__dirname, "..", "routes", "guide3d.js"), "utf8"), page = fs.readFileSync(path.join(__dirname, "..", "public", "story-guide.js"), "utf8");
   assert.match(route, /p === "review"/); assert.match(route, /unchecked: true/);
-  assert.match(page, /await reviewWorld\(/); assert.equal((page.match(/paid\('\/world', \{ idea: first\.for/g) || []).length, 1, "exactly one automatic fix call");
-  assert.match(page, /the fix did not help: the first scene stays/);
+  assert.match(page, /await reviewWorld\(/); assert.equal((page.match(/paid\('\/world', \{ idea: base\.for/g) || []).length, 1, "one automatic fix call, inside the rounds");
+  assert.match(page, /r < rounds/); assert.match(page, /this round made it worse: the better scene stays/); assert.equal(g.FIX_ROUNDS, 2);
 });
 
 test("a photographed sky lights the scene: chosen by the idea, read in the box, a bad file falls back to the gradient", () => {
