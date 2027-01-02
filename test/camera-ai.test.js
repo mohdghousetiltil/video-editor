@@ -54,3 +54,15 @@ test("the camera AI runs in a background worker, so opening the camera never fre
   const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
   assert.match(cam, /earlyCam\(\); setTimeout\(warmNow, 900\);/, "touching the button starts the AI loading");
 });
+
+test("the record camera opens as a sheet (slide up for full screen, down to go back or close), on the Original look, with quiet hints", () => {
+  const fs = require("fs"), path = require("path");
+  const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
+  assert.match(cam, /html body dialog\.cam\.sheet\{top:auto !important;bottom:0 !important;height:64dvh !important;/);
+  assert.match(cam, /<div class="grab" data-grab role="button" tabindex="0" aria-label="Slide up for full screen"><\/div>/);
+  assert.match(cam, /d\.classList\.add\('sheet'\);/);
+  assert.match(cam, /if \(dy < -40 \|\| \(fast && dy < 0\)\) full\(true\);/);
+  assert.match(cam, /if \(sheet\) \{ if \(!rec\) d\.close\(\); \} else full\(false\);/, "down on the sheet closes, never while recording");
+  assert.match(cam, /look !== 'none' && canLook\) \{ look = 'none'; applyLook\(false\); \}/, "the camera's own picture first");
+  assert.match(cam, /\.cam \.ai-track\{display:none !important\}/); assert.match(cam, /\.cam \.ai-pill\.ok\{display:none !important\}/);
+});
