@@ -510,6 +510,11 @@
   const fetchOne = (q) => q.audio || (q.audio = fetch('/api/core/voice/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q.line }) })
     .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Nova\'s voice failed.'); return ctx.decodeAudioData(await r.arrayBuffer()); }));
   function sayStart(my, after) { sRunId++; sThen = null; sq = []; sTurn = my; sFinal = false; sRunning = false; sAfter = after || null; sSaid = new Set(); sChars = 0; sRound = 0; sTaken = 0; sCapped = false; sLead = ''; sHeard = []; }
+  // a long reply is not read line by line: she says its opening (the answer, at most 2 sentences), then what is on screen
+  // ("I've put 4 points on screen."), then her question if she asked one. A short reply (3 sentences, no list) is said whole.
+  const LEAD_SENT = 2, LEAD_MAX = 240, SHORT_SENT = 3, SHORT_MAX = 340;
+  const itemsIn = (raw) => String(raw || '').split('\n').filter((l) => /^\s*(?:[-*\u2022]|\d+[.)])\s+\S/.test(l)).length;
+  const leadRoom = () => sSaid.size < LEAD_SENT && sChars < LEAD_MAX;
   let sLead = '', sHeard = []; // sHeard: the lines she has started saying this turn // the first clause, spoken before its sentence was finished: never said twice
   function sayAdd(lines) {
     for (let line of lines) {
@@ -531,12 +536,26 @@
       return;
     }
     const done = sentences(m[0]), fresh = done.slice(sTaken);
-    sTaken = done.length; sayAdd(fresh);
+    sTaken = done.length; // only the opening is spoken while she writes; the rest waits to see how long the reply is
+    const lead = []; let n = sSaid.size, c = sChars; for (const l of fresh) { if (n >= LEAD_SENT || c + l.length > LEAD_MAX) break; lead.push(l); n++; c += l.length; }
+    if (lead.length && leadRoom()) sayAdd(lead);
   }
   function sayFinal(reply) {
     if (sTurn !== turn) return;
     const t = clean(reply);
-    if (t) { const all = sentences(t); sayAdd(sCapped ? [] : all); } // what was already said is skipped
+    if (t && !sCapped) {
+      const all = sentences(t).filter((l) => policy.keep(l)), items = itemsIn(reply); // "let me check" is never said, so never counted
+      if (all.length <= SHORT_SENT && t.length <= SHORT_MAX && items < 2) sayAdd(all); // short: said whole (what was already said is skipped)
+      else { // long: the opening, what is on screen, and her question
+        const lead = []; let c = 0; for (const l of all) { if (lead.length >= LEAD_SENT || (c + l.length > LEAD_MAX && lead.length)) break; if (items >= 2 && /^\s*(?:\d+[.)]|[-*\u2022])?\s*$/.test(l)) continue; lead.push(l); c += l.length; }
+        if (leadRoom()) sayAdd(lead);
+        const last = all[all.length - 1], ask = /\?["')\]]?$/.test(last) && !lead.includes(last) ? last : '';
+        sq.push({ line: items >= 2 ? `I've put ${items} points on screen.` : 'The rest is on screen.' }); sCapped = true;
+        if (ask) sq.push({ line: ask });
+        sq.slice(0, 2).forEach((q) => fetchOne(q).catch(() => {}));
+        if (!sRunning && sq.length) sayRun();
+      }
+    }
     sFinal = true;
     if (!sRunning && !sq.length && state !== 'off') { set('listening'); sayDone(); }
   }

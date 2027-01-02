@@ -610,3 +610,24 @@ test("a long press on the Nova orb on a phone opens no copy menu, magnifier or s
   assert.match(nv, /orb\.addEventListener\('selectstart', \(e\) => e\.preventDefault\(\)\);/);
   assert.match(css, /html:not\(\.fx-off\) body \.tabbar \.tb-orb,html:not\(\.fx-off\) body\.eg-night \.tabbar \.tb-orb\{background:none !important;box-shadow:none !important;border:0 !important;color:#9275FF !important\}/);
 });
+
+test("a long reply is not read line by line: Nova says its opening, what is on screen, and her question", async () => {
+  const path = require("path");
+  const v = fs.readFileSync(path.join(__dirname, "..", "public", "nova-voice.js"), "utf8");
+  const body = v.slice(v.indexOf("  let sRunId = 0, sThen = null"), v.indexOf("  // ---- things Nova does"));
+  const run = async (partials, final) => {
+    const played = [], policy = { keep: () => true, spoke() {} };
+    const env = new Function("SAY_MAX", "err", "set", "fetch", "ctx", "state", "policy", `let turn = 1, playing = null, analyser = null; ${body}; return { sayStart, sayPartial, sayFinal };`);
+    const ctx = { decodeAudioData: async (b) => b, createBufferSource: () => { const s = { connect() {}, stop() {}, start() { played.push(s.buffer); setTimeout(() => s.onended(), 1); } }; return s; }, destination: {} };
+    const q = env(600, () => {}, () => {}, async (u, o) => ({ ok: true, arrayBuffer: async () => JSON.parse(o.body).text }), ctx, "thinking", policy);
+    q.sayStart(1, null); for (const p of partials) q.sayPartial({ round: 1, text: p }); q.sayFinal(final);
+    await new Promise((r) => setTimeout(r, 60)); return played;
+  };
+  const list = "Here are three hooks for the cleanser ad. Each one opens on the problem.\n\n1. Why does your skin feel tight after washing?\n2. Three signs your face wash is too harsh.\n3. I stopped using soap on my face.\n\nWhich one should I turn into a script?";
+  assert.deepStrictEqual(await run([], list), ["Here are three hooks for the cleanser ad.", "Each one opens on the problem.", "I've put 3 points on screen.", "Which one should I turn into a script?"]);
+  // spoken while she writes: only the opening, then the overview at the end, nothing twice
+  const long = "The ad is ready to assemble. Every shot passed the check. The hook is four seconds long. The product shows twice. The music sits under the voice. The captions are on. The price was 42 credits.";
+  assert.deepStrictEqual(await run([long.slice(0, 60), long.slice(0, 140)], long), ["The ad is ready to assemble.", "Every shot passed the check.", "The rest is on screen."]);
+  // a short reply is still said whole
+  assert.deepStrictEqual(await run([], "Done. It is in History. Want me to post it?"), ["Done.", "It is in History.", "Want me to post it?"]);
+});
