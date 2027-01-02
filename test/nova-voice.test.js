@@ -559,13 +559,10 @@ test("glitches: off on every app open, a long press on the Nova orb turns them o
   assert.match(app, /on = sessionStorage\.getItem\('eggsOn'\) === '1'/, "kept for the session only");
   assert.match(app, /localStorage\.removeItem\('eggsOn'\)/, "the old saved choice is dropped");
   assert.ok(!/localStorage\.(get|set)Item\('eggsOn'/.test(app + st), "never saved for the next open");
-  // held still: 2 s buzzes and letting go starts a new chat; 10 s switches the glitches instead (no new chat)
-  assert.match(nv, /pressT = setTimeout\(pressReady, 2000\); pressT2 = setTimeout\(longPress, 10000\);/);
-  assert.match(nv, /> 6\) \{ pressStop\(\); pressStage = 0; \} \}\); \/\/ moving it is a drag/);
-  assert.match(nv, /pressStage = 1; dragged = true; buzz\(25\); \}; \/\/ the click that follows the release is not a tap/);
-  assert.match(nv, /if \(pressStage === 1\) newChat\(\);/);
-  assert.match(nv, /const newChat = \(\) => \{ const b = document\.getElementById\('clear'\); if \(b\) b\.click\(\); \};/);
-  assert.ok(!/longPress, 700/.test(nv), "the short 0.7 s hold is gone");
+  assert.match(nv, /pressT = setTimeout\(longPress, 700\)/);
+  assert.match(nv, /> 6\) \{ clearTimeout\(pressT\); pressT = 0; \} \}\); \/\/ moving it is a drag/);
+  assert.match(nv, /pressT = 0; dragged = true; \/\/ the click that follows the release is not a tap/);
+  assert.ok(!/pressReady|newChat/.test(nv), "no new chat from the orb: holding it is for the glitches only");
   assert.match(st, /new MutationObserver\(\(\) => \{ \$\('eggs'\)\.checked = !document\.documentElement\.classList\.contains\('fx-off'\); \}\)/, "Settings ticks to match");
   assert.match(app, /const o = document\.querySelector\('\.nova-orb'\); if \(o && !document\.hidden && !o\.classList\.contains\('drag'\)\) glitch\(o\);/);
   assert.match(app, /8000 \+ Math\.random\(\) \* 8000/);
