@@ -819,7 +819,7 @@ async function expRun(i){
 // A product ad (lib/ad-maker.js): the card shows the price, Make the ad starts it on the server, the card follows every step and plays the ad
 // the same card makes an effect (lib/effects.js): a.kind==='effect'
 const FX=a=>a.kind==='effect';
-const AD_SAY=a=>FX(a)?(a.status==='done'?'Your effect is ready':a.status==='failed'?'The effect was not finished':a.status?'Making your effect':esc(a.name||'Effect')+' ready to make'):a.status==='done'?'Your ad is ready':a.status==='failed'?'The ad was not finished':a.status==='stopped'?'Stopped':a.status?'Making your ad':'Product ad ready to make';
+const AD_SAY=a=>FX(a)?(a.status==='done'?'Your effect is ready':a.status==='failed'?'The effect was not finished':a.status?'Making your effect':esc(a.name||'Effect')+' ready to make'):a.status==='done'?(a.forced?'Your ad, joined anyway: it did not pass the checks':'Your ad is ready'):a.status==='failed'?'The ad was not finished':a.status==='stopped'?'Stopped':a.status?'Making your ad':'Product ad ready to make';
 // Who stars and in which style: the influencers that suit the product come first (lib/influencer-bio.js); Continue turns this card into the Make the ad card
 const FOR_SAY={male:'Made for men',female:'Made for women',any:'For everyone'};
 function chooseCard(a,i){

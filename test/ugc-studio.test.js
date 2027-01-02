@@ -633,3 +633,33 @@ test("joined on the phone: planned without encoding, a good file is checked like
     assert.equal(s.render.status, "Completed", s.render.error); assert.notEqual(s.render.graphics, "phone");
   } finally { delete process.env.VD0_PHONE_WAIT_MS; fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test("join anyway: only when asked, the filmed shots are joined and the unfilmed ones left out and named; a held cut is lifted for it", { skip, timeout: 240000 }, async () => {
+  const root = tmp();
+  try {
+    const { studio, picture } = studioIn(root);
+    let p = await studio.create({ name: "Bottle ad" });
+    const bottle = studio.saveProduct(PRODUCT);
+    studio.addProductImage(bottle.id, picture, "front");
+    studio.saveCreator("inf1", { lock: "strong", voice: { voice: "am_michael" } });
+    p = await studio.update(p.id, { creatorId: "inf1", productId: bottle.id, brief: { format: "demo", duration: "10-15", model: MODEL.id } });
+    studio.approveCreator("inf1");
+    p = await studio.writeScripts(p.id);
+    p = await studio.makePlan(p.id, { script: 0 });
+    p = await studio.approve(p.id);
+    const talk = p.shots.find((s) => s.source === "video");
+    p = await studio.uploadClip(p.id, talk.id, fs.readFileSync(path.join(root, "clip.mp4"))); // one shot filmed, the others not
+    await assert.rejects(studio.assemble(p.id, { wait: true }), /Missing clip/, "without the ask, a missing clip still stops the join");
+    p = await studio.assemble(p.id, { wait: true, force: true });
+    p = await studio.view(p.id);
+    assert.equal(p.render.status, "Completed", p.render.error);
+    assert.ok(p.render.forced && p.render.forced.skipped.some((x) => /no clip was made/.test(x)), JSON.stringify(p.render.forced));
+    assert.ok(p.render.shots.some((s) => s.id === talk.id));
+    // a held cut: joining anyway lifts the hold for the new cut, and the hold stays on record
+    studio.holdAd(p.id, { reasons: ["A line was said twice"] });
+    assert.ok((await studio.view(p.id)).held);
+    p = await studio.assemble(p.id, { wait: true, force: true });
+    p = await studio.view(p.id);
+    assert.equal(p.held, null); assert.ok(p.render.forced);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

@@ -92,7 +92,7 @@ module.exports = function studioRoutes({ studio, send, readBody, serveMp4, model
         if (what === "holding") return done(await studio.holdingPicture(pid, b, req));
         if (what === "scenes") return done(await studio.scenePictures(pid, b, req));
         if (what === "refresh") return done(await studio.refresh(pid, req));
-        if (what === "assemble") return done(await studio.assemble(pid));
+        if (what === "assemble") return done(await studio.assemble(pid, { force: b.force === true })); // force: only on the owner's ask (the clips that exist, checks not passed)
         if (what === "phone" && !sid) return done(await studio.phonePlan(pid));
         if (what === "phone" && sid && action === "failed") return done(await studio.phoneFallback(pid, sid, String(b.why || "The phone stopped.").slice(0, 160)));
         if (what === "decide") return done(await studio.decide(pid, String(b.key || ""), String(b.decision || "")));

@@ -440,3 +440,46 @@ test("an ad's budget follows what was really charged: a step that overspends is 
   assert.match(job.error, /budget/);
   assert.ok(Number(job.spent) >= 0.9 * 100 - 1, `the card shows the real spend: ${job.spent}`);
 });
+
+test("join anyway (only on the owner's ask): a held cut is released, missing clips are left out, and the cut says it did not pass", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adforce-")), file = path.join(dir, "jobs.json");
+  const calls = [];
+  let project = { held: null, render: { status: "Completed", url: "/api/studio/file/old.mp4", stale: true } };
+  const fetchImpl = async (url, o = {}) => {
+    const p = url.replace("http://studio.local/api/studio/", ""), body = o.body ? JSON.parse(o.body) : null; calls.push([o.method, p, body]);
+    if (o.method === "POST" && p === "projects/p1/assemble") { assert.equal(body.force, true); project = { held: null, render: { status: "Completed", url: "/api/studio/file/forced.mp4", forced: { skipped: ["Shot 4 (Demo): no clip was made"] } } }; }
+    if (o.method === "POST" && p === "projects/p2/release") project2 = { ...project2, held: null };
+    const out = p.startsWith("projects/p2") ? project2 : project;
+    return { ok: true, status: 200, json: async () => out };
+  };
+  let project2 = { held: ["A line was said twice"], render: { status: "Completed", url: "/api/studio/file/held.mp4" } };
+  const maker = ad.createAdMaker({ file, base: () => "http://studio.local", ask: async () => ({}), fetchImpl, wait: async () => {}, pollMs: 1 });
+  const j1 = { id: "a111111111111", who: "owner", status: "failed", project: "p1", title: "Glow Serum", credits: 150, spent: 0.9, error: "Filming shot 4 of 4 would take the ad past your 150 credit budget" };
+  const j2 = { id: "a222222222222", who: "owner", status: "failed", project: "p2", title: "Glow Serum", credits: 150, spent: 0.9, error: "Joined, but not ready: A line was said twice. It's in UGC Studio to fix." };
+  const j3 = { id: "a333333333333", who: "owner", status: "failed", title: "Glow Serum", credits: 150, error: "The product could not be read" };
+  for (const j of [j1, j2, j3]) maker.jobs.set(j.id, j);
+  // missing clips: the clips that exist are joined (free), the missing shot is named
+  const v1 = await maker.force(j1.id, "owner");
+  assert.equal(v1.status, "done"); assert.equal(v1.url, "/api/studio/file/forced.mp4");
+  assert.deepEqual(v1.forced.skipped, ["Shot 4 (Demo): no clip was made"]);
+  assert.match(v1.note, /without passing the checks/); assert.match(v1.note, /150 credit budget/); assert.match(v1.note, /Left out: Shot 4/);
+  // a held cut: the hold is lifted for it, nothing is joined again
+  const v2 = await maker.force(j2.id, "owner");
+  assert.equal(v2.url, "/api/studio/file/held.mp4"); assert.match(v2.note, /A line was said twice/);
+  assert.ok(calls.some(([m, p]) => m === "POST" && p === "projects/p2/release")); assert.ok(!calls.some(([, p]) => p === "projects/p2/assemble"));
+  // nothing filmed: nothing to join, and it says making it again is paid
+  await assert.rejects(maker.force(j3.id, "owner"), /nothing to join/);
+  // only the owner's own ad, and never one still being made
+  assert.equal(await maker.force(j1.id, "someone"), null);
+  maker.jobs.set("a444444444444", { id: "a444444444444", who: "owner", status: "making", project: "p1" });
+  await assert.rejects(maker.force("a444444444444", "owner"), /still being made/);
+});
+
+test("join anyway is only used on the owner's ask: Nova's tool says so, the studio joins only filmed shots, and the route exists", () => {
+  const tools = fs.readFileSync(path.join(__dirname, "../lib/agent-tools.js"), "utf8"), svc = fs.readFileSync(path.join(__dirname, "../lib/ugc/service.js"), "utf8"), film = fs.readFileSync(path.join(__dirname, "../routes/film.js"), "utf8");
+  assert.match(tools, /name: "join_ad_anyway", description: "Join an ad that the checks stopped/);
+  assert.match(tools, /ONLY when the owner asks for it in this message/);
+  assert.match(svc, /if \(!s\.file \|\| !fs\.existsSync\(s\.file\)\) \{ skipped\.push\(`\$\{s\.name\}: no clip was made`\); return false; \}/);
+  assert.match(svc, /if \(force && p\.hold && !p\.hold\.releasedAt\) p\.hold\.releasedAt = Date\.now\(\);/);
+  assert.match(film, /\\\/force\$\/\);/);
+});
