@@ -42,7 +42,7 @@ test("recommendations: recorded once, joined to the outcome that follows, scored
   t += 3600000;
   assert.equal(mem.outcome({ kind: "finished", what: "ad", style: "skincare" }), r.id);
   assert.equal(mem.items()[0].status, "worked");
-  assert.deepEqual(mem.score(), { recommendations: 1, settled: 1, worked: 1, hit_rate: 100, open: 0 });
+  assert.deepEqual(mem.score(), { recommendations: 1, settled: 1, worked: 1, hit_rate: 100, open: 0, judged: 0, performed: 0, sure_and_right: 0, sure: 0 });
   assert.equal(mem.outcome({ kind: "failed", what: "horror", style: "anime" }), null); // nothing open: no guess
   assert.ok(mem.events().some((e) => e.type === "nova.outcome"));
   // earlier advice comes back when the owner returns to the subject

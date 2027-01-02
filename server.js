@@ -369,6 +369,7 @@ const learnSafe = (e) => {
 const learnNightly = () => space.run("owner", () => {
   try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); }
   if (ROLE === "web" && KEY) learning.nightly().catch((e) => console.error("agent learning nightly:", e.message));
+  if (ROLE === "web") perfRefresh().catch((e) => console.error("performance:", e.message));
 });
 setTimeout(learnNightly, 30000).unref();
 setInterval(learnNightly, 5 * 60000).unref();
@@ -747,7 +748,7 @@ const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast
 const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
 const intelRoutes = require("./routes/intelligence")({ routerLog, learning, mind, reports, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest,
-  taste: () => coreLearn.knowledge(), strategic: () => novaMem.items() }); // read when the map is asked for, so coreLearn and novaMem exist by then
+  taste: () => coreLearn.knowledge(), strategic: () => novaMem.items(), performance: () => perfSum(), advice: () => novaMem.score() }); // read when the map is asked for, so coreLearn and novaMem exist by then
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
@@ -861,9 +862,26 @@ const coreProjects = require("./lib/core-projects").createProjects(DATA); // sta
 const coreLearn = require("./lib/core-learn").createLearn(DATA, { brain: coreBrain, chatsFile: path.join(DATA, "core-chats.json") }); // stages 4-5
 // the owner's taste (lib/core-learn.js shared()) reaches every agent, not only Nova: the writer and the team get the full brief,
 // the video requests a short one about what shows in the picture. Nova's chat already reads it from the brain. Never for a guest.
+// what performs on the owner's channel (lib/intelligence/performance.js): read from History, where each posted video keeps
+// its YouTube numbers; read once a day with their own connection (free). Nova's advice is then judged by those numbers.
+const perfLib = require("./lib/intelligence/performance");
+let perfCache = null;
+const perfSum = () => { if (perfCache && Date.now() - perfCache.at < 600000) return perfCache.sum; const sum = space.run("owner", () => perfLib.summarize(history.list({ limit: 1000 }))); perfCache = { at: Date.now(), sum }; return sum; };
+const perfFor = (agent) => { try { return space.isGuest() || ["video", "ugc-shots"].includes(String(agent || "").toLowerCase()) ? "" : perfLib.brief(perfSum()); } catch { return ""; } };
+let perfAt = 0;
+async function perfRefresh() {
+  if (Date.now() - perfAt < 6 * 3600e3) return; perfAt = Date.now();
+  if (!coreSocial.connected("youtube")) return;
+  const r = await perfLib.refresh({ history, stats: (id) => coreSocial.videoStats(id) });
+  if (!r.read) return;
+  perfCache = null; const sum = perfSum();
+  if (sum.measured >= 3) for (const v of sum.videos) { const rec = history.get(v.id); if (!rec || rec.judged) continue;
+    try { novaMem.judge({ text: [rec.title, rec.hook, rec.format].filter(Boolean).join(" "), at: v.posted, good: v.score > 0, score: v.score, video: v.id }); } catch {}
+    history.put(v.id, { judged: Date.now() }); }
+}
 const tasteFor = (agent, short = false) => { try { return space.isGuest() || ["core", "nova"].includes(String(agent || "").toLowerCase()) ? "" : coreLearn.shared({ agent, short }); } catch { return ""; } };
 { const bf = learning.briefFor, br = learning.brief, rl = learning.requestLine;
-  learning.briefFor = async (q = {}) => [tasteFor(q.agent), await bf(q)].filter(Boolean).join("\n");
+  learning.briefFor = async (q = {}) => [tasteFor(q.agent), perfFor(q.agent), await bf(q)].filter(Boolean).join("\n");
   learning.brief = (q = {}) => [tasteFor(q.agent, true), br(q)].filter(Boolean).join("\n");
   learning.requestLine = async (q = {}) => [tasteFor(q.agent, true), await rl(q)].filter(Boolean).join(" "); }
 // Nova's memory in four layers (docs/NOVA_UPGRADE.md): per message only what it is about; its advice is judged by what actually happened
@@ -1826,7 +1844,7 @@ async function handleRequest(req, res) {
           const r = lightVoice
             ? await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: voiceTurn.lightTools(scriptAgent.TOOLS, webOn ? scriptAgent.WEB_TOOL : null), maxRounds: 1, limit: ms })
             : team
-            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task }), tasteFor(id), learning.plainBrief({ agent: id })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken + cutLine, writerSystem: sys, web: webOn, limit: ms })
+            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task }), tasteFor(id), perfFor(id), learning.plainBrief({ agent: id })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken + cutLine, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps;
           if (team && r.found && r.found.length) { try { reports.collect({ by: "core", task: String((messages.filter((x) => x.role === "user").pop() || {}).content || "").slice(0, 200), consulted: r.consulted, unavailable: r.unavailable, found: r.found }); } catch (e) { console.error("core report:", e.message); } }

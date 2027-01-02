@@ -152,7 +152,7 @@ test("wiring: every agent hears the taste, findings reach Intelligence, and the 
   const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(server, /learning\.briefFor = async \(q = \{\}\) => \[tasteFor\(q\.agent\)/);
   assert.match(server, /learning\.requestLine = async \(q = \{\}\) => \[tasteFor\(q\.agent, true\)/);
-  assert.match(server, /tasteFor\(id\), learning\.plainBrief\(\{ agent: id \}\)/, "the Director and the team");
+  assert.match(server, /tasteFor\(id\), perfFor\(id\), learning\.plainBrief\(\{ agent: id \}\)/, "the Director and the team");
   assert.match(server, /coreLearn\.noteChange\(msgs\[msgs\.length - 1\]\.content\)/, "change requests in chat");
   assert.match(server, /taste: \(\) => coreLearn\.knowledge\(\), strategic: \(\) => novaMem\.items\(\)/);
   const svc = fs.readFileSync(path.join(__dirname, "..", "lib", "ugc", "service.js"), "utf8");
