@@ -344,7 +344,12 @@
   // moment it is ready) and the microphone in parallel, its track joining the stream when it arrives. Before they are allowed
   // they are asked for together, so a phone shows one question, not two. The camera is even asked for when a finger first
   // touches the camera button (pointerdown), so the picture is often ready by the time the tap ends.
-  const VIDEO = () => ({ facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } });
+  // the picture is asked for in the screen's own shape (tall when the phone is upright), as a phone's camera app does:
+  // asking an upright iPhone for a wide 1920x1080 picture gives one with black bars in it, a small box in the middle of the screen
+  const upright = () => (innerHeight || 1) >= (innerWidth || 1);
+  const VIDEO = () => (upright()
+    ? { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 }, frameRate: { ideal: 30 } }
+    : { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } });
   let allowed = false, early = null, micWait = null;
   // remembered too: where the browser cannot say (Safari), a camera that worked last time takes the fast start; a refusal forgets it
   const okMem = (v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-ok') === '1'; v ? localStorage.setItem('vd0-cam-ok', '1') : localStorage.removeItem('vd0-cam-ok'); } catch { return false; } };

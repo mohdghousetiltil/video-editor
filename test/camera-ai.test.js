@@ -66,3 +66,11 @@ test("the record camera opens as a sheet (slide up for full screen, down to go b
   assert.match(cam, /look !== 'none' && canLook\) \{ look = 'none'; applyLook\(false\); \}/, "the camera's own picture first");
   assert.match(cam, /\.cam \.ai-track\{display:none !important\}/); assert.match(cam, /\.cam \.ai-pill\.ok\{display:none !important\}/);
 });
+
+test("the record camera asks for its picture in the screen's shape, so an upright iPhone fills the screen with no black bars", () => {
+  const fs = require("fs"), path = require("path");
+  const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
+  assert.match(cam, /const upright = \(\) => \(innerHeight \|\| 1\) >= \(innerWidth \|\| 1\);/);
+  assert.match(cam, /\? \{ facingMode: facing, width: \{ ideal: 1080 \}, height: \{ ideal: 1920 \}, aspectRatio: \{ ideal: 9 \/ 16 \}/);
+  assert.doesNotMatch(cam, /const VIDEO = \(\) => \(\{ facingMode: facing, width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/);
+});
