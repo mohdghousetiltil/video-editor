@@ -16,7 +16,6 @@
   .cam{--glass:rgba(18,18,22,.46);--hair:rgba(255,255,255,.14);--red:#FF453A;--ease:cubic-bezier(.2,.8,.2,1);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden;font:400 14px Jost,system-ui,sans-serif}
   .cam[open]{display:flex;flex-direction:column;animation:camIn .24s ease-out}
   .cam::backdrop{background:#000}
-  /* it opens as a sheet over the lower part of the screen, the chat dimmed above; slide it up for full screen, down to go back or close */
   /* it opens as a sheet over the lower part of the screen, the chat dimmed above; slide it up for full screen, down to go back or close.
      The sheet is moved, never resized: one transform (--off, how far down it sits) that follows the finger and eases into place with
      the curve phones use for their own sheets, so nothing is laid out again while it moves. The shutter row and the hints move the
@@ -528,7 +527,7 @@
       save(); render(); toBottom();
       start(am, 'person'); // no question and no button: the whole person is swapped with the chosen influencer as soon as the video is sent
     } catch (x) {
-      if (!d.open) { d.showModal(); calm(); }
+      if (!d.open) { d.showModal(); sheetIn(); calm(); }
       err.textContent = x.message;
     } finally { go.disabled = !!(verdict && !verdict.ok); go.textContent = label(); }
   }
@@ -668,7 +667,7 @@
       URL.revokeObjectURL(url);
       if (!secs) return false;
       wantName = String(said || ''); okText(true);
-      discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) { d.showModal(); calm(); } stopStream(true);
+      discard = true; if (rec && rec.state === 'recording') rec.stop(); if (!d.open) { d.showModal(); sheetIn(); calm(); } stopStream(true);
       blob = file; took = Math.min(MAX, secs); trim = null; keepAll = true; line = []; verdict = secs < 3 ? { ok: false, problems: [{ why: 'The video is shorter than 3 seconds.', fix: 'Use a video of at least 3 seconds.' }] } : null; // its face is checked on the server before anything is paid
       mode(true); info.textContent = secs > MAX ? 'Your video (the first ' + MAX + ' s)' : 'Your video';
       take.src = URL.createObjectURL(blob); take.play().catch(() => {});

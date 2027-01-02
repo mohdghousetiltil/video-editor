@@ -347,7 +347,7 @@ test("the camera, full screen: the picture fills the screen, X, status and torch
   assert.match(cam, /if \(timerOn\(\)\) countdown\(\); else record\(\);/);
   assert.match(cam, /torchBtn\.hidden = !c\.torch/); // only when this camera has a torch
   assert.match(cam, /window\.novaCamera\.openVideo\(f\)/); // a phone video goes to the same review step
-  assert.match(cam, /if \(!d\.open\) \{ d\.showModal\(\); calm\(\); \}/);
+  assert.match(cam, /if \(!d\.open\) \{ d\.showModal\(\); sheetIn\(\); calm\(\); \}/);
   assert.match(cam, /d\.dataset\.view = review \? 'review' : 'live'/);
   assert.match(cam, /@keyframes sheetUp/); assert.match(cam, /prefers-reduced-motion:reduce/);
   assert.equal((cam.match(/infinite/g) || []).length, 1); assert.match(cam, /animation:camSpin \.8s linear infinite/); // the only loop is the chat's loading spinner, none in the camera
@@ -534,7 +534,7 @@ test("camera: every start opens the back camera", () => {
 test("camera opens with the dialog focused, so the X never starts with a selection ring", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /d\.tabIndex = -1;\n  const calm = \(\) => \{ try \{ d\.focus\(\{ preventScroll: true \}\); \} catch \{\} \};/);
-  assert.equal((src.match(/d\.showModal\(\); calm\(\);/g) || []).length, 3, "every open calls calm()");
+  assert.equal((src.match(/d\.showModal\(\); sheetIn\(\); calm\(\);/g) || []).length, 3, "every open calls calm()");
   assert.match(src, /dialog\.cam:focus,html body dialog\.cam:focus-visible\{outline:none !important/);
 });
 
@@ -559,9 +559,14 @@ test("glitches: off on every app open, a long press on the Nova orb turns them o
   assert.match(app, /on = sessionStorage\.getItem\('eggsOn'\) === '1'/, "kept for the session only");
   assert.match(app, /localStorage\.removeItem\('eggsOn'\)/, "the old saved choice is dropped");
   assert.ok(!/localStorage\.(get|set)Item\('eggsOn'/.test(app + st), "never saved for the next open");
-  assert.match(nv, /pressT = setTimeout\(longPress, 700\)/);
-  assert.match(nv, /> 6\) \{ clearTimeout\(pressT\); pressT = 0; \} \}\); \/\/ moving it is a drag/);
-  assert.match(nv, /pressT = 0; dragged = true; \/\/ the click that follows the release is not a tap/);
+  // held still: 2 s buzzes and letting go starts a new chat; 10 s switches the glitches instead (no new chat)
+  assert.match(nv, /pressT = setTimeout\(pressReady, 2000\); pressT2 = setTimeout\(longPress, 10000\);/);
+  assert.match(nv, /> 6\) \{ pressStop\(\); pressStage = 0; \} \}\); \/\/ moving it is a drag/);
+  assert.match(nv, /pressStage = 1; dragged = true; buzz\(25\); \}; \/\/ the click that follows the release is not a tap/);
+  assert.match(nv, /if \(pressStage === 1\) newChat\(\);/);
+  assert.match(nv, /const newChat = \(\) => \{ const b = document\.getElementById\('clear'\); if \(b\) b\.click\(\); \};/);
+  assert.ok(!/longPress, 700/.test(nv), "the short 0.7 s hold is gone");
+  assert.match(st, /new MutationObserver\(\(\) => \{ \$\('eggs'\)\.checked = !document\.documentElement\.classList\.contains\('fx-off'\); \}\)/, "Settings ticks to match");
   assert.match(app, /const o = document\.querySelector\('\.nova-orb'\); if \(o && !document\.hidden && !o\.classList\.contains\('drag'\)\) glitch\(o\);/);
   assert.match(app, /8000 \+ Math\.random\(\) \* 8000/);
 });
