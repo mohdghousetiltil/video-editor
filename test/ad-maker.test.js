@@ -322,7 +322,7 @@ test("the ad makes four more pictures of the product from its real photo, inside
   const w = world(); const { job } = await runAd(w);
   assert.equal(job.status, "done", job.error || job.note);
   assert.ok(w.calls.includes("POST products/pr1/angles"), "angle, back, detail and studio hero pictures are made");
-  assert.ok(Math.abs(w.state.angles.cost - 0.2) < 1e-9, "paid at four pictures");
+  { const P = require("../lib/ugc/product"); assert.ok(Math.abs(w.state.angles.cost - (4 * P.PRODUCT_PICTURE_USD + P.LABEL_READ_USD)) < 1e-9, "paid at four pictures, at the real price of a picture and its check, plus reading the real label once"); }
   assert.ok(job.stages.some((s) => s.name === "Product pictures"));
   const down = world(); const f = down.fetchImpl; down.fetchImpl = async (u, o) => (String(u).includes("/angles") ? { ok: false, status: 502, headers: new Map(), json: async () => ({ error: "no pictures came back" }) } : f(u, o));
   const r = await runAd(down); assert.equal(r.job.status, "done", "the ad is finished with the real photo");
@@ -427,4 +427,16 @@ test("Winey regression: the page reader keeps how the name is said and the real 
   assert.deepEqual(f.size, { height: 8, width: 2 });
   assert.match(ad.FACTS_PROMPT, /"say":/);
   assert.match(ad.FACTS_PROMPT, /"size_cm"/);
+});
+
+test("an ad's budget follows what was really charged: a step that overspends is seen, and the next paid step is refused", async () => {
+  // a stand-in studio: everything succeeds, but the spending log says the pictures really cost US$0.90
+  const w = world();
+  let charged = 0;
+  const f = w.fetchImpl;
+  w.fetchImpl = async (u, o) => { if (String(u).includes("/angles")) charged = 0.9; return f(u, o); };
+  const { job } = await runAd(w, { credits: 150, seconds: 10 }, { spentFor: () => charged });
+  assert.equal(job.status, "failed");
+  assert.match(job.error, /budget/);
+  assert.ok(Number(job.spent) >= 0.9 * 100 - 1, `the card shows the real spend: ${job.spent}`);
 });

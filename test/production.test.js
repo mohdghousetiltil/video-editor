@@ -174,7 +174,7 @@ test("the store keeps records in a file across a restart, one record per run, an
 test("the ad run and the film run keep a production record, and Nova can read it", () => {
   const src = (f) => fs.readFileSync(path.join(__dirname, "..", "lib", f), "utf8");
   const ad = src("ad-maker.js"), film = src("film-producer.js"), tools = src("agent-tools.js"), server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  assert.match(ad, /productions = null \}\) \{/);
+  assert.match(ad, /productions = null[,}]/);
   assert.match(ad, /productions\.open\(\{ ref: j\.id, kind: "ad"/);
   assert.match(ad, /P\.approve\(r, "concept", \{ by: j\.who, via: "card" \}\)/);
   assert.match(ad, /P\.finish\(r, status/);

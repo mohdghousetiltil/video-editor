@@ -246,6 +246,10 @@ const settings = {
   },
 };
 for (const k of Object.keys(ownerSettings)) if (!(k in settings)) settings[k] = ownerSettings[k];
+// the model for each text and vision job (lib/intelligence/text-router.js): scripts get a strong writer, summaries the cheapest good one,
+// learning from results. A text model the owner chose in Settings (anything but the preset default) is honoured as their choice
+const textRouter = require("./lib/intelligence/text-router").createTextRouter({ file: path.join(DATA, "model-jobs.json") });
+const ownerTextModel = () => { const t = settings.get().textModel; return t && t !== require("./lib/settings").PRESETS.default.textModel ? t : null; };
 // the VD0 credit bank (lib/credit-bank.js): AI credits and Persona credits, backed by what the two services still hold. The admin draws on
 // it directly; users will get a monthly share later. Every logged cost is charged to it and every limit check asks it.
 const creditBank = require("./lib/credit-bank").createBank({ DATA,
@@ -813,7 +817,7 @@ const bgrunRoutes = require("./routes/bgrun")({ runner: bgRunner, push: webPush,
 const themeRoutes = require("./routes/themes")(ctx);
 const trendRoutes = require("./routes/trends")(ctx);
 const agentRoutes = require("./routes/agent")({ send, readBody, notes: agentNotes, plan: agentPlan, tracker: agentTracker, isGuest: () => space.isGuest() });
-const studioRoutes = require("./lib/ugc/wiring")({ videoNews: (n) => videoNews(space.current(), n), learning, trends, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
+const studioRoutes = require("./lib/ugc/wiring")({ videoNews: (n) => videoNews(space.current(), n), learning, trends, textRouter, ownerTextModel, DATA, FFMPEG, PORT: () => PORT, PUBLIC_URL: () => PUBLIC_URL, run, tts, mediaDuration, hasAudio, send, readBody, serveMp4, ensureVideo, readInf, imgFile, viewFile: okViewFile, refFile, spend, settings, history, routedModels, guestBlock, API, getKey: () => KEY, orFetch, orHeaders, textModel });
 const swapRoutes = require("./routes/faceswap")(ctx);
 const coreDb = require("./lib/core-db").createCoreDb({ logFile: path.join(DATA, "core-db-changes.jsonl") });
 const coreSocial = require("./lib/core-social").createSocial({ file: path.join(DATA, "connections.json"), send, readBody, isGuest: () => space.isGuest(), user: () => space.current(), history, base: () => `http://127.0.0.1:${PORT}`, headers: selfHeaders });
@@ -884,18 +888,21 @@ const embedTexts = async (input) => {
   spend.log("CORE", j.usage?.cost, model);
   return j.data.sort((a, b) => a.index - b.index).map((d) => d.embedding);
 };
-const adAsk = async ({ messages, web = false }) => {
+const adAsk = async ({ messages, web = false, job = null, budgetLeft = null }) => {
   const seesPicture = messages.some((m) => Array.isArray(m.content) && m.content.some((c) => c && c.type === "image_url"));
-  // pictures go to a strong multimodal model: it judges whether an effect looks real, not just what is in it
-  const model = seesPicture ? process.env.JUDGE_MODEL || "google/gemini-3.5-flash" : settings.get().directorModel || "google/gemini-3.5-flash";
+  // a named job gets the model picked for it (lib/intelligence/text-router.js); otherwise pictures go to a strong multimodal model,
+  // which judges whether an effect looks real, not just what is in it
+  const picked = job ? textRouter.pick(seesPicture && !["label_check", "clip_check", "describe"].includes(job) ? "clip_check" : job, { budgetLeft }) : null;
+  const model = picked ? picked.model : seesPicture ? process.env.JUDGE_MODEL || "google/gemini-3.5-flash" : settings.get().directorModel || "google/gemini-3.5-flash";
   const r = await orFetch(`${API}/chat/completions`, { method: "POST", headers: orHeaders(), signal: AbortSignal.timeout(90000),
     body: JSON.stringify({ model, max_tokens: 900, temperature: 0.3, reasoning: { enabled: false }, ...(web ? { plugins: [{ id: "web", max_results: 5 }] } : {}), messages }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(String(j.error?.message || "The text model answered " + r.status).slice(0, 200));
   logSpend("UGC", j.usage?.cost, web ? "ad research" : "ad product reading");
-  return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0 };
+  if (picked) textRouter.record(picked.job, model, { cost: j.usage?.cost });
+  return { text: String(j.choices?.[0]?.message?.content || ""), cost: Number(j.usage?.cost) || 0, model };
 };
-const adMaker = require("./lib/ad-maker").createAdMaker({ productions, file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n) });
+const adMaker = require("./lib/ad-maker").createAdMaker({ productions, file: path.join(DATA, "ad-jobs.json"), base: () => `http://127.0.0.1:${PORT}`, ask: adAsk, learn: (e) => learnSafe(e), balance: creditsLeft, limits: () => spend.room(), notify: (who, n) => videoNews(who, n), spentFor: (id) => spend.runTotal(id, space.isGuest()) });
 ctx.adRuns = () => [...adMaker.jobs.values()].filter((j) => j.who === space.current()); ctx.space = space; // the budget view (lib/budget-view.js) counts ads already running
 // Effects: named recipes (lib/effects.js) Core picks from what the owner says; each is one clip through /api/generate
 // n frames spread through a finished clip, as small JPEG data URLs (the director's look at an effect)
@@ -953,7 +960,7 @@ function guestBlock(estimate = 0) {
 }
 // what a guest's pages may read (their own space, and lists that hold nothing of the owner's)
 const GUEST_READS = /^\/api\/(history|influencers(\/[\w-]+\/image)?|models|themes?|stories|capabilities|camera\/options|shorts\/voices|studio\/meta)$/;
-const server = http.createServer((req, res) => space.run(whoOf(req), () => handleRequest(req, res)));
+const server = http.createServer((req, res) => space.run(whoOf(req), () => handleRequest(req, res), req.headers["x-vd0-run"]));
 async function handleRequest(req, res) {
   const url = new URL(req.url, "http://x");
   try {
