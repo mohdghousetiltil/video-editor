@@ -406,6 +406,8 @@ for (const k of ['dailyVideoCap', 'guestDailyCap', 'weeklyVideoCap', 'keepDays',
 $('tz').addEventListener('change', () => save({ tz: $('tz').value.trim() }));
 // easter eggs are this browser's own choice (off until ticked), so they are not part of the server settings
 try { $('eggs').checked = sessionStorage.getItem('eggsOn') === '1'; } catch {} // on for this app session only: every open starts with them off
+// the box follows the switch wherever it is flipped (the Nova orb, another page): app.js sets html.fx-off in every open page
+new MutationObserver(() => { $('eggs').checked = !document.documentElement.classList.contains('fx-off'); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 $('eggs').addEventListener('change', () => {
   window.setEggs ? window.setEggs($('eggs').checked) : (() => { try { sessionStorage.setItem('eggsOn', $('eggs').checked ? '1' : '0'); } catch {} })();
   $('saved').classList.add('show'); clearTimeout(savedT); savedT = setTimeout(() => $('saved').classList.remove('show'), 1600);
