@@ -76,7 +76,9 @@ test("the record camera asks for its picture in the screen's shape, so an uprigh
   const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
   assert.match(cam, /const upright = \(\) => \(innerHeight \|\| 1\) >= \(innerWidth \|\| 1\);/);
   assert.match(cam, /\? \{ facingMode: facing, width: \{ ideal: 1080 \}, height: \{ ideal: 1920 \}, frameRate: \{ ideal: 30 \} \}/);
-  assert.doesNotMatch(cam, /aspectRatio/, "never a forced shape: an iPhone cuts it out of the middle (zoomed in)");
+  assert.doesNotMatch(cam, /aspectRatio: \{/, "never a forced shape: an iPhone cuts it out of the middle (zoomed in)");
+  assert.match(cam, /const want = Math\.max\(z\.min, Math\.min\(1, typeof z\.max === 'number' \? z\.max : 1\)\);/, "a camera that opens zoomed in goes back to 1x");
+  assert.match(cam, /tr\.applyConstraints\(\{ advanced: \[\{ zoom: want \}\] \}\)/);
   assert.match(cam, /d\.classList\.toggle\('fitall', \(h >= w\) === \(\(innerHeight \|\| 1\) >= \(innerWidth \|\| 1\)\)\)/, "a picture the same way round as the screen is shown whole");
   assert.match(cam, /\.cam\.fitall \.stage>video,[^{]*\{object-fit:contain\}/);
   assert.doesNotMatch(cam, /const VIDEO = \(\) => \(\{ facingMode: facing, width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/);

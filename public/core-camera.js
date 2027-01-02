@@ -402,6 +402,16 @@
       const v = s.getVideoTracks()[0].getSettings(), p = Math.min(v.width || 0, v.height || 0);
       resNote = p ? ' · ' + p + 'p' : ''; info.textContent = liveText();
       try { const tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}; torchBtn.hidden = !c.torch; } catch { torchBtn.hidden = true; }
+      // the phone's own 1x view: a camera that opens zoomed in (an iPhone can start its multi-lens camera above 1x) is set back to 1x, or to
+      // its widest when it cannot go down to 1. What the camera really gave is kept in window.camInfo (width, height, zoom) to check on a phone
+      try {
+        const tr = s.getVideoTracks()[0], c = tr.getCapabilities ? tr.getCapabilities() : {}, z = c.zoom, set = tr.getSettings();
+        window.camInfo = { width: set.width, height: set.height, zoom: set.zoom ?? null, zoomRange: z ? [z.min, z.max] : null, aspect: set.aspectRatio ?? null };
+        if (z && typeof z.min === 'number') {
+          const want = Math.max(z.min, Math.min(1, typeof z.max === 'number' ? z.max : 1));
+          if (set.zoom == null || Math.abs(set.zoom - want) > 0.01) tr.applyConstraints({ advanced: [{ zoom: want }] }).then(() => { window.camInfo.zoom = tr.getSettings().zoom ?? want; }).catch(() => {});
+        }
+      } catch {}
       shut.disabled = false;
       if (!reuse) tipOnce();
       if (!allowed) checkAllowed(); // next time: the fast start
