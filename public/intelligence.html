@@ -106,18 +106,24 @@
   .nt b{display:block;font-family:Outfit,inherit;font-size:22px;font-weight:600;color:var(--c-text);line-height:1.1}.nt span{display:block;font-size:12px;color:var(--c-mute);line-height:1.3;margin-top:2px}.nt small{display:block;font-size:11px;color:var(--c-highlight);margin-top:2px}
   @media (max-width:520px){.ntiles{grid-template-columns:repeat(2,1fr)}}
   .ncount{margin:6px 0 0;font-size:12.5px}.ncount .gap{color:var(--c-alert,#FF7185)}
-  .ne{stroke:rgba(150,170,205,.32);stroke-width:.8;fill:none;transition:opacity .25s}.ne.governs{stroke:rgba(66,214,208,.28);stroke-width:.9}.ne.learnt,.ne.reported{stroke-width:1;stroke-opacity:.6}
+  .ne{stroke:rgba(150,170,205,.32);stroke-width:.8;fill:none;transition:opacity .25s}.ne.governs{stroke:rgba(66,214,208,.28);stroke-width:.9}.ne.in{stroke-opacity:.38}.ne.feeds{stroke-opacity:.34}.ne.learnt,.ne.reported{stroke-width:1;stroke-opacity:.6}
   .ne.in{stroke-dasharray:2 2.5}.ne.informs{stroke:rgba(255,180,84,.55);stroke-dasharray:1.5 2}.ne.improved{stroke-width:1.3;stroke-opacity:.8}.ne.dropped{stroke:#7C89A6;stroke-dasharray:2 3}
   .ne.feeds{stroke:rgba(200,210,228,.3);stroke-width:1}.ne.gap{stroke:rgba(200,210,228,.14);stroke-dasharray:1 4}.ne.evidence{stroke:rgba(124,137,166,.45);stroke-dasharray:1 1.5;stroke-width:.6}
   .ne.dim,.nn.dim,.nlb.dim{opacity:.16}
-  .nn{cursor:pointer;transition:opacity .25s}.nn:focus,.nn:focus-visible{outline:none}.nn:focus-visible .pop>circle:last-of-type{stroke:#fff;stroke-width:1.2}
-  .nn.sel .pop>circle:not(.heat):last-of-type,.nn.sel .pop>rect{stroke:#fff;stroke-width:1.3}
+  .nn{cursor:pointer;transition:opacity .25s}.nn:focus,.nn:focus-visible{outline:none}.nn:focus-visible .pop>.body{stroke:#fff;stroke-width:1.2}
+  .nn.sel .pop>.body{stroke:#fff;stroke-width:1.3}
+  .nn .orbit{fill:none;stroke:rgba(146,117,255,.38);stroke-width:.7;stroke-dasharray:1.4 2.2}.nn .eye{fill:#F3F0FF;opacity:.9;pointer-events:none}
+  .nn .domin{fill:none;stroke-width:.6;stroke-opacity:.45}.nn .ring{fill:#161C2A;stroke-width:1.3}.nn .ring.open{stroke-dasharray:1.6 1.4;stroke-opacity:.85}
+  .nn .hubring{fill:none;stroke:rgba(66,214,208,.55);stroke-width:1.1}.nn .beat{fill:none;stroke:#42D6D0;stroke-width:1.2;opacity:0;pointer-events:none}
   .nn .dom{fill:rgba(22,28,42,.85);stroke-width:1.6}.nn .dom.gap{stroke-dasharray:2 2.5;opacity:.5}.nn .hollow{fill:var(--c-panel);stroke-width:1.2;stroke-dasharray:1.6 1.6;opacity:.8}
   .dnum{font-family:Outfit,inherit;font-size:8px;font-weight:600;fill:#EEF2F8;pointer-events:none}
   .nlb{font-family:Outfit,inherit;font-size:8px;fill:#C8D2E4;pointer-events:none;paint-order:stroke;stroke:#111622;stroke-width:2.4px;stroke-linejoin:round;transition:opacity .25s}
   .nlb.t-agent{font-size:9px;font-weight:600;fill:#EEF2F8}.nlb.t-domain{font-size:8.2px;letter-spacing:.04em;text-transform:uppercase;fill:#DCE3EF}.nlb.t-skill{font-size:7.4px;fill:#E8C890}.nlb.gap{fill:#7C89A6}
   @media (max-width:600px){.nlb{font-size:10px;stroke-width:3px}.nlb.t-agent{font-size:11px}.nlb.t-domain{font-size:10px}.nlb.t-skill{font-size:9.4px}.dnum{font-size:10px}}
   .legend .nd.ring{background:transparent;border:1.5px solid}.legend .nd.sq{border-radius:2px;width:8px;height:8px}
+  .legend .nd.dia{border-radius:2px;width:8px;height:8px;transform:rotate(45deg)}.legend .nd.dash{border-style:dashed}
+  .legend .nd.dot{background:radial-gradient(circle,#C8D2E4 0 2px,transparent 2.5px)!important}
+  .legend .domkey{display:flex;flex-wrap:wrap;gap:4px 12px;flex-basis:100%;font-family:Outfit,inherit;font-size:11px;letter-spacing:.04em;text-transform:uppercase}.legend .domkey b{font-weight:600}
   .ncardbox{margin-top:10px}.nhint{text-align:center;margin:6px 0 0}
   .ncard{border:1px solid var(--c-line);background:var(--c-bg-deep);border-radius:10px;padding:12px 14px;animation:fadeIn .3s ease-out}
   .nchead b{font-family:Outfit,inherit;font-size:16px;font-weight:600;margin-right:8px}.nchead small{display:block;margin-top:3px;font-size:11px;letter-spacing:.08em;color:var(--c-mute)}
@@ -709,11 +715,14 @@ async function learnNow() {
 // CORE's knowledge network: CORE in the middle, the agents who bring knowledge, the knowledge itself (lessons and findings), the domains it
 // belongs to, the skills it became and the evidence behind it. Every node and line comes from /api/intel/network (real records only).
 // A line always means something: an agent learnt or reported it, it belongs to a domain, it informs a skill, CORE improved a skill, evidence backs it.
+// each domain has one hue from the app's palette, and the knowledge and skills in it wear that hue: the map reads by domain.
+// How far a piece of knowledge is proven shows in its shape (solid, a ring with a dot, a dashed ring), not in another colour.
+const DOM_COL = { intelligence: '#9275FF', creative: '#FFB454', marketing: '#6EA8FF', commercial: '#42C995', execution: '#42D6D0', quality: '#FF8FA3' };
 const NET_COL = { core: '#42D6D0', agent: '#9275FF', director: '#42C995', orchestrator: '#6EA8FF', domain: '#C8D2E4', validated: '#FFB454', known: '#FFB454', testing: '#FF7185', open: '#FF7185', owner: '#FF7185', dropped: '#7C89A6', rejected: '#7C89A6', evidence: '#5C6B88' };
 const NET_STATUS = { validated: 'Validated', known: 'Already known', testing: 'Being tested', open: 'Being investigated', owner: 'Waiting for you', dropped: 'Dropped', rejected: 'Rejected', shipped: 'In use', approved: 'Approved', deprecated: 'Dropped' };
 const netName = (a) => (a === 'nova' ? 'Nova' : a === 'owner' ? 'You' : a === 'core' ? 'CORE' : agName(a));
-const netColor = (n) => n.type === 'core' ? NET_COL.core : n.type === 'agent' ? NET_COL.agent : n.type === 'domain' ? NET_COL.domain : n.type === 'evidence' ? NET_COL.evidence
-  : n.type === 'skill' ? (n.status === 'testing' ? NET_COL.testing : n.status === 'deprecated' ? NET_COL.dropped : NET_COL.validated) : (NET_COL[n.status] || NET_COL.testing);
+const netColor = (n) => n.type === 'core' ? NET_COL.core : n.type === 'agent' ? NET_COL.agent : n.type === 'domain' ? DOM_COL[n.id.slice(2)] || NET_COL.domain : n.type === 'evidence' ? NET_COL.evidence
+  : ['dropped', 'rejected', 'deprecated'].includes(n.status) ? NET_COL.dropped : DOM_COL[n.domain] || NET_COL.validated;
 const netLabel = (n) => n.type === 'agent' ? netName(n.agent) : n.label;
 const netSize = (n) => n.type === 'core' ? 22 : n.type === 'agent' ? Math.min(15, 7 + 2.6 * Math.sqrt(n.items || 0)) : n.type === 'domain' ? Math.min(17, 9 + 2.4 * Math.sqrt(n.items || 0))
   : n.type === 'skill' ? Math.min(9, 4.5 + 1.6 * Math.sqrt(n.items || 0)) : n.type === 'evidence' ? 2.4 : n.status === 'validated' || n.status === 'known' ? 5.5 : 4.5;
@@ -769,8 +778,9 @@ function renderNet(net, st) {
   const kn = N.filter((n) => n.type === 'knowledge');
   $('webEmpty').hidden = kn.length > 0;
   $('webTop').hidden = true; // the map speaks for itself: no totals above it
-  $('webKey').innerHTML = [['CORE', NET_COL.core], ['Agent', NET_COL.agent], ['Domain', NET_COL.domain, 'ring'], ['Skill · validated', NET_COL.validated], ['New · being tested', NET_COL.testing], ['Dropped', NET_COL.dropped, 'ring'], ['Evidence', NET_COL.evidence, 'sq']]
-    .map(([t, col, k]) => `<span><i class="nd${k ? ' ' + k : ''}" style="${k === 'ring' ? 'border-color' : 'background'}:${col}"></i>${t}</span>`).join('');
+  $('webKey').innerHTML = [['CORE', NET_COL.core], ['Agent', NET_COL.agent], ['Domain', '#C8D2E4', 'ring'], ['Skill', '#C8D2E4', 'dia'], ['Validated', '#C8D2E4'], ['Being tested', '#C8D2E4', 'ring dot'], ['Dropped', NET_COL.dropped, 'ring dash'], ['Evidence', NET_COL.evidence, 'sq']]
+    .map(([t, col, k]) => `<span><i class="nd${k ? ' ' + k : ''}" style="${/ring/.test(k || '') ? 'border-color' : 'background'}:${col}"></i>${t}</span>`).join('')
+    + `<span class="domkey">${net.domains.map((d) => `<b style="color:${DOM_COL[d.id]}">${esc(d.short)}</b>`).join('')}</span>`;
   { const defs = svgEl('defs', {}, svg);
     [['glow-1', 1.6], ['glow-2', 2.6], ['glow-3', 4]].forEach(([id, sd]) => { const fl = svgEl('filter', { id, filterUnits: 'userSpaceOnUse', x: -600, y: -600, width: 1200, height: 1200 }, defs); svgEl('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: sd, result: 'b' }, fl); const m = svgEl('feMerge', {}, fl); ['b', 'SourceGraphic'].forEach((x) => svgEl('feMergeNode', { in: x }, m)); });
     [...new Set(N.filter((n) => ['agent', 'domain', 'core'].includes(n.type)).map(netColor))].forEach((col) => { const g = svgEl('radialGradient', { id: 'heat-' + col.slice(1) }, defs); svgEl('stop', { offset: '0', 'stop-color': col, 'stop-opacity': '.45' }, g); svgEl('stop', { offset: '.5', 'stop-color': col, 'stop-opacity': '.12' }, g); svgEl('stop', { offset: '1', 'stop-color': col, 'stop-opacity': '0' }, g); }); }
@@ -786,17 +796,22 @@ function renderNet(net, st) {
   const at = (t) => `animation-delay:${t.toFixed(2)}s`, ORDER = { core: 0, agent: 0.25, domain: 0.45, skill: 0.65, knowledge: 0.8, evidence: 0.95 };
   // lines: a kind each, so their look says what they mean
   E.forEach((e) => { const a = by.get(e.a), b = by.get(e.b);
-    e.el = svgEl('line', { class: 'ne ' + e.kind + ' draw', x1: a.x, y1: a.y, x2: b.x, y2: b.y, pathLength: 1, style: at(0.2 + Math.max(ORDER[a.type] || 0, ORDER[b.type] || 0)) + (['learnt', 'reported'].includes(e.kind) ? `;stroke:${netColor(a)}` : e.kind === 'improved' ? `;stroke:${NET_COL.validated}` : '') }, lines); });
+    e.el = svgEl('line', { class: 'ne ' + e.kind + ' draw', x1: a.x, y1: a.y, x2: b.x, y2: b.y, pathLength: 1, style: at(0.2 + Math.max(ORDER[a.type] || 0, ORDER[b.type] || 0)) + (['learnt', 'reported'].includes(e.kind) ? `;stroke:${netColor(a)}` : e.kind === 'improved' ? `;stroke:${NET_COL.validated}` : e.kind === 'in' || e.kind === 'informs' ? `;stroke:${netColor(b.type === 'domain' || b.type === 'skill' ? b : a)}` : e.kind === 'feeds' ? `;stroke:${netColor(a)}` : '') }, lines); });
   // nodes: CORE the cube, agents glowing dots with a soft halo, domains rings, skills and knowledge dots by their state, evidence small squares
   N.forEach((n) => {
     const col = netColor(n), r = netSize(n), G = svgEl('g', { class: 'nn t-' + n.type, tabindex: 0, role: 'button', 'aria-label': netLabel(n) + (n.status ? ', ' + (NET_STATUS[n.status] || n.status) : '') }, dots), g = svgEl('g', { class: 'pop', style: at(0.3 + (ORDER[n.type] || 0)) }, G); n.g = G; /* the position sits on the outer group, the pop-in on the inner one, so the animation never moves it */
-    if (n.type === 'core') { svgEl('circle', { class: 'heat', r: 60, fill: `url(#heat-${col.slice(1)})` }, g); svgEl('circle', { class: 'wn hub', r: 22 }, g); coreSymbol(); svg._brain = svgEl('use', { href: '#i-core', class: 'hubic', x: -14, y: -14, width: 28, height: 28 }, g); }
-    else if (n.type === 'agent') { svgEl('circle', { class: 'heat', r: r * 3, fill: `url(#heat-${col.slice(1)})` }, g); svgEl('circle', { r, fill: col, filter: 'url(#glow-3)' }, g); }
-    else if (n.type === 'domain') { svgEl('circle', { class: 'heat', r: r * 2.6, fill: `url(#heat-${col.slice(1)})`, opacity: n.items ? 1 : 0.35 }, g); svgEl('circle', { r, class: 'dom' + (n.items ? '' : ' gap'), style: `stroke:${col}` }, g);
-      if (n.items) { const t = svgEl('text', { class: 'dnum', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g); t.textContent = n.items; } }
-    else if (n.type === 'evidence') svgEl('rect', { x: -r, y: -r, width: r * 2, height: r * 2, rx: 0.6, fill: col }, g);
-    else if (['dropped', 'rejected', 'deprecated'].includes(n.status)) svgEl('circle', { r, class: 'hollow', style: `stroke:${col}` }, g);
-    else svgEl('circle', { r, fill: col, filter: `url(#glow-${n.status === 'validated' || n.status === 'known' || n.type === 'skill' ? 2 : 1})` }, g);
+    if (n.type === 'core') { svgEl('circle', { class: 'heat', r: 60, fill: `url(#heat-${col.slice(1)})` }, g); n.beats = [svgEl('circle', { class: 'beat', r: 22 }, g), svgEl('circle', { class: 'beat', r: 22 }, g)];
+      const ring = svgEl('circle', { class: 'hubring', r: 25 }, g); svgEl('circle', { class: 'wn hub body', r: 22 }, g); coreSymbol(); svg._brain = svgEl('use', { href: '#i-core', class: 'hubic', x: -14, y: -14, width: 28, height: 28 }, g); n.swell = [ring, svg._brain]; }
+    else if (n.type === 'agent') { svgEl('circle', { class: 'heat', r: r * 3, fill: `url(#heat-${col.slice(1)})` }, g); svgEl('circle', { class: 'orbit', r: r + 3.2 }, g); svgEl('circle', { class: 'body', r, fill: col, filter: 'url(#glow-3)' }, g);
+      svgEl('circle', { class: 'eye', r: Math.max(1.6, r * 0.34) }, g); }
+    else if (n.type === 'domain') { svgEl('circle', { class: 'heat', r: r * 2.6, fill: `url(#heat-${col.slice(1)})`, opacity: n.items ? 1 : 0.35 }, g); svgEl('circle', { r, class: 'dom body' + (n.items ? '' : ' gap'), style: `stroke:${col};fill:${col}1F` }, g);
+      if (n.items) { svgEl('circle', { r: r - 3, class: 'domin', style: `stroke:${col}` }, g); const t = svgEl('text', { class: 'dnum', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g); t.textContent = n.items; } }
+    else if (n.type === 'evidence') svgEl('rect', { class: 'body', x: -r, y: -r, width: r * 2, height: r * 2, rx: 0.6, fill: col }, g);
+    else if (['dropped', 'rejected', 'deprecated'].includes(n.status)) svgEl('circle', { r, class: 'hollow body', style: `stroke:${col}` }, g);
+    else if (n.type === 'skill') svgEl('rect', { class: 'body skl', x: -r * 0.8, y: -r * 0.8, width: r * 1.6, height: r * 1.6, rx: 1.2, transform: 'rotate(45)', fill: col, filter: 'url(#glow-1)', ...(n.status === 'testing' ? { 'fill-opacity': 0.35, stroke: col, 'stroke-width': 1 } : {}) }, g);
+    else if (n.status === 'validated' || n.status === 'known') svgEl('circle', { class: 'body', r, fill: col, filter: 'url(#glow-2)' }, g);
+    else if (n.status === 'testing') { svgEl('circle', { class: 'body ring', r, style: `stroke:${col}` }, g); svgEl('circle', { r: r * 0.42, fill: col }, g); }
+    else svgEl('circle', { class: 'body ring open', r, style: `stroke:${col}` }, g);
     if ((n.type === 'domain' && n.items) || n.type === 'agent') { const t = svgEl('text', { class: 'nlb fade t-' + n.type + (n.type === 'domain' && !n.items ? ' gap' : ''), 'text-anchor': 'middle', y: r + 8.5, style: at(0.5 + (ORDER[n.type] || 0)) }, labs); t.textContent = n.type === 'core' ? '' : netLabel(n); n.t = t; }
     n.r = r;
   });
@@ -867,10 +882,24 @@ function renderNet(net, st) {
     const path = [ag && by.get(ag.a), k, dm, by.get('core')].filter(Boolean); return { path, ph: i * 0.9, el: svgEl('circle', { r: 1.8, fill: NET_COL.validated, opacity: 0, filter: 'url(#glow-1)', 'pointer-events': 'none' }, sparks) }; });
   N.forEach((n, i) => { n.ph = i * 1.37; n.sp = 0.5 + ((i * 7) % 10) / 20; });
   if (still) return;
+  // the heart of VD0: CORE beats slowly (a soft double beat every 3.6 s), and each domain that holds knowledge sends one pulse in
+  // its own hue along its line to CORE, arriving on the beat. Calm, no flashing; reduced motion has none of it (returned above).
+  const BEAT = 3.6, hub = by.get('core'), ease = (x) => x * x * (3 - 2 * x);
+  const flows = N.filter((n) => n.type === 'domain' && n.items).map((d, i) => ({ d, lag: i * 0.11, el: svgEl('circle', { r: 2, fill: netColor(d), opacity: 0, filter: 'url(#glow-1)', 'pointer-events': 'none' }, sparks) }));
+  const beatAt = (t) => { if (!hub || !hub.beats) return; const p = (t % BEAT) / BEAT;
+    hub.beats.forEach((el, j) => { const q = (p - j * 0.11) / 0.42; // lub, then a smaller dub just after
+      if (q < 0 || q > 1) { el.setAttribute('opacity', 0); return; } const e = 1 - Math.pow(1 - q, 2.2);
+      el.setAttribute('r', (22 + e * (j ? 16 : 24)).toFixed(1)); el.setAttribute('opacity', ((j ? 0.32 : 0.5) * (1 - q)).toFixed(2)); });
+    const k = p < 0.1 ? Math.sin((p / 0.1) * Math.PI) : p > 0.11 && p < 0.19 ? 0.55 * Math.sin(((p - 0.11) / 0.08) * Math.PI) : 0;
+    hub.swell.forEach((el) => el.setAttribute('transform', `scale(${(1 + 0.05 * k).toFixed(3)})`)); // the pop-in owns the group's own transform
+    flows.forEach((f) => { const u = ((t - f.lag * BEAT) % BEAT + BEAT) % BEAT / BEAT, v = u < 0.35 ? -1 : (u - 0.35) / 0.65; // rests, then travels in
+      if (v < 0) { f.el.setAttribute('opacity', 0); return; } const [x1, y1] = pos(f.d), [x2, y2] = pos(hub), w = ease(v), rr = f.d.r || 10;
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1, sx1 = x1 + (x2 - x1) / len * rr, sy1 = y1 + (y2 - y1) / len * rr, ex = x2 - (x2 - x1) / len * 24, ey = y2 - (y2 - y1) / len * 24;
+      f.el.setAttribute('cx', (sx1 + (ex - sx1) * w).toFixed(1)); f.el.setAttribute('cy', (sy1 + (ey - sy1) * w).toFixed(1)); f.el.setAttribute('opacity', (0.9 * Math.sin(v * Math.PI)).toFixed(2)); }); };
   const tick = (now) => {
     if (!svg.isConnected || svg._gen !== gen) return; const t = now / 1000; starsAt(t); turn = t * 0.025; // one slow turn about every four minutes
     N.forEach((n) => { if (n.type === 'core') return; const a = n.type === 'evidence' ? 1.2 : 2.6; n.dx = (Math.sin(t * 0.5 * n.sp + n.ph) * 0.6 + Math.sin(t * 0.23 + n.ph * 1.7) * 0.4) * a; n.dy = (Math.sin(t * 0.41 * n.sp + n.ph * 0.6) * 0.6 + Math.sin(t * 0.19 + n.ph * 2.3) * 0.4) * a; });
-    redraw();
+    redraw(); beatAt(t);
     fresh.forEach((f) => { if (f.path.length < 2) return; const u = ((t * 0.12 + f.ph) % 1) * (f.path.length - 1), k = Math.floor(u), w = u - k, [x1, y1] = pos(f.path[k]), [x2, y2] = pos(f.path[Math.min(k + 1, f.path.length - 1)]);
       f.el.setAttribute('cx', (x1 + (x2 - x1) * w).toFixed(1)); f.el.setAttribute('cy', (y1 + (y2 - y1) * w).toFixed(1)); f.el.setAttribute('opacity', (0.85 * Math.sin(Math.min(1, u / (f.path.length - 1)) * Math.PI)).toFixed(2)); });
     requestAnimationFrame(tick);

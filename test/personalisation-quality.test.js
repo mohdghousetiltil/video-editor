@@ -161,3 +161,13 @@ test("wiring: every agent hears the taste, findings reach Intelligence, and the 
   const route = fs.readFileSync(path.join(__dirname, "..", "routes", "intelligence.js"), "utf8");
   assert.match(route, /quality: safe\(\(\) => learning && learning\.quality\(\), \[\]\)/);
 });
+
+test("map look: each domain one palette hue, state shown by shape, and CORE's heartbeat only when motion is allowed", () => {
+  const page = fs.readFileSync(path.join(__dirname, "..", "public", "intelligence.html"), "utf8");
+  assert.match(page, /const DOM_COL = \{ intelligence: '#9275FF', creative: '#FFB454', marketing: '#6EA8FF', commercial: '#42C995', execution: '#42D6D0', quality: '#FF8FA3' \}/);
+  assert.match(page, /DOM_COL\[n\.domain\]/, "knowledge and skills wear their domain's hue");
+  assert.match(page, /class: 'body ring', r/, "being tested: a ring with a dot");
+  const still = page.indexOf("if (still) return;\n  // the heart of VD0"), beat = page.indexOf("const BEAT = 3.6");
+  assert.ok(still > 0 && beat > still, "reduced motion stops before the heartbeat is set up");
+  assert.doesNotMatch(page.slice(beat, beat + 2500), /animation:|blink/i, "no flashing");
+});
