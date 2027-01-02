@@ -324,6 +324,31 @@ body .wrap>.pagehead::before{content:"";position:absolute;inset:0 0 -18px;z-inde
   .vplay>button .vp-t{position:absolute;left:10px;bottom:8px;font-size:12px;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px}
   .vplay>button:focus-visible{outline:2px solid #42D6D0;outline-offset:-2px}
   .vplay iframe,.vplay video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+  /* chat bubbles: your messages on the right in a cyan-tinted bubble, Nova's on the left in a soft glass one; no labels, no blinking */
+  .chat .msg{font-family:Jost,var(--font-ui,sans-serif) !important;font-size:15.5px !important;font-weight:400 !important;letter-spacing:0 !important;line-height:1.6 !important}
+  .chat .msg.user{align-self:flex-end !important;max-width:min(80%,520px) !important;background:linear-gradient(180deg,rgba(66,214,208,.22),rgba(66,214,208,.13)) !important;border:1px solid rgba(66,214,208,.30) !important;border-radius:20px 20px 6px 20px !important;padding:10px 15px !important;color:#EEF8F9;box-shadow:0 6px 18px -12px rgba(66,214,208,.55)}
+  .chat .msg.user::before{content:none !important}
+  .chat .msg.user.clip::after{color:#8FE8E4}
+  .chat .msg.assistant:not(.thinking){background:rgba(19,25,39,.62) !important;border:1px solid rgba(255,255,255,.07) !important;border-radius:20px 20px 20px 6px !important;padding:13px 17px !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 28px -20px rgba(0,0,0,.8)}
+  .chat .msg.assistant:has(.script),.chat .msg.assistant:has(.prop){border-radius:16px !important}
+  .msg.typing .txt::after{animation:none !important;width:2px !important;opacity:.8} /* a still caret: nothing blinks */
+  /* Nova at work: what she is doing now, with a small turning ring, and the steps already done (ticked) below it */
+  .chat .msg.assistant.thinking{padding:0 !important}
+  .nw{display:inline-flex;flex-direction:column;gap:8px;padding:11px 15px 12px;border-radius:20px 20px 20px 6px;background:rgba(146,117,255,.10);border:1px solid rgba(146,117,255,.26);width:max-content;min-width:min(260px,100%);max-width:min(560px,86vw);box-sizing:border-box;white-space:normal}
+  .nw-head{display:flex;align-items:center;gap:10px;font:500 14.5px/1.35 Outfit,sans-serif;color:#ECE8FF}
+  .nw-ic{position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center;color:#B9A8FF}
+  .nw-ic svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .nw-ic::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid rgba(146,117,255,.22);border-top-color:#9275FF;animation:nwspin .9s linear infinite}
+  .nw-now{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:nwin .25s ease-out}
+  .nw-sec{flex:none;font:500 12px/1 Outfit,sans-serif;color:rgba(236,232,255,.55);font-variant-numeric:tabular-nums}
+  .nw-steps{display:grid;gap:5px;margin-left:32px}
+  .nw-steps:empty{display:none}
+  .nw-step{display:flex;align-items:center;gap:7px;font:400 13px/1.4 Jost,sans-serif;color:rgba(236,232,255,.6);animation:nwin .25s ease-out}
+  .nw-step svg{flex:none;width:13px;height:13px;fill:none;stroke:#42C995;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .nw-step.bad{color:#FF98A8}.nw-step.bad svg{stroke:#FF7185}
+  @keyframes nwspin{to{transform:rotate(360deg)}}
+  @keyframes nwin{from{opacity:0;transform:translateY(3px)}}
+  @media (prefers-reduced-motion:reduce){.nw-ic::before{animation:none}.nw-now,.nw-step{animation:none}}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -1096,17 +1121,19 @@ function agentLine(m){
 // what the Agent is doing right now: finished steps get a tick, the one in progress pulses
 function paintLive(ev){
   const box=$('live'); if(!box||!ev.length) return;
-  const rows=ev.filter(e=>e.phase==='tool'||e.phase==='think'||e.phase==='next'||e.phase==='write'), want=[];
-  rows.forEach((e,i)=>{ const tool=e.phase==='tool', last=i===rows.length-1;
-    if(!tool&&!last) return; // a thinking line goes away once something else happened
-    const done=tool&&e.done;
-    want.push({k:tool?'t'+i:'x',cls:done?(e.error?'bad':''):'now',text:(done?(e.label||e.text):e.text)+(done&&e.error?' · failed':'')}); });
-  want.splice(0,Math.max(0,want.length-1)); // only the step in progress is shown; finished ones are hidden
-  const keep=new Set(want.map(w=>w.k));
+  const rows=ev.filter(e=>e.phase==='tool'||e.phase==='think'||e.phase==='next'||e.phase==='write');
+  let now=''; const done=[];
+  rows.forEach((e,i)=>{ const tool=e.phase==='tool';
+    if(tool&&e.done) done.push({k:'t'+i,bad:!!e.error,text:(e.label||e.text)+(e.error?' · failed':'')});
+    else if(i===rows.length-1||tool) now=e.text||now; });
+  if(!now&&rows.length) now=done.length?'Putting it together':'Thinking';
+  if(now) nwNow(now);
+  const want=done.slice(-3), keep=new Set(want.map(w=>w.k));
   [...box.children].forEach(c=>{ if(!keep.has(c.dataset.k)) c.remove(); });
   want.forEach(w=>{ let el=[...box.children].find(c=>c.dataset.k===w.k);
     if(!el){ el=document.createElement('div'); el.dataset.k=w.k; box.appendChild(el); }
-    el.className='lv '+w.cls; if(el.textContent!==w.text) el.textContent=w.text; });
+    const cls='nw-step'+(w.bad?' bad':''); if(el.className!==cls) el.className=cls;
+    if(el.dataset.t!==w.text){ el.dataset.t=w.text; el.innerHTML=(w.bad?NW_BAD:NW_TICK)+'<span></span>'; el.lastChild.textContent=w.text; } });
   follow(); // only while you are at the end: scrolling up to read is not undone every second
 }
 // reminders and scheduled videos: a card in the chat
@@ -1204,7 +1231,7 @@ async function teamAnswer(pid){
 async function guestReply(text){
   $('send').disabled=true; $('input').value=''; fit();
   msgs.push({role:'user',content:text}); save(); render();
-  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking"><div class="think open"><div class="think-head"><span>Writing</span></div></div></div>');
+  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking"><div class="nw" role="status" aria-live="polite"><div class="nw-head"><span class="nw-ic" data-k="write">'+NWIC.write+'</span><span class="nw-now">Writing</span></div><div class="nw-steps"></div></div></div>');
   toBottom();
   await new Promise(r=>setTimeout(r,900));
   const m={role:'assistant',content:'Hey Guest, please sign up for better features.',plans:true};
@@ -1228,7 +1255,11 @@ function failShow(msg,text,genre){
   $('retry').onclick=()=>{ const l=msgs[msgs.length-1]; if(l&&l.role==='user'&&l.content===text){ msgs.pop(); save(); render(); } $('err').textContent=''; send(text,genre); };
 }
 let RESUMING=false;
-const THINK_RESUME='<div class="msg assistant thinking" id="thinking"><div class="think open"><div class="think-head"><span id="tlabel">Still working on your last message</span><span id="tsec">0s</span></div></div></div>';
+const NWIC={think:'<svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',read:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"/></svg>',write:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',media:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg>'};
+const NW_TICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>', NW_BAD='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+const nwKind=t=>{ t=String(t||'').toLowerCase(); if(/search|look(ing)? (up|for)|find|trend|viral|google|web/.test(t)) return 'search'; if(/read|open|visit|page|site|fetch|watch|transcri/.test(t)) return 'read'; if(/writ|draft|script|reply|answer|compos/.test(t)) return 'write'; if(/video|image|picture|render|clip|camera|photo/.test(t)) return 'media'; return 'think'; };
+function nwNow(text){ const l=$('tlabel'), ic=$('nwIc'); if(!l||l.textContent===text) return; l.textContent=text; l.style.animation='none'; void l.offsetWidth; l.style.animation=''; if(ic){ const k=nwKind(text); if(ic.dataset.k!==k){ ic.dataset.k=k; ic.innerHTML=NWIC[k]; } } }
+const THINK_RESUME='<div class="msg assistant thinking" id="thinking"><div class="nw" role="status" aria-live="polite"><div class="nw-head"><span class="nw-ic" id="nwIc">'+NWIC.think+'</span><span class="nw-now" id="tlabel">Still working on your last message</span><span class="nw-sec" id="tsec">0s</span></div><div class="nw-steps" id="live"></div></div></div>';
 const render0=render; render=function(...a){ const r=render0.apply(this,a); if(RESUMING&&!document.getElementById('thinking')) $('chat').insertAdjacentHTML('beforeend',THINK_RESUME); return r; }; // the page redraws the chat while it loads: the waiting line is put back each time
 async function resumePending(){
   let p=null; try{ p=JSON.parse(localStorage.getItem('vd0CorePend')||'null'); }catch{}
@@ -1259,7 +1290,7 @@ async function send(text,genre){
   const fromBox=$('input').value.trim()===text, att=fromBox?attached:null, sendMedia=fromBox?media:[]; if(fromBox&&(att||sendMedia.length)){ attached=null; media=[]; paintChips(); }
   msgs.push({role:'user',content:(att?text+'\n\n[Attached file: '+att.name+']\n'+att.text:text)+(sendMedia.length?'\n\n[Attached: '+sendMedia.map(m=>(m.kind==='video'?'video ':'picture ')+m.name).join(', ')+']':'')}); save(); render();
   const pid='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking"><div class="think open"><div class="think-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="tlabel">Working</span><span id="tsec">0s</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></div><div class="live" id="live"><div class="lv now" data-k="x">Reading your request</div></div></div></div>');
+  $('chat').insertAdjacentHTML('beforeend','<div class="msg assistant thinking" id="thinking"><div class="nw" role="status" aria-live="polite"><div class="nw-head"><span class="nw-ic" id="nwIc" data-k="think">'+NWIC.think+'</span><span class="nw-now" id="tlabel">Reading your request</span><span class="nw-sec" id="tsec">0s</span></div><div class="nw-steps" id="live"></div></div></div>');
   toBottom();
   pendSet(pid,genre); const t0=Date.now(); const poll=setInterval(async()=>{ const ts=$('tsec'); if(ts) ts.textContent=Math.round((Date.now()-t0)/1000)+'s'; try{ const r=await fetch('/api/scripts/progress?id='+pid); const j=await r.json(); paintLive(j.events||[]); }catch{} },900);
   if($('input').value.trim()===text) fly($('input').value);

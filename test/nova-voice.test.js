@@ -283,7 +283,7 @@ test("the camera starts fast once allowed: picture first, microphone in parallel
   assert.match(cam, /getUserMedia\(\{ audio: true \}\)\.catch\(\(\) => null\)/);
   assert.match(cam, /s\.addTrack\(t\)/);
   assert.match(cam, /async function record\(\) \{\n    if \(micWait\)/);
-  assert.match(cam, /btn\.addEventListener\('pointerdown', \(\) => \{[^}]*earlyCam\(\); \}\)/); // still started on touch
+  assert.match(cam, /btn\.addEventListener\('pointerdown', \(\) => \{[^}]*earlyCam\(\);[^}]*\}\)/); // still started on touch
   assert.match(cam, /data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24"[^>]*><path d="M11 19H4/);
 });
 
@@ -526,7 +526,7 @@ test("camera: the close button is a bare X with no corner, border, ring or highl
 test("camera: every start opens the back camera", () => {
   const src = require("fs").readFileSync(require.resolve("../public/core-camera.js"), "utf8");
   assert.match(src, /blob = null, facing = 'environment',/);
-  assert.match(src, /btn\.addEventListener\('pointerdown', \(\) => \{ if \(!d\.open\) facing = 'environment'; earlyCam\(\); \}\);/);
+  assert.match(src, /btn\.addEventListener\('pointerdown', \(\) => \{ if \(!d\.open\) facing = 'environment'; earlyCam\(\); setTimeout\(warmNow, 900\); \}\);/);
   assert.match(src, /btn\.onclick = \(\) => \{\n    if \(!d\.open && !blob\) facing = 'environment';/);
 });
 
