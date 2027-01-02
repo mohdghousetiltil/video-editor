@@ -42,7 +42,7 @@ test("guards: guests, a used-up spending limit and other paths", async () => {
 });
 
 test("helpers: speakable text and WAV length", () => {
-  assert.equal(speakable("```js\nx\n```Hello https://a.b now"), "Hello a link now");
+  assert.equal(speakable("```js\nx\n```Hello https://a.b now"), "Hello now"); // links are never read aloud
   assert.ok(speakable("a ".repeat(500)).length <= 420);
   assert.equal(Math.round(wavSeconds(wavOf(3)) * 10) / 10, 3);
   assert.equal(wavSeconds(Buffer.from("nope")), 0);

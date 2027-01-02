@@ -314,6 +314,16 @@
 body .wrap>.pagehead{position:sticky;top:0;z-index:40;margin:calc(-16px - var(--sat,0px)) -16px 14px;padding:calc(16px + var(--sat,0px)) 16px 10px;background:none} /* it reaches up under the status bar, so the title is never hidden behind it */
 body .wrap>.pagehead::before{content:"";position:absolute;inset:0 0 -18px;z-index:-1;pointer-events:none;background:rgba(19,25,38,.12);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
   -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)} /* no box and no edge: a light blur that fades out */
+  .msg a.lnk{color:#42D6D0;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+  .vplay{display:block;margin:10px 0 2px;max-width:560px;border-radius:10px;overflow:hidden;background:#0b0f18;border:1px solid rgba(255,255,255,.08);aspect-ratio:16/9;position:relative}
+  .vplay[data-tall]{aspect-ratio:9/16;max-width:min(340px,100%);max-height:70vh}
+  .vplay>button{all:unset;box-sizing:border-box;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:#fff;font:600 14px Outfit,sans-serif}
+  .vplay>button img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+  .vplay>button .vp-ic{position:relative;width:56px;height:56px;border-radius:50%;background:#42D6D0;color:#04121a;display:flex;align-items:center;justify-content:center;transition:transform .12s}
+  .vplay>button:active .vp-ic{transform:scale(.92)}
+  .vplay>button .vp-t{position:absolute;left:10px;bottom:8px;font-size:12px;background:rgba(0,0,0,.55);padding:3px 8px;border-radius:6px}
+  .vplay>button:focus-visible{outline:2px solid #42D6D0;outline-offset:-2px}
+  .vplay iframe,.vplay video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 </style>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/theme-normal.css">
@@ -995,7 +1005,7 @@ async function loadPlan(err){
   if(typeof err==='string'&&err&&box.querySelector('.wk')) box.querySelector('.wk').insertAdjacentHTML('beforeend',`<div class="wk-foot" role="alert">${esc(err)}</div>`);
 }
 function readable(t,m={}){
-  const x=K.parts(t); if(!x) return esc(clean(splitNext(t).body));
+  const x=K.parts(t); if(!x){ const body=clean(splitNext(t).body); return linkText(body)+players(body); }
   const get=re=>x.head.map(l=>l.match(re)).find(Boolean)?.[1]||'';
   const title=get(/^TITLE\s*:\s*(.+)/i), genre=get(/^GENRE\s*:\s*(.+)/i);
   return `<div class="script">${title?`<h3>${esc(title)}</h3>`:''}${genre?`<span class="gtag">${esc(genre)}</span>`:''}${fitTag(t,m)}
@@ -1007,7 +1017,51 @@ function readable(t,m={}){
 // plain answers: no markdown marks on screen, and the NEXT: suggestions become tap buttons
 const splitNext=t=>{ const m=String(t).match(/\n?[ \t]*\**NEXT\**\s*:\**[ \t]*\n?([\s\S]*)$/i); if(!m) return {body:String(t).trim(),next:[]}; return {body:String(t).slice(0,m.index).trim(),next:m[1].split('\n').map(l=>l.replace(/^[\s\-*•\d.)]+/,'').replace(/\*+/g,'').trim()).filter(Boolean).slice(0,3)}; };
 const clean=t=>String(t).replace(/^\s*#{1,6}\s*/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s).,;:!?]|$)/g,'$1$2').replace(/^\s*[-*]\s+/gm,'• ').replace(/^\s*[-_]{3,}\s*$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
-const typed=t=>{ t=splitNext(t).body; const x=K.parts(t); return x?x.story.map(b=>b[1]).join('\n'):clean(t); };
+// links in a message: tappable (they open in a new tab), a markdown [text](url) shows just its text
+const URL_RE=/\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+|www\.[a-z0-9-]+\.[a-z]{2,}[^\s<>"'`]*)/gi;
+const trimUrl=u=>{ let tail=''; while(/[.,;:!?)\]}'"]$/.test(u)&&!(u.endsWith(')')&&u.split('(').length>u.split(')').length-1)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); } return [u,tail]; };
+function linkText(t){
+  let out='', at=0; t=String(t); URL_RE.lastIndex=0;
+  for(let m; (m=URL_RE.exec(t));){
+    out+=esc(t.slice(at,m.index)); at=URL_RE.lastIndex;
+    let label=m[1]||'', url=m[2]||m[3], tail='';
+    if(!m[1]) [url,tail]=trimUrl(url);
+    const href=/^www\./i.test(url)?'https://'+url:url;
+    out+=`<a class="lnk" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label||url)}</a>`+esc(tail);
+  }
+  return out+esc(t.slice(at));
+}
+// a video link plays right in the chat, in the platform's own player (YouTube, Shorts, TikTok, Instagram, Vimeo, or a video file)
+function videoOf(u){
+  let x; try{ x=new URL(u); }catch{ return null; }
+  const h=x.hostname.replace(/^(www|m|mobile)\./,''), path=x.pathname;
+  let id;
+  if(h==='youtu.be'&&(id=path.slice(1).split('/')[0])) return {k:'YouTube',src:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0',thumb:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'};
+  if(/(^|\.)youtube\.com$/.test(h)){
+    if((id=(path.match(/^\/shorts\/([\w-]{6,})/)||[])[1])) return {k:'YouTube Shorts',tall:1,src:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0',thumb:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'};
+    id=x.searchParams.get('v')||(path.match(/^\/(?:embed|live)\/([\w-]{6,})/)||[])[1];
+    if(id&&/^[\w-]{6,}$/.test(id)) return {k:'YouTube',src:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0',thumb:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg'};
+  }
+  if(h==='tiktok.com'&&(id=(path.match(/\/video\/(\d{8,})/)||[])[1])) return {k:'TikTok',tall:1,src:'https://www.tiktok.com/player/v1/'+id+'?autoplay=1&rel=0'};
+  if(h==='instagram.com'&&(id=(path.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]{5,})/)||[]))[2]) return {k:'Instagram',tall:1,src:'https://www.instagram.com/'+(id[1]==='p'?'p':'reel')+'/'+id[2]+'/embed'};
+  if(h==='vimeo.com'&&(id=(path.match(/^\/(\d{5,})/)||[])[1])) return {k:'Vimeo',src:'https://player.vimeo.com/video/'+id+'?autoplay=1'};
+  if(/\.(mp4|webm|mov|m4v)$/i.test(path)) return {k:'Video',file:1,src:x.href};
+  return null;
+}
+function players(t){
+  const seen=new Set(), list=[]; URL_RE.lastIndex=0;
+  for(let m; (m=URL_RE.exec(String(t)))&&list.length<2;){ const u=m[2]||trimUrl(m[3])[0]; const v=/^https?:/i.test(u)&&videoOf(u); if(v&&!seen.has(v.src)){ seen.add(v.src); list.push(v); } }
+  return list.map(v=>`<span class="vplay"${v.tall?' data-tall=""':''} data-vsrc="${esc(v.src)}"${v.file?' data-vfile=""':''}><button type="button" aria-label="Play the ${esc(v.k)} video here">${v.thumb?`<img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span class="vp-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><span class="vp-t">${esc(v.k)}</span></button></span>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('.vplay>button'); if(!b) return;
+  e.preventDefault(); e.stopPropagation(); const box=b.parentElement, src=box.dataset.vsrc; if(!/^https:\/\//.test(src)&&!/^http:\/\/localhost/.test(src)) return;
+  let el;
+  if(box.hasAttribute('data-vfile')){ el=document.createElement('video'); el.controls=true; el.autoplay=true; el.playsInline=true; el.src=src; }
+  else{ el=document.createElement('iframe'); el.src=src; el.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'; el.allowFullscreen=true; el.referrerPolicy='strict-origin-when-cross-origin'; el.title=b.getAttribute('aria-label'); }
+  b.replaceWith(el);
+},true);
+const typed=t=>{ t=splitNext(t).body; const x=K.parts(t); return x?x.story.map(b=>b[1]).join('\n'):clean(t).replace(/\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g,'$1'); };
 // the newest reply is typed out like someone writing it (a few seconds, however long it is); tap it to show it all
 function typeOut(el, m, pace){
   let text=m.content;
@@ -1118,7 +1172,7 @@ function render(typeLast){
   if(Math.abs(se.scrollTop-want)>1) se.scrollTo({top:want,behavior:'instant'});
 }
 function renderRaw(typeLast){
-  $('chat').innerHTML=(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):esc(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed?vidTag(m.video.file):'')+(m.auto?autoCard(m.auto,i):'')+(m.page?pageCard(m.page,i):'')+(m.products?productsCard(m.products,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.addp&&window.AddPersona?AddPersona.card(m.addp):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):linkText(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed?vidTag(m.video.file):'')+(m.auto?autoCard(m.auto,i):'')+(m.page?pageCard(m.page,i):'')+(m.products?productsCard(m.products,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.addp&&window.AddPersona?AddPersona.card(m.addp):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'');
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
