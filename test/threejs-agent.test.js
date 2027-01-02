@@ -138,3 +138,14 @@ test("a computer exports the film frames at 1080p, drawn at twice the size; phon
   assert.match(box, /OW = hd \? 1920 : W, OH = hd \? 1080 : H/);
   assert.match(box, /imageSmoothingQuality = 'high'/); assert.match(box, /g\.drawImage\(canvas, 0, 0, OW, OH\)/);
 });
+
+test("opening 3D stays light: no valley, no saved scene built until Render, the saved scene's picture shows instead", () => {
+  const page = read("public/story-guide.js");
+  const start = page.slice(page.indexOf("  async function start() {"), page.indexOf("  // the player is kept for the live 3D view"));
+  assert.doesNotMatch(start, /await loadScene\(\)/, "opening does not build the valley");
+  assert.match(page, /async function ensureScene\(\) \{\n\s*await loadScene\(\); if \(!scene3d\) return false;/);
+  assert.match(page, /else if \(world\) \{ showPoster\(world\); return; \}/, "a saved scene is not rebuilt on opening");
+  assert.match(page, /await useWorld\(world\); keepWorld\(\);/, "built on Render, then its picture is saved");
+  assert.match(page, /function posterOf\(w\)/); assert.match(page, /c\.width = 480; c\.height = 270/);
+  assert.match(page, /breathe = \(\) => new Promise/, "the valley is built a step a frame");
+});

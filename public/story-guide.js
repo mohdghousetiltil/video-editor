@@ -189,7 +189,9 @@
   const KEEP = 'g3Keep';
   const keepGet = () => { try { return JSON.parse(localStorage.getItem(KEEP) || 'null') || {}; } catch (e) { return {}; } };
   const keepSet = (o) => { try { localStorage.setItem(KEEP, JSON.stringify(o)); } catch (e) { /* storage full: the scene is still on show */ } };
-  const keepWorld = () => { if (!world || !world.code) return; const k = keepGet(); k.world = world; keepSet(k); };
+  const keepWorld = () => { if (!world || !world.code) return; posterOf(world); const k = keepGet(); k.world = world; keepSet(k); };
+  // a small picture of the scene (its first guide shot, 480x270) kept with it, so opening 3D shows it without building anything
+  function posterOf(w) { const src = guide.s1; if (!src || w.posterOf === src.length) return; const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = 480; c.height = 270; c.getContext('2d').drawImage(im, 0, 0, 480, 270); w.poster = c.toDataURL('image/jpeg', 0.7); w.posterOf = src.length; const k = keepGet(); if (k.world && k.world.code === w.code) { k.world.poster = w.poster; k.world.posterOf = w.posterOf; keepSet(k); } } catch (e) { /* no picture: the player just stays empty */ } }; im.src = src; }
   const mkWorld = (w, forIdea, prev) => ({ for: forIdea, code: w.code, labels: w.labels, library: w.library || [], secs: w.secs || (prev && prev.secs) || 10, season: w.season || (prev && prev.season) || '', weather: w.weather || (prev && prev.weather) || '', sky: w.sky || (prev && prev.sky) || null });
   async function collect(rid) {
     const until = Date.now() + 10 * 60000; let lost = 0;
@@ -294,7 +296,8 @@
       cfg.models = cfg.models.filter((m) => m.id === 'muse'); seconds = cfg.defaultSeconds || 10;
       draw();
     }
-    await loadScene();
+    // opening 3D stays light: the panel is drawn at once, the built-in valley is made only when a render or a film needs it (loadScene),
+    // and a saved scene is only remembered here (its picture shows) and built when you press Render the 3D
     await resume3d();
     lastFilm();
   }
@@ -374,10 +377,11 @@
     const fail = (msg) => { const f = $('#g3Fail'); if (f) { f.hidden = false; f.textContent = msg; } };
     loading = (async () => {
       try {
-        const mod = await import('/guide3d/dunes.js');
-        const canvas = $('#g3Canvas');
-        scene3d = dunes3d = mod.createDunesScene(canvas, 1280, 720);
-        for (const sh of mod.SHOTS) { scene3d.renderFrame(sh.frame); guide[sh.id] = canvas.toDataURL('image/jpeg', 0.95); sh.url = guide[sh.id]; }
+        const mod = await import('/guide3d/dunes.js'), breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); /* one step a frame: taps and scrolling keep working */
+        const canvas = $('#g3Canvas'); await breathe();
+        const made = mod.createDunesScene(canvas, 1280, 720);
+        for (const sh of mod.SHOTS) { await breathe(); made.renderFrame(sh.frame); guide[sh.id] = canvas.toDataURL('image/jpeg', 0.92); sh.url = guide[sh.id]; }
+        scene3d = dunes3d = made;
         window.__g3Shots = window.__g3DunesShots = mod.SHOTS;
         grid(); show(10); refresh(); applyMood(true);
         { const st = $('#g3Stage'); if (st && !st.hasAttribute('data-shown')) st.setAttribute('data-blank', ''); } // the player stays empty until a render (or the last film)
@@ -682,14 +686,15 @@
       else if (p && p.step === 'repair' && world) { say('Picking up the 3D scene…'); const w = await resumed(p); world = mkWorld(w, world.for, world); await useWorld(world); keepWorld(); await reviewWorld(say); }
       else if (p && p.step === 'edit') { say('Picking up your scene change…'); const w = await resumed(p); world = mkWorld(w, idea(), world); await useWorld(world); keepWorld(); }
       else if (p && world) { g3Say('Loading the 3D scene'); await useWorld(world); await reviewWorld(say, p); }
-      else if (world) { g3Say('Loading the 3D scene'); await useWorld(world); }
+      else if (world) { showPoster(world); return; } /* built when you press Render the 3D (ensureScene): opening stays instant */
       if (kind === 'world') { unblank(); applyMood(true); pause(); looping = false; curFrame = 0; show(0); }
     } catch (e) { err(e.message); }
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }
   async function ensureScene() {
+    await loadScene(); if (!scene3d) return false;
     if (!needsWorld()) { useDunes(); return true; }
-    if (world && world.for === idea()) { if (kind !== 'world') await useWorld(world); return true; }
+    if (world && world.for === idea()) { if (kind !== 'world') { await useWorld(world); keepWorld(); /* its picture is saved for the next opening */ } return true; }
     const ok = await S.confirmSpend({ title: 'Build a 3D scene for your idea?', total: (cfg.worldCost || 0.08) * (1 + (cfg.fixRounds || 2)) + (cfg.reviewCost || 0.01) * (1 + (cfg.fixRounds || 2)), rows: [['3D scene', 'An AI writes a 3D scene for: ' + idea().slice(0, 70)], ['Check and fix', 'It scores the four shots and, when it sees a fault or a plain look, fixes the scene up to twice, keeping the best']], note: 'About nine cents when the first look is happy, at most about 27 cents when it fixes the scene twice. You pay only for what it uses. The scene is drawn free in your browser.' });
     if (!ok) return false;
     fillStart(45000);
@@ -699,7 +704,9 @@
     finally { busy.scene = false; if (d) d.lastChild.textContent = dt; refresh(); g3Say(''); }
   }
   // "Render the 3D": the Three.js animation for this story plays from the start (free, nothing is sent)
-  function unblank() { const st = $('#g3Stage'); if (st) { st.setAttribute('data-shown', ''); st.removeAttribute('data-blank'); } }
+  function unblank() { const st = $('#g3Stage'); if (st) { st.setAttribute('data-shown', ''); st.removeAttribute('data-blank'); st.style.backgroundImage = ''; } }
+  // the saved scene's first shot, small, shown in the empty player until it is built again
+  function showPoster(w) { const st = $('#g3Stage'); if (st && w && typeof w.poster === 'string' && /^data:image\/jpeg;base64,/.test(w.poster) && !st.hasAttribute('data-shown')) { st.setAttribute('data-blank', ''); st.style.backgroundImage = 'url("' + w.poster + '")'; st.style.backgroundSize = 'cover'; st.style.backgroundPosition = 'center'; } }
   // change the 3D scene by words (the block is a fox, add a river…): the writer gets the current scene code and the change
   async function editScene() {
     if (busy.scene || busy.auto || busy.film || editing) return; err('');
