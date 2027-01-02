@@ -182,3 +182,16 @@ test("drafts first only when two cheap drafts cost at most half a final, and the
   assert.deepEqual(fx.draftPlan(recipe, dear, { budgetLeft: 10 }), [], "drafts that cost as much as a final are skipped");
   assert.deepEqual(fx.draftPlan({ ...recipe, models: ["a"] }, all, { budgetLeft: 10 }), [], "one model: nothing to choose between");
 });
+
+test("a quick 4-second example shot of a product is one clip with its price on the card, never a whole ad", () => {
+  const r = fx.RECIPES.showcase;
+  assert.equal(r.seconds, 4); assert.equal(r.needs, "product"); assert.equal(r.group, "product");
+  for (const t of ["make a 4 second example shot of this serum", "can you do a quick shot of the product first", "a hero shot of it"]) assert.equal(fx.pick(t), "showcase", t);
+  assert.equal(fx.pick("spin it all the way round"), "spin", "other effects keep their own recipe");
+  const full = require("../lib/models").merge(null, null), e = fx.estimate("showcase", full, { startPicture: true });
+  assert.ok(e.model && e.estimate > 0, JSON.stringify(e));
+  assert.ok(e.estimate <= 150, "a 4-second shot stays small");
+  const tools = fs.readFileSync(path.join(__dirname, "../lib/agent-tools.js"), "utf8");
+  assert.match(tools, /is showcase: one 4-second shot of the product only, never a whole ad/);
+  assert.match(tools, /enum: \["showcase","explode"/);
+});
