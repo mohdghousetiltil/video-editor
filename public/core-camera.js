@@ -17,17 +17,25 @@
   .cam[open]{display:flex;flex-direction:column;animation:camIn .24s ease-out}
   .cam::backdrop{background:#000}
   /* it opens as a sheet over the lower part of the screen, the chat dimmed above; slide it up for full screen, down to go back or close */
-  html body dialog.cam{transition:height .32s var(--ease),border-radius .32s var(--ease)}
-  html body dialog.cam.sheet{top:auto !important;bottom:0 !important;height:64dvh !important;border-radius:22px 22px 0 0 !important}
-  html body dialog.cam.sheet.dragging,html body dialog.cam.dragging{transition:none}
-  html body dialog.cam.sheet::backdrop{background:rgba(6,9,16,.55)}
-  .cam[open].sheet{animation:camUp .32s var(--ease)}
-  @keyframes camUp{from{transform:translateY(100%)}to{transform:none}}
-  .cam .grab{position:absolute;left:0;right:0;top:0;height:30px;z-index:5;touch-action:none;display:flex;justify-content:center;padding-top:8px;cursor:grab}
-  .cam .grab::before{content:"";width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
-  .cam:not(.sheet) .grab::before{opacity:.35}
-  .cam.sheet .top{padding-top:22px !important}
-  .cam.sheet .vf{touch-action:none} /* a slide on the picture moves the sheet, the page never scrolls behind it */
+  /* it opens as a sheet over the lower part of the screen, the chat dimmed above; slide it up for full screen, down to go back or close.
+     The sheet is moved, never resized: one transform (--off, how far down it sits) that follows the finger and eases into place with
+     the curve phones use for their own sheets, so nothing is laid out again while it moves. The shutter row and the hints move the
+     other way, so they stay at the bottom of the screen, and the picture half as far, so it stays centred in what shows */
+  html body dialog.cam{--off:0px;transform:translate3d(0,var(--off),0);transition:transform .44s cubic-bezier(.32,.72,0,1),border-radius .3s ease;will-change:transform}
+  html body dialog.cam .dock{transform:translate3d(0,calc(-1 * var(--off)),0);transition:transform .44s cubic-bezier(.32,.72,0,1)}
+  html body dialog.cam .ai-pills{transform:translate3d(0,calc(-.5 * var(--off)),0);transition:transform .44s cubic-bezier(.32,.72,0,1)} /* inside the picture, which moves the other half */
+  html body dialog.cam .view{transform:translate3d(0,calc(-.5 * var(--off)),0);transition:transform .44s cubic-bezier(.32,.72,0,1)}
+  html body dialog.cam.half{border-radius:22px 22px 0 0 !important}
+  html body dialog.cam.dragging,html body dialog.cam.dragging .dock,html body dialog.cam.dragging .ai-pills,html body dialog.cam.dragging .view,html body dialog.cam.still-start,html body dialog.cam.still-start .dock,html body dialog.cam.still-start .ai-pills,html body dialog.cam.still-start .view{transition:none}
+  html body dialog.cam.half::backdrop{background:rgba(6,9,16,.55);transition:opacity .3s ease}
+  html body dialog.cam.leaving::backdrop{opacity:0}
+  .cam[open].half{animation:none}
+  .cam .sgrab{position:absolute;left:0;right:0;top:0;height:34px;z-index:5;touch-action:none;display:flex;justify-content:center;padding-top:8px;cursor:grab;background:none;border:0}
+  .cam .sgrab::before{content:"";width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+  .cam:not(.half) .sgrab::before{opacity:.35}
+  .cam.half .top{padding-top:22px !important}
+  .cam.half .vf{touch-action:none} /* a slide on the picture moves the sheet, the page never scrolls behind it */
+  @media (prefers-reduced-motion:reduce){html body dialog.cam,html body dialog.cam .dock,html body dialog.cam .ai-pills,html body dialog.cam .view{transition-duration:.01s}}
   /* quiet, like a phone's own camera: no tracking badge, and a hint only when something needs fixing (one at a time) */
   .cam .ai-track{display:none !important}
   .cam .ai-pill.ok{display:none !important}
@@ -196,7 +204,7 @@
   d.className = 'cam'; d.setAttribute('aria-label', 'Camera'); d.dataset.view = 'live';
   d.innerHTML = `
     <div class="vf">
-      <div class="grab" data-grab role="button" tabindex="0" aria-label="Slide up for full screen"></div><div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button></div>
+      <div class="sgrab" data-grab role="button" tabindex="0" aria-label="Slide up for full screen"></div><div class="top"><button type="button" class="ib" data-x aria-label="Close" title="Close"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="pill" data-info role="status">Starting camera…</span><button type="button" class="ib tg" data-torch aria-pressed="false" aria-label="Torch" title="Torch" hidden>${SV('<path d="M7 2.5h10l-2 6v12.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V8.5z"/><path d="M12 12.5v3"/>')}</button></div>
       <div class="tools" role="toolbar" aria-label="Camera tools"><button type="button" class="ib tg" data-timer aria-pressed="false" aria-label="3 second timer" title="3 second timer before recording">${SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>')}</button><button type="button" class="ib tg" data-grid aria-pressed="true" aria-label="Grid" title="Show the thirds grid">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>')}</button><button type="button" class="ib tg" data-hands aria-pressed="true" aria-label="Hands-free: open palm to start and stop" title="Hands-free: hold an open palm for 1 second to start, again to stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></button><button type="button" class="ib tg" data-looks aria-pressed="false" aria-label="Filters" title="Filters">${SV('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.8" r="5.5"/>')}</button></div>
       <div class="view"><div class="stage" data-stage><video data-live muted playsinline autoplay></video><canvas data-graded hidden aria-hidden="true"></canvas><div class="count" data-count aria-live="assertive"></div></div><video data-take playsinline loop controls hidden></video><span class="lookname" data-lookname hidden></span></div>
       <div class="dock" data-rec><div class="ainote" data-ainote hidden><span data-aiwhy></span><button type="button" data-airetry aria-label="Retry the camera AI" title="Retry the camera AI"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Retry</span></button></div><div class="looks" data-lookrow role="radiogroup" aria-label="Filters" hidden></div><div class="ctl"><span class="side"><button type="button" class="ib" data-up aria-label="Use a video from your phone" title="Use a video from your phone">${SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m10 9 5 3-5 3z"/>')}</button><input type="file" accept="video/*" data-file hidden></span><button type="button" class="shut" data-shut aria-label="Record" disabled><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="trk" cx="40" cy="40" r="37"/><circle class="prog" cx="40" cy="40" r="37"/></svg><i></i></button><span class="side"><button type="button" class="ib" data-flip aria-label="Switch camera" title="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button></span></div><div class="msg2" data-err1></div></div>
@@ -593,28 +601,56 @@
   btn.onclick = () => {
     if (!d.open && !blob) facing = 'environment';
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');
-    d.classList.add('sheet'); d.style.height = ''; if (!blob && look !== 'none' && canLook) { look = 'none'; applyLook(false); } // the camera's own picture first; a look is a choice each time
-    d.showModal(); calm(); if (blob) { mode(true); loadWho(); } else mode(false);
+    if (!blob && look !== 'none' && canLook) { look = 'none'; applyLook(false); } // the camera's own picture first; a look is a choice each time
+    d.showModal(); sheetIn(); calm(); if (blob) { mode(true); loadWho(); } else mode(false);
   };
-  // slide: up on the sheet opens it full screen; down on full screen goes back to the sheet, down on the sheet closes
+  // slide: up on the sheet opens it full screen; down on full screen goes back to the sheet, down on the sheet closes.
+  // The sheet follows the finger 1:1 (with some give past full screen), and where it settles goes by how far and how fast it was flung
+  let sheetIn = () => {}, sheetOut = () => d.close();
   {
-    const grab = q('[data-grab]'); let y0 = 0, h0 = 0, t0 = 0, moving = false;
-    const full = (on) => { d.classList.toggle('sheet', !on); grab.setAttribute('aria-label', on ? 'Slide down to make it smaller' : 'Slide up for full screen'); };
-    const start = (e) => { if (e.button > 0 || e.target.closest('button,input,select,[data-trim],.looks,video[data-take]')) return; moving = true; y0 = e.clientY; t0 = performance.now(); h0 = d.getBoundingClientRect().height; };
-    const move = (e) => { if (!moving) return; const dy = e.clientY - y0; if (!d.classList.contains('dragging') && Math.abs(dy) < 8) return; d.classList.add('dragging'); d.style.setProperty('height', Math.max(120, Math.min(innerHeight, h0 - dy)) + 'px', 'important'); if (d.classList.contains('sheet')) d.style.setProperty('top', 'auto', 'important'); };
-    const end = (e) => {
-      if (!moving) return; moving = false; const dy = e.clientY - y0, fast = Math.abs(dy) / Math.max(1, performance.now() - t0) > 0.5, was = d.classList.contains('dragging');
-      d.classList.remove('dragging'); d.style.removeProperty('height'); d.style.removeProperty('top');
-      if (!was) return;
-      const sheet = d.classList.contains('sheet');
-      if (dy < -40 || (fast && dy < 0)) full(true);
-      else if (dy > 60 || (fast && dy > 0)) { if (sheet) { if (!rec) d.close(); } else full(false); }
+    const grab = q('[data-grab]');
+    const H = () => innerHeight || document.documentElement.clientHeight || 800, HALF = () => Math.round(H() * 0.36);
+    let state = 'half', y0 = 0, off0 = 0, moving = false, dragged = false, samples = [];
+    const setOff = (px) => d.style.setProperty('--off', Math.round(px) + 'px');
+    const to = (where) => {
+      state = where; d.classList.toggle('half', where === 'half');
+      grab.setAttribute('aria-label', where === 'full' ? 'Slide down to make it smaller' : 'Slide up for full screen');
+      setOff(where === 'full' ? 0 : HALF());
     };
-    d.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-grab],.top') || d.classList.contains('sheet')) start(e); });
-    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
-    grab.addEventListener('click', () => { if (!d.classList.contains('dragging')) full(d.classList.contains('sheet')); });
-    grab.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); full(d.classList.contains('sheet')); } });
-    d.addEventListener('close', () => { d.classList.remove('sheet', 'dragging'); d.style.removeProperty('height'); });
+    // opening: it starts just below the screen and glides up into the sheet
+    sheetIn = () => { d.classList.remove('leaving'); d.classList.add('still-start', 'half'); setOff(H()); void d.offsetHeight; d.classList.remove('still-start'); requestAnimationFrame(() => to('half')); };
+    // closing (the X, or a slide down on the sheet): it glides off the bottom, then the camera closes
+    sheetOut = () => {
+      if (!d.open || d.classList.contains('leaving')) return;
+      d.classList.add('leaving'); setOff(H());
+      let done = false; const fin = () => { if (done) return; done = true; d.close(); };
+      d.addEventListener('transitionend', function te(e) { if (e.target === d && e.propertyName === 'transform') { d.removeEventListener('transitionend', te); fin(); } });
+      setTimeout(fin, 520); // never stuck open if the end of the glide is missed
+    };
+    const start = (e) => { if (e.button > 0 || d.classList.contains('leaving') || e.target.closest('button,input,select,[data-trim],.looks,video[data-take]')) return; moving = true; dragged = false; y0 = e.clientY; off0 = state === 'full' ? 0 : HALF(); samples = [[performance.now(), e.clientY]]; };
+    const move = (e) => {
+      if (!moving) return; const dy = e.clientY - y0;
+      if (!dragged && Math.abs(dy) < 6) return;
+      if (!dragged) { dragged = true; d.classList.add('dragging'); }
+      let off = off0 + dy; if (off < 0) off = off / 3; // past full screen it gives a little, like a phone's sheet
+      setOff(off); samples.push([performance.now(), e.clientY]); if (samples.length > 6) samples.shift();
+    };
+    const end = (e) => {
+      if (!moving) return; moving = false; d.classList.remove('dragging');
+      if (!dragged) return;
+      const [t1, y1] = samples[0], v = (e.clientY - y1) / Math.max(1, performance.now() - t1); // px per ms, the last moments only
+      const off = off0 + (e.clientY - y0), half = HALF();
+      const aim = off + v * 180; // where a fling would carry it
+      if (aim < half / 2) to('full');
+      else if (aim > half + (H() - half) * 0.3 && !rec) sheetOut(); // far or fast enough down from the sheet: it closes
+      else to('half');
+    };
+    d.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-grab],.top') || state === 'half') start(e); });
+    addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    grab.addEventListener('click', () => { if (!dragged) to(state === 'half' ? 'full' : 'half'); });
+    grab.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); to(state === 'half' ? 'full' : 'half'); } });
+    addEventListener('resize', () => { if (d.open && !moving && !d.classList.contains('leaving')) setOff(state === 'full' ? 0 : HALF()); });
+    d.addEventListener('close', () => { d.classList.remove('half', 'dragging', 'leaving'); state = 'half'; setOff(0); });
   }
   // Nova opens the camera when asked ("open the camera", "swap my face with Mia"): the influencer named is picked for you.
   // The swap itself still starts only on Send, after the consent box, with its price on the button.
@@ -642,7 +678,7 @@
     },
   };
   d.addEventListener('close', () => { discard = true; if (rec && rec.state === 'recording') rec.stop(); clearInterval(timer); stopStream(true); take.pause(); if (ai) ai.closeAudio(); });
-  q('[data-x]').onclick = () => d.close();
+  q('[data-x]').onclick = () => sheetOut();
   q('[data-flip]').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; startCam(); };
   shut.onclick = () => { if (counting) return cancelCount(); if (rec) rec.stop(); else if (stream) { if (timerOn()) countdown(); else record(); } };
   timerBtn.onclick = () => { const v = !timerOn(); try { localStorage.setItem('vd0-cam-timer', v ? '1' : '0'); } catch {} timerBtn.setAttribute('aria-pressed', String(v)); if (!v) cancelCount(); };

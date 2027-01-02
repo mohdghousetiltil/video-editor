@@ -58,11 +58,15 @@ test("the camera AI runs in a background worker, so opening the camera never fre
 test("the record camera opens as a sheet (slide up for full screen, down to go back or close), on the Original look, with quiet hints", () => {
   const fs = require("fs"), path = require("path");
   const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
-  assert.match(cam, /html body dialog\.cam\.sheet\{top:auto !important;bottom:0 !important;height:64dvh !important;/);
-  assert.match(cam, /<div class="grab" data-grab role="button" tabindex="0" aria-label="Slide up for full screen"><\/div>/);
-  assert.match(cam, /d\.classList\.add\('sheet'\);/);
-  assert.match(cam, /if \(dy < -40 \|\| \(fast && dy < 0\)\) full\(true\);/);
-  assert.match(cam, /if \(sheet\) \{ if \(!rec\) d\.close\(\); \} else full\(false\);/, "down on the sheet closes, never while recording");
+  // moved, never resized: one transform that follows the finger and eases with the phone's sheet curve
+  assert.match(cam, /html body dialog\.cam\{--off:0px;transform:translate3d\(0,var\(--off\),0\);transition:transform \.44s cubic-bezier\(\.32,\.72,0,1\)/);
+  assert.match(cam, /html body dialog\.cam \.dock\{transform:translate3d\(0,calc\(-1 \* var\(--off\)\),0\)/, "the shutter row stays at the bottom of the screen");
+  assert.doesNotMatch(cam, /height:64dvh/, "the sheet is never resized while it moves");
+  assert.match(cam, /<div class="sgrab" data-grab role="button" tabindex="0" aria-label="Slide up for full screen"><\/div>/);
+  assert.match(cam, /d\.showModal\(\); sheetIn\(\);/);
+  assert.match(cam, /if \(aim < half \/ 2\) to\('full'\);/);
+  assert.match(cam, /else if \(aim > half \+ \(H\(\) - half\) \* 0\.3 && !rec\) sheetOut\(\);/, "down on the sheet closes, never while recording");
+  assert.match(cam, /q\('\[data-x\]'\)\.onclick = \(\) => sheetOut\(\);/, "the X glides it away too");
   assert.match(cam, /look !== 'none' && canLook\) \{ look = 'none'; applyLook\(false\); \}/, "the camera's own picture first");
   assert.match(cam, /\.cam \.ai-track\{display:none !important\}/); assert.match(cam, /\.cam \.ai-pill\.ok\{display:none !important\}/);
 });
