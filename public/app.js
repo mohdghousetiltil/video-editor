@@ -662,15 +662,23 @@ loadNormalFont();
   addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'shown') { loadQueue(); loadSpend(); ping(); } });
 
   // Messages go to one quiet line under the page title (no pop-up notifications at the bottom of the screen)
+  // A message (an error above all) floats at the top of the screen, just under the notch, over the page and clear of the
+  // tab bar, the chat box and the camera's shutter row: it used to sit at the end of the page, at the bottom of the screen
+  // or out of sight below it. Over an open window (the camera, a sheet) it goes into that window, so it is never hidden
+  // behind it. Tap it to close it; it goes by itself after a while.
   const status = document.createElement('p');
   status.className = 'page-status';
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
-  (document.querySelector('.pagehead') || document.querySelector('.wrap') || document.body).append(status);
+  status.addEventListener('click', () => { status.textContent = ''; });
+  document.body.append(status);
   let statusT = null;
   window.toast = (msg, type) => {
+    const over = [...document.querySelectorAll('dialog[open]')].pop();
+    const home = over || document.body;
+    if (status.parentNode !== home) home.append(status);
     status.textContent = msg;
-    status.className = 'page-status' + (type === 'err' ? ' err' : '');
+    status.className = 'page-status' + (type === 'err' ? ' bad' : ''); // not .err: the page's own .err box style would take it over
     clearTimeout(statusT);
     statusT = setTimeout(() => { status.textContent = ''; }, type === 'err' ? 12000 : 6000);
   };

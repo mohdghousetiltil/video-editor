@@ -201,7 +201,7 @@ html[data-ui-theme="normal"] #scenes .scene.sel>.top:first-child{cursor:pointer}
 html[data-ui-theme="normal"] #scenes .scene .chev{color:#42D6D0;font-size:13px;padding:0 4px}
 
 /* the toast already says it; the page-head copy stays only for screen readers (errors still show) */
-html[data-ui-theme="normal"] .page-status:not(.err){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-ui-theme="normal"] .page-status:not(.bad){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* the segmented switches (Clipper Videos/Pictures, and others): a rounded track that matches the rounded buttons inside it */
 html[data-ui-theme="normal"] .seg:not(.sub){border-radius:8px !important;clip-path:none !important;background:#111622 !important;border:1px solid var(--line2) !important;gap:4px !important;padding:4px !important;overflow:hidden}
