@@ -98,7 +98,7 @@ test("one conversation: no filler, and the reply spoken the moment it arrives", 
 
 test("turning voice on, Nova says hello first", () => {
   const v = fs.readFileSync(require("path").join(__dirname, "..", "public", "nova-voice.js"), "utf8");
-  assert.match(v, /Hey runner, this is Nova\. What shall we play with today\?/);
+  assert.match(v, /Hi, it's Nova\. What are we making today\?/);
   assert.match(v, /set\('listening'\);\n\s*greet\(\);/);
 });
 
@@ -218,11 +218,11 @@ test("Nova says hello only in a new chat, cleans up the microphone, and says one
   const w = { chatId: () => "chat-1" };
   const greet = new Function("window", "localStorage", "speak", "turn", g + "; return greet;")(w,
     { getItem: (k) => store[k] ?? null, setItem: (k, x) => { store[k] = String(x); } }, (t) => said.push(t), 1);
-  greet(); assert.match(said[0], /Hey runner/);
+  greet(); assert.match(said[0], /Hi, it's Nova/);
   for (let i = 0; i < 30; i++) greet();
   assert.ok(said.slice(1).every((t) => /all ears|listening|Go ahead/.test(t)), "no second hello in the same chat");
   assert.ok(said.length < 31, "sometimes she just listens");
-  w.chatId = () => "chat-2"; const before = said.length; greet(); assert.match(said[before], /runner/);
+  w.chatId = () => "chat-2"; const before = said.length; greet(); assert.match(said[before], /Nova here|Hello again|it's Nova/);
   // the device's voice cleanup and the speech band
   assert.match(v, /noiseSuppression: \{ ideal: true \}/); assert.match(v, /voiceIsolation/); assert.match(v, /highpass/); assert.match(v, /applyConstraints/);
   // one acknowledgement a turn, decided by the dialogue policy: after a long wait, or when a real search runs

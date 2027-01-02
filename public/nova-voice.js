@@ -408,7 +408,7 @@
   }
 
   // turning voice on: Nova says hello first. A few fixed lines in turn, each made once with her voice and kept by the server.
-  const HELLOS = ['Hey runner, this is Nova. What shall we play with today?', 'Hey runner, Nova here. What are we making today?', 'Hi runner, it\'s Nova. What shall we play with today?'];
+  const HELLOS = ['Hi, it\'s Nova. What are we making today?', 'Hey, Nova here. What shall we create?', 'Hello again. What\'s the idea today?'];
   // The hello is for the first time in a new chat. After that she says something short, or nothing at all, and just listens.
   const BACK = ['I\'m all ears.', 'I\'m listening.', 'Go ahead.'];
   function greet() {
