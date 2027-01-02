@@ -569,6 +569,9 @@ test("glitches: off on every app open, a long press on the Nova orb turns them o
   assert.match(st, /new MutationObserver\(\(\) => \{ \$\('eggs'\)\.checked = !document\.documentElement\.classList\.contains\('fx-off'\); \}\)/, "Settings ticks to match");
   assert.match(app, /const o = document\.querySelector\('\.nova-orb'\); if \(o && !document\.hidden && !o\.classList\.contains\('drag'\)\) glitch\(o\);/);
   assert.match(app, /8000 \+ Math\.random\(\) \* 8000/);
+  const css = fs.readFileSync(require.resolve("../public/app.css"), "utf8");
+  assert.match(css, /html:not\(\.fx-off\)::after\{content:"";position:fixed;[^}]*animation:cy-sweep 30s/, "the neon sweep line, only while glitches are on");
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{html::after\{display:none !important\}\}/);
 });
 
 test("the camera is smooth: the live picture is the camera's own video (never redrawn by face tracking), a camera switch keeps a still of the last frame until the next one shows, filters fade", () => {
