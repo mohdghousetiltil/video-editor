@@ -60,6 +60,7 @@
   .cam .stage>video,.cam .stage>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
   .cam video[data-take]{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
   .cam .mirror{transform:scaleX(-1)}
+  .cam.fitall .stage>video,.cam.fitall .stage>canvas[data-graded],.cam.fitall .stage>canvas.still,.cam.fitall .stage>canvas.ai-out{object-fit:contain}
   .cam .stage>video.ai-under{opacity:0}
   /* smooth: the picture fades in when it arrives, a filter change fades, and a still of the last frame covers a switch of camera */
   .cam .stage>video[data-live]{transition:filter .25s ease,opacity .2s ease}
@@ -224,6 +225,11 @@
     </div>`;
   document.body.appendChild(d);
   const q = (s) => d.querySelector(s), live = q('[data-live]'), take = q('[data-take]'), info = q('[data-info]'), shut = q('[data-shut]');
+  // the whole picture, as the phone's own camera shows it: a picture the same way round as the screen is shown whole (the thin bands
+  // left over sit under the top bar and the shutter row), so what you see is what is recorded; one the other way round (a wide picture
+  // on an upright phone) fills the screen instead of shrinking to a small box
+  const fitLive = () => { const w = live.videoWidth, h = live.videoHeight; if (w && h) d.classList.toggle('fitall', (h >= w) === ((innerHeight || 1) >= (innerWidth || 1))); };
+  live.addEventListener('loadedmetadata', fitLive); live.addEventListener('resize', fitLive); addEventListener('resize', fitLive);
   let stream = null, rec = null, blob = null, facing = 'environment', timer = null, infs = [], who = null, opening = 0, discard = false, took = 0;
   // on-device camera AI (camera-ai.js, MediaPipe): auto-framing, open-palm start and stop, hints; the server does no camera work
   const stage = q('[data-stage]'), countEl = q('[data-count]'), handsBtn = q('[data-hands]'), torchBtn = q('[data-torch]'), timerBtn = q('[data-timer]'), gridBtn = q('[data-grid]');
@@ -351,12 +357,13 @@
   // moment it is ready) and the microphone in parallel, its track joining the stream when it arrives. Before they are allowed
   // they are asked for together, so a phone shows one question, not two. The camera is even asked for when a finger first
   // touches the camera button (pointerdown), so the picture is often ready by the time the tap ends.
-  // the picture is asked for in the screen's own shape (tall when the phone is upright), as a phone's camera app does:
-  // asking an upright iPhone for a wide 1920x1080 picture gives one with black bars in it, a small box in the middle of the screen
+  // the picture is asked for in the screen's own shape (tall when the phone is upright) by its size only, never a forced aspect ratio:
+  // an upright iPhone asked for an exact 9:16 cuts it out of the middle of its wide picture, so the camera looked zoomed in. Given just
+  // the size, it turns its whole picture upright, the field of view of the phone's own camera; how it is fitted to the screen is fitLive
   const upright = () => (innerHeight || 1) >= (innerWidth || 1);
   const VIDEO = () => (upright()
-    ? { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, aspectRatio: { ideal: 9 / 16 }, frameRate: { ideal: 30 } }
-    : { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30 } });
+    ? { facingMode: facing, width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30 } }
+    : { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } });
   let allowed = false, early = null, micWait = null;
   // remembered too: where the browser cannot say (Safari), a camera that worked last time takes the fast start; a refusal forgets it
   const okMem = (v) => { try { if (v === undefined) return localStorage.getItem('vd0-cam-ok') === '1'; v ? localStorage.setItem('vd0-cam-ok', '1') : localStorage.removeItem('vd0-cam-ok'); } catch { return false; } };
