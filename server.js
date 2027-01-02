@@ -361,7 +361,11 @@ const coreAsk = async ({ messages }) => {
 const reports = require("./lib/intelligence/reports").createReports({ dir: path.join(DATA, "intelligence"), ask: (q) => coreAsk(q), learning, skillNames: () => mind.shipped(), models: () => intel.performance() });
 reports.wrap(learning);
 const mind = require("./lib/core-mind").createMind({ dir: path.join(__dirname, "agent"), models: () => intel.performance(), developed: () => reports.forMind() }); mind.wrap(learning); // models: what CORE measured about each model
-const learnSafe = (e) => { try { return learning.record(e); } catch (err) { console.error("agent learning:", err.message); return null; } };
+const learnSafe = (e) => {
+  // a change the owner asked for on a picture or a shot ("closer", "it is rushed") also counts toward their taste (lib/core-learn.js)
+  if (e && e.by === "owner" && e.ok === false && e.what && e.agent !== "core") try { coreLearn.noteChange(String(e.what).split(": ").slice(1).join(": ")); } catch {} // only the owner's note, never the shot's own lines
+  try { return learning.record(e); } catch (err) { console.error("agent learning:", err.message); return null; }
+};
 const learnNightly = () => space.run("owner", () => {
   try { intel.nightly(); } catch (e) { console.error("nightly lessons:", e.message); }
   if (ROLE === "web" && KEY) learning.nightly().catch((e) => console.error("agent learning nightly:", e.message));
@@ -742,7 +746,8 @@ const cameraRefs = require("./lib/camera-refs").create({ dir: path.join(DATA, "c
 const castStore = require("./lib/cast-refs").create({ dir: path.join(DATA, "cast-refs"), FFMPEG });
 const castRoutes = require("./routes/castrefs")({ send, readBody, store: castStore });
 const cameraRoutes = require("./routes/camera")({ send, readBody, refs: cameraRefs }); // Camera Direction lookups (no AI, no cost)
-const intelRoutes = require("./routes/intelligence")({ routerLog, learning, mind, reports, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest });
+const intelRoutes = require("./routes/intelligence")({ routerLog, learning, mind, reports, intel, judge: aiJudge, send, readBody, liveModels, isGuest: space.isGuest,
+  taste: () => coreLearn.knowledge(), strategic: () => novaMem.items() }); // read when the map is asked for, so coreLearn and novaMem exist by then
 const systemRoutes = require("./routes/system")(ctx);
 // full background run: the server makes the whole Story, and tells the phone when it is ready (lib/bgrun.js, lib/webpush.js)
 const webPush = require("./lib/webpush").createWebPush({ dir: DATA, subject: PUBLIC_URL_RAW() || "https://localhost" });
@@ -854,6 +859,13 @@ function productMemoryLine(text) {
 const coreBrain = require("./lib/core-brain").createBrain(DATA, { seed: () => agentMemory.list().map((x) => x.text) });
 const coreProjects = require("./lib/core-projects").createProjects(DATA); // stage 2: a running record per piece of work
 const coreLearn = require("./lib/core-learn").createLearn(DATA, { brain: coreBrain, chatsFile: path.join(DATA, "core-chats.json") }); // stages 4-5
+// the owner's taste (lib/core-learn.js shared()) reaches every agent, not only Nova: the writer and the team get the full brief,
+// the video requests a short one about what shows in the picture. Nova's chat already reads it from the brain. Never for a guest.
+const tasteFor = (agent, short = false) => { try { return space.isGuest() || ["core", "nova"].includes(String(agent || "").toLowerCase()) ? "" : coreLearn.shared({ agent, short }); } catch { return ""; } };
+{ const bf = learning.briefFor, br = learning.brief, rl = learning.requestLine;
+  learning.briefFor = async (q = {}) => [tasteFor(q.agent), await bf(q)].filter(Boolean).join("\n");
+  learning.brief = (q = {}) => [tasteFor(q.agent, true), br(q)].filter(Boolean).join("\n");
+  learning.requestLine = async (q = {}) => [tasteFor(q.agent, true), await rl(q)].filter(Boolean).join(" "); }
 // Nova's memory in four layers (docs/NOVA_UPGRADE.md): per message only what it is about; its advice is judged by what actually happened
 const novaMem = require("./lib/nova-memory").createNovaMemory(DATA, { brain: coreBrain, learning });
 { const rec0 = coreLearn.record; coreLearn.record = (sig) => { const r = rec0(sig); try { if (r && r.ok) novaMem.outcome(sig); } catch (e) { console.error("nova memory:", e.message); } return r; }; }
@@ -1671,6 +1683,9 @@ async function handleRequest(req, res) {
       // the owner correcting Core is a mistake to learn from, kept with what Core had said
       if (!space.isGuest() && msgs.length > 1 && msgs[msgs.length - 2].role === "assistant" && learning.isCorrection(msgs[msgs.length - 1].content))
         learnSafe({ agent: "core", task: "chat", ok: false, what: "The owner corrected Nova: " + msgs[msgs.length - 1].content, text: msgs[msgs.length - 2].content, by: "owner" });
+      // asking Nova to change what she just made ("make it shorter", "closer shots") is a taste signal; three of the same become a preference
+      if (!space.isGuest() && msgs.length > 1 && msgs[msgs.length - 2].role === "assistant" && /\b(make it|make the|change|redo|again|too|more|less|instead|can you|please)\b/i.test(msgs[msgs.length - 1].content))
+        try { coreLearn.noteChange(msgs[msgs.length - 1].content); } catch {}
       const quickVoice = b.voice === true && !voiceTurn.needsFull(msgs[msgs.length - 1].content, msgs.length > 1 ? msgs[msgs.length - 2].content : ""); // no lesson lookup: she starts sooner
       const learnt = space.isGuest() || quickVoice ? "" : await learning.briefFor({ agent: "core", task: "chat", text: msgs[msgs.length - 1].content }).catch(() => "");
       // a length asked for in the message ("15 sec") wins over the page's Length choice
@@ -1811,7 +1826,7 @@ async function handleRequest(req, res) {
           const r = lightVoice
             ? await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: voiceTurn.lightTools(scriptAgent.TOOLS, webOn ? scriptAgent.WEB_TOOL : null), maxRounds: 1, limit: ms })
             : team
-            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken + cutLine, writerSystem: sys, web: webOn, limit: ms })
+            ? await coreTeam.runCore({ skills: (id, task) => [mind.constitution(id), mind.skillsFor({ agent: id, text: task }), tasteFor(id), learning.plainBrief({ agent: id })].filter(Boolean).join("\n\n"), onProgress: trackProgress, chat, messages: withMedia(messages), deps, extra: known + hinglish + spoken + cutLine, writerSystem: sys, web: webOn, limit: ms })
             : await scriptAgent.runAgent({ onProgress: trackProgress, chat, messages: withMedia(messages), deps, tools: space.isGuest() ? scriptAgent.BASE_TOOLS : (webOn ? [...scriptAgent.TOOLS, scriptAgent.WEB_TOOL] : undefined), limit: ms });
           steps = r.steps;
           if (team && r.found && r.found.length) { try { reports.collect({ by: "core", task: String((messages.filter((x) => x.role === "user").pop() || {}).content || "").slice(0, 200), consulted: r.consulted, unavailable: r.unavailable, found: r.found }); } catch (e) { console.error("core report:", e.message); } }

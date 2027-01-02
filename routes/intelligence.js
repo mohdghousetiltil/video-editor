@@ -5,7 +5,7 @@ const registry = require("../lib/intelligence/model-capabilities");
 const router = require("../lib/intelligence/model-router");
 const { buildNetwork } = require("../lib/intelligence/network");
 
-module.exports = function intelligenceRoutes({ routerLog = null, learning = null, mind = null, reports = null, intel, judge, send, readBody, liveModels, isGuest }) {
+module.exports = function intelligenceRoutes({ routerLog = null, learning = null, mind = null, reports = null, intel, judge, send, readBody, liveModels, isGuest, taste = null, strategic = null }) {
   return async (req, res, url) => {
     if (!url.pathname.startsWith("/api/intel/")) return false;
     const done = (code, body) => { send(res, code, body); return true; };
@@ -24,7 +24,8 @@ module.exports = function intelligenceRoutes({ routerLog = null, learning = null
         const safe = (f, d) => { try { return f() || d; } catch { return d; } };
         return done(200, buildNetwork({ skills: safe(() => mind && mind.skills(), []), registry, lessons: safe(() => learning && learning.lessons(), []), events: safe(() => learning && learning.events(), []),
           findings: safe(() => reports && reports.findings(), []), devSkills: safe(() => reports && reports.skills(), []), agents: safe(() => learning && learning.stats().agents, []),
-          governed: safe(() => mind && mind.summary().governed, ["nova", "director", "orchestrator"]) }));
+          governed: safe(() => mind && mind.summary().governed, ["nova", "director", "orchestrator"]),
+          taste: safe(() => taste && taste(), null), quality: safe(() => learning && learning.quality(), []), strategic: safe(() => strategic && strategic(), []) }));
       }
       if (learning && req.method === "GET" && ["agents", "morning", "learning"].includes(p)) {
         if (isGuest()) return done(403, { error: "Only the owner can see what the app has learnt.", guest: true });
