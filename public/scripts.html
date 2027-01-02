@@ -240,6 +240,11 @@
   .chat .msg{border:1px solid var(--c-line) !important;clip-path:none !important;padding:11px 14px}
   .chat .msg.assistant{align-self:flex-start !important;max-width:min(92%,640px) !important;background:rgba(30,38,55,.72) !important;border-radius:4px 8px 8px 8px !important}
   .chat .msg.assistant.thinking{background:none !important;border:0 !important;padding:2px 4px !important}
+  /* a long answer in several short messages, close together like texts; a video in a message of its own */
+  .chat .msg.assistant.part+.msg.assistant,.chat .msg.assistant+.msg.assistant.media{margin-top:-6px}
+  .chat .msg.assistant.media{padding:6px !important;width:min(300px,78%)}
+  .chat .msg.assistant.media .vplay{margin:0 !important;display:block}
+  .chat .msg.assistant.bare>.txt{display:none}
   .chat .msg.user{align-self:flex-end !important;max-width:min(84%,560px) !important;background:rgba(66,214,208,.12) !important;border-color:rgba(66,214,208,.35) !important;border-radius:8px 4px 8px 8px !important;text-align:left}
   .chat .msg.assistant:has(.script),.chat .msg.assistant:has(.prop){max-width:100% !important}
   .compose{padding:8px max(5px,env(safe-area-inset-right)) 8px max(5px,env(safe-area-inset-left)) !important;border-top:0 !important;box-shadow:none !important} /* the message box reaches a little closer to the screen's sides */
@@ -1087,23 +1092,87 @@ document.addEventListener('click',e=>{
   b.replaceWith(el);
 },true);
 const typed=t=>{ t=splitNext(t).body; const x=K.parts(t); return x?x.story.map(b=>b[1]).join('\n'):clean(t).replace(/\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g,'$1'); };
-// the newest reply is typed out like someone writing it (a few seconds, however long it is); tap it to show it all
+// Nova texts like a person: a long answer comes as a few short messages, one after another (a paragraph or two each, a
+// long paragraph split between sentences, a list kept whole, at most six), and a video she sends goes in a message of its
+// own after the words, not inside them. Scripts and cards stay as they are.
+const BUB=300;
+function chunksOf(t){
+  const pieces=[], out=[];
+  for(const p of String(t).split(/\n{2,}/).map(x=>x.trim()).filter(Boolean)){
+    if(p.length<=BUB*1.6||/^•/m.test(p)){ pieces.push(p); continue; }
+    let cur=''; for(const x of p.match(/[^.!?]+[.!?]+["'’)\]]*\s*|[^.!?]+$/g)||[p]){ if(cur&&(cur+x).length>BUB){ pieces.push(cur.trim()); cur=''; } cur+=x; }
+    if(cur.trim()) pieces.push(cur.trim());
+  }
+  for(const p of pieces){ const last=out[out.length-1]; if(last!==undefined&&(last+'\n\n'+p).length<=BUB&&!/^•/m.test(p)&&!/^•/m.test(last)) out[out.length-1]=last+'\n\n'+p; else out.push(p); }
+  while(out.length>6){ const b=out.pop(); out[out.length-1]+='\n\n'+b; }
+  return out;
+}
+function spreadOf(m){
+  const body=splitNext(m.content).body; if(K.parts(body)) return null;
+  const txt=clean(body), items=[]; let seg=[], vcount=0;
+  const lone=l=>{ const u=l.trim(); return /^https?:\/\/\S+$/i.test(u)&&!!videoOf(trimUrl(u)[0]); }; // a line that is only a video link: the video shows there instead
+  const flush=()=>{ const t=seg.join('\n').replace(/\n{3,}/g,'\n\n').trim(); seg=[]; if(!t) return; chunksOf(t).forEach(c=>{ items.push({t:c}); const v=players(c); if(v){ items.push({v}); vcount++; } }); };
+  for(const l of txt.split('\n')){ if(lone(l)&&vcount<2){ flush(); const v=players(l); if(v){ items.push({v}); vcount++; } } else seg.push(l); }
+  flush();
+  const texts=items.filter(x=>x.t).length;
+  if(texts<=1&&!vcount) return null;
+  return items;
+}
+const partHtml=t=>`<div class="msg assistant part"><span class="txt">${linkText(t)}</span></div>`;
+function vidBubbles(v){ const box=document.createElement('div'); box.innerHTML=v; return [...box.children].map(c=>`<div class="msg assistant media">${c.outerHTML}</div>`).join(''); }
+const bubbleOf=x=>x.t!==undefined?partHtml(x.t):vidBubbles(x.v);
+// the reply's own bubble (with its buttons and cards) holds the last words; what came before goes above it, a video after it below
+const mainAt=items=>{ for(let k=items.length-1;k>=0;k--) if(items[k].t!==undefined) return k; return -1; };
+function spread(el,m,items=spreadOf(m)){
+  if(!items) return;
+  const at=mainAt(items), body=el.querySelector('.txt');
+  items.slice(0,Math.max(0,at)).forEach(x=>el.insertAdjacentHTML('beforebegin',bubbleOf(x)));
+  body.innerHTML=at>=0?linkText(items[at].t):'';
+  el.classList.toggle('bare',at<0);
+  el.insertAdjacentHTML('afterend',items.slice(at+1).map(bubbleOf).join(''));
+}
+// the newest reply is typed out like someone writing it (a few seconds, however long it is); tap it to show it all.
+// A long one is typed message by message, with a short pause between them, the way a person sends several texts
 function typeOut(el, m, pace){
-  let text=m.content;
+  const full=m.content, sp=spreadOf(m), tools=el.querySelector('.tools');
   return new Promise(done=>{
-    const body=el.querySelector('.txt'), tools=el.querySelector('.tools'), full=text; text=typed(full);
-    const finish=()=>{ body.innerHTML=readable(full,m); };
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){ finish(); return done(); }
-    tools.hidden=true; el.classList.add('typing');
-    const per=Math.max(1,Math.ceil(text.length/400)), t0=performance.now(); let i=0, stop=false;
-    el.onclick=()=>{ stop=true; };
-    const step=()=>{
-      i=stop?text.length:Math.min(text.length,pace?Math.floor((performance.now()-t0)/pace):i+per);
-      body.textContent=text.slice(0,i);
-      if(i<text.length){ let ran=false; const go=()=>{ if(ran) return; ran=true; let off=document.hidden; try{ const sh=parent!==window&&parent.__shell; if(sh&&sh.active&&sh.active()!==window) off=true; }catch{} if(off) stop=true; step(); }; requestAnimationFrame(go); setTimeout(go,150); return; } // on another page the reply is written out at once instead of waiting
-      el.classList.remove('typing'); el.onclick=null; tools.hidden=false; finish(); done();
-    };
-    step();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){ if(sp) spread(el,m,sp); else el.querySelector('.txt').innerHTML=readable(full,m); return done(); }
+    let stop=false;
+    const typeInto=(box,body,text)=>new Promise(ok=>{
+      box.classList.add('typing'); box.onclick=()=>{ stop=true; };
+      const per=Math.max(1,Math.ceil(text.length/400)), t0=performance.now(); let i=0;
+      const step=()=>{
+        i=stop?text.length:Math.min(text.length,pace?Math.floor((performance.now()-t0)/pace):i+per);
+        body.textContent=text.slice(0,i);
+        if(i<text.length){ let ran=false; const go=()=>{ if(ran) return; ran=true; let off=document.hidden; try{ const sh=parent!==window&&parent.__shell; if(sh&&sh.active&&sh.active()!==window) off=true; }catch{} if(off) stop=true; step(); }; requestAnimationFrame(go); setTimeout(go,150); return; } // on another page the reply is written out at once instead of waiting
+        box.classList.remove('typing'); box.onclick=null; ok();
+      };
+      step();
+    });
+    tools.hidden=true;
+    (async()=>{
+      if(!sp){ await typeInto(el,el.querySelector('.txt'),typed(full)); el.querySelector('.txt').innerHTML=readable(full,m); }
+      else{
+        const at=mainAt(sp), strip=t=>t.replace(/\[([^\]\n]{1,120})\]\((https?:\/\/[^\s)]+)\)/g,'$1'), typedBodies=[];
+        el.hidden=true; let after=el;
+        for(let k=0;k<sp.length;k++){
+          const x=sp[k];
+          if(x.t===undefined){ // a video: sent as its own message, after a short pause
+            if(!stop) await new Promise(r=>setTimeout(r,450));
+            const html=vidBubbles(x.v);
+            if(k<at) el.insertAdjacentHTML('beforebegin',html); else { after.insertAdjacentHTML('afterend',html); after=after.nextElementSibling; }
+            follow(); continue;
+          }
+          let box=el;
+          if(k!==at){ el.insertAdjacentHTML('beforebegin',partHtml('')); box=el.previousElementSibling; } else el.hidden=false;
+          if(k>0&&!stop) await new Promise(r=>setTimeout(r,450));
+          const bd=box.querySelector('.txt'); typedBodies.push([bd,x.t]);
+          await typeInto(box,bd,strip(x.t)); bd.innerHTML=linkText(x.t); follow();
+        }
+        el.hidden=false; if(at<0) el.classList.add('bare');
+      }
+      tools.hidden=false; done();
+    })();
   });
 }
 // the "more of it" button fits the genre
@@ -1199,8 +1268,9 @@ function render(typeLast){
   if(Math.abs(se.scrollTop-want)>1) se.scrollTo({top:want,behavior:'instant'});
 }
 function renderRaw(typeLast){
-  $('chat').innerHTML=(msgs.length?msgs.map((m,i)=>`<div class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):linkText(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed?vidTag(m.video.file):'')+(m.auto?autoCard(m.auto,i):'')+(m.page?pageCard(m.page,i):'')+(m.products?productsCard(m.products,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.addp&&window.AddPersona?AddPersona.card(m.addp):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
+  $('chat').innerHTML=(msgs.length?msgs.map((m,i)=>`<div data-i="${i}" class="msg ${m.role}${m.role==='user'&&m.content.length>150?' clip':''}"><span class="txt">${typeLast&&i===msgs.length-1?'':m.role==='assistant'?readable(splitNext(m.content).body,m):linkText(m.content)}</span>${m.role==='assistant'?agentLine(m)+(m.proposal?propCard(m.proposal,i):'')+(m.life?lifeCard(m.life,i):'')+(m.ad?adCard(m.ad,i):'')+(m.explainer?explainerCard(m.explainer,i):'')+(m.social?socialCard(m.social,i):'')+(m.video&&!m.video.failed?vidTag(m.video.file):'')+(m.auto?autoCard(m.auto,i):'')+(m.page?pageCard(m.page,i):'')+(m.products?productsCard(m.products,i):'')+(m.plans?plansCard():'')+(m.swap&&window.swapCard?swapCard(m.swap):'')+(m.addp&&window.AddPersona?AddPersona.card(m.addp):'')+(m.music&&m.music.length?`<div class="trk">${m.music.map(x=>`<div class="trk1"><span>${ic('music')||''} <b>${esc(x.mood)}</b> <i>${esc(x.role)}</i></span><audio controls preload="none" src="/api/music/preview?mood=${encodeURIComponent(x.mood)}" onerror="if(!this.dataset.r){this.dataset.r=1;this.load()}else this.closest('.trk1').classList.add('bad')" onplay="this.closest('.trk1').classList.remove('bad')"></audio></div>`).join('')}</div>`:'')+(i===msgs.length-1&&splitNext(m.content).next.length?`<div class="sugs">${splitNext(m.content).next.map(x=>`<button type="button" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:'')+(K.parts(splitNext(m.content).body)?`<div class="tools"><button class="btn" data-story="${i}" title="Use in Story mode" aria-label="Use in Story mode">${ic('film')}</button><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button><button class="btn" data-more="${i}" title="${(MORE[m.genre]||MORE.mix)[0]}" aria-label="${(MORE[m.genre]||MORE.mix)[0]}">${ic('sparkles')}</button><button class="btn" data-twist="${i}" title="Different ending" aria-label="Different ending">${ic('refresh')}</button></div>`:`<div class="tools"><button class="btn" data-copy="${i}" title="Copy" aria-label="Copy">${ic('copy')}</button></div>`):''}</div>`).join('')
     :'');
+  $('chat').querySelectorAll('.msg.assistant[data-i]').forEach(el=>{ const i=+el.dataset.i; if(!(typeLast&&i===msgs.length-1)&&msgs[i]) spread(el,msgs[i]); });
   setTimeout(()=>dispatchEvent(new Event('scroll')),60); // the jump button follows the chat's new length
 }
 // Scrolling stays inside this page and never past its end: scrollIntoView also scrolls the app frame around the page,
