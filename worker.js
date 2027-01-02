@@ -4,13 +4,13 @@
 import { onRequest as gate } from "./functions/_middleware.js";
 import { onRequest as proxy } from "./functions/api/[[path]].js";
 
-// Pages get /app.css and /app.js stamped with this deploy's id (?v=…), so phones can cache those files for a
-// year (see public/_headers) and a freshly deployed page can never run with yesterday's CSS/JS.
+// Pages get their own scripts and style sheets stamped with this deploy's id (?v=…), so phones can cache those files
+// for a year and a freshly deployed page can never run with yesterday's CSS/JS.
 async function servePage(request, env) {
   const v = (env.CF_VERSION_METADATA && env.CF_VERSION_METADATA.id || "").slice(0, 8);
   const url = new URL(request.url);
-  if (/^\/(app\.css|app\.js|studio\.js|theme\.js)$/.test(url.pathname) && url.searchParams.get("v")) { // versioned: safe to keep for a year
-    const a = await env.ASSETS.fetch(request);
+  if (/^\/[\w\/.-]+\.(css|js)$/.test(url.pathname) && url.searchParams.get("v")) { // versioned: safe to keep for a year
+    const a = await env.ASSETS.fetch(new Request(new URL(url.pathname, url), request));
     const r = new Response(a.body, a);
     if (a.ok) r.headers.set("Cache-Control", "public, max-age=31536000, immutable");
     return r;
@@ -22,12 +22,14 @@ async function servePage(request, env) {
   h.delete("if-none-match"); h.delete("if-modified-since");
   const res = await env.ASSETS.fetch(new Request(request, { headers: h }));
   if (!(res.headers.get("content-type") || "").includes("text/html")) return res;
+  // every script and style sheet of our own gets this deploy's id, so a page can never run with an older copy of any of
+  // them (an iPhone app kept in the background was running the camera and the orb from a week before); the page also
+  // carries the id, so the app shell can tell a new version has gone out (see shell.html)
+  const stamp = (attr) => ({ element: (e) => { const x = e.getAttribute(attr) || ""; if (/^\/[\w\/.-]+\.(css|js)$/.test(x)) e.setAttribute(attr, x + "?v=" + v); } });
   const out = new HTMLRewriter()
-    .on('link[href="/app.css"]', { element: (e) => e.setAttribute("href", "/app.css?v=" + v) })
-    .on('script[src="/app.js"]', { element: (e) => e.setAttribute("src", "/app.js?v=" + v) })
-    .on('script[src="/studio.js"]', { element: (e) => e.setAttribute("src", "/studio.js?v=" + v) })
-    .on('script[src="/theme.js"]', { element: (e) => e.setAttribute("src", "/theme.js?v=" + v) })
-    .on('script[src="/icons.js"]', { element: (e) => e.setAttribute("src", "/icons.js?v=" + v) })
+    .on('script[src^="/"]', stamp("src"))
+    .on('link[rel="stylesheet"][href^="/"]', stamp("href"))
+    .on("head", { element: (e) => e.append('<meta name="vd0-version" content="' + v + '">', { html: true }) })
     .transform(res);
   const r = new Response(out.body, out);
   r.headers.delete("etag"); r.headers.delete("last-modified");

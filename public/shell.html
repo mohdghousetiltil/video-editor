@@ -253,6 +253,28 @@
   [100, 400, 1000, 2500, 6000].forEach(function (t) { setTimeout(remeasure, t); });
   frame.addEventListener('load', function () { remeasure(); push(); setTimeout(remeasure, 300); });
   document.addEventListener('visibilitychange', remeasure); addEventListener('pageshow', remeasure); addEventListener('focus', remeasure);
+  // A new version: an iPhone keeps the app in the background for days, pages and all, so it would go on running the old
+  // code. When the app comes back on screen it asks for the shell again (the page only, a few hundred bytes of news) and,
+  // when a new version has gone out, starts again, the way it opens at launch. Never while the camera, a recording or any
+  // open window is up: then it waits for the next time the app comes back.
+  (function () {
+    var mine = (document.querySelector('meta[name="vd0-version"]') || {}).content, last = 0;
+    if (!mine) return; // a local copy has no version: nothing to check
+    function busy() {
+      var fs = document.querySelectorAll('iframe');
+      for (var i = 0; i < fs.length; i++) { try { var d = fs[i].contentDocument; if (d && d.querySelector('dialog[open], .cam.rec, [data-recording="1"]')) return true; } catch (e) {} }
+      return false;
+    }
+    function check() {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 60000) return; last = Date.now();
+      fetch(location.pathname + location.search, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        var m = /<meta name="vd0-version" content="([^"]+)"/.exec(t || '');
+        if (m && m[1] && m[1] !== mine && !busy()) location.reload();
+      }).catch(function () {});
+    }
+    window.__shell.checkVersion = function () { last = 0; check(); };
+    document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); addEventListener('focus', check);
+  })();
   if (window.visualViewport) visualViewport.addEventListener('resize', remeasure);
   addEventListener('resize', function () { measure(); push(); });
   addEventListener('orientationchange', function () { setTimeout(function () { measure(); push(); }, 300); });
