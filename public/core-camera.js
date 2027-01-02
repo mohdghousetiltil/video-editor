@@ -40,7 +40,7 @@
   .cam .stage>video.ai-under{opacity:0}
   /* smooth: the picture fades in when it arrives, a filter change fades, and a still of the last frame covers a switch of camera */
   .cam .stage>video[data-live]{transition:filter .25s ease,opacity .2s ease}
-  .cam .stage>video[data-live].wait{opacity:0}
+  .cam .stage>video[data-live].wait{opacity:0;transition:none} /* the first picture fades in, as a phone's own camera does */
   .cam .stage>canvas.still{z-index:1;transition:opacity .22s ease}
   .cam .stage>canvas.still.gone{opacity:0}
   .cam .stage>canvas[data-graded]{object-fit:cover;pointer-events:none}
@@ -216,11 +216,13 @@
   // the camera AI is loaded when the app starts, so it is ready before the camera opens. Inside the app the shell asks for it
   // once every page has loaded ("warm-ai"); on its own the page starts it a few seconds after it settles. The shell is told
   // when it is ready. Skipped when the phone asks to save data; the camera then loads it on opening, as before.
+  let warmNow = () => {}; // touching the camera button starts the AI loading too, if it has not yet (it runs in the background)
   if (!(navigator.connection && navigator.connection.saveData)) {
     let warming = null;
     const warmAI = () => warming || (warming = loadAI().then(() => window.CameraAI.supported() && window.CameraAI.warm()).then((ok) => {
       if (ok && window.parent !== window) { try { window.parent.postMessage({ shell: 'ai-ready' }, location.origin); } catch {} }
     }).catch(() => {}));
+    warmNow = warmAI;
     const inShell = (() => { try { return window.parent !== window && !!window.parent.__shell; } catch { return false; } })();
     if (inShell) { addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.shell === 'warm-ai') warmAI(); }); setTimeout(warmAI, 20000); } // the shell asks; never later than 20 s
     else setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(warmAI, { timeout: 6000 }); else warmAI(); }, 3000);
@@ -566,7 +568,7 @@
   }
 
   // every start opens the back camera (the flip button still switches for this session of the camera)
-  btn.addEventListener('pointerdown', () => { if (!d.open) facing = 'environment'; earlyCam(); });
+  btn.addEventListener('pointerdown', () => { if (!d.open) facing = 'environment'; earlyCam(); setTimeout(warmNow, 900); });
   btn.onclick = () => {
     if (!d.open && !blob) facing = 'environment';
     if (!navigator.mediaDevices || !window.MediaRecorder) return void ($('err').textContent = 'This browser cannot record video here.');

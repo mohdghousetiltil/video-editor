@@ -22,7 +22,22 @@
     if (/memory|Aborted|OOM/i.test(m)) return 'this device ran out of memory for it. Close other tabs and press Retry';
     return 'it failed on this device (' + m.slice(0, 120) + ')';
   }
-  const free = (L) => { try { L.face.close(); } catch {} try { L.hand.close(); } catch {} };
+  const free = (L) => { if (L.worker) return; try { L.face.close(); } catch {} try { L.hand.close(); } catch {} };
+  // the models run in a background worker (camera-ai-worker.js), so loading them never freezes the picture; a browser that
+  // cannot start it runs them on the page as before
+  let worker = null, noWorker = false, wseq = 0; const waiting = new Map();
+  const endWorker = (err) => { for (const w of waiting.values()) w.no(err || new Error('the camera AI stopped')); waiting.clear(); if (worker) { try { worker.terminate(); } catch {} worker = null; } };
+  function ask(msg, transfer) { return new Promise((ok, no) => { if (!worker) return no(new Error('the camera AI stopped')); const id = ++wseq; waiting.set(id, { ok, no }); worker.postMessage({ ...msg, id }, transfer || []); }); }
+  function workerLoad(cpu) {
+    if (typeof Worker !== 'function' || typeof createImageBitmap !== 'function') return Promise.reject(new Error('no background worker here'));
+    if (!worker) {
+      worker = new Worker('/camera-ai-worker.js');
+      worker.onmessage = (e) => { const m = e.data || {}, w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); if (m.ok) w.ok(m); else w.no(new Error(m.error)); };
+      worker.onerror = (e) => { e.preventDefault && e.preventDefault(); endWorker(new Error(e.message || 'the camera AI worker failed')); };
+    }
+    const abs = (u) => location.origin + u;
+    return ask({ cmd: 'init', base: abs(BASE), face: abs(FACE_MODEL), hand: abs(HAND_MODEL), cpu }).then((m) => ({ worker: true, cpu: m.cpu, mesh: m.mesh }));
+  }
 
   // cpu: skip the graphics chip (it failed while running on this device)
   async function load({ cpu = false } = {}) {
@@ -30,6 +45,10 @@
     if (lib) return lib;
     lib = (async () => {
       if (!supported()) throw new Error('no WebAssembly here');
+      if (!noWorker) {
+        try { return (models = await workerLoad(cpuOnly)); }
+        catch (e) { if (/memory|Aborted|OOM/i.test(String(e && e.message))) throw e; console.warn('camera AI: the background worker did not start, running on the page:', e); noWorker = true; endWorker(); }
+      }
       const mp = await import(BASE + '/vision_bundle.mjs');
       const files = await mp.FilesetResolver.forVisionTasks(BASE + '/wasm');
       const make = async (Task, model, extra) => {
@@ -46,7 +65,7 @@
     try { return await lib; } catch (e) { lib = null; models = null; console.error('camera AI did not start:', e); throw e; }
   }
   // Retry: forget a failed or stopped load and start from the beginning (the processor stays if the chip failed)
-  function reset() { const old = lib; lib = null; models = null; if (old) old.then(free, () => {}); }
+  function reset() { const old = lib; lib = null; models = null; endWorker(); if (old) old.then(free, () => {}); }
 
   // which part of the frame to show: a box with the frame's shape, around the face, never past the edges
   function framing(face, W, H) {
@@ -133,13 +152,30 @@
         S.line.push({ t: (now - S.t0) / 1000, rms, motion: S.motion, mouth: S.mouth, face: fc ? 1 : 0, size: fc ? +(fc.y2 - fc.y1).toFixed(3) : 0, yaw: yaw == null ? null : +yaw.toFixed(3), luma: Math.round(S.luma || 0) });
       }
     }
+    const small = document.createElement('canvas'), sx = small.getContext('2d');
     function detect(now) {
-      const t = Math.max(now, S.lastT + 1); S.lastT = t;
       const L = models; if (!L || S.switching) return;
+      if (L.worker && S.asking) return; // one frame at a time: a slow phone simply checks less often
+      const t = Math.max(now, S.lastT + 1); S.lastT = t;
       const which = (S.tick = (S.tick || 0) + 1) % 2 || !S.gestures ? 'face' : 'hand';
-      try {
+      if (L.worker) {
+        const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return;
+        const k = Math.min(1, 480 / Math.min(W, H)), w = Math.round(W * k), h = Math.round(H * k); // the points are fractions of the frame: a small copy is enough
+        if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
+        try { sx.drawImage(video, 0, 0, w, h); } catch { return; }
+        S.asking = true;
+        createImageBitmap(small).then((frame) => ask({ cmd: which, t, frame }, [frame])).then((m) => {
+          S.asking = false; if (models !== L) return;
+          try { use(which, m.r, performance.now()); S.fails[which] = 0; } catch (e) { failed(which, e, L); }
+        }, (e) => { S.asking = false; if (models === L) failed(which, e, L); });
+        return;
+      }
+      try { use(which, which === 'face' ? L.face.detectForVideo(video, t) : L.hand.recognizeForVideo(video, t), now); S.fails[which] = 0; }
+      catch (e) { failed(which, e, L); }
+    }
+    function use(which, r, now) {
         if (which === 'face') { // face and hands take turns, about 15 times a second each
-          const r = L.face.detectForVideo(video, t), f = r.faceLandmarks && r.faceLandmarks[0];
+          const f = r.faceLandmarks && r.faceLandmarks[0];
           S.seen.push(!!f); if (S.seen.length > 30) S.seen.shift();
           if (f) {
             let x1 = 1, y1 = 1, x2 = 0, y2 = 0; for (const p of f) { if (p.x < x1) x1 = p.x; if (p.x > x2) x2 = p.x; if (p.y < y1) y1 = p.y; if (p.y > y2) y2 = p.y; }
@@ -148,20 +184,18 @@
             S.face = { pts: f, x1, y1, x2, y2, at: now };
           } else S.mouth = 0;
         } else {
-          const r = L.hand.recognizeForVideo(video, t);
           if (S.handAt) S.handDt = S.handDt ? S.handDt * 0.8 + (now - S.handAt) * 0.2 : now - S.handAt; S.handAt = now; // how often hands are seen
           S.hands = (r.landmarks || []).map((pts, i) => ({ pts, g: ((r.gestures || [])[i] || [])[0] }));
           palm(now, S.hands.some((h) => h.g && h.g.categoryName === 'Open_Palm' && h.g.score > 0.6));
         }
-        S.fails[which] = 0;
-      } catch (e) { // a model that keeps failing (each counted on its own): the processor instead of the graphics chip, then off; the camera goes on
+    }
+    function failed(which, e, L) { // a model that keeps failing (each counted on its own): the processor instead of the graphics chip, then off; the camera goes on
         if (++S.fails[which] <= 10) return;
         console.error('camera AI stopped (' + which + '):', e); S.fails = { face: 0, hand: 0 };
         if (!L.cpu) {
           S.switching = true; onState({ note: 'Camera AI: switching to the processor…' });
           load({ cpu: true }).then(() => { S.switching = false; onState({ ai: true }); }).catch((x) => { S.switching = false; off(x); });
         } else off(e);
-      }
     }
     function palm(now, up) {
       const P = S.palm, gap = Math.max(GAP, 2.5 * (S.handDt || 0)); // a slow phone checks less often: the hold still counts
@@ -184,7 +218,7 @@
       const W = video.videoWidth, H = video.videoHeight, c = S.crop;
       return { dpr, f: (p) => [dx + ((p.x * W - c.x) / c.w) * dw, dy + ((p.y * H - c.y) / c.h) * dh], inFrame: (p) => [(p.x * W - c.x) / c.w, (p.y * H - c.y) / c.h] };
     }
-    const MESH = () => models ? [[models.mp.FaceLandmarker.FACE_LANDMARKS_TESSELATION, 'rgba(255,255,255,.10)', 0.6], [models.mp.FaceLandmarker.FACE_LANDMARKS_CONTOURS, 'rgba(66,214,208,.7)', 1.2]] : [];
+    const MESH = () => { const m = models && (models.mesh || (models.mp && [models.mp.FaceLandmarker.FACE_LANDMARKS_TESSELATION, models.mp.FaceLandmarker.FACE_LANDMARKS_CONTOURS])); return m ? [[m[0], 'rgba(255,255,255,.10)', 0.6], [m[1], 'rgba(66,214,208,.7)', 1.2]] : []; };
     function off(e) { stop(); S.ready = false; onState({ ai: false, why: why(e), detail: String((e && e.message) || e).slice(0, 300) }); }
     function overlay(now) {
       if (!S.crop || !out.width) return;

@@ -38,3 +38,19 @@ test("framing: the face is zoomed in to and centred, never past the edges, and t
   assert.equal(edge.x, 0); assert.equal(edge.y, 0);
   assert.deepEqual({ ...framing(null, W, H) }, { x: 0, y: 0, w: W, h: H });
 });
+
+test("the camera AI runs in a background worker, so opening the camera never freezes the picture; the page runs it only as a fallback", () => {
+  const fs = require("fs"), path = require("path");
+  const ai = fs.readFileSync(path.join(__dirname, "../public/camera-ai.js"), "utf8");
+  const wk = fs.readFileSync(path.join(__dirname, "../public/camera-ai-worker.js"), "utf8");
+  assert.match(ai, /new Worker\('\/camera-ai-worker\.js'\)/);
+  assert.match(ai, /if \(!noWorker\) \{\s*try \{ return \(models = await workerLoad\(cpuOnly\)\); \}/, "worker first, the page only if it cannot start");
+  assert.match(ai, /if \(L\.worker && S\.asking\) return;/, "one frame at a time");
+  assert.match(ai, /480 \/ Math\.min\(W, H\)/, "a small copy of the frame is sent");
+  assert.match(ai, /function reset\(\) \{[^}]*endWorker\(\);/);
+  assert.match(wk, /await import\(m\.base \+ '\/vision_bundle\.mjs'\)/);
+  assert.match(wk, /face\.detectForVideo\(b, 1\); hand\.recognizeForVideo\(b, 2\)/, "the first slow run happens while warming, not on the camera");
+  assert.match(wk, /b\.close\(\)/, "frames are freed");
+  const cam = fs.readFileSync(path.join(__dirname, "../public/core-camera.js"), "utf8");
+  assert.match(cam, /earlyCam\(\); setTimeout\(warmNow, 900\);/, "touching the button starts the AI loading");
+});
